@@ -120,3 +120,61 @@ export function shiftInstances(clip: Clip, ids: readonly string[], delta: MoveDe
   }
   return { ...clip, behaviors: next };
 }
+
+export interface NewInstance {
+  readonly id: string;
+  readonly proto: string;
+  readonly x: number;
+  readonly y: number;
+  readonly at: number;
+}
+
+/** 下一个 `b<N>`：现有 bid 里数字最大的那个 +1。不按条数，删过块之后也不会撞。 */
+const nextBid = (clip: Clip): string => {
+  let max = 0;
+  for (const behavior of clip.behaviors) {
+    const matched = /^b(\d+)$/.exec(behavior.bid);
+    if (matched !== null) max = Math.max(max, Number(matched[1]));
+  }
+  return `b${max + 1}`;
+};
+
+/** 实例 id 已被占用就顺延：`A` → `A-2`。生成一个同名实例会让两条行为挤进同一条泳道。 */
+export function freshId(clip: Clip, wanted: string): string {
+  const used = new Set(clip.behaviors.map((behavior) => behavior.id));
+  if (!used.has(wanted)) return wanted;
+  let n = 2;
+  while (used.has(`${wanted}-${n}`)) n += 1;
+  return `${wanted}-${n}`;
+}
+
+/**
+ * 造一个实例：**一条 `appear` 行为**，不是工程级的实例表（arch-1 B8 推论 1）。
+ *
+ * 所以"新增实例"与"新增一条行为"是同一件事，删除同理——文件里没有第二处需要同步。
+ * 尺寸不写：fig 用它自己的几何量（`measureInstance` 只吃原型），程序化原型用 `spec` 的默认值。
+ */
+export function addInstance(clip: Clip, instance: NewInstance): Clip {
+  const id = freshId(clip, instance.id);
+  if (instance.at < 0) throw new EditError(`新实例的 at 不能为负（${instance.at}）`);
+  const behavior: Behavior = {
+    bid: nextBid(clip),
+    id,
+    action: 'appear',
+    at: round4(instance.at),
+    dur: 0.3,
+    params: { proto: instance.proto, x: round4(instance.x), y: round4(instance.y) },
+  } as Behavior;
+  const result: Clip = { ...clip, behaviors: [...clip.behaviors, behavior] };
+  assertNoConflicts(result);
+  return result;
+}
+
+/** 删一个实例：它的**全部**行为一起走。只删一条会留下半个实例（有 move 没 appear）。 */
+export function removeInstance(clip: Clip, id: string): Clip {
+  const kept = clip.behaviors.filter((behavior) => behavior.id !== id);
+  if (kept.length === clip.behaviors.length) {
+    throw new EditError(`clip "${clip.id}" 里没有实例 "${id}"：它可能在别的段里`);
+  }
+  return { ...clip, behaviors: kept };
+}

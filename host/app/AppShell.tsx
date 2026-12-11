@@ -12,6 +12,7 @@ import type { Mode } from './session.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
+import { useInstanceOps } from './hooks/useInstanceOps.ts';
 import { CanvasArea } from './CanvasArea.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
@@ -28,35 +29,11 @@ export function AppShell() {
   const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
+  const instances = useInstanceOps(stage, state.scene, t);
   useSceneLoad(state.root);
   useKeys(playing);
 
-  if (state.root === null) {
-    return (
-      <main className="shell" data-testid="shell" data-state="no-root">
-        <ProjectModal
-          root={null}
-          onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))}
-        />
-      </main>
-    );
-  }
-
-  if (state.loading) {
-    return (
-      <div className="shell" data-testid="shell" data-state="loading">
-        <p className="empty">读取 {state.root} …</p>
-      </div>
-    );
-  }
-
-  if (state.error !== null) {
-    return (
-      <div className="shell" data-testid="shell" data-state="error">
-        <p className="empty">读不进来：{state.error}</p>
-      </div>
-    );
-  }
+  if (state.root === null || state.loading || state.error !== null) return <EarlyShell state={state} />;
 
   return (
     <div
@@ -86,8 +63,51 @@ export function AppShell() {
       <main className="stage">
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
       </main>
-      <SidePanel state={state} stage={stage} t={t} playing={playing} selectedId={selectedId} />
-      <Docks stage={stage} t={t} selectedId={selectedId} edit={edits.edit} status={edits.status} />
+      <SidePanel
+        state={state}
+        stage={stage}
+        t={t}
+        playing={playing}
+        selectedId={selectedId}
+        onCreate={instances.create}
+        status={instances.status}
+      />
+      <Docks
+        stage={stage}
+        t={t}
+        selectedId={selectedId}
+        edit={edits.edit}
+        status={edits.status}
+        onDelete={instances.remove}
+      />
+    </div>
+  );
+}
+
+/**
+ * 没有工程 / 正在读 / 读失败：三种壳外的状态。
+ *
+ * 拆出去不是为了好看：`AppShell` 的硬线是 80 行（check-size），四段早退挤在里面时是 106 行。
+ * 拆完 `AppShell` 只剩"取数 + ready 的那棵树"，状态判断也只在一个地方。
+ */
+function EarlyShell({ state }: { state: ReturnType<typeof sceneStore.get> }) {
+  if (state.root === null) {
+    return (
+      <main className="shell" data-testid="shell" data-state="no-root">
+        <ProjectModal root={null} onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))} />
+      </main>
+    );
+  }
+  if (state.loading) {
+    return (
+      <div className="shell" data-testid="shell" data-state="loading">
+        <p className="empty">读取 {state.root} …</p>
+      </div>
+    );
+  }
+  return (
+    <div className="shell" data-testid="shell" data-state="error">
+      <p className="empty">读不进来：{state.error}</p>
     </div>
   );
 }
@@ -104,12 +124,14 @@ function Docks({
   selectedId,
   edit,
   status,
+  onDelete,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
   selectedId: string | null;
   edit: ReturnType<typeof useEditClip>['edit'];
   status: string | undefined;
+  onDelete: (id: string) => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
@@ -119,7 +141,7 @@ function Docks({
       data-testid="docks"
     >
       <DockFrame id="props" title="属性">
-        <PropsDock clip={clip} instanceId={selectedId} onEdit={edit} status={status} />
+        <PropsDock clip={clip} instanceId={selectedId} onEdit={edit} status={status} onDelete={onDelete} />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
         <TimelineDock clip={clip} instanceId={selectedId} beats={beats} onEdit={edit} />
@@ -176,12 +198,16 @@ function SidePanel({
   t,
   playing,
   selectedId,
+  onCreate,
+  status,
 }: {
   state: ReturnType<typeof sceneStore.get>;
   stage: ReturnType<typeof useStage>;
   t: number;
   playing: boolean;
   selectedId: string | null;
+  onCreate: (proto: string) => void;
+  status: string | undefined;
 }) {
   const scene = state.scene;
   const total = totalDuration();
@@ -221,6 +247,26 @@ function SidePanel({
           );
         })}
       </ul>
+
+      <h2>原型</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} data-testid="proto-list">
+        {(scene?.prototypes ?? []).map((proto) => (
+          <button
+            key={proto.kind}
+            type="button"
+            data-testid={`create-${proto.kind}`}
+            disabled={stage === null}
+            onClick={() => onCreate(proto.kind)}
+          >
+            ＋ {proto.kind}
+          </button>
+        ))}
+      </div>
+      {status === undefined ? null : (
+        <p className="muted" data-testid="instance-status">
+          {status}
+        </p>
+      )}
 
       <h2>选中</h2>
       <div data-testid="selected">{selectedId === null ? '（点画布上的实例）' : selectedId}</div>

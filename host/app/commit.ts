@@ -8,8 +8,8 @@ import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
-import { patchBehavior, shiftInstances } from './patch.ts';
-import type { MoveDelta, TimePatch } from './patch.ts';
+import { addInstance, patchBehavior, removeInstance, shiftInstances } from './patch.ts';
+import type { MoveDelta, NewInstance, TimePatch } from './patch.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -39,6 +39,26 @@ export async function commitInstance(
   delta: MoveDelta,
 ): Promise<CommitResult> {
   return await commitClip(target, file, shiftInstances(clip, ids, delta));
+}
+
+/** 造一个实例（B6c）：一条 `appear` 行为，落一条 `/op`。 */
+export async function commitCreate(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  instance: NewInstance,
+): Promise<CommitResult> {
+  return await commitClip(target, file, addInstance(clip, instance));
+}
+
+/** 删一个实例（B6c）：它的全部行为一起删，落一条 `/op`。 */
+export async function commitRemove(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  id: string,
+): Promise<CommitResult> {
+  return await commitClip(target, file, removeInstance(clip, id));
 }
 
 /** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */

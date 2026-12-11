@@ -1,20 +1,18 @@
 // B1c · 探针：开一次页面，收 pageerror / console.error / __perf（arch-6 J1 的 3 秒那条）
 //
-// 为什么不是"跑 vitest 就够了"：draw 的实测（R24）——改完 import 整页白屏，
-// `npm run check` 只查语法，看不见跨文件符号缺失。探针要的正是"页面真的能跑起来"。
+// 为什么不是"跑 vitest 就够了"：draw 的实测（R24）——改完 import 整页白屏，而 `npm run check` 只查语法，看不见跨文件符号缺失。
 //
 // 做法：起 writer（喂 /scene）+ vite（喂 play.html）+ 一个真浏览器（CDP 走 WebSocket）。
 // **没有浏览器就显式失败**，不许静默 exit 0（R22 的教训：假绿比红灯贵）。
 //
-// 两个用法：
-//   node tools/probe.mjs                     连播：看 frames / mounts / 有没有报错
-//   node tools/probe.mjs --at 1.2            定格：同一 t 在两份独立文档里各算一次，hash 必须相同
+// 两个用法：`node tools/probe.mjs` 连播（看 frames / mounts / 有没有报错）；
+// `node tools/probe.mjs --at 1.2` 定格（同一 t 在两份独立文档里各算一次，hash 必须相同）。
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { driveEdit, driveOpen, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
+import { driveClick, driveEdit, driveOpen, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -55,7 +53,8 @@ const ALLOW_EDIT = process.argv.includes('--edit');
 const PLAY_MS = Number(argOf('play-ms', 1200));
 /** `--no-play`：跳过"播一下再停"（定点截图用，否则播放头会被改掉）。 */
 const NO_PLAY = process.argv.includes('--no-play');
-const PICK = argOf('pick', ''); // 画布内部像素 "x,y"：定点截图时用来点中某个实例
+/** 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮并等写盘回环。 */
+const PICK = argOf('pick', ''), CLICK = argOf('click', '');
 // `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
 // 证明不了"算对了"；见过"画面看着没问题、hash 每次不同"（播放中的 t 是连续浮点），
 // 也见过反过来。所以先看图，确认 hash 与画面同进同退，再拿 hash 快跑。
@@ -342,9 +341,10 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: true });
     await sleep(DURATION);
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
-    // 没有 ?root= 时先走面板：打开一个工程之后，后面的判据才成立
     const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
+    // 点按钮放在清点和点选之前：造出实例之后，画面上才有点可点。
+    const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const [pickA, pickB] = PICK.split('>');
@@ -368,8 +368,7 @@ async function main() {
 
     const failures = IS_APP
       ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited, opened })
-      : judge({ perf, crossHash, pageErrors, consoleErrors });
-    if (failures.length > 0) {
+      : judge({ perf, crossHash, pageErrors, consoleErrors });    if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
       for (const failure of failures) console.error(`  · ${failure}`);
       process.exitCode = 1;
@@ -379,11 +378,12 @@ async function main() {
     const played = play === null ? '' : ` · 播 ${(play.ms ?? 1200) / 1000} s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
     const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
     const openedLine = opened === null ? '' : ` · 面板打开 ${opened.ok === true ? '✓' : `✗ ${opened.reason}`}`;
+    const clickLine = clicked === null ? '' : ` · 点 ${CLICK} ${clicked.ok === true ? `✓ 状态栏「${clicked.status}」` : `✗ ${clicked.reason}`}`;
     const shotLine = shotPath === null ? '' : ` · 图 ${path.relative(ROOT, shotPath)}`;
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${openedLine}${shotLine} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${clickLine}${openedLine}${shotLine} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +

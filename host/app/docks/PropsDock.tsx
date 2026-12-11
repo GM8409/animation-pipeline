@@ -13,11 +13,13 @@ export interface PropsDockProps {
   readonly clip: Clip | null;
   readonly instanceId: string | null;
   readonly onEdit: (clipId: string, bid: string, patch: TimePatch) => void;
+  /** 删掉这个实例（它的全部行为）。不传就不显示按钮（选中的实例不在本段时也没得删）。 */
+  readonly onDelete?: (id: string) => void;
   /** 上一次落盘的结果：成功给 ms，失败给原话。坞只显示，不解释。 */
   readonly status?: string;
 }
 
-export function PropsDock({ clip, instanceId, onEdit, status }: PropsDockProps) {
+export function PropsDock({ clip, instanceId, onEdit, onDelete, status }: PropsDockProps) {
   if (clip === null || instanceId === null) {
     return <Empty>点画布上的实例，这里会列出它的行为块。</Empty>;
   }
@@ -28,6 +30,13 @@ export function PropsDock({ clip, instanceId, onEdit, status }: PropsDockProps) 
 
   return (
     <div data-testid="props-dock" data-instance={instanceId} data-count={behaviors.length}>
+      {onDelete === undefined ? null : (
+        <div style={{ paddingBottom: 4 }} data-testid="instance-actions">
+          <button type="button" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
+            删除实例
+          </button>
+        </div>
+      )}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '4px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8a8a96' }}>

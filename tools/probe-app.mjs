@@ -157,6 +157,27 @@ export async function driveEdit(cdp) {
 }
 
 /**
+ * 点一个 `[data-testid=...]` 按钮，然后等写盘回环（按钮 → 命令 → 文件 → 重读 → 重画）。
+ *
+ * 用 DOM `click()` 而不是合成 PointerEvent：React 的 onClick 挂在 click 上，
+ * 而合成 pointerdown/pointerup **不会**派生出 click（浏览器只对真实输入这么做）。
+ */
+export async function driveClick(cdp, testId, settle = 900) {
+  return await evalIn(
+    cdp,
+    `(async () => {
+      const button = document.querySelector('[data-testid="${testId}"]');
+      if (button === null) return { ok: false, reason: '页面上没有 [data-testid="${testId}"]' };
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve, ${settle}));
+      const shell = document.querySelector('[data-testid="shell"]');
+      const status = document.querySelector('[data-testid="instance-status"]');
+      return { ok: true, selected: shell?.dataset.selected ?? '', status: (status?.textContent ?? '').trim() };
+    })()`,
+  );
+}
+
+/**
  * 没有 `?root=` 启动时的第一段：面板应该自己出来，点一个带 ▣ 的目录就能进去。
  *
  * 这一步验的是"远程 Linux 上唯一的入口"（验收 5 的前半）：页面不靠 URL 参数也能开工程。

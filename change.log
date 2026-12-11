@@ -19,6 +19,36 @@
 
 ---
 
+## #045 · 2026-12-11 · B6c：生成 / 删除实例（按钮 → 一条 appear → 文件 → 重画）
+
+**做了什么**
+- `host/app/patch.ts` 加三样：`NewInstance{id,proto,x,y,at}`、`nextBid`（现有 `b<N>` 取最大值 +1）、`freshId`（id 撞名顺延 `A`→`A-2`）、`addInstance(clip, spec)`（末尾追加一条 `appear`，`dur` 0.3，params 只写 `{proto,x,y}`，落盘前跑 `assertNoConflicts`）、`removeInstance(clip, id)`（该 id 的行为整体过滤；一条都没有就抛 `EditError`）。
+- `host/app/commit.ts` 加 `commitCreate` / `commitRemove`，都走已有的唯一出口 `commitClip`。
+- 新增 `host/app/hooks/useInstanceEdit.ts`：`create` / `remove` / `status` / `busy`，内部共用 `apply(clipId, make, ok)` 壳（找文件 → 写 → 用写回文档替换内存）。
+- 新增 `host/app/hooks/useInstanceOps.ts`：把"算落点 + 撤选中 + 发命令"从壳里搬出来（`create` / `remove` / `status` / `busy`），壳只挂按钮。
+- 新增 `host/app/proto-box.ts`：`protoCenter(proto)` 用 `measureFig(proto, {})` 量静息盒子的中心偏移。**`appear` 的 `x/y` 是实例原点，不是盒中心**——少减这一下，新卡会往右下偏半个盒子。
+- `host/app/AppShell.tsx`：`useInstanceOps(stage, scene, t)`；侧栏加"原型"区（`＋ <kind>` 按钮，testId `create-<kind>`，容器 `proto-list`）与 `instance-status`；把"无工程 / 读取中 / 读失败"三态抽成 `EarlyShell`（壳本身降到 80 行以内）。
+- `host/app/docks/PropsDock.tsx`：`onDelete?`，选中时顶部渲染 `删除实例`（testId `delete-instance`，容器 `instance-actions`）。删之前先 `select.clear`，避免坞拿一个已不存在的 id 去渲染属性。
+- `tools/probe.mjs` / `probe-app.mjs`：加 `--click <testId>`（`driveClick` 用 DOM `click()` 点按钮并等 900ms 写盘回环）。
+- 测试：`tests/host/create.test.ts` 6 条；`tests/integration/create-to-file.test.ts` 5 条（真 writer：多一条行为、重开还在、删 A 不牵连别人、删不存在的抛错且盘上不动）。
+
+**为什么这么做**
+- 走"一条 `appear` 行为"而不是"工程级实例表"：`arch-1` B8 推论 1 已经定了数据层没有实例表，实例的存在感来自行为；多一张表就有两个真源。
+- 删 = 过滤该 id 的全部行为：`derive` / `pose:<骨>` 都以实例 id 为前提，留下孤儿行为会让 `evaluateAt` 拿不到实例却仍在改状态。
+- 居中要在 host 算：`appear` 只认世界坐标，量盒子是引擎私有知识（`measureFig` 在 fig 解释器里），壳不该知道 part.box 长什么样。
+
+**怎么验的**
+- `npm run check`：**42 文件 / 411 passed**（#044 的 400 + 新增 11），check-layers / check-size / check-migrate 全绿。
+- 真机手测（副本 `projects/.probe-tmp`）：`--click create-card --at 1.2` → 状态栏「已新建 card（46 ms）」，文件里多出 `b6 / card / appear / at 1.2 / dur 0.3 / {proto:"card", x:-160, y:-100}`（= 取景中心 0,0 减盒心 160,100）；截图 `docs/shots/b6c-create-centered.png` 与新卡重合于画面中央。
+- 删除入口：`--pick "820,480" --at 1.2` 选中新实例 → 属性坞出现 `删除实例` 与 `appear / at 1.2 / dur 0.3`，截图 `docs/shots/b6c-delete-button.png`。
+- 撞红 4 次：① `create-to-file` 第一版 `buildStage` 没给 `loadCode`，demo 的 `spark` 是 `engine:'code'` 直接抛；补 `pathToFileURL` + `MaterialDeps['loadCode']` 后过。② `useInstanceEdit.ts` 的 import 层级写错两次（`../../contract`、`../store`），都是 TS2307 拦下——hooks 目录比 app 深一层。③ `AppShell` 加到 106 行超 80 硬线：先抽 `EarlyShell`（→81），再把两个回调搬进 `useInstanceOps`（→78）。④ 第一版把 `x/y` 直接填取景中心，新卡偏到右下 160/100（`docs/shots/b6c-create.png` 留作对照），补 `protoCenter` 后居中。
+
+**下一步**
+- B6d：检查器矩阵（选中类型 → 坞表；实例面板按 proto spec 与动词 params 自动生控件）。
+- 仍未接：`postDoc` 的 `base` 乐观锁没有任何 hook 传（`useEditClip` / `useMoveInstance` / `useInstanceEdit` 都是整份写回），并发写会互相覆盖。
+- 仍未接：`project.marks`（32 个落点）在 app 页没有"摆到落点"的入口；B6b 做的是连续像素拖动，与 R12 的"离散落点 + 一行指令"还是两条路。
+- `probe.mjs` 已顶到 400 行硬线；再加参数前必须先迁移（例如把 `--pick/--click/--mode` 收进一个 `--act` 表）。
+
 ## #044 · 2026-12-11 · B6b：拖实例 = 平移整条轨迹，一次拖动一次写盘
 
 **做了什么**
