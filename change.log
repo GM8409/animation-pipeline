@@ -19,6 +19,36 @@
 
 ---
 
+## #063 · 2026-12-11 · B8d1：换父骨（保世界姿态 + 环检测 + 父骨下拉）
+
+**做了什么**
+- `contract/schema/fig.ts`：`assertFig` 去掉"根骨只能有一根"（保留"第一根必须是根骨"与"父必须在前"）。**口径变更**：旧口径见本条末尾，旧值与废掉的理由都留着。
+- `runtime/interpreters/fig.ts`：`BoneEdit` 加 `{ k:'parent', bone, parent|null }`；`reparentOf` 按"逆旋转摊回新父局部坐标"重写这根骨的 `x/y/ang`（其余骨一个数不动），`inTreeOrder` 按树序重排数组（挂到更晚出现的骨上时 schema 的"父在前"才过得去）；环检测从新父往上走，撞到自己就抛。
+- `runtime/bones.ts`：`parentChoicesOf(nodes, bone)` —— 候选 = `''`（根）+ 除自己与全部后代以外的骨（draw 的 `#skParent` 剪枝）。
+- `host/app/docks/Inspector.tsx`：`BonePanel` 加"父骨"下拉（`data-testid="parent-<骨名>"`），改一次交 `{k:'parent'}`；没给候选就不出现。
+- `host/app/hooks/useBoneEdit.ts`：状态栏"已把 fore 挂到 root（世界位置没动，N ms）"。
+- `tools/probe.mjs` / `probe-app.mjs` / `probe-report.mjs`：`--set "testid|值"` 给 `<select>` 设值（`driveClick` 多一个可选 `value`，导出数不变），结论行多"设值 ✓"。
+
+**为什么这么做**
+- 抄 `test_reparent_keeps_world_pose_and_follows_parent`：换父之后关节与世界末端都不动，父真的变、子骨不动。
+- 抄 `test_reparent_rejects_cycles_and_dock_select_works`：`spine→handR` 与 `spine→spine` 都拒；下拉含 `''` 与合法父骨、不含自己与后代；真实选一次父、世界位置不变。
+- 单根限制是本项目早期（H2.2）自己加的，draw 里 `_reparent(..., None)` 是合法的 → 按"只能比 draw 多"废掉，一个素材可以是多棵骨架（森林）。
+
+**怎么验的**
+- `npx vitest run tests/unit/fig-edit.test.ts` 13 passed（换父 4 条：挂到根时关节/末端不动、往返不漂、挂到更晚的骨时按树序重排、成环/自挂/父不存在都拒且原原型不动；`parentChoicesOf` 3 条）。
+- `npx vitest run tests/schema tests/integration/fig-to-file.test.ts` 全绿（`两个根骨合法（森林）` 取代旧的"第二根报错"；真 writer 换父后 `"parent": "root"` 落盘、重读世界末端与改前一致）。
+- `npx vitest run tests/host/inspector.test.ts` 28 passed（下拉当前值、改成根/改成另一根各交一条、没候选不出现）。
+- `npm run check` 553 passed；`node tools/check-baseline.mjs` 25 帧全绿；`check-size` 三条硬线 ok。
+- 手测（`projects/bones` 副本）：`docs/shots/b8d1-parent-select.png`（骨架态选 `fore`，坞里"父骨 upper"）、`docs/shots/b8d1-parent-root.png`（下拉改成 root → 状态"已把 fore 挂到 root（世界位置没动，33.3 ms）"，`prototypes/arm/proto.json` 里 `fore.parent` 真变成 `"root"`，画面上骨链一格没动）。
+- 撞红：`tests/schema/proto.test.ts` 两条旧断言（第二根根骨非法、改 id 时 `bones[1].parent` 也报错）随口径变更一起改；`paths()` 在"本该合法"的用例上会自己抛（改用 `validate(...).ok`）；`probe` 加 3 行时文件顶到 397/400。
+
+**旧口径（留档）**
+- 2026-12-11 之前：`assertFig` 要求"根骨只能有一根，且必须是 bones[0]"，测试 `两个根骨，第二根报在 bones[1]` 守着它。废掉的原因见上：draw 的换父骨允许把骨挂回根（`parent:null`），单根是比 draw 更窄的约束。
+
+**下一步**
+- B8d2：拖骨末端改 `ang/len`（draw 的 `test_drag_bone_end_changes_length_and_undo`）+ 撤销一次（writer 的 `/undo`）。
+- B8d3：删骨（draw `deleteBone` 返回 `unbound`，顺手解绑）+ 把 `test_added_child_stays_connected_to_parent_end` 的断言补成测试锁死。
+
 ## #062 · 2026-12-11 · B8c4：实例面板的绑定信息 + 逐根解绑
 
 **做了什么**

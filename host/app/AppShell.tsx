@@ -23,7 +23,7 @@ import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useBindInstance } from './hooks/useBindInstance.ts';
 import { bindsOf } from './patch-bind.ts';
 import { findProto } from './lookup.ts';
-import { boneTreeOf } from '../../runtime/bones.ts';
+import { boneTreeOf, parentChoicesOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
@@ -164,7 +164,11 @@ function Docks({
       : frameAt(stage, t).instances.find((view) => view.id === ref.instance);
   const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
   const node =
-    ref === null || found === null ? undefined : boneTreeOf(found.proto).find((item) => item.id === ref.bone);  return (
+    ref === null || found === null ? undefined : boneTreeOf(found.proto).find((item) => item.id === ref.bone);
+  // 换父骨的可选项（B8d1）：下拉里不许出现自己与后代，剪枝在 `parentChoicesOf` 里做一次。
+  const parent =
+    ref === null || found === null ? undefined : parentChoicesOf(boneTreeOf(found.proto), ref.bone);
+  return (
     <div
       className="docks"
       data-testid="docks"
@@ -176,6 +180,7 @@ function Docks({
           bones={selection.bones}
           boneKind={picked?.proto ?? null}
           boneLen={node?.len ?? null}
+          boneParent={parent}
           onBone={onBone}
           bid={bid}
           onSelectBid={onSelectBid}

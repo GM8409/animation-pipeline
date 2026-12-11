@@ -29,6 +29,8 @@ export interface InspectorProps {
   readonly boneKind?: string | null;
   /** 选中骨当前的原型骨长（不含 unit）；`null` = 拿不到（code 原型 / 没选中）。 */
   readonly boneLen?: number | null;
+  /** 换父骨的候选（B8d1，draw 的 `#skParent`）：`parent` 是现在挂谁，`options` 为 `''`（根）+ 可选的父。 */
+  readonly boneParent?: { readonly parent: string | null; readonly options: readonly string[] };
   /** 改结构：改骨长 / 加子骨，落到 `boneKind` 那份原型。 */
   readonly onBone?: (kind: string, change: BoneEdit) => void;
   /** 选中的行为块（检查器第三态）。 */
@@ -61,6 +63,7 @@ export function Inspector(props: InspectorProps) {
         status={props.status}
         path={props.boneKind ?? null}
         len={props.boneLen ?? null}
+        parent={props.boneParent}
         onBone={props.onBone}
         onBind={props.onBind}
         picking={props.bindPick != null}
@@ -277,6 +280,7 @@ function BonePanel({
   status,
   path,
   len,
+  parent,
   onBone,
   onBind,
   picking,
@@ -287,6 +291,7 @@ function BonePanel({
   readonly status?: string;
   readonly path: string | null;
   readonly len: number | null;
+  readonly parent?: { readonly parent: string | null; readonly options: readonly string[] };
   readonly onBone?: (path: string, change: BoneEdit) => void;
   /** 进/退绑定拾取（B8c2）；不给就不显示按钮（测试与无骨场景不需要它）。 */
   readonly onBind?: () => void;
@@ -342,6 +347,24 @@ function BonePanel({
           >
             ＋ 子骨
           </button>
+        </Field>
+      ) : null}
+      {/* 换父骨（B8d1，draw 的 `#skParent`）：`''` = 回根。候选已剪掉自己与后代，
+          所以选哪个都不会成环；成环只剩"有人绕过程序直接改文件"那一种，由 schema 抛。 */}
+      {path !== null && parent !== undefined && onBone !== undefined ? (
+        <Field label="父骨">
+          <select
+            data-testid={`parent-${bone}`}
+            value={parent.parent ?? ''}
+            onChange={(event) => onBone(path, { k: 'parent', bone, parent: event.target.value === '' ? null : event.target.value })}
+            style={{ background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
+          >
+            {parent.options.map((id) => (
+              <option key={id} value={id}>
+                {id === '' ? '（根）' : id}
+              </option>
+            ))}
+          </select>
         </Field>
       ) : null}
       {/* 绑定入口（B8c2，draw 的 `#objBind`）：点了进 bindPick，下一次点实例就是绑。

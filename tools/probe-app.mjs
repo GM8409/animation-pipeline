@@ -190,18 +190,24 @@ export async function driveWheel(cdp, notches = 1, settle = 250) {
 }
 
 /**
- * 点一个 `[data-testid=...]` 按钮，然后等写盘回环（按钮 → 命令 → 文件 → 重读 → 重画）。
+ * 点一个 `[data-testid=...]` 按钮（或给 `<select>` 设值），然后等写盘回环（命令 → 文件 → 重读 → 重画）。
  *
  * 用 DOM `click()` 而不是合成 PointerEvent：React 的 onClick 挂在 click 上，
  * 而合成 pointerdown/pointerup **不会**派生出 click（浏览器只对真实输入这么做）。
+ * `value !== undefined` 时按 `<select>` 处理：先写 value 再派发 change（React 的 onChange 挂 change）。
  */
-export async function driveClick(cdp, testId, settle = 900) {
+export async function driveClick(cdp, testId, settle = 900, value = undefined) {
+  const assign =
+    value === undefined
+      ? `button.click();`
+      : `button.value = ${JSON.stringify(value)};
+      button.dispatchEvent(new Event('change', { bubbles: true }));`;
   return await evalIn(
     cdp,
     `(async () => {
       const button = document.querySelector('[data-testid="${testId}"]');
       if (button === null) return { ok: false, reason: '页面上没有 [data-testid="${testId}"]' };
-      button.click();
+      ${assign}
       await new Promise((resolve) => setTimeout(resolve, ${settle}));
       const shell = document.querySelector('[data-testid="shell"]');
       const status = document.querySelector('[data-testid="instance-status"]');

@@ -87,3 +87,25 @@ describe('加子骨：写 proto，树里多一层', () => {
     expect(hashes[FILE]).toMatch(/^[0-9a-f]{64}$/);
   });
 });
+
+// 抄 draw `test_reparent_keeps_world_pose_and_follows_parent`：换父之后
+// **世界里的末端一格都不动**（不像改骨长那样会动），且 parent 真的写进了文件。
+describe('换父骨：写 proto，重读生效且世界末端不动', () => {
+  it('fore 从 upper 改挂到 root → 文件里 parent 变了，世界末端与改之前一致', async () => {
+    const { scene, hashes } = await sceneNow();
+    const found = findProto(scene, 'arm')!;
+    const before = boneSticksOf(found.proto, {}).find((stick) => stick.id === 'fore')!;
+    const out = editBoneOf(found.proto, { k: 'parent', bone: 'fore', parent: 'root' });
+    await commitProto(target, found.path, out!.proto, hashes[FILE]);
+
+    const reread = await sceneNow();
+    const proto = findProto(reread.scene, 'arm')!.proto;
+    expect(boneTreeOf(proto).find((node) => node.id === 'fore')?.parent).toBe('root');
+    expect(readFileSync(path.join(work, FILE), 'utf8')).toContain('"parent": "root"');
+    const after = boneSticksOf(proto, {}).find((stick) => stick.id === 'fore')!;
+    expect(after.x1).toBeCloseTo(before.x1, 6);
+    expect(after.y1).toBeCloseTo(before.y1, 6);
+    expect(after.x2).toBeCloseTo(before.x2, 6);
+    expect(after.y2).toBeCloseTo(before.y2, 6);
+  });
+});

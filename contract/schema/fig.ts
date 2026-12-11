@@ -176,7 +176,12 @@ interface RefineCtx {
 
 /**
  * H2.2 的四条校验。它们不是约定：这些数据一旦合法，B4 的骨链变换与 B5 的编译
- * 就会拿到无法解释的输入（两个根、父骨在后、part 指向不存在的骨）。
+ * 就会拿到无法解释的输入（父骨在后、part 指向不存在的骨）。
+ *
+ * **口径变更（B8d1，2026-12-11）**：旧口径是"根骨只能有一根，且必须是 bones[0]"。
+ * 废掉的理由是 draw 的换父骨支持"回根"（`test_reparent_keeps_world_pose_and_follows_parent` 里
+ * `_reparent(page,'armR',None)` 断言成功、属性面板的父骨下拉有 "" 这一项）——一个素材可以是
+ * **多棵独立的骨架**（森林）。旧检查会把 draw 合法的数据判成非法，等于语义上比 draw 少一条。
  */
 export function assertFig(proto: FigProto, ctx: RefineCtx): void {
   const boneIds = new Set<string>();
@@ -190,13 +195,7 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
           message: '第一根骨必须是根骨（parent 为 null）',
         });
       }
-    } else if (bone.parent === null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['bones', i, 'parent'],
-        message: '根骨只能有一根，且必须是 bones[0]',
-      });
-    } else if (!boneIds.has(bone.parent)) {
+    } else if (bone.parent !== null && !boneIds.has(bone.parent)) {
       ctx.addIssue({
         code: 'custom',
         path: ['bones', i, 'parent'],

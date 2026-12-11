@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
-import { boneSticksOf, boneTreeOf, editBoneOf } from '../../runtime/bones';
+import { boneSticksOf, boneTreeOf, editBoneOf, parentChoicesOf } from '../../runtime/bones';
 
 const arm = (bones: unknown[]): Prototype => {
   const tip = (bones[bones.length - 1] as { id: string }).id;
@@ -99,5 +99,94 @@ describe('editBoneOf · 加子骨', () => {
   it('code 引擎没有骨可改：返回 null，不抛', () => {
     const code = PrototypeSchema.parse({ kind: 'spark', engine: 'code', file: 'prototypes/spark/x.js' });
     expect(editBoneOf(code, { k: 'add', parent: 'root' })).toBeNull();
+  });
+});
+
+// 抄 draw `test_reparent_keeps_world_pose_and_follows_parent` /
+// `test_reparent_rejects_cycles_and_dock_select_works`：换父 = 换参照系记账，
+// 关节与末端在世界里一格都不动；成环与自己挂自己直接拒。
+describe('editBoneOf · 换父骨', () => {
+  // 三根呈 L 形：upper 沿 +x，fore 相对 upper 转 90° 朝下——角度不共线才能验出"世界角也要保住"。
+  const elbow = (): Prototype =>
+    arm([
+      { id: 'hip', parent: null, x: 0, y: 0, ang: 0, len: 40 },
+      { id: 'upper', parent: 'hip', x: 40, y: 0, ang: 0, len: 120 },
+      { id: 'fore', parent: 'upper', x: 160, y: 0, ang: 90, len: 100 },
+    ]);
+
+  const joint = (proto: Prototype, id: string) => boneSticksOf(proto, {}).find((item) => item.id === id)!;
+
+  it('upper 从 hip 改挂到根：关节与末端都不动，父变成 null，schema 仍过', () => {
+    const before = elbow();
+    const out = editBoneOf(before, { k: 'parent', bone: 'upper', parent: null });
+    const after = asFig(out!.proto);
+    const a = joint(before, 'upper');
+    const b = joint(after, 'upper');
+    expect(b.x1).toBeCloseTo(a.x1, 6);
+    expect(b.y1).toBeCloseTo(a.y1, 6);
+    expect(b.x2).toBeCloseTo(a.x2, 6);
+    expect(b.y2).toBeCloseTo(a.y2, 6);
+    expect(boneTreeOf(after).find((node) => node.id === 'upper')?.parent).toBeNull();
+    // 子骨 fore 一个数都没动，世界位置自然也不动
+    expect(joint(after, 'fore').x1).toBeCloseTo(joint(before, 'fore').x1, 6);
+  });
+
+  it('再挂回去：世界末端仍然不动（往返不漂）', () => {
+    const back = asFig(editBoneOf(elbow(), { k: 'parent', bone: 'upper', parent: null })!.proto);
+    const again = asFig(editBoneOf(back, { k: 'parent', bone: 'upper', parent: 'hip' })!.proto);
+    const a = joint(elbow(), 'upper');
+    const b = joint(again, 'upper');
+    expect(b.x2).toBeCloseTo(a.x2, 6);
+    expect(b.y2).toBeCloseTo(a.y2, 6);
+  });
+
+  it('挂到更晚出现的骨上：数组按树序重排（父先子后），世界位置仍不动', () => {
+    // tail 在数组末尾；把 hip 挂到 tail 下 = 父比子晚出现，必须重排
+    const late = arm([
+      { id: 'hip', parent: null, x: 0, y: 0, ang: 0, len: 40 },
+      { id: 'upper', parent: 'hip', x: 40, y: 0, ang: 0, len: 0 },
+      { id: 'tail', parent: null, x: 0, y: 300, ang: 0, len: 50 },
+    ]);
+    const before = joint(late, 'hip');
+    const out = editBoneOf(late, { k: 'parent', bone: 'hip', parent: 'tail' });
+    const after = asFig(out!.proto);
+    const order = boneTreeOf(after).map((node) => node.id);
+    expect(order.indexOf('tail')).toBeLessThan(order.indexOf('hip'));
+    expect(joint(after, 'hip').x1).toBeCloseTo(before.x1, 6);
+    expect(joint(after, 'hip').y1).toBeCloseTo(before.y1, 6);
+  });
+
+  it('成环与自己挂自己都拒：父不变、不产出新原型', () => {
+    const proto = elbow();
+    expect(() => editBoneOf(proto, { k: 'parent', bone: 'hip', parent: 'fore' })).toThrow(/成环/);
+    expect(() => editBoneOf(proto, { k: 'parent', bone: 'hip', parent: 'hip' })).toThrow(/成环/);
+    expect(() => editBoneOf(proto, { k: 'parent', bone: 'upper', parent: 'nope' })).toThrow(/没有骨/);
+    // 拒掉之后原原型一根骨都没动
+    expect(boneTreeOf(proto).map((node) => node.id)).toEqual(['hip', 'upper', 'fore']);
+  });
+});
+
+// 抄 draw `test_reparent_rejects_cycles_and_dock_select_works` 的下拉断言：
+// 选项里必须有 ""（根）与合法父骨，不许出现自己和后代——否则人一点就成环。
+describe('parentChoicesOf · 父骨下拉候选', () => {
+  const nodes = boneTreeOf(three());
+
+  it('`upper` 的候选：有根，没有自己与子骨 fore', () => {
+    const out = parentChoicesOf(nodes, 'upper');
+    expect(out.parent).toBe('root');
+    expect(out.options).toContain('');
+    expect(out.options).toContain('root');
+    expect(out.options).not.toContain('upper');
+    expect(out.options).not.toContain('fore');
+  });
+
+  it('根骨的候选：当前值是根（null），后代全被剪掉——挂在子骨下面就成环了', () => {
+    const out = parentChoicesOf(nodes, 'root');
+    expect(out.parent).toBeNull();
+    expect(out.options).toEqual(['']);
+  });
+
+  it('不在表里的骨：父当根，候选是全部（调用方本来就不该调，但不炸）', () => {
+    expect(parentChoicesOf(nodes, 'nope')).toEqual({ parent: null, options: ['', 'root', 'upper', 'fore'] });
   });
 });

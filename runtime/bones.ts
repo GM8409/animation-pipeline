@@ -56,3 +56,32 @@ export function editBoneOf(
 }
 
 export type { BoneEdit };
+
+/**
+ * 换父骨的可选项（B8d1）：`''` = 根，其余排除自己与自己的后代。
+ *
+ * 抄 draw 的 `#skParent`（`test_reparent_rejects_cycles_and_dock_select_works` 里
+ * 断言下拉"含 '' 与 hip、不含 spine/neck/handR"）：下拉里出现自己或后代 = 让人一点就成环，
+ * 所以候选在这里就剪掉，不靠事后报错。剪枝用"反复标记后代"而不是递归——树本来就浅。
+ */
+export function parentChoicesOf(
+  nodes: readonly BoneNode[],
+  bone: string,
+): { readonly parent: string | null; readonly options: readonly string[] } {
+  const banned = new Set<string>([bone]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const node of nodes) {
+      if (node.parent !== null && banned.has(node.parent) && !banned.has(node.id)) {
+        banned.add(node.id);
+        grew = true;
+      }
+    }
+  }
+  const self = nodes.find((node) => node.id === bone);
+  return {
+    parent: self?.parent ?? null,
+    options: ['', ...nodes.map((node) => node.id).filter((id) => !banned.has(id))],
+  };
+}

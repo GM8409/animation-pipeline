@@ -116,10 +116,74 @@ export function figTree(
   });
 }
 
-/** 改骨长 / 加子骨：两条都是"结构"，落 proto.json，不落 clip。 */
+/** 改骨长 / 加子骨 / 换父骨：三条都是"结构"，落 proto.json，不落 clip。 */
 export type BoneEdit =
   | { readonly k: 'len'; readonly bone: string; readonly len: number }
-  | { readonly k: 'add'; readonly parent: string; readonly len?: number };
+  | { readonly k: 'add'; readonly parent: string; readonly len?: number }
+  | { readonly k: 'parent'; readonly bone: string; readonly parent: string | null };
+
+/**
+ * 换父骨（B8d1）：改 `parent`，**保住世界姿态**——骨自己与它的末端在世界里一格都不动。
+ *
+ * 抄 draw 的 `_reparent`：换父不是"把骨挪过去"，是"换一个参照系记账"。
+ * 代价是重写这根骨的 `x/y/ang`（其余骨一个数都不动），再按树序重排数组——
+ * schema 要求"父在子前"，挂到更晚出现的骨上时必须重排，否则整份 proto 过不了 `assertFig`。
+ */
+function reparentOf(proto: FigProto, boneId: string, parentId: string | null): { proto: FigProto; bone: string } {
+  const bone = proto.bones.find((item) => item.id === boneId);
+  if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
+  if (parentId !== null && !proto.bones.some((item) => item.id === parentId)) {
+    throw new Error(`原型里没有骨 "${parentId}"`);
+  }
+  // 环检测：从新父往上走，撞到自己就是"把自己的祖先挂到自己下面"（draw 的 `test_reparent_rejects_cycles`）。
+  for (let cur = parentId; cur !== null; cur = proto.bones.find((item) => item.id === cur)?.parent ?? null) {
+    if (cur === boneId) throw new Error(`不能把 "${boneId}" 挂到自己的后代 "${parentId}" 下：会成环`);
+  }
+
+  const unit = proto.unit ?? 1;
+  const rest = framesOf(proto, undefined);
+  const self = rest.get(boneId);
+  if (self === undefined) throw new Error(`骨 "${boneId}" 没有静息帧`);
+  const scope = parentId === null ? null : (rest.get(parentId) ?? null);
+  // 静息帧的 x/y 已乘 unit，rx/ry 是原型单位：逆旋转摊回新父的局部坐标，单位再除回去。
+  const rad = (scope?.ang ?? 0) * DEG;
+  const dx = self.x - (scope?.x ?? 0);
+  const dy = self.y - (scope?.y ?? 0);
+  const x = (scope?.rx ?? 0) + (Math.cos(rad) * dx + Math.sin(rad) * dy) / unit;
+  const y = (scope?.ry ?? 0) + (-Math.sin(rad) * dx + Math.cos(rad) * dy) / unit;
+  // 角度是相对父的：世界角减去新父的静息世界角，仍是"这根骨相对父歪多少"。
+  const ang = self.ang - (scope?.ang ?? 0);
+
+  const moved = proto.bones.map((item) => (item.id === boneId ? { ...item, parent: parentId, x, y, ang } : item));
+  return { proto: { ...proto, bones: inTreeOrder(moved) }, bone: boneId };
+}
+
+/**
+ * 按树序重排（根按原数组顺序、子就近跟父）。
+ *
+ * 环在 `reparentOf` 里已经拦掉；这里假设输入是一棵树，只负责把"父先于子"这条
+ * `assertFig` 的硬要求重新摆正，不改任何数值。
+ */
+function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
+  const children = new Map<string, FigProto['bones'][number][]>();
+  const roots: FigProto['bones'][number][] = [];
+  for (const bone of bones) {
+    if (bone.parent === null) {
+      roots.push(bone);
+      continue;
+    }
+    const list = children.get(bone.parent) ?? [];
+    list.push(bone);
+    children.set(bone.parent, list);
+  }
+  const out: FigProto['bones'][number][] = [];
+  const walk = (bone: FigProto['bones'][number]): void => {
+    out.push(bone);
+    for (const child of children.get(bone.id) ?? []) walk(child);
+  };
+  for (const root of roots) walk(root);
+  return out;
+}
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
 const NEW_BONE_LEN = 60;
@@ -158,6 +222,7 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
  * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
  */
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
+  if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);

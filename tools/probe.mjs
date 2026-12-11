@@ -54,6 +54,8 @@ const PLAY_MS = Number(argOf('play-ms', 1200));
 const NO_PLAY = process.argv.includes('--no-play');
 // 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮；`--zoom <格>` 滚轮缩放（每格 1.1×）。
 const PICK = argOf('pick', ''), CLICK = argOf('click', ''), ZOOM = argOf('zoom', '');
+// `--set "parent-fore|root"`：给 `<select>` 设值再等写盘（B8d1 换父骨用的那条路）。
+const SET = argOf('set', '');
 // `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
 // 证明不了"算对了"；见过"画面看着没问题、hash 每次不同"（播放中的 t 是连续浮点），
 // 也见过反过来。所以先看图，确认 hash 与画面同进同退，再拿 hash 快跑。
@@ -359,6 +361,9 @@ async function main() {
         : null;
     // 点选之后的壳要**重读**：`shell` 是点之前那次快照，拿它报"选中 N 个"永远是旧值。
     const after = IS_APP && picked !== null ? await readShell(cdp) : shell;
+    // `--set "parent-fore|root"`：给下拉设值（走同一条"等写盘回环"的路）。
+    const [setId, setValue] = SET.split('|');
+    const set = IS_APP && setId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, setId, 900, setValue ?? '') : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
@@ -383,7 +388,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    report({ started, isApp: IS_APP, shell, play, picked, after, picked2, edited, clicked, opened, shotPath, perf, crossHash, at: AT, zoom: ZOOM, zoomed, root: ROOT, clickId });
+    report({ started, isApp: IS_APP, shell, play, picked, after, picked2, edited, clicked, set, opened, shotPath, perf, crossHash, at: AT, zoom: ZOOM, zoomed, root: ROOT, clickId });
   } finally {
     await rig.cleanup();
   }

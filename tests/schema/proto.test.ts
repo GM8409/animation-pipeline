@@ -70,11 +70,14 @@ describe('H2.2 骨图四条', () => {
     expect(paths(bad)).toEqual(['bones[0].parent']);
   });
 
-  it('两个根骨，第二根报在 bones[1]', () => {
-    const bad = figWith((d) => {
+  // 口径变更（B8d1）：旧规矩"根骨只能一根"已废——draw 的换父骨支持"回根"，
+  // 一个素材可以是多棵骨架（森林）。
+  it('两个根骨合法（森林）：第二根也是合法根骨', () => {
+    const ok = figWith((d) => {
       d.bones.push({ id: 'extra', parent: null, x: 0, y: 0, ang: 0, len: 1 });
     });
-    expect(paths(bad)).toEqual(['bones[2].parent']);
+    const result = validate(PrototypeSchema, ok, 'prototypes/person/proto.json');
+    expect(result.ok, result.ok ? '' : JSON.stringify(result.errors)).toBe(true);
   });
 
   it('父骨排在后面', () => {
@@ -92,7 +95,8 @@ describe('H2.2 骨图四条', () => {
       d.parts[1].bone = 'root';
       d.sockets[0].bone = 'root';
     });
-    expect(paths(bad)).toEqual(['bones[1].parent', 'bones[1].id']);
+    // `parent: null` 不再是违规（B8d1 允许森林），只剩 id 撞了
+    expect(paths(bad)).toEqual(['bones[1].id']);
   });
 
   it('部件挂在不存在（或没出现）的骨上', () => {

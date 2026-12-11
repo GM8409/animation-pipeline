@@ -202,6 +202,16 @@ const click = async (node: Element | null) => {
   });
 };
 
+/** 改 `<select>` 的值：React 的 onChange 挂在 change 上，得先把 value 写进元素再派发。 */
+const change = async (node: Element | null, value: string) => {
+  expect(node).not.toBeNull();
+  await act(async () => {
+    const select = node as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+};
+
 describe('Inspector · 三张表', () => {
   it('选中实例：默认全展开，参数格按 schema 生出来', async () => {
     mount();
@@ -279,6 +289,57 @@ describe('Inspector · 三张表', () => {
     await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: (bid: string | null) => picked.push(bid), onEdit: () => {} }));
     await click(document.querySelector('[data-testid="block-b2"]'));
     expect(picked).toEqual(['b2']);
+    await unmount();
+  });
+});
+
+// 抄 draw `test_reparent_rejects_cycles_and_dock_select_works` 的 `#skParent`：
+// 下拉的当前值 = 现在挂谁（根是 ""），改一次就交一条 `{k:'parent'}` 出去。
+describe('Inspector · 父骨下拉（B8d1）', () => {
+  it('选骨且给了候选：显示当前父骨，改成根 / 改成另一根都交对', async () => {
+    mount();
+    const calls: unknown[] = [];
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'T:line1',
+        bones: [{ instance: 'T:line1', bone: 'b23' }],
+        boneKind: 'arm',
+        boneLen: 120,
+        boneParent: { parent: 'upper', options: ['', 'upper', 'root'] },
+        onBone: (...args: unknown[]) => calls.push(args),
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+      }),
+    );
+    const select = document.querySelector('[data-testid="parent-b23"]') as HTMLSelectElement | null;
+    expect(select?.value).toBe('upper');
+    expect(Array.from(select?.options ?? []).map((option) => option.value)).toEqual(['', 'upper', 'root']);
+    await change(select, '');
+    await change(select, 'root');
+    expect(calls).toEqual([
+      ['arm', { k: 'parent', bone: 'b23', parent: null }],
+      ['arm', { k: 'parent', bone: 'b23', parent: 'root' }],
+    ]);
+    await unmount();
+  });
+
+  it('没给候选就不出现下拉（code 原型没有骨树）', async () => {
+    mount();
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'T:line1',
+        bones: [{ instance: 'T:line1', bone: 'b23' }],
+        boneKind: 'arm',
+        boneLen: 120,
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+      }),
+    );
+    expect(document.querySelector('[data-testid="parent-b23"]')).toBeNull();
     await unmount();
   });
 });
