@@ -10,7 +10,7 @@ import type { FrameInfo, InstanceView, Raster } from '../../../contract/types.ts
 import type { Stage } from '../../../runtime/render.ts';
 import { screenBoxOf } from '../../../runtime/render.ts';
 import { boneSticksOf } from '../../../runtime/bones.ts';
-import type { BoneRef } from '../session.ts';
+import type { BoneRef, Selection } from '../session.ts';
 import type { Viewport } from './view.ts';
 import { applyView } from './view.ts';
 
@@ -41,8 +41,20 @@ function pixelOf(
   return { x: shot.x, y: shot.y };
 }
 
-/** 只有"选中的那几个实例"有骨时才聚焦：选中的是一张图，就不该把别人的骨一起收走。 */
-export function focusOf(stage: Stage, frame: FrameInfo, ids: readonly string[]): readonly string[] {
+/**
+ * 骨架态聚焦谁：优先对象态选中集，空了就用"这根骨属于谁"（B8c1）。
+ *
+ * 选骨不改 `shapes`（draw 的 `selectBone` 也不改 `shapeId`），所以骨架态里 `shapes` 常常是空的；
+ * 画骨与命中骨必须用同一份 focus，否则会出现"看得见 A 的骨、点到 B 的骨"。
+ */
+export function boneFocus(selection: Selection): readonly string[] {
+  if (selection.shapes.length > 0) return selection.shapes;
+  return [...new Set(selection.bones.map((bone) => bone.instance))];
+}
+
+/** 该聚焦到哪几个实例的骨：`boneFocus` + "这根实例真有骨才算"（`focusOf` 的老口径）。 */
+export function focusOf(stage: Stage, frame: FrameInfo, selection: Selection): readonly string[] {
+  const ids = boneFocus(selection);
   if (ids.length === 0) return [];
   return ids.filter((id) => {
     const instance = frame.instances.find((item) => item.id === id);

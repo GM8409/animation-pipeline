@@ -19,6 +19,8 @@ export type SessionCmd =
   | { readonly k: 'select.clear' }
   | { readonly k: 'select.bid'; readonly bid: string | null }
   | { readonly k: 'select.bone'; readonly id: string; readonly bone: string | null }
+  | { readonly k: 'bind.start'; readonly bones?: readonly string[] }
+  | { readonly k: 'bind.cancel' }
   | { readonly k: 'mode'; readonly mode: Mode }
   | { readonly k: 'key'; readonly key: 'tab' | 'escape' | '1' | '2' | '3' }
   | { readonly k: 'seek'; readonly t: number }
@@ -108,6 +110,19 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
         };
         return { ...withSelection(prev, next), bid: null };
       });
+      return { redraw: true };
+    case 'bind.start':
+      // draw 的 `#objBind`：把"选中的骨"记进 pick，下一次点实例就是绑（`bindPick.bones == [bone]`）。
+      // 没给 bones 就取当前选中的骨；一根骨都没选就什么都不做——没有"绑到哪"的问题不成立。
+      timelineStore.set((prev) => {
+        const bones = cmd.bones ?? prev.selection.bones.map((bone) => bone.bone);
+        if (bones.length === 0) return prev;
+        return { ...prev, bindPick: { bones: [...new Set(bones)] } };
+      });
+      return { redraw: true };
+    case 'bind.cancel':
+      // 进/退 pick 只换光标与候选高亮，帧不变；`redraw` 是为了把十字光标换掉。
+      timelineStore.set((prev) => (prev.bindPick === null ? prev : { ...prev, bindPick: null }));
       return { redraw: true };
     case 'mode':
       timelineStore.set((prev) => (prev.mode === cmd.mode ? prev : { ...prev, mode: cmd.mode }));

@@ -123,7 +123,7 @@ export async function drivePick(cdp, playFirst = true, pick = null, end = null) 
         // 写盘是一次 fetch：等它回来再读壳（800 ms 是本地 writer 的两倍余量）
         await new Promise((resolve) => setTimeout(resolve, 800));
       }
-      return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', reason: '', geometry };
+      return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', status: (document.querySelector('[data-testid="props-status"]')?.textContent ?? '').trim(), reason: '', geometry };
     })()`,
   );
 }
@@ -291,3 +291,4 @@ export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked,
   }
   return failures;
 }
+

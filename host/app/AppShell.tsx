@@ -19,6 +19,7 @@ import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
+import { useBindInstance } from './hooks/useBindInstance.ts';
 import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
@@ -32,9 +33,11 @@ export function AppShell() {
   const mode = useSnap(timelineStore, (snapshot) => snapshot.mode);
   const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
   const bid = useSnap(timelineStore, (snapshot) => snapshot.bid);
+  const bindPick = useSnap(timelineStore, (snapshot) => snapshot.bindPick);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   const bones = useBoneEdit();
+  const binds = useBindInstance();
   const instances = useInstanceOps(stage, state.scene, t);
   useSceneLoad(state.root);
   useKeys(playing);
@@ -67,7 +70,7 @@ export function AppShell() {
         ))}
       </nav>
       <main className="stage">
-        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
+        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} />}
       </main>
       <SidePanel
         state={state}
@@ -91,10 +94,12 @@ export function AppShell() {
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         status={edits.status}
-        boneStatus={bones.status}
+        boneStatus={selection.bones.length > 0 ? (binds.status ?? bones.status) : bones.status}
         onBone={bones.edit}
         onDelete={instances.remove}
         onGroup={instances.group}
+        bindPick={bindPick}
+        onBind={() => dispatchSession(bindPick === null ? { k: 'bind.start' } : { k: 'bind.cancel' })}
       />
     </div>
   );
@@ -148,6 +153,8 @@ function Docks({
   onBone,
   onDelete,
   onGroup,
+  bindPick,
+  onBind,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
@@ -162,6 +169,8 @@ function Docks({
   onBone: ReturnType<typeof useBoneEdit>['edit'];
   onDelete: (id: string) => void;
   onGroup: (mode: 'group' | 'ungroup') => void;
+  bindPick: { readonly bones: readonly string[] } | null;
+  onBind: () => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
@@ -195,6 +204,8 @@ function Docks({
           shapes={selection.shapes}
           grouped={selection.shapes.some((id) => scene?.groups.has(id) === true)}
           onGroup={onGroup}
+          bindPick={bindPick}
+          onBind={onBind}
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">

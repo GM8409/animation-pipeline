@@ -41,6 +41,9 @@ export interface InspectorProps {
   /** 选中集是否已有成员在组里：决定"解组"能不能点。 */
   readonly grouped?: boolean;
   readonly onGroup?: (mode: 'group' | 'ungroup') => void;
+  /** 绑定拾取（B8c2）：`picking` 非空 = 正在等一次"点实例"，再点一次按钮就是取消。 */
+  readonly bindPick?: { readonly bones: readonly string[] } | null;
+  readonly onBind?: () => void;
   readonly status?: string;
 }
 
@@ -55,6 +58,8 @@ export function Inspector(props: InspectorProps) {
         path={props.boneKind ?? null}
         len={props.boneLen ?? null}
         onBone={props.onBone}
+        onBind={props.onBind}
+        picking={props.bindPick != null}
       />
     );
   }
@@ -251,6 +256,8 @@ function BonePanel({
   path,
   len,
   onBone,
+  onBind,
+  picking,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -259,6 +266,9 @@ function BonePanel({
   readonly path: string | null;
   readonly len: number | null;
   readonly onBone?: (path: string, change: BoneEdit) => void;
+  /** 进/退绑定拾取（B8c2）；不给就不显示按钮（测试与无骨场景不需要它）。 */
+  readonly onBind?: () => void;
+  readonly picking?: boolean;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -312,6 +322,27 @@ function BonePanel({
           </button>
         </Field>
       ) : null}
+      {/* 绑定入口（B8c2，draw 的 `#objBind`）：点了进 bindPick，下一次点实例就是绑。
+          文案写清"接下来去点实例"，否则按钮按下去画面没变化，人会以为坏了。 */}
+      {onBind === undefined ? null : (
+        <button
+          type="button"
+          data-testid="bone-bind"
+          data-on={picking ? '1' : '0'}
+          title="进入绑定拾取：然后点画布上的实例，把它绑到这根骨上"
+          onClick={onBind}
+          style={{
+            marginTop: 6,
+            background: picking ? '#2c2517' : '#22222b',
+            color: 'inherit',
+            border: '1px solid #2c2c36',
+            borderRadius: 4,
+            padding: '2px 10px',
+          }}
+        >
+          {picking ? '点画布上的实例…（Esc 取消）' : '绑定到实例…'}
+        </button>
+      )}
       {status === undefined ? null : (
         <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
           {status}

@@ -8,7 +8,7 @@ import type { Prototype } from '../../contract/schema/prototype';
 import type { Raster } from '../../contract/types';
 import { boneSticksOf, boneTreeOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
-import { drawBones, focusOf, hitBone } from '../../host/app/canvas/bones';
+import { boneFocus, drawBones, focusOf, hitBone } from '../../host/app/canvas/bones';
 import { IDENTITY } from '../../host/app/canvas/view';
 
 const arm = (bones: unknown[], unit?: number): Prototype => {
@@ -183,13 +183,13 @@ describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨�
     const stage = await twoStage();
     const frame = frameAt(stage, 1, { edit: true });
     const one = recorder();
-    drawBones(one.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, ['B']) });
+    drawBones(one.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, { shapes: ['B'], bones: [] }) });
     expect(one.ops.filter((op) => op === 'rect')).toHaveLength(2); // 只有 B 的 root + upper
     expect(one.ops.filter((op) => op === 'text')).toHaveLength(2);
     expect(one.lines).toHaveLength(1);
 
     const all = recorder();
-    drawBones(all.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, []) });
+    drawBones(all.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, { shapes: [], bones: [] }) });
     expect(all.ops.filter((op) => op === 'rect')).toHaveLength(4);
     expect(all.lines).toHaveLength(2);
   });
@@ -199,8 +199,8 @@ describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨�
     const frame = frameAt(stage, 1, { edit: true });
     const { raster, ops } = recorder();
     // 'T' 不存在于这一帧：等于"选中的东西没骨"，不该把所有骨都藏掉
-    expect(focusOf(stage, frame, ['T'])).toEqual([]);
-    drawBones(raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, ['T']) });
+    expect(focusOf(stage, frame, { shapes: ['T'], bones: [] })).toEqual([]);
+    drawBones(raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, { shapes: ['T'], bones: [] }) });
     expect(ops.filter((op) => op === 'rect')).toHaveLength(4);
   });
 
@@ -251,5 +251,32 @@ describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatch(/^M .* L /);
     });
+  });
+});
+
+describe('boneFocus（B8c1）：骨架态聚焦谁', () => {
+  it('有对象态选中就用它', () => {
+    expect(boneFocus({ shapes: ['A'], bones: [{ instance: 'C', bone: 'root' }] })).toEqual(['A']);
+  });
+
+  it('没有对象态选中就回退到"骨属于谁"：选骨不改 shapes，聚焦不能因此丢掉', () => {
+    expect(boneFocus({ shapes: [], bones: [{ instance: 'C', bone: 'root' }] })).toEqual(['C']);
+  });
+
+  it('同一实例的多根骨不重复（顺序按首次出现）', () => {
+    expect(
+      boneFocus({
+        shapes: [],
+        bones: [
+          { instance: 'C', bone: 'root' },
+          { instance: 'A', bone: 'root' },
+          { instance: 'C', bone: 'arm' },
+        ],
+      }),
+    ).toEqual(['C', 'A']);
+  });
+
+  it('全空就是空：调用方据此"画全部骨"', () => {
+    expect(boneFocus({ shapes: [], bones: [] })).toEqual([]);
   });
 });

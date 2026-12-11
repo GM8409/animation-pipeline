@@ -54,6 +54,8 @@ export interface TimelineState {
   readonly bid: string | null;
   readonly mode: Mode;
   readonly selection: Selection;
+  /** 绑定拾取（B8c2，draw 的 `bindPick`）：非空时下一次点实例 = 把它绑到这些骨上，不改选中。 */
+  readonly bindPick: { readonly bones: readonly string[] } | null;
   readonly t: number;
   readonly playing: boolean;
 }
@@ -63,6 +65,7 @@ export const timelineStore = createStore<TimelineState>({
   bid: null,
   mode: 'object',
   selection: EMPTY,
+  bindPick: null,
   t: 0,
   playing: false,
 });

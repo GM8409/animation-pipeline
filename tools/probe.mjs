@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { driveClick, driveEdit, driveOpen, drivePick, drivePlay, driveWheel, judgeApp, readShell } from './probe-app.mjs';
+import { report } from './probe-report.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const argOf = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -348,8 +349,14 @@ async function main() {
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const [pickA, pickB] = PICK.split('>'), point = PICK === '' ? null : pickA.split(',').map(Number);
-    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;    // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
-    const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
+    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
+    // `--click "bone-bind|790,525"`：点完按钮再在画布上点一次（绑定拾取要"点按钮 → 点实例"两步）。
+    const [clickId, clickAt] = CLICK.split('|');
+    const clicked = IS_APP && clickId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, clickId) : null;
+    const picked2 =
+      IS_APP && clickAt !== undefined && shell !== null && shell.state === 'ready'
+        ? await drivePick(cdp, false, clickAt.split(',').map(Number))
+        : null;
     // 点选之后的壳要**重读**：`shell` 是点之前那次快照，拿它报"选中 N 个"永远是旧值。
     const after = IS_APP && picked !== null ? await readShell(cdp) : shell;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
@@ -369,34 +376,17 @@ async function main() {
 
     const failures = IS_APP
       ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited, opened })
-      : judge({ perf, crossHash, pageErrors, consoleErrors });    if (failures.length > 0) {
+      : judge({ perf, crossHash, pageErrors, consoleErrors });
+    if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
       for (const failure of failures) console.error(`  · ${failure}`);
       process.exitCode = 1;
       return;
     }
-
-    const played = play === null ? '' : ` · 播 ${(play.ms ?? 1200) / 1000} s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
-    const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
-    const openedLine = opened === null ? '' : ` · 面板打开 ${opened.ok === true ? '✓' : `✗ ${opened.reason}`}`;
-    const clickLine = clicked === null ? '' : ` · 点 ${CLICK} ${clicked.ok === true ? `✓ 状态栏「${clicked.status}」` : `✗ ${clicked.reason}`}`;
-    const shotLine = shotPath === null ? '' : ` · 图 ${path.relative(ROOT, shotPath)}`;
-    console.log(
-      IS_APP
-        ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'} · 选中 ${after?.shapes ?? -1} 个 / 骨 ${after?.bones ?? -1} 根`}${editedLine}${clickLine}${openedLine}${shotLine} · 无 pageerror`
-        : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `frames=${perf.frames} mounts=${perf.mounts} ` +
-            `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +
-            (AT === null ? '' : ' · 跨页面同 t 同 hash ✓') + shotLine,
-    );
-    if (zoomed !== null) console.log(`[probe] 滚 ${ZOOM} 格（≈${(1.1 ** Number(ZOOM)).toFixed(2)}×）`);
+    report({ started, isApp: IS_APP, shell, play, picked, after, picked2, edited, clicked, opened, shotPath, perf, crossHash, at: AT, zoom: ZOOM, zoomed, root: ROOT, clickId });
   } finally {
     await rig.cleanup();
   }
 }
 
-main().catch((error) => {
-  console.error(`[probe] 失败：${error.message}`);
-  process.exitCode = 1;
-});
+main().catch((error) => { console.error(`[probe] 失败：${error.message}`); process.exitCode = 1; });

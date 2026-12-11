@@ -137,6 +137,42 @@ describe('会话 · 选块与选骨', () => {
   });
 });
 
+describe('会话 · 绑定拾取（B8c2）', () => {
+  it('bind.start 把选中的骨记进 pick：`bindPick.bones == [bone]`（draw 的 #objBind）', () => {
+    dispatchSession({ k: 'select.clear' });
+    dispatchSession({ k: 'select.bone', id: 'A', bone: 'root' });
+    dispatchSession({ k: 'bind.start' });
+    expect(timelineStore.get().bindPick).toEqual({ bones: ['root'] });
+  });
+
+  it('一根骨都没选时 bind.start 不生效：没有"绑到哪"的问题不成立', () => {
+    dispatchSession({ k: 'select.clear' });
+    dispatchSession({ k: 'bind.cancel' });
+    dispatchSession({ k: 'bind.start' });
+    expect(timelineStore.get().bindPick).toBeNull();
+  });
+
+  it('显式给 bones 时用给的（不依赖当前骨骼选中），重复的骨名去重', () => {
+    dispatchSession({ k: 'bind.start', bones: ['upper', 'upper', 'fore'] });
+    expect(timelineStore.get().bindPick).toEqual({ bones: ['upper', 'fore'] });
+  });
+
+  it('bind.cancel 清空 pick；已经在空态时返回同一份状态（不刷渲染）', () => {
+    dispatchSession({ k: 'bind.cancel' });
+    const before = timelineStore.get();
+    dispatchSession({ k: 'bind.cancel' });
+    expect(timelineStore.get().bindPick).toBeNull();
+    expect(timelineStore.get()).toBe(before);
+  });
+
+  it('进 pick 不改选中：pick 是"下一次点谁"，不是"选中谁"', () => {
+    dispatchSession({ k: 'select.clear' });
+    dispatchSession({ k: 'select.bone', id: 'A', bone: 'root' });
+    dispatchSession({ k: 'bind.start' });
+    expect(timelineStore.get().selection).toEqual({ shapes: [], bones: [{ instance: 'A', bone: 'root' }] });
+  });
+});
+
 let host: HTMLDivElement;
 let root: Root;
 

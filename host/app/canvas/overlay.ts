@@ -12,6 +12,7 @@ import { applyView } from './view.ts';
 
 const SELECT = '#79b8ff';
 const HANDLE = '#ffffff';
+const HOT = '#ffd166';
 const BAND_FILL = 'rgba(121,184,255,0.10)';
 
 const outline = (x: number, y: number, w: number, h: number): string =>
@@ -30,6 +31,7 @@ export function drawOverlay(
   band: Box | null,
   shift: { readonly x: number; readonly y: number } | null = null,
   viewport: Viewport | null = null,
+  hot: readonly string[] = [],
 ): void {
   const ox = shift?.x ?? 0;
   const oy = shift?.y ?? 0;
@@ -55,6 +57,15 @@ export function drawOverlay(
   if (band !== null) {
     raster.rect(band.x, band.y, band.w, band.h, BAND_FILL);
     raster.path(outline(band.x, band.y, band.w, band.h), { stroke: SELECT, lineWidth: 1 });
+  }
+  // 绑定候选（B8c2，draw 的 `bindHot`）：pick 期间指针停在谁身上，就给谁描一圈暖色。
+  // 只描边不画手柄——它不是"选中"，点下去才生效。
+  for (const instance of hot) {
+    const target = frame.instances.find((view) => view.id === instance);
+    if (target === undefined) continue;
+    const raw = screenBoxOf(stage, frame.t, target.box, undefined, target.depth);
+    const box = viewport === null ? raw : applyView(raw, viewport);
+    raster.path(outline(box.x, box.y, box.w, box.h), { stroke: HOT, lineWidth: 2 });
   }
   raster.restore();
 }

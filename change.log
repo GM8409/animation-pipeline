@@ -19,6 +19,37 @@
 
 ---
 
+## #061 · 2026-12-11 · B8c2：绑定拾取（`bindPick` → 点实例即绑，整组一起绑）
+
+**做了什么**
+- `host/app/state.ts`：`TimelineState.bindPick: { bones: readonly string[] } | null`（会话态，不落盘）。
+- `host/app/commands.ts`：`bind.start`（缺省取当前选中的骨，空则不动；骨名去重）、`bind.cancel`（已在空态返回同一份，不刷渲染）。
+- `host/app/patch-bind.ts`（新）：`BindError` / `bindInstances(clip, ids, bones)` / `bindsOf` / `dropBind`。绑定落 `appear.params.binds`；无变化返回同一份（调用方据此跳过写盘）。
+- `host/app/commit.ts`：`commitBind(target, file, clip, ids, bones, base)`（值导出刚好 8 个）。
+- `host/app/hooks/useBindInstance.ts`（新）：一条 `/op`、`status` 文案"已把 A 绑到 fore（N ms）"，失败写"没绑上：…"。
+- `host/app/canvas/pointer.ts`：`bindTo` / `bindHover` 进 `PointerDeps`；`grabInstance` 的 pick 分支在最前（优先于"骨架态不选中"）；`onMove` 在 pick 时只更新悬停候选；pick 时点空白 = 退出 pick（不框选、不清空选中）；**pick 期间 `grabBone` 不跑**。
+- `host/app/canvas/overlay.ts`：`drawOverlay` 加 `hot`，pick 中悬停的实例描一圈暖色（draw 的 `bindHot`）。
+- `host/app/CanvasArea.tsx`：`bind` 由 `AppShell` 注入（状态栏才看得到结果）；pick 时 canvas `cursor: crosshair`。
+- `host/app/docks/Inspector.tsx`：骨面板加"绑定到实例…"按钮（`data-testid="bone-bind"`），进 pick 后文案变"点画布上的实例…（Esc 取消）"。
+- 工具：`probe` 的 `--click "id|x,y"` 支持"点按钮再点画布"两步；`readShell` 读 `data-sel-*`；`drivePick` 带回 `props-status`；结论行从 `probe.mjs` 拆到 `probe-report.mjs`（`main` 85 行、文件 405 行顶线）。
+
+**为什么这么做（与 draw 的对账）**
+- 抄 `test_instances_are_not_selectable_until_bind_pick`：进 pick 后点实例 → `binds` 写上、`bindPick` 归 null、选中不变。
+- 抄 `test_bind_pick_on_group_binds_all_members`：绑定的一次点击吃**一组 id**，展开按对象态语义（`expandGroups('object', …)`），与此刻在哪个态无关。
+- 抄 `test_bind_pick_shows_crosshair_and_hover`：十字光标 + 悬停候选描边。
+
+**怎么验的**
+- `tests/unit/bind.test.ts` 10 条：整组写、只绑一个不碰另一个、解绑落 `[]`（不是删键）、没 `appear` 报错、无变化返回同一份、空 ids 报错、`bindsOf` 缺省空、`dropBind` 摘一根/摘不存在/多实例一起摘。
+- `tests/integration/bind-pick.test.ts` 2 条（happy-dom + 真 island）：pick 中点实例 → `bindTo('pose', ['A'], ['fore'])`、pick 归 null、`selection.shapes` 仍空；pick 中点空白 → 不绑、退出 pick、选中不动。
+- `tests/integration/bind-to-file.test.ts` 3 条（真 writer）：写 `["root"]` 落 `pose.json`；重载后还在；解绑写 `[]` 且重载仍是 `[]`。
+- `tests/host/inspector.test.ts` 加 5 条会话：`bind.start` 记 `bones`、没选骨不生效、显式 bones 去重、空态 cancel 幂等、进 pick 不改选中。
+- 手测（`projects/bones` 副本）：`docs/shots/b8c2-bind-pick.png`（选骨 → 点"绑定到实例…" → 按钮变"点画布上的实例…"）、`docs/shots/b8c2-bind-done.png`（再点实例 → 坞里"已把 A 绑到 fore（47.9 ms）"、`pose.json` 的 `binds` 真变成 `["fore"]`）。
+- `npm run check`：**540 passed**（520 + 20），tsc×2 / layers / size / migrate 全绿；`check-baseline` 25 帧全绿。
+- 撞红 4 类：① `session.ts` 加到第 9 个导出（`boneFocus`）→ 挪进 `canvas/bones.ts` 并把 `focusOf` 改成吃 `Selection`；② `probe.mjs` 405 行 / `main` 85 行 / `probe-app.mjs` 9 个导出 → 结论行拆成 `probe-report.mjs`；③ `bind.cancel` 幂等用例被前一条用例的 pick 带脏；④ **手测第一版"点了绑定、点下去变成选中 fore"**——`onDown` 里 `grabBone` 抢在 pick 前面，点实例贴着骨线就选骨而不绑。这条只有手测能撞出来，单测里我点的是恒等视图下的肉中心。
+
+**下一步**
+- B8c3 绑定写盘已随本批完成（`commitBind` + `/op` + 乐观锁），B8c4 做检查器"已绑定 N"、逐行解绑（`dropBind` 已就绪）、删骨自动解绑。
+
 ## #060 · 2026-12-11 · B8c1：骨架态点实例不选中（`select.bone` 只写骨）、命中认作用域
 
 **做了什么**

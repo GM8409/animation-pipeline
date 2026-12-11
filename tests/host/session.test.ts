@@ -4,7 +4,7 @@
 // 指针那一半留给 `tests/integration/island.test.ts` 的 hitAll / overlay 两条。
 import { describe, expect, it } from 'vitest';
 import type { InstanceView, Material } from '../../contract/types.ts';
-import { boxSelect, boneFocus, hasBones, nextMode, select, visibleIn } from '../../host/app/session.ts';
+import { boxSelect, hasBones, nextMode, select, visibleIn } from '../../host/app/session.ts';
 import { EMPTY } from '../../host/app/session.ts';
 
 const mat = (names: readonly string[]): Material =>
@@ -18,33 +18,6 @@ const materials = new Map<string, Material>([
 ]);
 
 const views = [view('A', 'fig'), view('B', 'plain'), view('C', 'fig')];
-
-describe('boneFocus（B8c1）', () => {
-  it('有对象态选中就用它', () => {
-    expect(boneFocus({ shapes: ['A'], bones: [{ instance: 'C', bone: 'root' }] })).toEqual(['A']);
-  });
-
-  it('没有对象态选中就回退到"骨属于谁"：选骨不改 shapes，聚焦不能因此丢掉', () => {
-    expect(boneFocus({ shapes: [], bones: [{ instance: 'C', bone: 'root' }] })).toEqual(['C']);
-  });
-
-  it('同一实例的多根骨不重复（Set 去重后顺序按首次出现）', () => {
-    expect(
-      boneFocus({
-        shapes: [],
-        bones: [
-          { instance: 'C', bone: 'root' },
-          { instance: 'A', bone: 'root' },
-          { instance: 'C', bone: 'arm' },
-        ],
-      }),
-    ).toEqual(['C', 'A']);
-  });
-
-  it('全空就是空：调用方据此"画全部骨"', () => {
-    expect(boneFocus(EMPTY)).toEqual([]);
-  });
-});
 
 describe('hasBones', () => {
   it('看动作表，不看 proto 的私有字段：有 pose:<骨> 才算有骨', () => {

@@ -18,7 +18,7 @@ import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
 import { createIsland } from './canvas/island.ts';
 import type { Island, RenderOpts } from './canvas/island.ts';
-import { boneFocus, visibleIn } from './session.ts';
+import { visibleIn } from './session.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
 import type { DragState } from './canvas/drag.ts';
@@ -31,8 +31,9 @@ import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
+import type { useBindInstance } from './hooks/useBindInstance.ts';
 
-export function CanvasArea({ stage }: { stage: Stage }) {
+export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typeof useBindInstance>['bind'] }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const islandRef = useRef<Island | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -56,10 +57,15 @@ export function CanvasArea({ stage }: { stage: Stage }) {
   const moves = useMoveInstance();
   const commitMoveRef = useRef(moves.move);
   commitMoveRef.current = moves.move;
+  // 绑定拾取（B8c2）：指针停在谁身上 + 落盘句柄（句柄在 `AppShell` 建，状态栏才看得到绑定结果）。
+  const bindHoverRef = useRef<string | null>(null);
+  const commitBindRef = useRef(bind);
+  commitBindRef.current = bind;
   const t = useSnap(timelineStore, (state) => state.t);
   const playing = useSnap(timelineStore, (state) => state.playing);
   const mode = useSnap(timelineStore, (state) => state.mode);
   const selection = useSnap(timelineStore, (state) => state.selection);
+  const bindPick = useSnap(timelineStore, (state) => state.bindPick);
   const total = useSnap(sceneStore, (state) =>
     state.scene === null ? 0 : state.scene.clips.reduce((sum, clip) => sum + clip.duration, 0),
   );
@@ -91,11 +97,12 @@ export function CanvasArea({ stage }: { stage: Stage }) {
           // 选中了有骨的实例就只画它的骨（B7i）；没选中 / 选中的没骨就画全部，先进来看全貌。
           // 骨架态 `shapes` 可能是空的（B8c1：选骨不动对象态选中），聚焦要回退到"骨属于谁"，
           // 与 `hitBone` 用同一份 focus（`boneFocus`）。
-          const focus = focusOf(stage, painted, boneFocus(now.selection));
+          const focus = focusOf(stage, painted, now.selection);
           drawBones(raster, stage, painted, viewRef.current, now.selection.bones, { focus });
           const aim = aimRef.current;
           if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);
         }
+        const hover = bindHoverRef.current;
         drawOverlay(
           raster,
           stage,
@@ -104,6 +111,7 @@ export function CanvasArea({ stage }: { stage: Stage }) {
           bandRef.current,
           shift,
           viewRef.current,
+          hover === null ? [] : [hover],
         );
       },
     };
@@ -122,6 +130,8 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     band: bandRef,
     pose: poseRef,
     aim: aimRef,
+    bindHover: bindHoverRef,
+    bindTo: (clipId, ids, bones) => commitBindRef.current(clipId, ids, bones),
     commitMove: (clipId, ids, delta) => commitMoveRef.current(clipId, ids, delta),
     commitPose: (clipId, set) => commitPoseRef.current(clipId, set),
   });
@@ -193,7 +203,14 @@ export function CanvasArea({ stage }: { stage: Stage }) {
   useEffect(() => {
     islandRef.current?.render(t, timelineStore.get().playing ? {} : chrome());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 是函数，语义等价于 mode/selection/stage
-  }, [t, stage, mode, selection]);
+  }, [t, stage, mode, selection, bindPick]);
+
+  // 绑定拾取期间画布是十字光标（B8c2，draw 的 `test_bind_pick_shows_crosshair_and_hover`）。
+  useEffect(() => {
+    const canvas = islandRef.current?.canvas;
+    if (canvas === undefined) return;
+    canvas.style.cursor = bindPick === null ? '' : 'crosshair';
+  }, [bindPick, stage]);
 
   // 播放：时钟只管画布；`t` 不回写 store（A7 第 1 条），暂停时才回写。
   // 播放中不叠编辑器 chrome：此刻看的是片子，不是选中框。

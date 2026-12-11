@@ -12,6 +12,7 @@ import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
+import { bindInstances } from './patch-bind.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -111,6 +112,23 @@ export async function commitProto(
   const checked = validate<Prototype>(PrototypeSchema, posted.doc, file);
   if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
   return { proto: checked.data, ms: posted.ms, hash: posted.hash };
+}
+
+/**
+ * 绑定 / 解绑（B8c2）：把一整组实例挂到同一根骨上，落一条 `/op`。
+ *
+ * `bones` 空数组 = 解绑。绑定只改 `appear.params.binds`（B8b 的落点），不动姿态与几何——
+ * 那是 `commitPose` 的事（draw 里绑定与摆姿态也是两条路）。
+ */
+export async function commitBind(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  ids: readonly string[],
+  bones: readonly string[],
+  base?: string,
+): Promise<CommitResult> {
+  return await commitClip(target, file, bindInstances(clip, ids, bones), base);
 }
 
 /**
