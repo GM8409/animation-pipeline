@@ -19,6 +19,30 @@
 
 ---
 
+## #064 · 2026-12-11 · B8d2：撤销一次（draw 的 `#undoBtn`）
+
+**做了什么**
+- `host/app/last-write.ts`（新）：`markWritten` / `lastWritten` / `forgetWritten`。只记**文件路径**，写进 `localStorage`（键 `anim.lastWritten`）——刷新 / Vite 热更之后 `.bak` 还在磁盘上，内存里没了就成了"没得撤"。
+- `host/app/commit.ts`：`commitClip` 与 `commitProto` 写盘成功后各 `markWritten(file)`（文档层两条唯一的写盘出口）。
+- `host/app/undo.ts`（新）：`undoLast(target)` → 取 `lastWritten()` → `POST /undo {file}` → `loadScene` 整份读回；没有可撤的与后端 400 都抛 `UndoError`。
+- `host/app/hooks/useUndo.ts`（新）：调 `undoLast`、把读回的 `scene/hashes` 塞进 store、状态写"已撤销上一版（N ms）"。
+- `host/app/ModeRail.tsx`（新，从 `AppShell.tsx` 拆出）：三态按钮 + 撤销按钮（`data-testid="undo"`）；撤销结果只给记号（`undo-status`："已撤销 ✓" / "没撤成"），整句在 `title` 里——40px 的竖条塞不进整句。
+- `tools/probe.mjs`：`--click` 挪到 `--edit` **之后**执行（原来在前，导致"改完再撤销"永远是"还没写过"）。
+
+**为什么这么做**
+- 抄 `test_drag_bone_end_changes_length_and_undo` 的后半段：改完点撤销，值回到改之前。撤销靠 writer 的 `.bak`（`/undo` 只 rename、不删 `.bak`，所以只有一级、连撤第二次内容不变）。
+- 后端不记"上次写的是哪份"（A8 无状态），这个记忆只能放 host；放 `localStorage` 而不是内存，是因为**页面一刷新就不该忘**。
+
+**怎么验的**
+- `npx vitest run tests/integration/undo.test.ts` 3 passed（真 writer：没写过时有序失败；改 upper 长度 → 撤销 → 磁盘与重读都回旧值；连撤两次内容不变）。
+- `npm run check` 556 passed；`node tools/check-baseline.mjs` 25 帧全绿；`check-size` 三条硬线 ok。
+- 手测（`projects/bones` 副本，一次 probe 内先改后撤）：`docs/shots/b8d2-edit.png`（坞"dur→1.2 已写入 clips/pose.json（40.9 ms）"）、`docs/shots/b8d2-undo-dur.png`（rail 下"已撤销 ✓"，`clips/pose.json` 的 b2 `dur` 从 1.2 回到 0.8）。
+- 撞红：`probe` 的 `--click` 排在 `--edit` 前面（撤销永远"还没写过"）；`localStorage` 不可用时退化成会话内（无痕）；rail 里整句状态溢出到画布（改记号 + title）；`driveEdit` 改骨长走 `NumberInput`，`--set` 的 `.value + change` 触发不了它（这条留给 B8d3 的拖末端验）。
+
+**下一步**
+- B8d3：拖骨末端改 `ang/len`（`figEdit` 加 `{k:'end'}`，`pointer` 加 `grabEnd`/末端拖动），验完在编辑器里点撤销。
+- B8d4：删骨（draw `deleteBone` 返回 `unbound`，顺手解绑）+ `test_added_child_stays_connected_to_parent_end` 补成测试。
+
 ## #063 · 2026-12-11 · B8d1：换父骨（保世界姿态 + 环检测 + 父骨下拉）
 
 **做了什么**

@@ -21,6 +21,8 @@ import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useBindInstance } from './hooks/useBindInstance.ts';
+import { useUndo } from './hooks/useUndo.ts';
+import { ModeRail } from './ModeRail.tsx';
 import { bindsOf } from './patch-bind.ts';
 import { findProto } from './lookup.ts';
 import { boneTreeOf, parentChoicesOf } from '../../runtime/bones.ts';
@@ -40,6 +42,7 @@ export function AppShell() {
   const edits = useEditClip();
   const bones = useBoneEdit();
   const binds = useBindInstance();
+  const undo = useUndo();
   const instances = useInstanceOps(stage, state.scene, t);
   useSceneLoad(state.root);
   useKeys(playing);
@@ -58,7 +61,7 @@ export function AppShell() {
       data-sel-shapes={selection.shapes.length}
       data-sel-bones={selection.bones.length}
     >
-      <ModeRail mode={mode} />
+      <ModeRail mode={mode} onUndo={() => void undo.undo()} status={undo.status} />
       <main className="stage">
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} />}
       </main>
@@ -83,7 +86,7 @@ export function AppShell() {
         bid={bid}
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
-        status={edits.status}
+        status={undo.status ?? edits.status}
         boneStatus={selection.bones.length > 0 ? (binds.status ?? bones.status) : bones.status}
         onBone={bones.edit}
         onDelete={instances.remove}
@@ -203,31 +206,6 @@ function Docks({
   );
 }
 
-/** 三态开关（draw 的 对象 / 编辑 / 骨架；这里只搬"有哪三态"，子工具属 B6d）。 */
-const MODES = [
-  { id: 'object', label: '对象' },
-  { id: 'edit', label: '编辑' },
-  { id: 'skeleton', label: '骨架' },
-] as const satisfies readonly { readonly id: Mode; readonly label: string }[];
-
-/** 左侧模式条：三个按钮各自发一条 `mode` 命令。 */
-function ModeRail({ mode }: { readonly mode: Mode }) {
-  return (
-    <nav className="rail" aria-label="模式">
-      {MODES.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          data-testid={`mode-${entry.id}`}
-          data-on={mode === entry.id ? '1' : '0'}
-          onClick={() => dispatchSession({ k: 'mode', mode: entry.id })}
-        >
-          {entry.label}
-        </button>
-      ))}
-    </nav>
-  );
-}
 
 /**
  * 空格播放/暂停 + 模式快捷键（draw 的 Tab / Esc / 1 2 3，见 `draw-interact.md` §10）。

@@ -7,6 +7,7 @@ import type { Clip } from '../../contract/schema/clip.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { ClipSchema, PrototypeSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
+import { markWritten } from './last-write.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
@@ -88,6 +89,7 @@ export async function commitPose(
 /** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */
 async function commitClip(target: WriterTarget, file: string, next: Clip, base?: string): Promise<CommitResult> {
   const posted = await postDoc(target, file, next, base);
+  markWritten(file);
   // 写回的是后端校验过的那份；不用本地 `next`——两者一旦不同（比如后端按 schema 做了归一），
   // 内存里就会留一份"看起来刚写过"的假文档。
   const checked = validate<Clip>(ClipSchema, posted.doc, file);
@@ -109,6 +111,7 @@ export async function commitProto(
   base?: string,
 ): Promise<ProtoResult> {
   const posted = await postDoc(target, file, proto, base);
+  markWritten(file);
   const checked = validate<Prototype>(PrototypeSchema, posted.doc, file);
   if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
   return { proto: checked.data, ms: posted.ms, hash: posted.hash };

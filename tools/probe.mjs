@@ -352,13 +352,6 @@ async function main() {
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const [pickA, pickB] = PICK.split('>'), point = PICK === '' ? null : pickA.split(',').map(Number);
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
-    // `--click "bone-bind|790,525"`：点完按钮再在画布上点一次（绑定拾取要"点按钮 → 点实例"两步）。
-    const [clickId, clickAt] = CLICK.split('|');
-    const clicked = IS_APP && clickId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, clickId) : null;
-    const picked2 =
-      IS_APP && clickAt !== undefined && shell !== null && shell.state === 'ready'
-        ? await drivePick(cdp, false, clickAt.split(',').map(Number))
-        : null;
     // 点选之后的壳要**重读**：`shell` 是点之前那次快照，拿它报"选中 N 个"永远是旧值。
     const after = IS_APP && picked !== null ? await readShell(cdp) : shell;
     // `--set "parent-fore|root"`：给下拉设值（走同一条"等写盘回环"的路）。
@@ -366,6 +359,15 @@ async function main() {
     const set = IS_APP && setId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, setId, 900, setValue ?? '') : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
+    // `--click` 排在 `--edit` 之后（B8d2 手测撞出来的）：撤销要撤"刚才那次写"，
+    // 点在前面的顺序会让 undo 永远报"还没写过"。
+    // `--click "bone-bind|790,525"`：点完按钮再在画布上点一次（绑定拾取要"点按钮 → 点实例"两步）。
+    const [clickId, clickAt] = CLICK.split('|');
+    const clicked = IS_APP && clickId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, clickId) : null;
+    const picked2 =
+      IS_APP && clickAt !== undefined && shell !== null && shell.state === 'ready'
+        ? await drivePick(cdp, false, clickAt.split(',').map(Number))
+        : null;
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
     const shotPath = SHOT === '' ? null : await shoot(cdp, SHOT);
 
