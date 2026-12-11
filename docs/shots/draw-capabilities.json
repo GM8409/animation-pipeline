@@ -1,0 +1,434 @@
+{
+ "caps": {
+  "version": 1,
+  "entry": "DRAWLAB.run(cmds, { undo })",
+  "undo": {
+   "each": "每条改动画一步",
+   "once": "整批合成一步",
+   "false": "不记撤销"
+  },
+  "commands": [
+   {
+    "name": "project.info",
+    "desc": "工程摘要：图层、选中、视图、骨架计数",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "layer.list",
+    "desc": "图层摘要（顺序为绘制顺序，0 = 最底层）",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "layer.get",
+    "desc": "单个图层详情",
+    "args": "{ layer }",
+    "project": false
+   },
+   {
+    "name": "shape.list",
+    "desc": "实例摘要；layer 省略=当前图层，传 \"*\" = 全部图层",
+    "args": "{ layer? }",
+    "project": false
+   },
+   {
+    "name": "shape.get",
+    "desc": "单个实例详情",
+    "args": "{ shape }",
+    "project": false
+   },
+   {
+    "name": "skeleton.bones",
+    "desc": "骨架骨列表（含世界坐标与屏幕坐标）",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "view.get",
+    "desc": "当前视图 { scale, cx, cy }",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "layer.add",
+    "desc": "新建图层；可带 shapes 一起导入",
+    "args": "{ name?, slot?, index?, shapes?, select? }",
+    "project": true
+   },
+   {
+    "name": "layer.update",
+    "desc": "改图层字段：name / visible / locked / opacity / slot",
+    "args": "{ layer, name?, visible?, locked?, opacity?, slot? }",
+    "project": true
+   },
+   {
+    "name": "layer.remove",
+    "desc": "删除图层（连同实例与笔迹）",
+    "args": "{ layer }",
+    "project": true
+   },
+   {
+    "name": "layer.reorder",
+    "desc": "调整图层绘制顺序（0 = 最底层）",
+    "args": "{ layer, index }",
+    "project": true
+   },
+   {
+    "name": "layer.duplicate",
+    "desc": "复制图层（实例与笔迹都换新 id）",
+    "args": "{ layer, name?, select? }",
+    "project": true
+   },
+   {
+    "name": "layer.transform",
+    "desc": "整体变换图层里的全部实例：平移 / 缩放 / 旋转（origin 默认图层外框中心）",
+    "args": "{ layer?, dx?, dy?, sx?, sy?, rotate?, origin? }",
+    "project": true
+   },
+   {
+    "name": "layer.style",
+    "desc": "批量改图层里几何实例的颜色 / 描边 / 线宽 / 透明度",
+    "args": "{ layer?, fill?, line?, lw?, alpha?, tension? }",
+    "project": true
+   },
+   {
+    "name": "layer.select",
+    "desc": "选中图层",
+    "args": "{ layer }",
+    "project": false
+   },
+   {
+    "name": "layer.import",
+    "desc": "批量导入图层 spec（与工程 JSON 的 layers 同构，id 可省略）",
+    "args": "{ layers: [ { name, slot?, opacity?, shapes: [...] } ], index? }",
+    "project": true
+   },
+   {
+    "name": "shape.add",
+    "desc": "新建实例：geo（points）/ paint（strokes）",
+    "args": "{ kind?, name?, layer?, index?, points?, strokes?, rot?, faces?, wires?, closed?, fill?, line?, lw?, tension? }",
+    "project": true
+   },
+   {
+    "name": "paint.add",
+    "desc": "直接新建手绘实例（不走手绘会话）",
+    "args": "{ strokes: [ { points, color?, width?, alpha? } ], layer?, name?, index? }",
+    "project": true
+   },
+   {
+    "name": "shape.update",
+    "desc": "改实例字段：name / visible / alpha / rot / fill / line / lw / tension / faces / wires / points / strokes / at / sc",
+    "args": "{ shape, ...fields }",
+    "project": true
+   },
+   {
+    "name": "shape.transform",
+    "desc": "变换单个实例：平移 / 缩放 / 旋转（origin 默认实例外框中心）",
+    "args": "{ shape, dx?, dy?, sx?, sy?, rotate?, origin? }",
+    "project": true
+   },
+   {
+    "name": "shape.remove",
+    "desc": "删除实例",
+    "args": "{ shape }",
+    "project": true
+   },
+   {
+    "name": "shape.duplicate",
+    "desc": "复制实例，默认放在原位置上一层；可带偏移",
+    "args": "{ shape, dx?, dy?, layer?, index? }",
+    "project": true
+   },
+   {
+    "name": "shape.reorder",
+    "desc": "调整实例在同一图层内的顺序（0 = 最底层）",
+    "args": "{ shape, index }",
+    "project": true
+   },
+   {
+    "name": "shape.moveToLayer",
+    "desc": "把实例移到另一个图层",
+    "args": "{ shape, layer, index? }",
+    "project": true
+   },
+   {
+    "name": "shape.select",
+    "desc": "选中实例",
+    "args": "{ shape }",
+    "project": false
+   },
+   {
+    "name": "shape.bind",
+    "desc": "把实例绑到骨",
+    "args": "{ shape, bone }",
+    "project": true
+   },
+   {
+    "name": "shape.unbind",
+    "desc": "解除实例绑定",
+    "args": "{ shape }",
+    "project": true
+   },
+   {
+    "name": "shape.binds",
+    "desc": "读取实例绑定的骨列表",
+    "args": "{ shape }",
+    "project": false
+   },
+   {
+    "name": "shape.weights",
+    "desc": "读取实例的点绑定状态：绑定骨 / 点状态统计 / 手动数组",
+    "args": "{ shape }",
+    "project": false
+   },
+   {
+    "name": "shape.points.state",
+    "desc": "读取单个点的状态与有效权重",
+    "args": "{ shape, index }",
+    "project": false
+   },
+   {
+    "name": "shape.points.pick",
+    "desc": "用归点笔刷把半径内的点归给当前骨：mode=add|remove|only（clear = 清空该点）",
+    "args": "{ shape, x, y, bone, radius?, mode? }",
+    "project": true
+   },
+   {
+    "name": "shape.points.apply",
+    "desc": "对指定点执行 add | only | auto | unfollow",
+    "args": "{ shape, indices, op?, bone? }",
+    "project": true
+   },
+   {
+    "name": "shape.points.all",
+    "desc": "整件批量：only 仅跟当前骨 | auto 恢复自动 | unfollow 不跟随骨",
+    "args": "{ shape, op, bone? }",
+    "project": true
+   },
+   {
+    "name": "skeleton.bone.add",
+    "desc": "新增子骨",
+    "args": "{ parent? }",
+    "project": true
+   },
+   {
+    "name": "skeleton.bone.remove",
+    "desc": "删除骨（有子骨或绑定实例时拒绝）",
+    "args": "{ bone }",
+    "project": true
+   },
+   {
+    "name": "skeleton.bone.set",
+    "desc": "改骨字段：x / y / ang / len",
+    "args": "{ bone, x?, y?, ang?, len? }",
+    "project": true
+   },
+   {
+    "name": "skeleton.bone.parent",
+    "desc": "换父骨：只改 parent 与局部偏移，画面不动；parent=null 回根骨",
+    "args": "{ bone, parent }",
+    "project": true
+   },
+   {
+    "name": "skeleton.bone.children",
+    "desc": "把一批骨挂到同一父骨下（换父的批量版）：画面不动，成环整批拒绝",
+    "args": "{ parent, bones: [] }",
+    "project": true
+   },
+   {
+    "name": "skeleton.pose",
+    "desc": "设置姿态增量（度），不落盘",
+    "args": "{ pose: { bone: deg } }",
+    "project": false
+   },
+   {
+    "name": "skeleton.resetPose",
+    "desc": "清空姿态",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "skeleton.ik.set",
+    "desc": "把选中骨（或 bone）沿单链子骨自动延伸，设为多骨 IK 链",
+    "args": "{ bone? }",
+    "project": true
+   },
+   {
+    "name": "skeleton.ik.clear",
+    "desc": "取消 IK 链",
+    "args": "{}",
+    "project": true
+   },
+   {
+    "name": "skeleton.ik.toggle",
+    "desc": "开 / 关 IK 链",
+    "args": "{}",
+    "project": true
+   },
+   {
+    "name": "skeleton.ik.solve",
+    "desc": "把 IK 链末端解到世界点（不落盘），返回新的姿态",
+    "args": "{ x, y }",
+    "project": false
+   },
+   {
+    "name": "mode.set",
+    "desc": "切换模式 object / edit / skeleton",
+    "args": "{ mode }",
+    "project": false
+   },
+   {
+    "name": "mode.sub",
+    "desc": "编辑子模式 point / edge / face",
+    "args": "{ sub }",
+    "project": false
+   },
+   {
+    "name": "mode.tab",
+    "desc": "骨架态面板 tree / rig / pose",
+    "args": "{ tab }",
+    "project": false
+   },
+   {
+    "name": "view.fit",
+    "desc": "视图适配全部内容",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "view.focusLayer",
+    "desc": "视图聚焦到图层",
+    "args": "{ layer }",
+    "project": false
+   },
+   {
+    "name": "view.set",
+    "desc": "直接设视图 { cx, cy, scale }",
+    "args": "{ cx?, cy?, scale? }",
+    "project": false
+   },
+   {
+    "name": "dock.open",
+    "desc": "打开面板（见 capabilities 的 docks）",
+    "args": "{ dock }",
+    "project": false
+   },
+   {
+    "name": "dock.close",
+    "desc": "关闭面板",
+    "args": "{ dock }",
+    "project": false
+   },
+   {
+    "name": "dock.toggle",
+    "desc": "切换面板",
+    "args": "{ dock }",
+    "project": false
+   },
+   {
+    "name": "dock.list",
+    "desc": "面板开合状态",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "edit.commit",
+    "desc": "提交当前编辑（等价于点「完成」）",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "edit.cancel",
+    "desc": "取消当前编辑（整体还原）",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "history.undo",
+    "desc": "撤销一步",
+    "args": "{}",
+    "project": false
+   },
+   {
+    "name": "history.redo",
+    "desc": "重做一步",
+    "args": "{}",
+    "project": false
+   }
+  ],
+  "docks": [
+   "layer",
+   "ref",
+   "shape",
+   "edit-point",
+   "edit-edge",
+   "edit-face",
+   "field",
+   "create",
+   "brush",
+   "rigtree",
+   "rig",
+   "pose",
+   "weight",
+   "selection",
+   "view",
+   "log"
+  ]
+ },
+ "state": {
+  "server": true,
+  "projectId": "chair-1",
+  "mode": "object",
+  "sub": "point",
+  "subMode": "pose",
+  "skTab": "pose",
+  "weightBrush": false,
+  "weightMethod": "range",
+  "weightMode": "add",
+  "weightKind": "auto",
+  "weightSel": null,
+  "showBoneBuffer": false,
+  "boneId": null,
+  "bindPick": null,
+  "bindHot": null,
+  "bindBoneHot": null,
+  "facePick": null,
+  "extraPick": null,
+  "drag": null,
+  "pose": {},
+  "ik": null,
+  "bound": 0,
+  "tool": "select",
+  "createKind": "rect",
+  "createPending": false,
+  "createLive": null,
+  "layerId": "layer-1",
+  "shapeId": "leg-0",
+  "selectedVerts": 0,
+  "selectedEdges": 0,
+  "selEdges": {},
+  "selectedFaces": 0,
+  "selFaces": {},
+  "scale": 440.14084507042253,
+  "cx": 579.6637323943662,
+  "cy": 579.0052816901409,
+  "dirty": false,
+  "brushTool": "brush",
+  "eraserMode": "fine",
+  "editSession": false,
+  "editChanged": false,
+  "drafts": 0,
+  "rot": 0,
+  "pivot": null,
+  "box": {
+   "c": [
+    -0.4265,
+    0.1219
+   ],
+   "hw": 0.044999999999999984,
+   "hh": 0.295,
+   "rot": 0
+  }
+ }
+}

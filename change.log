@@ -19,6 +19,28 @@
 
 ---
 
+## #039 · 2026-12-11 · draw 功能面勘察：两份清单（ui / interact）+ 18 张界面截图
+
+**做了什么**
+- 起原 draw（`E:\miniconda3\python.exe apps/paint/server.py --port 8778`，`http 200 len=39553`，pid 9256），playwright 1.57.0 三个脚本共截 **18 张** 界面图到 `docs/shots/draw/`；`docs/shots/draw-000-boot.png` 为首图；`DRAWLAB.capabilities()` 落 `docs/shots/draw-capabilities.json`（58 命令 + 16 坞 + 初始 state）。
+- 新增 `docs/refs/draw-ui.md`（119 行）：左 rail 4 项、侧栏菜单 5 项、工程视图、图层视图、三模式工具组、16 坞逐个控件表、右键 pop 8 项、状态行/提示条/toast，末尾一张「draw vs 我们」12 行落差表。
+- 新增 `docs/refs/draw-interact.md`（165 行）：58 命令表（29 落盘 / 29 本地）、三模式能力矩阵（`modePolicy.js`）、作用域 `all/active/tree/bound`、视觉降暗系数、选择模型、20 种拖拽 kind、绑定语义、骨架七步流程、编辑草稿事务、快捷键 12 条、落盘时机、draw 没有的 4 项、6 条可迁移抽象。
+
+**为什么这么做**
+- 用户的心智模型已定为「最终产物 = 原 draw 全部功能 + 摄影页，其他功能都不会掉」，所以先把 draw 的功能面固化成可核对的清单，而不是凭印象补功能。
+- 命令是稳定契约、DOM 会变（见 `draw-facts.md` R13），所以清单以 `capabilities` 为准，截图只作对照。
+- 顺带纠正一个误判：**一个实例可以绑多根骨**（`shape.binds` 是数组、还可叠逐点 `wts`），不是「一实例一主骨」。`draw-facts.md` R2.2 早写过，这次在界面侧拿到实测：`ds鲸鱼娘 副本3 测试骨架` = 5 层 / **14 骨 / 21 个绑定实例**，「头发后」→ `binds:['b45']`。
+
+**怎么验的**
+- `node -e` 读 `draw-capabilities.json`：`commands 58 project 29 docks 16`。
+- 18 张图 66–472 KB；三个脚本结束时 `errors: []`（0 条 pageerror）。
+- 姿态对比有图：`skeleton.pose {"b23":35}` 前后（`draw/112-pose-before.png` / `113-pose-after.png`），两侧发辫有可见位移。
+- 作用域实测：椅子工程（零绑定）切骨架模式**画布全空**；带骨工程切骨架模式只见已绑定实例——印证 `modePolicy.js` 的 `visibleShapes:'bound'`。
+
+**下一步**
+- 待用户定口径再动手：①「draw 全部功能」的优先级（实例生成 / 几何编辑 / 点线面 / 手绘 / 权重 / 参考图）；②G12「不做画布拖实例」与新心智模型是否冲突（draw 自己也走命令摆位，见 R12 命名落点）。
+- 口径定了再建 `docs/todos/todo-7.md` 段表，不直接改代码。
+
 ## #038 · 2026-12-11 · B5 收工：反思五问 + 验收五条 + `docs/第一部片.md`
 
 **做了什么**
