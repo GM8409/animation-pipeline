@@ -16,6 +16,41 @@
 
 ---
 
+## #013 · 2026-12-11 · b 段：账本（只从 clip 重建）+ `appear` / `move` 求值 + `isolate:false`
+
+**做了什么**
+- `contract/schema/verbs.ts`（新）：`AppearParamsSchema`（`x`/`y` 要么都给；`opacity: [from,to]`）、`MoveParamsSchema`（`to: 坐标 | {slot}`，`ease: linear|inOut`）、`IMPLEMENTED_VERBS` 表 + `isImplementedVerb`。
+- `runtime/ledger.ts`：`buildLedger(clip)` 派生轨道（出现过的 id ∪ `clip.entry` 的 carry）、桶内按 `at` 稳定排序、`pending` 列出本批不求值的动词；`assertVerbParams` 在建账本时就校验参数。
+- `runtime/time.ts`（新）：`clamp01` / `progressOf` / `eased`（`linear`、`inOut` smoothstep）/ `lerp`。
+- `runtime/evaluate.ts`：`evaluateAt(ledger, t, {edit})` 实现 `appear`（出生 + 初值 + 透明度从→到）与 `move`（从当前落点到 `to`，按 `ease`）；出口处所有数过 `round4`。
+- `runtime/round.ts`（新）：把 fig / code / evaluate 三处重复的 `round4` 收成一个 3 行模块。
+- `vitest.config.ts`：加 `isolate: false`（`fileParallelism: false` 保留）。
+- `tests/unit/ledger.test.ts` 16 条：两种 appear（即时入场 / 延迟入场 + `edit:true`）、`move` 线性与 `inOut`、轨道排序、carry、pending、五条加载期拒绝、纯度。
+
+**为什么**
+- 账本是**索引**不是状态：缓存一加，结构回退后账本里还留着上一版实例，`callHash` 会不规律地漂（todo-2 已知坑 2）。
+- `dur` 只属于 `Behavior`，参数里不收：todo-2 的数据形状表在 `appear.params` 里写了 `dur?`，那是第二个时间来源——和"尺寸只认 `part.box`"同一类。
+- 参数里收 `effect` 就等于声明一个画不出来的动画：schema 直接不收，写了在加载期报错，不静默忽略（"画面上少一个动作而没人知道"）。
+- `isolate: false` 的动机是 J1 的 20 s：12 个文件时 20.4 s，每个文件 ~0.8 s 是纯启动开销。改后 4.6 s，`test files 12 passed / 128 passed`。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `appear.params` | `{ x, y, effect?, dur?, alpha? }`（todo-2 表） | `{ x?, y?, opacity?: [from,to] }`——`dur` 归行为、`effect` 未实现故不收、`alpha` 改为 `opacity` 对（demo 的 `intro.json` 本来就用对） |
+| vitest | 每文件独立 worker | `isolate: false`，所有文件共用 worker（真出模块级状态就必须还原） |
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/ledger   → 16 passed
+pnpm check                         → exit 0，128 passed（12 文件），3.6 s
+pnpm gate:self                     → 三条自检全 ok
+```
+
+**下一步**：c 段（`frameAt` + `callHash` + `framing` + `render` + `play.html` + 编辑态开关），验收 `node tools/probe.mjs play.html`。
+
+---
+
 ## #012 · 2026-12-11 · a2 段：`engine:"code"` 加载器（导出形状 / 能力表 / 源码门禁）
 
 **做了什么**

@@ -6,6 +6,7 @@
 //
 // 纯函数：不读时钟、不读随机、不碰 DOM（Raster 是 contract 里的最小画布面）。
 import type { Box, Material, Raster, World } from '../../contract/types.ts';
+import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema, PoseActionParamsSchema } from '../../contract/schema/fig.ts';
 
@@ -13,19 +14,6 @@ const DEG = Math.PI / 180;
 
 /** 姿态：`{ 骨id: 增量度 }`；没给就是静息姿态。与 draw 的 `state.pose` 同形（增量、度、不改骨的结构）。 */
 type Pose = Readonly<Record<string, number>> | undefined;
-
-/**
- * 四位小数——照抄 draw 的 `round4`（anim `core.js`）。
- *
- * 不是为了好看：cos(90°) 给的是 6.12e-17，盒子会变成 `w: 200.00000000000003`。
- * 这个数会进 `callHash`（D10），于是同一帧在两条不同的累加顺序下算出不同的 hash，
- * 而人眼看不出差别——最难查的一类漂。
- */
-const round4 = (value: number): number => {
-  const rounded = Math.round(value * 1e4) / 1e4;
-  // -0 与 0 在 `Object.is` 与深比较里不相等，日志里也会显示成 `-0`。盒子只有一个零。
-  return rounded === 0 ? 0 : rounded;
-};
 
 /** 一根骨在世界里的位置与朝向（度）。矩阵只是这里的中间表示，不进契约（H1-1）。 */
 interface Frame {

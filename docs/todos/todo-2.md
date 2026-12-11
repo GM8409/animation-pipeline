@@ -184,6 +184,7 @@ fig 形状 → rejected
 | 12-11 | `ShapePaint.rect:{w,h}` → `radius` + `part.box` 唯一尺寸 | 上一版自己埋了"尺寸两个来源" | 当场改掉，图省一次返工 |
 | 12-11 | 姿态迁出 `spec` 进 `structure`，位置只认 `at`，`box` 降为派生快照 | 定位用 `box − 本地量` 反推，`box` 又由姿态派生 → 转骨会把实例挪走 | 三条隔离断言钉住；`createMaterial` 统一 async |
 | 12-11 | a2 段：`interpreters/code.ts`（导出形状 / 能力表全量校验 / 源码门禁 / measure 缺省）+ demo 落地一只 `spark` | ① H5 的 `draw(ctx,box,spec,t)` 与 D7 的属性组冲突：`t` 是一条 `writes` 覆盖不到的通道；② 默认值在 `code.js` 的 `spec` 与 `proto.json` 的 `spec` 各有一份 | ① 去掉 `t`（口径变更 #012）；② 钉死 `code.js` 一处，`proto.json.spec` 必须为空 |
+| 12-11 | b 段：`ledger.ts`（轨道派生 + 加载期参数校验）、`evaluate.ts`（appear / move）、`time.ts`、`verbs.ts`、`round.ts` | ① todo-2 的 `appear.params` 写了 `dur?`，与 `Behavior.dur` 重复；② `0.7 − 0.5` 的浮点尾巴进了 alpha；③ 12 个文件时 `pnpm check` 20.4 s，超 J1 的 20 s | ① `dur` 归行为，参数不收；② 出口统一 `round4`（并收掉三处重复实现）；③ `isolate:false` → 4.6 s |
 | | | | |
 
 ---

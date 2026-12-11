@@ -16,6 +16,7 @@ import type { Box, Material, Raster } from '../../contract/types.ts';
 import { ATTR_GROUPS, GENERAL_VERBS } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { recordOf } from '../../contract/schema/params.ts';
+import round4 from '../round.ts';
 
 /** 一份 `code.js` 的默认导出。`spec` 是参数**默认值**，实例覆盖是浅合并（D8）。 */
 export interface CodeExport {
@@ -42,11 +43,6 @@ export type CodeLoader = (file: string, kind: string) => Promise<CodeFile>;
 
 const EXPORT_KEYS = new Set(['spec', 'draw', 'measure', 'actions']);
 const ACTION_KEYS = new Set(['name', 'writes', 'params']);
-
-const round4 = (value: number): number => {
-  const rounded = Math.round(value * 1e4) / 1e4;
-  return rounded === 0 ? 0 : rounded;
-};
 
 /** 纯数据：只许 null / 布尔 / 有限数 / 字符串 / 数组 / 朴素对象。函数与类实例都不算。 */
 function assertPlainData(value: unknown, where: string, seen: Set<object> = new Set()): void {

@@ -1,4 +1,127 @@
-// B1b/B2a · 单动词求值；七个动词的封闭表
-// 占位：形状先立住，实现按 docs/todos/todo-*.md 的段推进。
-export {};
+// B1b · 单动词求值：`appear` 与 `move`（arch-1.7 D7 / D11）
+//
+// 求值是**纯函数**：给定 (账本, t, edit)，没有别的东西可读。这一条是 `callHash` 的地基，
+// 也是"编辑态不是第二套渲染器"能成立的原因（D11：只改一个开关）。
+//
+// 只算三种量：在不在（出生）、在哪（position 组）、多不透明（opacity 组）。
+// 其余动词（`type` / `emphasize` / …）在 B2 进来，这一段把它们记进账本的 `pending`，
+// 不静默假装"已经做了"——画面上少一个动作，账本上得看得见。
+import type { Secs, World } from '../contract/types.ts';
+import { world } from '../contract/types.ts';
+import type { Behavior } from '../contract/schema/behavior.ts';
+import type { AppearParams, MoveParams } from '../contract/schema/verbs.ts';
+import { IMPLEMENTED_VERBS } from '../contract/schema/verbs.ts';
+import type { Ledger } from './ledger.ts';
+import round4 from './round.ts';
+import { eased, lerp, progressOf } from './time.ts';
 
+/** 一个实例在时刻 t 的样子。盒子与绘制在 c 段由 render 从它派生。 */
+export interface InstanceState {
+  readonly id: string;
+  readonly at: World;
+  readonly alpha: number;
+  readonly focus: number;
+}
+
+interface Acc {
+  at: World;
+  alpha: number;
+  focus: number;
+  exists: boolean;
+}
+
+const paramsOf = (behavior: Behavior): unknown => behavior.params;
+
+function appearOf(behavior: Behavior): AppearParams {
+  return IMPLEMENTED_VERBS.appear.parse(paramsOf(behavior));
+}
+
+function moveOf(behavior: Behavior): MoveParams {
+  return IMPLEMENTED_VERBS.move.parse(paramsOf(behavior));
+}
+
+/**
+ * `appear`：出生 + 初值（B8 推论 4：静态构图也是一条行为）。
+ *
+ * `edit: true` 时视为已完成（D11）：`at` 之前也按"入场结束"的样子存在，
+ * 否则 t=0 时那半秒后才出现的卡片选不中。只改这一件事，别的动作照常按 t 求值。
+ */
+function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = appearOf(behavior);
+  if (params.x !== undefined && params.y !== undefined) state.at = world(params.x, params.y);
+
+  const [from, to] = params.opacity ?? [1, 1];
+
+  if (edit) {
+    state.exists = true;
+    state.alpha = to;
+    return;
+  }
+  if (t < behavior.at) return;
+
+  state.exists = true;
+  const p = progressOf(behavior.at, behavior.dur, t);
+  state.alpha = lerp(from, to, p);
+}
+
+/** `move`：从当前落点线性/缓动到 `to`。落点只认坐标；`{slot}` 在加载期就被拒了（B2）。 */
+function applyMove(state: Acc, behavior: Behavior, t: Secs): void {
+  if (!state.exists) return;
+  const params = moveOf(behavior);
+  const target = params.to;
+  if (target.slot !== undefined || target.x === undefined || target.y === undefined) {
+    throw new Error(
+      `行为 "${behavior.bid}" 的 to 用了落点名：` +
+        '`project.slots` 在 B2（todo-3）；B1 的 move 只认世界坐标',
+    );
+  }
+  if (t < behavior.at) return;
+
+  const p = eased(params.ease, progressOf(behavior.at, behavior.dur, t));
+  state.at = world(lerp(state.at.x, target.x, p), lerp(state.at.y, target.y, p));
+}
+
+/**
+ * 求这一帧的实例状态。
+ *
+ * 返回按 `id` 排序：绘制顺序与 z 次序是两件事（B8 的 depth 还没进来），
+ * 但求值结果本身必须稳定——同一 t 两次调用必须逐字段相等，否则基线网永远红。
+ */
+export function evaluateAt(
+  ledger: Ledger,
+  t: Secs,
+  opts: { readonly edit?: boolean } = {},
+): InstanceState[] {
+  const edit = opts.edit ?? false;
+  const states: InstanceState[] = [];
+
+  for (const lane of ledger.lanes) {
+    // carry 过来的实例：这一段可能一条行为都没有，但它已经在场上了。
+    const state: Acc = { at: world(0, 0), alpha: 1, focus: 1, exists: ledger.carried.includes(lane.id) };
+
+    for (const behavior of lane.behaviors) {
+      switch (behavior.action) {
+        case 'appear':
+          applyAppear(state, behavior, t, edit);
+          break;
+        case 'move':
+          applyMove(state, behavior, t);
+          break;
+        default:
+          // 未实现的动词：账本的 `pending` 里已经列出来了，这里不装作做过。
+          break;
+      }
+    }
+
+    if (!state.exists) continue;
+    // 出口处一律过 round4：`0.7 − 0.5` 是 0.19999999999999996，这个尾巴会进 `callHash`。
+    states.push({
+      id: lane.id,
+      at: world(round4(state.at.x), round4(state.at.y)),
+      alpha: round4(state.alpha),
+      focus: round4(state.focus),
+    });
+  }
+
+  return states.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
