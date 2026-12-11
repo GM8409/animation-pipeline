@@ -4,12 +4,9 @@
 
 ## 现在在哪一步
 
-**B0 开工前**：目录形状、依赖、配置、门禁骨架已经立住；业务代码全是占位（每个文件头写着它归哪一批哪一段）。
+**B0a 未开工**：目录形状、依赖、配置、门禁骨架已立住；业务代码全是占位（每个文件头写着它归哪一批哪一段）。
 
-- 排期与批次：`docs/todos/todo-0.md`（含 T10 三阶段动工法）
-- 各批详细任务：`docs/todos/todo-1.md` … `todo-6.md`
-- 架构：`docs/archs/arch-0.md` … `arch-6.md`
-- 参照 draw 的实测事实：`docs/refs/draw-facts.md`
+**接手第一件事：读 `change.log`。** 它是交接件，不是流水账——最新状态、下一步、为什么这么定，全在那。然后是排期 `docs/todos/todo-0.md`（含 T10 三阶段动工法），再按批次读 `todo-1` … `todo-6`。
 
 ## 命令
 
@@ -22,6 +19,8 @@
 | `pnpm gate:self` | 门禁自检 | ❌ 同上，故意红 |
 | `pnpm build:film` | 编译片子到 `dist/` | ❌ B5c 才实现 |
 | `pnpm init <dir>` | 在空目录建工程骨架 | ❌ B0b2 才实现 |
+
+架构在 `docs/archs/`，排期在 `docs/todos/`，参照旧项目核出来的事实在 `docs/refs/draw-facts.md`。
 
 **为什么门禁占位要报红**：占位门禁报绿比不写门禁更贵（`docs/refs/draw-facts.md` R22 —— draw 的退出码被 `if` 块吃掉，几个月的"绿"全部不可信）。宁可见红。
 
