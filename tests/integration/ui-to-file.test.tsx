@@ -1,0 +1,160 @@
+// @vitest-environment happy-dom
+// B3c · 坞里的改动怎么变成一次回调（不碰网络、不碰 writer）
+//
+// 这一层的验收点是**边界**：坞只交 `(clipId, bid, patch)`，不自己算文件、不自己写盘。
+// 所以这里断言的是回调参数，而不是磁盘。真落盘在 patch-to-file.test.ts。
+//
+// 两条容易漏的行为：`Esc` 必须撤销（非受控输入不回滚，用户会以为键坏了）、
+// `at` 输负数必须被夹到 0（schema 也不收负，夹在最近的地方，错误提示才不绕路）。
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ClipSchema } from '../../contract/schema/index';
+import type { Clip } from '../../contract/schema/clip';
+import { validate } from '../../contract/validate';
+import { PropsDock } from '../../host/app/docks/PropsDock';
+import type { TimePatch } from '../../host/app/patch';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const clipOf = (behaviors: unknown[]): Clip => {
+  const raw = {
+    id: 'c1',
+    duration: 5,
+    entry: [],
+    exit: { kind: 'cut' },
+    cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+    behaviors,
+  };
+  const result = validate(ClipSchema, raw, 'clips/c1.json');
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.data;
+};
+
+const clip = clipOf([
+  { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+  { bid: 'b2', id: 'A', action: 'move', at: 2, dur: 1, params: { to: { x: 10, y: 0 } } },
+  { bid: 'b3', id: 'B', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+]);
+
+/** 非受控输入：绕开 React 的 value 追踪要先用原型 setter 写，再派发 input。 */
+const typeInto = (input: HTMLInputElement, text: string): void => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  if (setter === undefined) throw new Error('拿不到原生 value setter');
+  setter.call(input, text);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+const inputById = (id: string): HTMLInputElement => {
+  const found = document.querySelector<HTMLInputElement>(`[data-testid="${id}"]`);
+  if (found === null) throw new Error(`没有 ${id}`);
+  return found;
+};
+
+/**
+ * React 19 的 `onBlur` 挂在 `focusout` 上（focus/blur 不冒泡，React 从 17 起就用
+ * 冒泡的 `focusout` 做委托）。派发 `blur` 在 happy-dom 里会被静默丢掉——第一版就是这样红的两条。
+ */
+const blur = (input: HTMLInputElement): void => {
+  input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+};
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  host.remove();
+});
+
+describe('PropsDock · 空态', () => {
+  it('没选中实例：说下一步做什么', async () => {
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId={null} onEdit={() => {}} />);
+    });
+    expect(host.textContent).toContain('点画布上的实例');
+    expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();
+  });
+
+  it('选中了但这一段没有它的块：点名实例，不显示空面板', async () => {
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="Z" onEdit={() => {}} />);
+    });
+    expect(host.textContent).toContain('Z');
+    expect(host.textContent).toContain('没有行为块');
+  });
+});
+
+describe('PropsDock · 改值', () => {
+  it('只列选中实例的块：A 有 2 条，B 的不出现', async () => {
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="A" onEdit={() => {}} />);
+    });
+    const dock = document.querySelector('[data-testid="props-dock"]');
+    expect(dock?.getAttribute('data-count')).toBe('2');
+    expect(inputById('dur-b1').value).toBe('0.4');
+    expect(inputById('dur-b2').value).toBe('1');
+    expect(document.querySelector('[data-testid="dur-b3"]')).toBeNull();
+  });
+
+  it('改 dur 并离开输入框：回调带 clipId + bid + 只含改动的 patch', async () => {
+    const calls: [string, string, TimePatch][] = [];
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+    });
+    const input = inputById('dur-b2');
+    await act(async () => {
+      typeInto(input, '2.5');
+      blur(input);
+    });
+    expect(calls).toEqual([['c1', 'b2', { dur: 2.5 }]]);
+  });
+
+  it('改完值没变：不发（避免一次无意义的写盘）', async () => {
+    const calls: unknown[] = [];
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+    });
+    const input = inputById('dur-b2');
+    await act(async () => {
+      typeInto(input, '1');
+      blur(input);
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('Esc 撤销：不发，输入框回到原值', async () => {
+    const calls: unknown[] = [];
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+    });
+    const input = inputById('dur-b2');
+    await act(async () => {
+      typeInto(input, '9');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(calls).toEqual([]);
+    expect(input.value).toBe('1');
+  });
+
+  it('at 输负数：夹到 0 再发，负值进不了 patch', async () => {
+    const calls: [string, string, TimePatch][] = [];
+    await act(async () => {
+      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+    });
+    const input = inputById('at-b2');
+    await act(async () => {
+      typeInto(input, '-3');
+      blur(input);
+    });
+    expect(calls).toEqual([['c1', 'b2', { at: 0 }]]);
+  });
+});

@@ -54,11 +54,14 @@ export async function drivePlay(cdp) {
 }
 
 /**
- * 点选：播 1 s → 暂停（此时 A 已经现形）→ 在画布上点 A 的盒子中心 → 读壳上的 `data-selected`。
+ * 点选：播 1 s → 暂停（此时 A 已经现形）→ 在画布上点 A 盒子里侧的一点 → 读壳上的 `data-selected`。
  *
- * 坐标来自 demo 的已知数：t≈1 时 A 在 world x≈-191、y=-100，盒 320×200，取景 1:1，
- * 画布内坐标 ≈ (769, 440)。画布按 CSS 缩放显示，所以要先除回 `rect / canvas.width`。
- * 这条依赖 demo 的数值——故意的：探针本来就是"这台机器上的这一份片子能不能跑"。
+ * 坐标来自 demo 的已知数：t≈1 时 A 在 world (−191, −100)、盒 320×200，取景 1:1，
+ * 画布内盒左上 ≈ (768.8, 440)，右下 ≈ (1088.8, 640)。
+ *
+ * **点 (800, 470) 而不是盒中心 (928, 540)**：文字 `T:line1` 在 A 的下半部分，
+ * 倒序命中会先碰到它。也不能贴左/上边界——第一版点 (769, 440)，浮点反算差 0.05 px
+ * 就落到盒外，报成"点了没选中"，查了半天才发现是探针自己的坐标太脆。
  */
 export async function drivePick(cdp) {
   return await evalIn(
@@ -74,19 +77,67 @@ export async function drivePick(cdp) {
       const rect = canvas.getBoundingClientRect();
       const sx = rect.width / canvas.width;
       const sy = rect.height / canvas.height;
-      canvas.dispatchEvent(new PointerEvent('pointerdown', {
-        clientX: rect.left + 769 * sx,
-        clientY: rect.top + 440 * sy,
-        bubbles: true,
-      }));
+      const clientX = rect.left + 800 * sx;
+      const clientY = rect.top + 470 * sy;
+      const at = document.elementFromPoint(clientX, clientY);
+      const geometry = {
+        rect: [rect.left, rect.top, rect.width, rect.height],
+        inner: [canvas.width, canvas.height],
+        client: [Math.round(clientX), Math.round(clientY)],
+        landed: at === null ? 'null' : at.tagName.toLowerCase() + (at.dataset?.testid === undefined ? '' : '[' + at.dataset.testid + ']'),
+        clock: document.querySelector('[data-testid="clock"]')?.textContent ?? '',
+        lastT: window.__perf?.lastT,
+        frames: window.__perf?.frames,
+        mounts: window.__perf?.mounts,
+        canvases: document.querySelectorAll('[data-testid="canvas-area"] canvas').length,
+      };
+      const docksRect = document.querySelector('[data-testid="docks"]')?.getBoundingClientRect();
+      geometry.docks = docksRect === undefined ? 'none' : [Math.round(docksRect.top), Math.round(docksRect.height)];
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 100));
-      return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', reason: '' };
+      return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', reason: '', geometry };
+    })()`,
+  );
+}
+
+/**
+ * 在坞里改一个数：`PropsDock` 应该只有选中实例的块，改 `dur` 应该真写盘。
+ *
+ * 判据是 `props-status` 上的那句话（`useEditClip` 把 ms 和文件名写进它），
+ * 不是"输入框里的数字变了"——后者在没有写盘的情况下也会变。
+ *
+ * 只能在 `--project` 的**副本**上跑：这条会真改文件。
+ */
+export async function driveEdit(cdp) {
+  return await evalIn(
+    cdp,
+    `(async () => {
+      const dock = document.querySelector('[data-testid="props-dock"]');
+      const timeline = document.querySelector('[data-testid="timeline-dock"]');
+      const ticks = document.querySelectorAll('[data-testid="timeline-dock"] [data-testid="scale"] .scale-tick').length;
+      const input = document.querySelector('[data-testid="dur-b2"]');
+      if (dock === null) return { ok: false, reason: '选中之后没有 props-dock', timeline: timeline !== null, ticks };
+      if (input === null) return { ok: false, reason: '没有 dur-b2 输入框（A 的 b2 没进坞）', timeline: timeline !== null, ticks };
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '1.2');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return {
+        ok: true,
+        instance: dock.dataset.instance ?? '',
+        count: Number(dock.dataset.count ?? -1),
+        status: document.querySelector('[data-testid="props-status"]')?.textContent ?? '',
+        shown: document.querySelector('[data-testid="dur-b2"]')?.value ?? '',
+        timeline: timeline !== null,
+        ticks,
+      };
     })()`,
   );
 }
 
 /** app 页的判据。每条都说"怎么修"，不是只说"错了"（arch-6 J1 第 3 条）。 */
-export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked }) {
+export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited }) {
   const failures = [];
   if (pageErrors.length > 0) failures.push(`pageerror ${pageErrors.length} 条：${pageErrors[0]}`);
   if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors[0]}`);
@@ -106,7 +157,22 @@ export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked 
   // A7：播放期间 React 不参与。点击本身算一次，所以只允许 1。
   if (renders > 1) failures.push(`播 1.2 s 里壳渲染了 ${renders} 次（要求 ≤ 1）：有东西在随帧更新 store`);
   if (picked !== null && picked.selected !== 'A') {
-    failures.push(`点画布没选中 A（读到 "${picked.selected}"）${picked.reason === '' ? '' : `：${picked.reason}`}`);
+    failures.push(
+      `点画布没选中 A（读到 "${picked.selected}"）${picked.reason === '' ? '' : `：${picked.reason}`}` +
+        (picked.geometry === undefined
+          ? ''
+          : `（canvas rect=${picked.geometry.rect.join(',')} inner=${picked.geometry.inner.join('×')} 点=${picked.geometry.client?.join(',')} 落点=${picked.geometry.landed} 时钟=${picked.geometry.clock} lastT=${picked.geometry.lastT} frames=${picked.geometry.frames} mounts=${picked.geometry.mounts} canvases=${picked.geometry.canvases} docks=${JSON.stringify(picked.geometry.docks)}）`),
+    );
+  }
+  if (edited !== null && edited !== undefined) {
+    if (!edited.ok) failures.push(`坞里改不了数：${edited.reason}`);
+    else {
+      if (edited.instance !== 'A') failures.push(`属性坞显示的是 "${edited.instance}"，不是 A：点选没接到坞上`);
+      if (edited.count !== 2) failures.push(`A 在 intro 里有 2 个块，坞里显示 ${edited.count} 个`);
+      if (!edited.status.includes('已写入')) failures.push(`改完 dur 没有落盘：props-status="${edited.status}"`);
+      if (edited.shown !== '1.2') failures.push(`写回之后输入框是 "${edited.shown}"，不是 1.2：内存没跟上写盘`);
+      if (!edited.timeline) failures.push('没有 timeline-dock：时间轴坞没挂上');
+    }
   }
   return failures;
 }

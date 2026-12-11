@@ -1,0 +1,47 @@
+// B3c · 一次编辑 = patch → 校验 → 落盘 → 用写回的那份更新内存
+//
+// 为什么不在坞里直接 `postDoc`：坞手里只有"一条 `bid` 和两个数"，它没有整份 clip，
+// 也不该知道文件叫什么。这一层拿的是"哪份文件 + 哪个 bid + 改什么"，出去的是新 clip。
+// 一条链路只有这一处把"用户改了数"变成"文件变了"。
+import type { Clip } from '../../contract/schema/clip.ts';
+import { ClipSchema } from '../../contract/schema/index.ts';
+import { validate } from '../../contract/validate.ts';
+import { postDoc } from '../store/dispatch.ts';
+import type { WriterTarget } from '../store/dispatch.ts';
+import { patchBehavior } from './patch.ts';
+import type { TimePatch } from './patch.ts';
+
+export interface CommitResult {
+  readonly clip: Clip;
+  /** 两次 HTTP 之间最关键的那段（patch + 校验 + 写盘）花的时间。 */
+  readonly ms: number;
+}
+
+export async function commitBehavior(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  bid: string,
+  patch: TimePatch,
+): Promise<CommitResult> {
+  const next = patchBehavior(clip, bid, patch);
+  const posted = await postDoc(target, file, next);
+  // 写回的是后端校验过的那份；不用本地 `next`——两者一旦不同（比如后端按 schema 做了归一），
+  // 内存里就会留一份"看起来刚写过"的假文档。
+  const checked = validate<Clip>(ClipSchema, posted.doc, file);
+  if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
+  return { clip: checked.data, ms: posted.ms };
+}
+
+/** 场景里找 clip 的文件名与内容；找不到就说清楚是哪一个。 */
+export function findClip(
+  scene: { clips: readonly Clip[]; project: { clips: { clip: string; file: string }[] } },
+  clipId: string,
+): { clip: Clip; file: string } {
+  const clip = scene.clips.find((item) => item.id === clipId);
+  const slot = scene.project.clips.find((item) => item.clip === clipId);
+  if (clip === undefined || slot === undefined) {
+    throw new Error(`工程里没有 clip "${clipId}"：它可能已被删掉，或 project.json 的表与磁盘不同步`);
+  }
+  return { clip, file: slot.file };
+}

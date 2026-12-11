@@ -17,6 +17,59 @@
 
 ---
 
+## #026 · 2026-12-11 · B3c：坞（属性 / 时间轴）+ 改一个数真落盘；探针点选坐标修脆
+
+**做了什么**
+- `host/app/patch.ts`：`patchBehavior(clip, bid, {at?,dur?})` 纯函数，三约束当场断——`bid` 必须存在、`at ≥ 0`、`dur > 0`、改完 `assertNoConflicts`（B2 的冲突检测第一次被"编辑动作"用上）。**不排序**：行为顺序就是文件顺序，按 `at` 重排只会制造 diff。
+- `host/app/commit.ts`：`commitBehavior(target,file,clip,bid,patch)` = patch → `postDoc` → 用**写回的那份**重新 `validate` 成 `Clip`（不用本地 patch 结果：一旦后端归一过，内存里就会留一份"看起来刚写过"的假文档）；`findClip(scene,clipId)` 同时给出 clip 与文件名。
+- `host/app/hooks/useEditClip.ts`：壳里唯一调 `commitBehavior` 的地方。顺序是 ①用 store 里的 scene 找 clip ②写盘成功才更新 store ③用返回的 clip 替换内存那一份。
+- `host/components/atoms/{NumberInput,Field,Empty}.tsx`：非受控输入（`defaultValue` + blur/Enter 提交 + Esc 撤销 + `min` 夹取 + `key` 随外部值重挂）；`Empty` 说"下一步做什么"而不是"无"。
+- `host/components/dock/{defineDock,DockFrame}.tsx`：`{id,title,requires,Component,emptyHint}`；坞壳只管标题/折叠/空态，折叠用 `useState`（视图态不进 store、不进文件）。
+- `host/app/docks/{PropsDock,TimelineDock}.tsx`：PropsDock 只列 `clip.behaviors.filter(b => b.id === instanceId)`，改完通过 `onEdit(clipId,bid,patch)` 交出去，**组件不发请求、不读 store**；TimelineDock = `Scale` + `BehaviorTrack`（零状态组件），拖右端 → `{dur}` patch。**`SceneDock` 按 todo-4 的规则砍掉**（只列实例，B5 用不到）。
+- `host/app/AppShell.tsx`：底部坞区（`Docks`），布局从 flex 改成 grid（`44px | 1fr | 240px` × `1fr | auto`）；`SidePanel`/`useSpacebar`/`Docks` 三个子组件，壳本体保持 declarative `data-*`。
+- `tests/unit/patch.test.ts`（8 条）、`tests/integration/ui-to-file.test.tsx`（7 条）、`tests/integration/patch-to-file.test.ts`（5 条，真起 writer）。
+- `tools/probe-app.mjs` 加 `driveEdit`（点选 → 在坞里改 `dur` → 读 `props-status`）；`tools/probe.mjs` 接上并打印。
+
+**为什么**
+- **不照抄 draw 的 `{id,title,enable,run}`**：那套是"给一段既有 DOM 挂行为"（R13），我们是"给一个组件一条登记"。形状不同不硬套，只借它的分工。登记表推迟到第三个坞出现——现在两个坞在壳里直接列，`defineDock` 已就位。
+- **坞不许读 store**：`PropsDock` 只吃 props、只回调，所以 `ui-to-file` 断言的是"回调参数"而不是磁盘，不必造一个假 writer 把 writer 的行为也简化掉（todo-4 阶段三第 1 问的预防）。
+- **写盘顺序 ②→③**：先更新内存再写盘，写失败时屏幕已经变了；先写盘再更新内存，失败就是"什么都没发生"，只有一句状态。
+- **`commitBehavior` 用写回的 doc**：schema 归一（`round4`、键序）在后端发生，用本地的 `next` 更新内存会与文件产生细微差异，下一次读又变一次。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/patch.test.ts              → 8 passed
+npx vitest run tests/integration/ui-to-file.test.tsx → 7 passed
+npx vitest run tests/integration/patch-to-file.test.ts → 5 passed
+  （真 writer + demo 副本：b2.dur 0.8→1.5 落盘；t=1.0 的 x −191 → −290；
+    at 拉到 0.2（压 b1 的 appear）→ ConflictError 且文件字节不变；
+    bid 写错 → EditError 且文件字节不变）
+（撞红：NumberInput 去掉 `Math.max(min, …)` → "at 输负数：夹到 0 再发"红；改回即绿）
+pnpm check                                            → exit 0，246 passed（24 文件），12.58 s
+node tools/probe.mjs --page host/app/index.html --project projects/.probe-tmp --duration 2000
+  → ok：9 s，壳 state=ready clips=1 · 播 1.2 s 帧 74 / 壳渲染 1 ·
+    点选 A · 坞改 dur→1.2 已写入 clips/intro.json（87.1 ms） · 无 pageerror
+副本文件实测：{"bid":"b2",...,"dur":1.2,...}（浏览器里改完，磁盘真的是 1.2）
+```
+
+**踩到的三个坑（都不是"逻辑写错"）**
+1. React 19 的 `onBlur` 挂在 **`focusout`** 上。测试里派发 `Event('blur')` 被静默丢掉，两条用例红、没有任何报错提示——花了十几分钟以为是 `pickAt` 的问题。现在测试里固定用 `FocusEvent('focusout',{bubbles:true})`。
+2. 探针点 (769,440) 正好落在 A 盒左边界**外 0.05 px**（盒 `x=768.75`）。这是探针坐标太脆，不是产品错——但红报出来是"点了没选中"，会把人往 `pickAt` 上带。改成盒内侧 (800,470)，并在注释里写清"不许贴边界、不许点文字盒"。
+3. `--project` 指向 `%TEMP%` 的副本时 `code` 原型 404：vite 的 `/@fs/` 只放行仓库根。副本改放 `projects/.probe-tmp`，跑完删。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| 坞的登记 | 计划注册表 + 注入 props | 两个坞直接在壳里列（`DockFrame` 统一标题/折叠/空态）；`defineDock` 已就位，第三个坞出现再上表 |
+| `SceneDock` | 三个坞 | **砍掉**（todo-4 的规则：两个坞起步即可，它只列实例） |
+| 挂载坞的位置 | 侧板下沿 | 底部（`grid-row:2 / grid-column:2`），画布与坞共享中列 |
+| 白天的 b 段探针点 | 画布内 (769,440) | (800,470)，理由见坑 2 |
+
+**下一步**：d 段——`ProjectModal`（一套控件四种模式：打开/新建/导出/另存），非法目录说原因，全程不碰 `showDirectoryPicker`；`commitBehavior` 补 `base` 乐观锁（writer 已支持，前端还没把 `readScene` 的哈希带回来）。
+
+---
+
 ## #025 · 2026-12-11 · B3b：真壳（rail｜画布｜侧板）+ 孤岛 + 命中；能播、能点选、播放期壳不渲染
 
 **做了什么**
@@ -55,7 +108,7 @@ pnpm check                                → exit 0，226 passed（21 文件）
 | 画布尺寸 | 计划用 `ResizeObserver` 盯 `cvBox` | 内部分辨率固定 = `output`；CSS 自适应；`toCanvasPoint` 吃缩放。**`ResizeObserver` 不再需要** |
 | 探针 | 一套判据 | play / app 两套（`probe.mjs` / `probe-app.mjs`） |
 
-**下一步**：c 段——`DockFrame` + `defineDock` + 三个坞，改一个数值走 `postDoc` 落盘（`ui-to-file`）。
+**下一步**：c 段——`DockFrame` + `defineDock` + 三个坞，改一个数值走 `postDoc` 落盘（`ui-to-file`）。**已由 #026 交付**（坞为两个：属性 / 时间轴；`SceneDock` 按规则砍）。
 
 ---
 

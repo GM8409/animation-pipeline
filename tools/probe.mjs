@@ -14,7 +14,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
+import { driveEdit, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -290,6 +290,8 @@ async function main() {
     const shell = IS_APP ? await readShell(cdp) : null;
     const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp) : null;
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
+    // 只有选中了 A 才有坞可改：没选中时这一条是 null，不当成失败（失败已经由上一条报）
+    const edited = picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
 
     // 跨页面：同一个 t 在**两份独立的文档**里各算一次，hash 必须相同。
     // 同一进程内连调三次证明不了它——那证明的是"函数没读全局状态"。
@@ -302,7 +304,7 @@ async function main() {
     cdp.close();
 
     const failures = IS_APP
-      ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked })
+      ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited })
       : judge({ perf, crossHash, pageErrors, consoleErrors });
     if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
@@ -312,10 +314,11 @@ async function main() {
     }
 
     const played = play === null ? '' : ` · 播 1.2 s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
+    const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +

@@ -148,7 +148,7 @@ npx vitest run tests/integration
 1. [已验 2026-12-11] happy-dom 能跑 `createRoot` + `useSyncExternalStore`（不必换 jsdom）——`tests/integration/store.test.tsx` 3 条；
 2. [已验 2026-12-11] `dispatch → op → reload` 往返 < 100 ms：热连接 `GET /scene` 5 次中位数 **28.5 ms**（25.7–30.2），`POST /op` **24.6 ms**；首次含建连 71 ms。测法在 `tests/integration/dispatch.test.ts`；
 3. [验法已改 + 半解决] `ResizeObserver` 在坞收起时确实触发——happy-dom 无布局，只能在 `probe` 里验；**而且 b 段选了另一条路**：画布内部分辨率固定为 `project.output`，坞开合只改 CSS 显示尺寸，因此不需要在坞收起时重设画布像素。风险 2 剩下的部分（CSS 尺寸变了之后命中坐标要跟着变）已由 `toCanvasPoint` 按 `rect / canvas.width` 解决，单测覆盖；
-4. [未验] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这一类多余渲染（c 段，断言列表 DOM 节点引用不变）。
+4. [验法已改 2026-12-11] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这类多余渲染——**c 段没有做实例列表**（YAGNI：坞按 `instanceId` 过滤，没有可重建的列表 DOM），所以这条降级为"`useSnap` 在对象 selector 上不死循环、字段不变不重渲染"，由 `tests/integration/store.test.tsx` 第 2、3 条覆盖。"列表节点引用不变"这条断言等真的有列表（B5 出片/大纲）再补，不在这里假装验过。
 
 ---
 
@@ -159,6 +159,7 @@ npx vitest run tests/integration
 | 12-11 | 前置：查 runtime 纯度；`tests/integration/store.test.tsx`（3 条，验 happy-dom + `useSyncExternalStore`） | `// @vitest-environment happy-dom` 写在第二行等于没写，报 `document is not defined` | 挪到第一行；记进阶段一结论 2 |
 | 12-11 | a 段：`store/createStore.ts`、`store/useSnap.ts`、`store/dispatch.ts`（`loadScene`/`postDoc`）、`perf.ts`、`app/openProject.ts`、`app/state.ts`（四棵树）、`AppShell`/`main` 空壳；`probe` 加 app 判据 | ① `useSnap` 不传比较器 + 返回对象 → `Maximum update depth exceeded`（白屏）；② app 页 favicon 404 被探针记成 console.error；③ `perf` 常量与 `perf()` 同名，tsc 报重声明 | ① 加浅比较兜底 + 一次 `console.warn`（撞红验过）；② `index.html` 加 `href="data:,"`；③ 常量改名 `state` |
 | 12-11 | b 段：`canvas/island.ts`（命令式画布）、`canvas/interact.ts`（命中）、`CanvasArea.tsx`、`AppShell` 真壳（rail/画布/侧板）、`hooks/useSceneLoad`+`useStage`、`commands.ts` 会话命令、`clock.ts` 挪到 `components/clock/`；`probe-app.mjs` 拆出 | ① 子组件 effect 先于父执行，`IslandPointer` 挂监听时画布还没建（点了没反应）；② `useSnap` 的兜底让"撞红"失效——把 `lastFrame` 换成 `frameAt(stage,0)` 才是真判据；③ `probe.mjs` 433 行撞 400 硬线；④ AppShell 101 行撞 80 行 | ① 监听改在父 effect 里挂；② 用例改用"盒子左边界 +2px"并换撞红手法；③ 拆 `probe-app.mjs`；④ 拆 `SidePanel` 与 `useSpacebar` |
+| 12-11 | c 段：`app/patch.ts`（纯函数改 `at`/`dur` + 三约束）、`app/commit.ts`（patch→`postDoc`→用写回的那份）、`hooks/useEditClip.ts`（壳里唯一落盘点）、`atoms/{NumberInput,Field,Empty}`、`dock/{defineDock,DockFrame}`、`docks/{PropsDock,TimelineDock}`、`AppShell` 底部坞区（grid 三列两行）；三份测试；探针加 `driveEdit` | ① React 19 的 `onBlur` 挂在 **`focusout`** 上，测试里派发 `Event('blur')` 被静默丢掉，2 条红且看不到报错；② 探针点 (769,440) 正好贴在 A 盒左边界外 0.05 px（盒 x=768.75），报成"点了没选中"，查了半天才发现是探针自己的坐标太脆；③ `--project` 指向 `%TEMP%` 副本时 `code` 原型 404（vite `/@fs/` 只放行仓库根） | ① 测试改派 `FocusEvent('focusout',{bubbles:true})` 并写进注释；② 点改盒内侧 (800,470)，避开文字盒也避开边界；③ 副本改放 `projects/.probe-tmp`（跑完删） |
 
 ---
 

@@ -3,13 +3,18 @@
 // 壳只做三件事：按 store 分四态、把 stage 交给画布区、把会话命令接到按钮/键盘。
 // **不许在这里读写工程数据**：改数值是 c 段坞的事，走 `postDoc`；这里连那个函数都不 import。
 import { useEffect } from 'react';
+import { clipAt } from '../../runtime/render.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
+import { useEditClip } from './hooks/useEditClip.ts';
 import { CanvasArea } from './CanvasArea.tsx';
+import { DockFrame } from '../components/dock/DockFrame.tsx';
+import { PropsDock } from './docks/PropsDock.tsx';
+import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
   perf().renders += 1;
@@ -18,6 +23,7 @@ export function AppShell() {
   const playing = useSnap(timelineStore, (snapshot) => snapshot.playing);
   const selectedId = useSnap(timelineStore, (snapshot) => snapshot.selectedId);
   const stage = useStage(state.scene, state.root);
+  const edits = useEditClip();
   useSceneLoad();
   useSpacebar(playing);
 
@@ -61,6 +67,43 @@ export function AppShell() {
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
       </main>
       <SidePanel state={state} stage={stage} t={t} playing={playing} selectedId={selectedId} />
+      <Docks stage={stage} t={t} selectedId={selectedId} edit={edits.edit} status={edits.status} />
+    </div>
+  );
+}
+
+/**
+ * 底部坞区（arch-4 G1 的第四层）。
+ *
+ * 现在只有两个坞，所以壳里直接列出来、由 `DockFrame` 统一标题与折叠；
+ * **等第三个坞出现再上登记表**（`defineDock` 已经就位），现在写注册器只是多一层间接。
+ */
+function Docks({
+  stage,
+  t,
+  selectedId,
+  edit,
+  status,
+}: {
+  stage: ReturnType<typeof useStage>;
+  t: number;
+  selectedId: string | null;
+  edit: ReturnType<typeof useEditClip>['edit'];
+  status: string | undefined;
+}) {
+  const clip = stage === null ? null : clipAt(stage, t).clip;
+  const beats = stage?.project.beats?.beats ?? [];
+  return (
+    <div
+      className="docks"
+      data-testid="docks"
+    >
+      <DockFrame id="props" title="属性">
+        <PropsDock clip={clip} instanceId={selectedId} onEdit={edit} status={status} />
+      </DockFrame>
+      <DockFrame id="timeline" title="时间轴">
+        <TimelineDock clip={clip} instanceId={selectedId} beats={beats} onEdit={edit} />
+      </DockFrame>
     </div>
   );
 }

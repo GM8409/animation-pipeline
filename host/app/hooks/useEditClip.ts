@@ -1,0 +1,48 @@
+// B3c · 编辑一条行为并落盘（壳里唯一调 `commitBehavior` 的地方）
+//
+// 三件事按顺序，顺序错了会留下"看起来改了"的假象：
+//   1. 用**当前 store 里的 scene** 找 clip（不是坞传进来的旧快照）；
+//   2. 写盘成功之后才更新 store——先改内存再写盘，写失败时屏幕上已经变了；
+//   3. 用后端写回的文档替换内存（`commitBehavior` 已经校验过），不是本地 patch 的结果。
+import { useCallback, useState } from 'react';
+import { sceneStore } from '../state.ts';
+import { targetOf } from '../openProject.ts';
+import { commitBehavior, findClip } from '../commit.ts';
+import type { TimePatch } from '../patch.ts';
+
+export interface EditHandle {
+  /** 改一条行为的 `at` / `dur`。失败不抛，写进 `status`（坞只显示）。 */
+  readonly edit: (clipId: string, bid: string, patch: TimePatch) => Promise<void>;
+  readonly status: string | undefined;
+  readonly busy: boolean;
+}
+
+export function useEditClip(): EditHandle {
+  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+
+  const edit = useCallback(async (clipId: string, bid: string, patch: TimePatch) => {
+    const state = sceneStore.get();
+    if (state.scene === null || state.root === null) return;
+    const target = targetOf(state.root);
+    if (target === null) return;
+
+    setBusy(true);
+    try {
+      const { clip, file } = findClip(state.scene, clipId);
+      const result = await commitBehavior(target, file, clip, bid, patch);
+      sceneStore.set((prev) => {
+        if (prev.scene === null) return prev;
+        const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
+        return { ...prev, scene: { ...prev.scene, clips } };
+      });
+      setStatus(`已写入 ${file}（${result.ms} ms）`);
+    } catch (error) {
+      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { edit, status, busy };
+}
