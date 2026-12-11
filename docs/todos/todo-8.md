@@ -43,7 +43,55 @@ poses / motion / rig（预设名，不是文件）
 
 ---
 
-## 段表（验收＝抄哪条 draw 测试）
+## B8c 前置：选中与绑定入口（2026-12-11 实地核对，还没动代码）
+
+B8b 只做了"数据层能表达 binds"。**绑定交互的前置是"选中"这一层**，所以先把它盘平——不然 B8c 一开工就会撞在"点不到、选了看不见的东西"上。
+
+### 现状（本仓，读 `pointer.ts` / `session.ts` / `commands.ts` 得到）
+
+| 操作 | object | edit | skeleton |
+| --- | --- | --- | --- |
+| 点部件 | `select` 单选（含拖实例） | 同 object（不隐藏其他） | **`select.bone`**：选中该实例 + 它第一根 `pose:` 骨（`pointer.ts:126`） |
+| 点骨 | 骨不画、不命中 | 同 | `hitBone`（只认 `focusOf` 内的骨）→ `select.bone` |
+| Shift 点部件 | 加选 `shapes` | 同 | 走 `select additive`：**只加 shapes，不选骨** |
+| 框选 | `boxSelect` 选全部相交实例 | 同 | **同上，会选进无骨实例** |
+| 点空白 | 清空 | 清空 | 清空 |
+| 拖 | 拖实例写 `move` | 同 | 拖骨写 `pose:<骨>` |
+
+### draw 的原文（`tests/studio/test_skeleton.py`）
+
+- `test_instances_are_not_selectable_until_bind_pick:354`
+  > 骨架态点实例 → `DRAWLAB.state().shapeId is None`（**什么都不选中**）；然后 `selectBone(bone)` → `#modeObject` → `#objBind` → `bindPick.bones == [bone.id]` → 再点实例 → `shape.binds == [bone]`、`bindPick` 结束、`bound >= 1`。
+- `test_bind_pick_shows_crosshair_and_hover:383`
+  > pick 中光标 `crosshair`；悬停到实例上 `bindHot == geo_id` 且光标变 `pointer`；点中后 `bindPick`/`bindHot` 都清空。
+- `test_bind_pick_on_group_binds_all_members:572`
+  > 点组的**任一成员**，整组成员一起拿到 `binds == [bone]`（"组合在绑定里是一个对象"）。
+- `test_pose_deforms_bound_instance_and_unbind_restores:448`
+  > **删骨自动解绑**：`deleteBone` 返回 `unbound` 列表，shape 的 `binds` 清空、`deform` 回恒等。
+
+### 差异（每条都是"现在这么做，会错在哪"）
+
+1. **顺序反了。** draw 是"选骨 → 对象态点绑定 → 点实例"；我们是"骨架态点实例 = 选它的根骨"。所以"实例可选"在我们的模型里**从来没有过**——用户这句质疑是对的。
+2. **没有 `bindPick` 这个子状态。** 我们只有 `mode` 一个枚举；draw 的 `bindPick.bones` 是叠加在对象态上的临时模式，带 `bindHot` 悬停候选。
+3. **`Selection.bones` 只能放一根。** `select.bone` 直接 `bones: [{...}]`；draw 的 `bindPick.bones` 是数组（多骨一起绑）。`pointbind_core.py::multi_bone_selection_blocks_brush` 也说明多骨选择是常态。
+4. **命中不看作用域。** `island.hitAll` 只查 `alpha > 0.01`，不看 `visibleIn`/`only`。骨架态画面上只有有骨的实例，但**无骨实例仍在命中列表里**——点在空白处会选中一个你看不见的东西。
+5. **框选绕过了作用域。** 骨架态框选会选进无骨实例（同一条根因）。
+6. **没有"组"。** draw 的组绑依赖 `groupSelection()`；我们的实例彼此独立，这条只能降级成"框选多实例一起绑"，并在文档里写明这是差异，不是漏做。
+
+### B8c 重排（前置在前）
+
+| 段 | 交付 | 验收（抄哪条） |
+| --- | --- | --- |
+| **B8c1 选中语义对齐** | 骨架态点实例不产生选中（点部件只清/不动选中）；`hitAll` 认 `only` 作用域（看不见就点不中）；`Selection.bones` 支持多根（Shift 累加、点空白清） | `test_instances_are_not_selectable_until_bind_pick` 的前半（`shapeId is None`）；`multi_bone_selection_blocks_brush` 的"多骨集"前提 |
+| **B8c2 bindPick 子状态** | 会话加 `bindPick: { bones: string[] } \| null`；对象态点实例时 pick 非空 → 写 `binds` 而不是选中；光标 crosshair / 悬停 pointer + `bindHot`；点完自动退出 | `test_bind_pick_shows_crosshair_and_hover`、`test_instances_are_not_selectable_until_bind_pick` 的后半 |
+| **B8c3 写盘** | 绑定/解绑落到 `appear.params.binds`（改的是"出生设定"，与 x/y/proto 同一条路）；一次 `/op`、可撤销；批量（框选多实例）一次写多条 | `test_bind_pick_on_group_binds_all_members`（降级为框选）、`test_pose_deforms_bound_instance_and_unbind_restores` 的语义面 |
+| **B8c4 坞与检查器** | 骨面板"绑定到…"按钮（带上当前选中骨）、实例检查器"已绑定 N"、绑定行逐条解绑、删骨时自动解绑 | `test_bound_instance_shows_binding_in_inspector`、`test_rig_dock_bound_row_unbinds_one_shape`、`test_pose_deforms_bound_instance_and_unbind_restores` 的 `unbound` |
+
+### 要拍的一条
+
+**"骨架态点实例 = 选它的根骨"要不要废。** 它是 B7d 的手感（点一下就选中骨，不用先点骨链），但和 draw 相反，且会让"实例被选中"这件事在骨架态变得含糊。倾向：**废掉**，代价是 B7d 的测试要改成"点骨链"；好处是 B8c1 之后"骨架态不选实例"成为铁律，绑定入口只有一条路。
+
+
 
 | 段 | 交付 | 抄过来的验收 | 不做 |
 | --- | --- | --- | --- |
