@@ -166,6 +166,7 @@ B1 收尾留的口子：`structure` 组整组判，会把"两只手同刻各转�
 | 12-11 | 前置：`SEED_PAIRS` 收起出生初值；账本加 `VERB_RANK`（`appear` 先）；冲突粒度定 `structure:<骨id>`；`assertFig` 禁骨 id 含 `:` | 同刻 `move` 写在 `appear` 前会**被整条跳过**（`exists` 还没设），而半开区间相邻又不算冲突，冲突检测兜不住 | 排序加二级键，不靠文件顺序；`change.log` #017 |
 | 12-11 | a 段：`type` / `emphasize` 两个 schema；`InstanceView` 加 `content`；`evaluate` 扩到四个动词；`fig` 的 text 部件读 `content.text`；`VERB_WRITES` 表进契约 | ① demo 的 `type` 在 1.2 才开始，而 `appear` 在 1.0——中间 0.2 s 会露出原型文案「示例文字」，然后突然变成 1 个字；② `emphasize` 的 `focus` 没有任何视觉消费 | ① demo 的 `type` 改到 1.0；② 写明"B2 只保证数值进账本与 hash，视觉归 B6"，不假装看得见 |
 | 12-11 | b 段：`project.slots`（缺省 32 个 `DEFAULT_SLOTS`）+ `move.to` 支持 `{slot, dx, dy}`；`runtime/conflict.ts`（writes 解析 / 半开区间 / `ConflictError`）；`runtime/slots.ts`（解析与加载期校验）；`buildStage` 调两条加载期检查 | ① 第一版冲突检测有两条并列判据（提前退出 + `overlaps()`），把后者改成闭区间，18 条用例一条没红；② 负例 7 原来拿 `slots` 当多余键，`slots` 合法后那条不再红 | ① 删掉 `overlaps()`，只留 `b.at < end` 一条判据，撞红验过；② 负例改用 `instances`（那才是真不许出现的键） |
+| 12-11 | c 段：`host/commands.ts`（`drag.edge` 最小命令）；`Scale.tsx`（`ticksOf` 纯函数 + 拍子线）；`BehaviorTrack.tsx`（零状态：拖拽会话写在 `dataset`，不 `useState`/`useRef`）；`tests/integration/track.test.tsx`（happy-dom，12 条） | ① 不加 `IS_REACT_ACT_ENVIRONMENT` 时每条用例刷一行 act 警告；② happy-dom 启动让 `pnpm check` 从 3.5 s 涨到 10.4 s | ① 文件头置位那一个标记；② 记下"再加一个 dom 测试文件就会翻倍"，`environment: 'node'` 仍保持全局 |
 | | | | |
 
 ---

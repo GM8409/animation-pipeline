@@ -17,6 +17,38 @@
 
 ---
 
+## #020 · 2026-12-11 · B2c：`drag.edge` 命令 + 刻度尺 + 零状态行为轨（happy-dom）
+
+**做了什么**
+- `host/commands.ts`（新）：`DragEdgeCommand = { type:'drag.edge', bid, dur }`——B2 只这一个命令，B3 的命令表在它上面长。
+- `host/components/widgets/Scale.tsx`：`ticksOf(duration, step)`（整数步进，不吃浮点累加）+ `Scale`（刻度 + `beats` 竖线）。
+- `host/components/widgets/BehaviorTrack.tsx`：块按 `at * pxPerSec` / `dur * pxPerSec` 定位；右端手柄 `pointerdown/move/up`。
+- `tests/integration/track.test.tsx`（新，12 条，happy-dom）：渲染数 / 位置 / 宽度、拖右端算出的 `dur`、向左拖有下限、单向拖发多条、样式不变、`fetch` 没被调用、数组没被改；`ticksOf` 的 4 条与拍子定位。
+
+**为什么**
+- **零状态用 `dataset` 而不是 `useState`/`useRef`**（已知坑 3）：拖拽会话放在 DOM 上，React 不参与中间帧。好处是可验证——"拖 3 次发 3 条命令、块宽度没变"这条用例只有在组件不自己渲染中间态时才成立。
+- **组件不发请求**：它不知道 op/writer 存在。测试里把 `fetch` 替换成"一调就炸"，谁以后往组件里塞写盘，这条立刻红。
+- **`pxPerSec` 只有一个来源**：刻度与块共用，两处各算一次就会差一像素——那种错只在某些缩放看得见。
+- **happy-dom 只给这一组**（风险 3）：全局仍是 `node`；代价是 `pnpm check` 从 3.5 s 涨到 10.4 s（happy-dom 每文件初始化 ~7 s），再加一个 dom 文件就会翻倍，记在 todo-3。
+
+**怎么验的**
+
+```
+npx vitest run tests/integration/track   → 12 passed
+（撞红：去掉 `Math.max(minDur, …)` → "向左拖不会给出非正时长"红；改回即绿）
+pnpm check                               → exit 0，202 passed（17 文件），10.4 s
+```
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| 命令表 | 只有 `host/app/commands.ts` 的占位（B3a） | 加 `host/commands.ts`：组件级命令（`drag.edge`）；app 层命令 B3a 再议是否 re-export |
+| `pnpm check` 预算 | J1 的 20 s，实际 3.5 s | 实际 10.4 s（dom 组）。余量仍在，但下一次加 dom 文件要先看这条 |
+
+**下一步**：B2 收工——验收四条逐条跑（落盘生效 / 冲突可读 / 组件纯 / 落点可用）里，前两条与第四条已在 a/b 段有断言，"落盘生效"要 `POST /op`，那是 B3a；所以这一批的收尾反思只答五问，不假装跑了 op。
+
+---
+
 ## #019 · 2026-12-11 · B2b：命名落点 + 同刻冲突检测（半开区间 / 细到骨）
 
 **做了什么**
