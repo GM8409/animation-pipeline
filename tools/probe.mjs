@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { driveEdit, driveOpen, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -38,6 +38,15 @@ const IS_APP = PAGE.includes('/app/');
 const IS_CAM = PAGE.includes('/cam/');
 // `--no-root`：不带 `?root=` 启动，验路径面板（面板 → /fs → 打开 → /scene 那条路）。
 const NO_ROOT = process.argv.includes('--no-root');
+// 产物（`dist/...`）或显式绝对 URL：**不经 dev server**。
+// 理由不是"vite 起不来"，而是产物验收必须在"只有浏览器"的环境里做——
+// 让 dev server 参与，等于用开发那条链验产物，`file://` 双击能不能开根本没被验证。
+// dev 页仍是默认路径（writer + vite + 浏览器三件套）。
+const DIRECT_URL = /^(file:|https?:)/i.test(PAGE)
+  ? PAGE
+  : PAGE.startsWith('dist/')
+    ? pathToFileURL(path.join(ROOT, PAGE)).href
+    : null;
 // `--edit`：允许 `driveEdit` 真写盘。**默认关**——这一条会把 `projects/demo` 的
 // `dur` 改成 1.2，跑完不还原（第一次就是这么把仓库弄脏的）。要跑就配一个副本：
 // `--edit --project projects/.probe-tmp`。
@@ -164,6 +173,8 @@ function createRig() {
 }
 
 async function startServers(rig) {
+  // 产物页：不喂 /scene、不起 vite——它自己带数据、自己带渲染。
+  if (DIRECT_URL !== null) return;
   rig.track(
     spawn(
       process.execPath,
@@ -193,6 +204,11 @@ async function startServers(rig) {
 }
 
 function pageUrlOf() {
+  if (DIRECT_URL !== null) {
+    if (AT === null) return DIRECT_URL;
+    const glued = DIRECT_URL.includes('?') ? `${DIRECT_URL}&t=` : `${DIRECT_URL}?t=`;
+    return `${glued}${encodeURIComponent(AT)}`;
+  }
   const base = `http://127.0.0.1:${VITE_PORT}/${PAGE}?writer=${encodeURIComponent(`http://127.0.0.1:${WRITER_PORT}`)}`;
   const rooted = (IS_APP || IS_CAM) && !NO_ROOT ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
   return AT === null ? rooted : `${rooted}&t=${encodeURIComponent(AT)}`;

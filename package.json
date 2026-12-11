@@ -12,7 +12,7 @@
     "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test && node tools/check-migrate.mjs --self-test",
     "probe": "node tools/probe.mjs",
     "verify": "npm run probe && npm run check",
-    "build:film": "node tools/compile.mjs",
+    "build:film": "node --experimental-strip-types tools/compile.mjs projects/demo --out dist",
     "init": "node tools/init.mjs",
     "test": "vitest run"
   },
