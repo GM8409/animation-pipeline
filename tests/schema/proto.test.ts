@@ -45,6 +45,11 @@ describe('按 engine 分联合 · 字段不串支', () => {
     expect(paths(bad)).toEqual(['bones']);
   });
 
+  it('code 的 spec 写了默认值就拒（默认值在 code.js 里，只有一处）', () => {
+    const bad = { kind: 'spark', engine: 'code', file: 'code.js', spec: { arms: 5 } };
+    expect(paths(bad)).toEqual(['spec.arms']);
+  });
+
   it('fig 分支里出现 spec 会被当多余键拒掉（fig 没有参数面）', () => {
     const bad = figWith((d) => {
       d.spec = { w: 10 };

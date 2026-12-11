@@ -16,6 +16,41 @@
 
 ---
 
+## #012 · 2026-12-11 · a2 段：`engine:"code"` 加载器（导出形状 / 能力表 / 源码门禁）
+
+**做了什么**
+- 新增 `runtime/interpreters/code.ts`（约 250 行）：`assertCodeExport`（导出只许 `spec·draw·measure·actions`；`draw` 必须有；`measure` 要么没有要么是函数）、`assertPlainData`（参数只能是纯数据树，循环引用拒）、`assertCodeSource`（去注释后扫 `Math.random / Date.now / new Date / performance.now / document / window / import / require`）、`assertBox`（measure 输出必须有限、非负、过 `round4`）、`createCode`、`loadCode`。
+- 新增 `contract/schema/params.ts`：`recordOf(keys)`——键集合由数据决定的 strict 对象 schema。放 contract 是因为 `check-migrate` 不许 runtime 手写 zod。
+- `contract/schema/prototype.ts`：`ScriptProtoShape` 拆成 `CodeProtoShape` / `HostProtoShape`；**code 的 `spec` 改为 `z.object({}).strict()`**。
+- `contract/types.ts`：`ATTR_GROUPS`（运行时数组，`AttrGroup` 由它推导）、`GENERAL_VERBS`。
+- `runtime/interpreters/registry.ts`：`createMaterial(proto, deps)` 改 **async**，`code` 走注入的 `CodeLoader`，没给加载器就点名说明"文件系统归 writer"。
+- demo 落地一只真原型：`projects/demo/prototypes/spark/{proto.json,code.js}`（7 根尖刺，`measure` 外扩 `len`，能力表一条 `flare`），登记进 `project.json`。
+- 用例：`tests/unit/code-engine.test.ts` 27 条；`tests/schema/proto.test.ts` +1（code 的 spec 非空要拒）；`tests/schema/demo.test.ts` +1（spark 真能加载并量出 `{-28,-28,156,96}`）；`tests/writer/server.test.ts` 与 demo 的三处断言同步。
+
+**为什么**
+- `actions` 坏掉不许拖到渲染期：一个坏能力表会让整份工程的账本变脏，报错点飘到"某一帧画到一半"（B11 / D1）。
+- 源码门禁的动机是 `callHash`：读时钟或随机的素材会让"同 t 同 hash"在某些 t 上漂，而且漂得不规律。注释里提到不算违规，所以扫描前先去掉注释。
+- `measure` 缺省返回给定盒子（H5）：作者不写就不该报错，但写错（`NaN` / 负宽高）必须当场抛，否则选中框整块消失且不报错。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| H5 `draw` 签名 | `draw(ctx, box, spec, t)` | `draw(ctx, box, spec)`：`t` 是一条 `writes` 覆盖不到的通道，随时间变的东西走行为（`pose:<骨>` 写 structure、`move` 写 position） |
+| code 的 `spec` | `proto.json.spec` 写默认值 | `proto.json.spec` 必须为空；默认值只在 `code.js` 里一份 |
+| `createMaterial` | 同步 | async（dev 加载 `code.js` 是动态 import） |
+| demo 原型数 | 2（card / text） | 3（+ spark，engine:'code'） |
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/code-engine   → 27 passed
+pnpm check                              → exit 0，112 passed（11 文件），17.7 s
+```
+
+**下一步**：b 段（账本：`ledger` 从 clip 重建 + `appear` 两种写法 + `move`），验收 `npx vitest run tests/unit/ledger`。
+
+---
+
 ## #011 · 2026-12-11 · 姿态从 `spec` 挪进 `structure`；位置只认 `at`
 
 **做了什么**

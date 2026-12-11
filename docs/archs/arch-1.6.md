@@ -195,7 +195,7 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 // projects/<p>/prototypes/spark/code.js —— 纯 ESM，不许 import 任何东西
 export default {
   spec: { arms: 5, len: 40 },              // 默认值，实例覆盖是浅合并（D8）
-  draw(ctx, box, spec, t) {},              // 必须有：只画，不 measure
+  draw(ctx, box, spec) {},                 // 必须有：只画，不 measure；**不收 t**（见下）
   measure(box, spec) { return box; },      // 可选：缺省就是 box
   actions: [                               // 能力表：实例能被怎么控制
     { name: 'pulse', params: { amp: 1 }, writes: ['shape'] },
@@ -203,7 +203,9 @@ export default {
 };
 ```
 
-- `actions` 是能力表，**加载时全量校验**（B11）：名字不重复、`writes` 必须是已知属性组、`params` 只能是纯数据。校验不过的原型不许进工程，不许"先跑起来再说"。
+- **参数默认值只有一处：`code.js` 里的 `spec`。** `proto.json` 的 `spec` 对 `engine:'code'` 必须是空对象（schema 层 strict 拒）。理由和"尺寸只认 `part.box`"一样：同一个量两个来源，分不清谁赢的时候两份一定漂。（口径变更见 change.log #012）
+- **`draw` 不收 `t`。** 给了 `t`，素材就能自己随时间变形，而那条通道不对应任何属性组——`writes` 判不到、`measure` 与 `box` 也对不上。随时间变的东西一律走行为：`pose:<骨>` 写 `structure`、`move` 写 `position`。（口径变更见 change.log #012）
+- `actions` 是能力表，**加载时全量校验**（B11）：名字不重复、不许占用通用动词名、`writes` 必须是已知属性组、`params` 只能是纯数据。校验不过的原型不许进工程，不许"先跑起来再说"。
 - `draw` 里不许出现 `Date.now` / `Math.random` / `document`——用与 `runtime/` 同一套环境门禁规则**扫工程代码**（arch-6 ④ 的规则表照搬）。
 - 两句都是硬要求，因为它们是 `callHash` 成立的前提（D10）。
 

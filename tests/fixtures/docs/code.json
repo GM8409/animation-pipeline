@@ -2,5 +2,5 @@
   "kind": "spark",
   "engine": "code",
   "file": "prototypes/spark/code.js",
-  "spec": { "arms": 5, "len": 40 }
+  "spec": {}
 }

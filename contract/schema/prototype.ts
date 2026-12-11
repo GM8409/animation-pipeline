@@ -10,18 +10,31 @@ import { FigProtoShape, assertFig } from './fig.ts';
 
 /**
  * 程序化原型（H5）：画法是一份工程里的脚本。
- * `spec` 是**参数默认值**，实例覆盖是浅合并（arch-1.7 D8）；图原型没有 spec，它的参数面就是骨与部件。
+ *
+ * `host` 的 `spec` 是**外部合成器的入参**，我们不解释它，所以只要求是纯数据表。
+ * `code` 的 `spec` **必须是空的**：参数默认值写在 `code.js` 的 `spec` 里（H5 的导出形状），
+ * proto.json 再写一份就是两个默认值——分不清谁赢的时候，两份一定漂。
  */
-const ScriptProtoShape = (engine: 'code' | 'host') =>
-  z
-    .object({
-      kind: z.string().min(1, 'kind 不能为空'),
-      engine: z.literal(engine),
-      /** 解释本原型的脚本，相对工程根。 */
-      file: RelPathSchema,
-      spec: z.record(z.string(), z.unknown()).default({}),
-    })
-    .strict();
+const CodeProtoShape = z
+  .object({
+    kind: z.string().min(1, 'kind 不能为空'),
+    engine: z.literal('code'),
+    /** 解释本原型的脚本，相对工程根。 */
+    file: RelPathSchema,
+    /** 默认值在 code.js 里（change.log #012）。 */
+    spec: z.object({}).strict().default({}),
+  })
+  .strict();
+
+const HostProtoShape = z
+  .object({
+    kind: z.string().min(1, 'kind 不能为空'),
+    engine: z.literal('host'),
+    /** 解释本原型的脚本，相对工程根。 */
+    file: RelPathSchema,
+    spec: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
 
 /**
  * 判别键是 `engine`：'fig'（工程数据）/ 'code'（工程里的脚本）/ 'host'（外部合成器）。
@@ -30,8 +43,8 @@ const ScriptProtoShape = (engine: 'code' | 'host') =>
 export const PrototypeSchema = z
   .discriminatedUnion('engine', [
     FigProtoShape,
-    ScriptProtoShape('code'),
-    ScriptProtoShape('host'),
+    CodeProtoShape,
+    HostProtoShape,
   ])
   .superRefine((proto, ctx) => {
     // 规则放在联合外层：每个分支只管自己的字段形状，跨字段的一致性只有一处。

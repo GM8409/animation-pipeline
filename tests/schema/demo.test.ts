@@ -12,6 +12,8 @@ import {
   PrototypeSchema,
 } from '../../contract/schema/index';
 import { checkPrototypeRegistry } from '../../contract/registry';
+import { world } from '../../contract/types';
+import { createMaterial } from '../../runtime/interpreters/registry';
 import { validate } from '../../contract/validate';
 
 const demoUrl = (relative: string): URL => new URL(`../../projects/demo/${relative}`, import.meta.url);
@@ -35,7 +37,7 @@ describe('正例 · projects/demo', () => {
     expect(project.id).toBe('demo');
     expect(project.clips).toEqual([{ clip: 'intro', file: 'clips/intro.json' }]);
     expect(project.output).toEqual({ w: 1920, h: 1080 });
-    expect(project.prototypes).toHaveLength(2);
+    expect(project.prototypes).toHaveLength(3);
     expect(project.beats?.beats.map((beat) => beat.intent)).toEqual([
       'gap',
       'conclusion',
@@ -52,7 +54,7 @@ describe('正例 · projects/demo', () => {
     expect(new Set(clip.behaviors.map((behavior) => behavior.bid)).size).toBe(clip.behaviors.length);
   });
 
-  it('每个 proto.json 过 Prototype：engine=fig，且带骨与部件', () => {
+  it('每个 proto.json 过 Prototype：fig 带骨与部件，code 只是指向脚本', () => {
     for (const relative of ['prototypes/card/proto.json', 'prototypes/text/proto.json']) {
       const proto = ok(PrototypeSchema, readJson(relative), relative);
       expect(proto.engine).toBe('fig');
@@ -61,6 +63,28 @@ describe('正例 · projects/demo', () => {
       expect(proto.parts.length).toBeGreaterThan(0);
       expect('file' in proto).toBe(false);
     }
+
+    const spark = ok(PrototypeSchema, readJson('prototypes/spark/proto.json'), 'spark/proto.json');
+    expect(spark.engine).toBe('code');
+    if (spark.engine !== 'code') throw new Error('上面一行窄化失败，夹具坏了');
+    expect(spark.file).toBe('prototypes/spark/code.js');
+    // 默认值只有一处：code.js 里那份。proto.json 再写一份，谁赢就说不清了。
+    expect(spark.spec).toEqual({});
+  });
+
+  it('spark 的 code.js 真能被加载成素材（dev 那条 import 路径）', async () => {
+    const proto = ok(PrototypeSchema, readJson('prototypes/spark/proto.json'), 'spark/proto.json');
+    if (proto.engine !== 'code') throw new Error('夹具不是 code');
+    const file = new URL(`../../projects/demo/${proto.file}`, import.meta.url);
+    const source = readFileSync(file, 'utf8');
+    const material = await createMaterial(proto, {
+      loadCode: async () => ({ source, module: (await import(/* @vite-ignore */ file.href)).default }),
+    });
+    expect(material.kind).toBe('spark');
+    expect(material.actions.map((action) => action.name)).toEqual(['flare']);
+    expect(material.measure?.({ id: 'A', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, z: 0, spec: {} })).toEqual(
+      { x: -28, y: -28, w: 156, h: 96 },
+    );
   });
 
   it('登记表与磁盘一一对上（不触发未登记 / 登记但不存在）', () => {
@@ -73,7 +97,7 @@ describe('正例 · projects/demo', () => {
       .filter((relative) => existsSync(demoUrl(relative)))
       .sort();
 
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(3);
     expect(checkPrototypeRegistry(project.prototypes, found)).toEqual([]);
   });
 

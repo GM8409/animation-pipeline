@@ -14,5 +14,9 @@
     ]
   },
   "background": "#101014",
-  "prototypes": ["prototypes/card/proto.json", "prototypes/text/proto.json"]
+  "prototypes": [
+    "prototypes/card/proto.json",
+    "prototypes/text/proto.json",
+    "prototypes/spark/proto.json"
+  ]
 }

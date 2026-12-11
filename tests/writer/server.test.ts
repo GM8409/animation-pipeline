@@ -44,6 +44,7 @@ describe('server · GET /scene', () => {
     expect(body.prototypes.map((p: { path: string }) => p.path)).toEqual([
       'prototypes/card/proto.json',
       'prototypes/text/proto.json',
+      'prototypes/spark/proto.json',
     ]);
   });
 

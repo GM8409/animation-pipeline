@@ -28,14 +28,35 @@ export type InstanceId = string;
 export type ClipId = string;
 
 /** 属性组：同轨同刻两条行为 writes 交集非空即冲突（arch-1.7 D7）。 */
-export type AttrGroup =
-  | 'position'
-  | 'shape'
-  | 'opacity'
-  | 'content'
-  | 'attention'
-  | 'structure'
-  | 'relation';
+export const ATTR_GROUPS = [
+  'position',
+  'shape',
+  'opacity',
+  'content',
+  'attention',
+  'structure',
+  'relation',
+] as const;
+
+export type AttrGroup = (typeof ATTR_GROUPS)[number];
+
+/**
+ * 通用动词表（arch-1.7 D7 的表）。素材的能力表里**不许**出现这些名字：
+ * 它们由账本分派，素材再声明一次就变成"两条路写同一个属性组"。
+ *
+ * 计数留了个口径问题：D7 的行是 8 条，正文写"A12 的七个动词"。
+ * 这里按表来（8 条），不改文档——等 B2 求值器真要用计数时再定。
+ */
+export const GENERAL_VERBS = [
+  'appear',
+  'vanish',
+  'move',
+  'morph',
+  'type',
+  'emphasize',
+  'derive',
+  'point',
+] as const;
 
 /**
  * 素材（原型）拿到的快照：只读，改它不生效——想改就发动作（arch-1.7 D6）。

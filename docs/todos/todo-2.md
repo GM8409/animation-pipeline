@@ -182,6 +182,8 @@ fig 形状 → rejected
 | 12-11 | 契约：`Prototype` 改按 `engine` 分联合；`Part.paint` 三型；H2.2 四条校验；`fixtures/docs` 四份样例 | zod v4 的 `discriminatedUnion` 要求每个分支**自带**判别键，靠外层联合会补不行 | `FigProtoShape` 里补 `engine: z.literal('fig')` |
 | 12-11 | a 段：`interpreters/fig.ts`（骨链 / measure / 绘制 / 能力派生）+ `registry.ts` | `cos(90°)` 的浮点尾数让盒子变成 `200.00000000000003`，`-0` 也会出现 | `round4` + 零归一，写进用例手算 |
 | 12-11 | `ShapePaint.rect:{w,h}` → `radius` + `part.box` 唯一尺寸 | 上一版自己埋了"尺寸两个来源" | 当场改掉，图省一次返工 |
+| 12-11 | 姿态迁出 `spec` 进 `structure`，位置只认 `at`，`box` 降为派生快照 | 定位用 `box − 本地量` 反推，`box` 又由姿态派生 → 转骨会把实例挪走 | 三条隔离断言钉住；`createMaterial` 统一 async |
+| 12-11 | a2 段：`interpreters/code.ts`（导出形状 / 能力表全量校验 / 源码门禁 / measure 缺省）+ demo 落地一只 `spark` | ① H5 的 `draw(ctx,box,spec,t)` 与 D7 的属性组冲突：`t` 是一条 `writes` 覆盖不到的通道；② 默认值在 `code.js` 的 `spec` 与 `proto.json` 的 `spec` 各有一份 | ① 去掉 `t`（口径变更 #012）；② 钉死 `code.js` 一处，`proto.json.spec` 必须为空 |
 | | | | |
 
 ---

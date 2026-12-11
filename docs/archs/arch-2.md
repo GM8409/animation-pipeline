@@ -348,7 +348,7 @@ interface CamTrack {
 interface Prototype {
   kind: string;                              // 'card' | 'fig' | 'code' | 'host'
   engine: 'fig' | 'code' | 'host';           // arch-2 E12.1 那个字段
-  spec: Record<string, unknown>;             // 默认值；实例覆盖是浅合并（D8）
+  spec: Record<string, unknown>;             // 默认值；实例覆盖是浅合并（D8）。engine:'code' 时必须为空（默认值在 code.js，change.log #012）；engine:'fig' 没有这个键
   file?: string;                             // engine≠'fig' 时指向脚本
 }
 
