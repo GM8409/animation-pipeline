@@ -103,9 +103,25 @@ describe('冲突 · 该报的', () => {
       expect((error as Error).message).toContain('b2 与 b3 都写 position');
     }
   });
+
+  it('三块同刻写同一组：两两各报一次，不重复也不漏', () => {
+    const clip = clipOf([
+      birth(),
+      moveTo({ x: 1, y: 0 }, 0.5, 1, 'b2'),
+      moveTo({ x: 2, y: 0 }, 0.6, 1, 'b3'),
+      moveTo({ x: 3, y: 0 }, 0.7, 1, 'b4'),
+    ]);
+    // 扫描是 i→j 全配对：三块产生 3 对，不是 1 对也不是 6 对（无序对）。
+    expect(conflictsOf(clip).map((c) => `${c.a}-${c.b}`)).toEqual(['b2-b3', 'b2-b4', 'b3-b4']);
+  });
 });
 
 describe('冲突 · 不该报的（乱叫会拒掉最常见的衔接）', () => {
+  it('同组但时间窗完全隔开：0–1 与 2–3 不冲突', () => {
+    const clip = clipOf([birth(4, 0.4, 'b1'), moveTo({ x: 1, y: 0 }, 0, 1, 'b2'), moveTo({ x: 2, y: 0 }, 2, 1, 'b3')]);
+    expect(conflictsOf(clip)).toEqual([]);
+  });
+
   it('端点相接不算冲突：appear 在 0.4 结束、move 从 0.4 开始', () => {
     expect(conflictsOf(clipOf([birth(0, 0.4, 'b1'), moveTo({ x: 10, y: 0 }, 0.4, 1, 'b2')]))).toEqual([]);
   });
