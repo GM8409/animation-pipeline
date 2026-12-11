@@ -105,6 +105,22 @@ describe('负例 · 相邻约束（第七条的同型）', () => {
     );
     expect(errors.map((e) => e.path)).toEqual(['prototypes/card/proto.json → file']);
   });
+
+  it('骨 id 含 ":" 就拒（能力名是 pose:<骨 id>，冒号会让边界歧义）', () => {
+    const proto = JSON.parse(
+      readFileSync(new URL('../../projects/demo/prototypes/card/proto.json', import.meta.url), 'utf8'),
+    ) as { bones: { id: string }[] };
+    const first = proto.bones[0];
+    if (first === undefined) throw new Error('card 没有骨，夹具坏了');
+    const errors = errorsOf(
+      PrototypeSchema,
+      { ...proto, bones: [{ ...first, id: 'root:x' }, ...proto.bones.slice(1)] },
+      'prototypes/card/proto.json',
+    );
+    // 改 root 的名字会连带让 parts 指向不存在的骨，所以只钉第一条（骨自己的那条）。
+    expect(errors[0]?.path).toBe('prototypes/card/proto.json → bones[0].id');
+    expect(errors[0]?.message).toMatch(/不许含/);
+  });
 });
 
 describe('对照 · 不该被挡的', () => {

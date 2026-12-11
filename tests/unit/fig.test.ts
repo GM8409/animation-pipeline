@@ -307,8 +307,7 @@ describe('加载期 · 画不出来的东西不许进', () => {
     expect(() => measureFig(broken, undefined)).toThrow(/父/);
   });
 
-  it('fig 没有构造参数：spec 只收空对象，写进宽高也拒', () => {
-    // 宽高归 part.box，构造参数通道为空。这条挡的是"顺手把尺寸塞回 spec"。
+  it('fig 没有构造参数：spec 只收空对象，写进宽高也拒', () => {    // 宽高归 part.box，构造参数通道为空。这条挡的是"顺手把尺寸塞回 spec"。
     const { spec } = createFig(card());
     expect(spec.safeParse({}).success).toBe(true);
     expect(spec.safeParse({ w: 320 }).success).toBe(false);

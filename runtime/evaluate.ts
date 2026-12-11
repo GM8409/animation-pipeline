@@ -10,7 +10,7 @@ import type { Secs, World } from '../contract/types.ts';
 import { world } from '../contract/types.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
 import type { AppearParams, MoveParams } from '../contract/schema/verbs.ts';
-import { IMPLEMENTED_VERBS } from '../contract/schema/verbs.ts';
+import { IMPLEMENTED_VERBS, SEED_PAIRS } from '../contract/schema/verbs.ts';
 import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
 import { eased, lerp, progressOf } from './time.ts';
@@ -55,8 +55,16 @@ function moveOf(behavior: Behavior): MoveParams {
 function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
   const params = appearOf(behavior);
   state.proto = params.proto;
-  if (params.x !== undefined && params.y !== undefined) state.at = world(params.x, params.y);
-  if (params.w !== undefined && params.h !== undefined) state.size = { w: params.w, h: params.h };
+
+  // 初值写字只走这张表（`contract/schema/verbs.ts` 的 SEED_PAIRS）：
+  // 校验那边判"要么都给"，这里判"两个都有才写"，同一份事实一处定义。
+  for (const pair of SEED_PAIRS) {
+    const a = params[pair.a];
+    const b = params[pair.b];
+    if (a === undefined || b === undefined) continue;
+    if (pair.group === 'at') state.at = world(a, b);
+    else state.size = { w: a, h: b };
+  }
 
   const [from, to] = params.opacity ?? [1, 1];
 

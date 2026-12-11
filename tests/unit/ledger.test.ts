@@ -187,6 +187,38 @@ describe('加载期 · 参数不合法就停在建账本', () => {
   });
 });
 
+describe('同刻同实例两条行为 · 出生永远先于其它动词', () => {
+  const move = (bid = 'b2') => ({
+    bid,
+    id: 'A',
+    action: 'move',
+    at: 0.4,
+    dur: 0.4,
+    params: { to: { x: 100, y: 0 }, ease: 'linear' },
+  });
+  const birth = (bid = 'b1') => appear({ x: 0, y: 0 }, 0.4, 0.01, bid);
+
+  it('文件里 move 写在 appear 前面，结果与反序相同：move 没有被吃掉', () => {
+    const moveFirst = evaluateAt(buildLedger(clipOf([move(), birth()])), 0.8)[0];
+    const birthFirst = evaluateAt(buildLedger(clipOf([birth(), move()])), 0.8)[0];
+    expect(moveFirst?.at.x).toBe(100);
+    expect(birthFirst?.at.x).toBe(100);
+    expect(moveFirst).toEqual(birthFirst);
+  });
+
+  it('账本把 appear 排在同刻的 move 之前（不是靠文件顺序撞对）', () => {
+    const ledger = buildLedger(clipOf([move(), birth()]));
+    expect(ledger.lanes[0]?.behaviors.map((behavior) => behavior.bid)).toEqual(['b1', 'b2']);
+  });
+
+  it('同刻两条 move 仍按文件顺序：这是真冲突，留给 B2 的冲突检测报，不靠排序掩盖', () => {
+    const a = { ...move('b1'), params: { to: { x: 10, y: 0 }, ease: 'linear' as const } };
+    const b = { ...move('b2'), params: { to: { x: 90, y: 0 }, ease: 'linear' as const } };
+    const ledger = buildLedger(clipOf([birth('b0'), a, b]));
+    expect(ledger.lanes[0]?.behaviors.map((behavior) => behavior.bid)).toEqual(['b0', 'b1', 'b2']);
+  });
+});
+
 describe('纯度 · 同一 t 两次求值逐字段相等', () => {
   it('连调三次结果相同，且不返回内部可变引用', () => {
     const clip = clipOf([appear({ x: 3, y: 4 }, 0, 0.2)]);

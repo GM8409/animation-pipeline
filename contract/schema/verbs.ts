@@ -8,6 +8,22 @@
 import { z } from 'zod';
 
 /**
+ * 出生初值的成对字段。**一份定义，两处使用**：
+ *   - 这里：`x` 与 `y`、`w` 与 `h` 必须同在（校验）；
+ *   - `runtime/evaluate.ts`：两个都有才写进 `at` / `size`（求值）。
+ *
+ * 分成两处各写一遍的代价已经见过：B2 加第五个字段（`rotate0`、`z`）时，
+ * 改 schema 忘了改求值，就是"通过了校验但没生效"——最难查的那类。
+ */
+export const SEED_PAIRS = [
+  { a: 'x', b: 'y', group: 'at', why: '只给一个，另一个该落哪没人知道' },
+  { a: 'w', b: 'h', group: 'size', why: '宽度没有高度，盒子画不出来' },
+] as const;
+
+export type SeedPair = (typeof SEED_PAIRS)[number];
+export type SeedGroup = SeedPair['group'];
+
+/**
  * 位置：world 坐标。`x` / `y` 要么都给、要么都不给——只给一个说明写错了。
  *
  * `proto` 是**实例与原型的唯一绑定点**：数据里没有实例表（B8 推论 1），
@@ -27,18 +43,14 @@ export const AppearParamsSchema = z
   })
   .strict()
   .superRefine((params, ctx) => {
-    if ((params.x === undefined) !== (params.y === undefined)) {
+    for (const pair of SEED_PAIRS) {
+      const hasA = params[pair.a] !== undefined;
+      const hasB = params[pair.b] !== undefined;
+      if (hasA === hasB) continue;
       ctx.addIssue({
         code: 'custom',
-        path: [params.x === undefined ? 'x' : 'y'],
-        message: 'x 与 y 要么都给、要么都不给：只给一个，另一个该落哪没人知道',
-      });
-    }
-    if ((params.w === undefined) !== (params.h === undefined)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [params.w === undefined ? 'w' : 'h'],
-        message: 'w 与 h 要么都给、要么都不给',
+        path: [hasA ? pair.b : pair.a],
+        message: `${pair.a} 与 ${pair.b} 要么都给、要么都不给：${pair.why}`,
       });
     }
   });

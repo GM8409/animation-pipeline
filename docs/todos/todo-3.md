@@ -128,6 +128,35 @@ node --input-type=module -e "…"   # 或 curl：POST /op 写一份 clip
 3. [未验] 落点表存世界坐标后，窗口缩放不影响可用性；
 4. [未验] `slot + dx/dy` 的表达力够，不需要"相对实例"的第二种落点语法。
 
+> 四条都要等 b 段的真实数据形状才能验（前置阶段没有 `slots`、没有 `type` 的求值），不假装已经想过。
+
+### 前置发现 1（已修，2026-12-11）：出生初值的字段表
+
+B1 的 `x/y` 成对、`w/h` 成对在 `contract/schema/verbs.ts` 与 `runtime/evaluate.ts` 各判了一次。加第五个字段（本批的 `rotate0`、B4 的 `z`）就得改两处，忘一处就是"通过了校验但没生效"。
+
+改成 `SEED_PAIRS` 一份定义：schema 的 `superRefine` 遍历它判"要么都给"，`evaluate` 遍历它判"两个都有才写"。表与 schema shape 的漂移由 `tests/unit/verbs.test.ts` 守（表里有、shape 里没有 → 红；shape 里有、表里没有 → 红），已撞红验过。
+
+### 前置发现 2（已修）：同刻 `appear` 与 `move`，`move` 会被静默吃掉
+
+`evaluate` 的 `applyMove` 第一句是 `if (!state.exists) return`，而 `exists` 只有 `appear` 会设。于是同一实例同一刻出现 `appear` 与 `move` 时：
+
+- 文件里 `appear` 在前 → 正常；
+- 文件里 `move` 在前 → **`move` 整条消失**，位置上停在出生点，`pending` 里也不会出现（那列只记未实现的动词）。
+
+这不是"顺序不同结果不同"那种可以接受的事，是一条行为凭空不见。而且**冲突检测兜不住它**：`appear` 的区间是 `[0.4, 0.41)`、`move` 是 `[0.4, 0.8)`，半开区间相邻不算相交，B2 判不出冲突。
+
+处置：`buildLedger` 的桶内排序加二级键 `VERB_RANK`（`appear` = 0，其余 = 1），出生永远先于写同一实例的其它动词；同刻两条 `move` 仍是真冲突，留给 b 段报，不靠排序掩盖。`tests/unit/ledger.test.ts` 三条用例，拿掉 `VERB_RANK` 会红 2 条。
+
+### 前置发现 3（已定）：冲突粒度是 `structure:<骨id>`，不是整组
+
+B1 收尾留的口子：`structure` 组整组判，会把"两只手同刻各转各的"判成冲突——那是编舞里最常见的并行，等于把姿态功能废掉。
+
+定：`writes` 在契约里仍是**组**（`'structure'`），不把骨名拼进契约；到判据层再展开成 `structure:<骨id>`，报错体写成 `{ a, b, group: 'structure:root' }`。骨名从哪来：能力表里 `pose:<骨>` 的 action 名已经带着，不需要新字段（`fig.ts` 的能力派生就是这样）。
+
+### 前置发现 4（新增约束）：骨 id 不许含 `:`
+
+上一条要"从 `pose:<骨>` 的 action 名解析骨 id"，那么骨 id 里一旦有 `:` 就会歧义（`pose:a:b` 到底是骨 `a:b` 还是骨 `a` 加参数）。`assertFig` 补一条：骨 id 禁止 `:`，加载期就拒。这条不等到 b 段，a 段动 `writes` 展开时就要用。
+
 ---
 
 ## 阶段二 · 施工记录

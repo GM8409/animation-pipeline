@@ -17,6 +17,48 @@
 
 ---
 
+## #017 · 2026-12-11 · B2 前置三件：出生初值收表 / 同刻次序 / 冲突粒度定案
+
+**做了什么**
+- `contract/schema/verbs.ts` 新增 `SEED_PAIRS`（`x↔y` 落 `at`、`w↔h` 落 `size`）。schema 的 `superRefine` 与 `runtime/evaluate.ts` 的初值写入都遍历这张表，不再各判一遍。
+- `runtime/ledger.ts` 桶内排序加二级键 `VERB_RANK`（`appear` = 0，其余 = 1）：出生永远排在同刻的 `move` 之前。
+- `contract/schema/fig.ts` `assertFig` 增第五条：骨 id 不许含 `:`。
+- `tests/unit/verbs.test.ts`（新，4 条）：表与 schema shape 双向一致 + 成对缺失报到缺的那一个。
+- `tests/unit/ledger.test.ts` 加 3 条：同刻 `appear`/`move` 两种文件顺序结果相同、账本把 `appear` 排前、同刻两条 `move` 仍按文件顺序（真冲突留给 b 段）。
+- `tests/schema/negative.test.ts` 加 1 条：骨 id 含 `:` 报到 `bones[0].id`。
+- `docs/todos/todo-3.md` 写前置发现 1–4，四条待验假设标注"要等 b 段"。
+
+**为什么**
+- **同刻 `move` 会被静默吃掉**：`applyMove` 第一句是 `if (!state.exists) return`，`exists` 只有 `appear` 设。文件里 `move` 写在 `appear` 前面时，那条行为整条消失，`pending` 里也不会有它。**冲突检测兜不住**——`appear` 的区间是 `[0.4,0.41)`、`move` 是 `[0.4,0.8)`，半开相邻不算相交。所以必须在账本层定次序，不能等 b 段。
+- 同刻两条 `move` 不许靠排序掩盖：那是真冲突，要 b 段报出两条 `bid`。`VERB_RANK` 只给 `appear` 定 0，其余同权。
+- 冲突粒度定 `structure:<骨id>`：整组判会把"两只手同刻各转各的"判成冲突，那是编舞最常见的并行。骨名从 `pose:<骨>` 的 action 名解析，所以骨 id 必须禁止 `:`——这条约束不等 b 段，现在就得在加载期拒。
+- 字段表：B1 收工反思点名的唯一真散弹。加第五个字段（本批 `rotate0`、B4 `z`）只改一处。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/verbs        → 4 passed
+npx vitest run tests/unit/ledger       → 20 passed
+（撞红：VERB_RANK 置空 → 20 条里红 2 条；改回即绿）
+（撞红：SEED_PAIRS 加一个 schema 没有的字段 → 表/形状一致性那条红）
+npx vitest run tests/schema            → 37 passed
+pnpm check                             → exit 0，156 passed（14 文件），3.5 s
+node tools/probe.mjs                   → ok，frames=86，callHash=fdc165fb641500a8（与改动前一致：这三件没动任何一帧）
+```
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `buildLedger` 桶内排序 | 只按 `at`，同刻按文件顺序 | `at` → 动词次序（`appear` 先）→ 文件顺序 |
+| 冲突粒度（B1 留的口） | `structure` 整组 | `structure:<骨id>`，报错体 `group: 'structure:root'` |
+| `assertFig` 校验 | 四条（单根 / 父先出现 / `part.bone` 存在 / id 唯一） | 五条，加"骨 id 不许含 `:`" |
+| 出生初值 | schema 与 evaluate 各判一次 | `SEED_PAIRS` 一份，测试守双向一致 |
+
+**下一步**：a 段——`type` / `emphasize` 两个动词 + 求值接口收成"一个动词一条函数"的形态，`appear` 从 B1 迁入（迁完 B1 的断言会红一次，那是应该红）。
+
+---
+
+
 ## #016 · 2026-12-11 · B1 收工反思：五问逐条自评；抓出一条自证断言并修掉；台账按批拆
 
 **做了什么**

@@ -197,6 +197,15 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
         message: `骨 id "${bone.id}" 重复`,
       });
     }
+    // 能力表里一根骨一条 `pose:<骨 id>`（arch-1.6 H2.2），冲突粒度也要从 action 名里解析骨名
+    // （todo-3 前置发现 3）。骨 id 里一旦有 `:`，`pose:a:b` 就分不清是骨 `a:b` 还是骨 `a`。
+    if (bone.id.includes(':')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bones', i, 'id'],
+        message: `骨 id "${bone.id}" 不许含 ":"：能力名是 "pose:<骨 id>"，冒号会让人分不清边界`,
+      });
+    }
     boneIds.add(bone.id);
   });
 

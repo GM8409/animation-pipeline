@@ -45,7 +45,18 @@ export function assertVerbParams(clip: Clip): void {
   }
 }
 
-/** 每个实例一条轨：桶内按 `at` 排序，同刻按文件顺序。轨道顺序 = 首次出现顺序（含 carry 打头）。 */
+/**
+ * 同一刻的动词次序。`appear` 是"出生"，必须排在写同一实例的其它动词之前：
+ * 否则 `move` 先跑时 `exists` 还是 false，它会被**静默跳过**——一条行为凭空消失，
+ * 而账本的 `pending` 里也不会有它（那列只记未实现的动词）。
+ *
+ * 只给 `appear` 定 0，其余默认 1、彼此按文件顺序：两条 `move` 同刻是真冲突，
+ * 该由 B2 的冲突检测报出来，不在这里靠排序掩盖。
+ */
+const VERB_RANK: Readonly<Record<string, number>> = { appear: 0 };
+const rankOf = (behavior: Behavior): number => VERB_RANK[behavior.action] ?? 1;
+
+/** 每个实例一条轨：桶内按 `at` 排序，同刻先按动词次序、再按文件顺序（稳定）。 */
 export function buildLedger(clip: Clip): Ledger {
   assertVerbParams(clip);
 
@@ -66,7 +77,7 @@ export function buildLedger(clip: Clip): Ledger {
 
   const ordered: Lane[] = [...lanes.entries()].map(([id, behaviors]) => ({
     id,
-    behaviors: [...behaviors].sort((a, b) => a.at - b.at),
+    behaviors: [...behaviors].sort((a, b) => a.at - b.at || rankOf(a) - rankOf(b)),
   }));
 
   return {
