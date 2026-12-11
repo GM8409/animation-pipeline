@@ -1,8 +1,8 @@
-// B8d4 · 删骨落到两份文件：`proto.json` 少一根骨、`clips/pose.json` 少一条绑定
+// B8d4 · 删骨落到两份事实：`proto.json` 少一根骨（挂它的部件解绑）、`clips/pose.json` 少一条轨道
 //
-// 抄 draw 的 `deleteBone` 返回 `unbound`：绑定依附骨头，删骨自动解绑——我们这份绑定在
-// clip 的 `appear.params.binds` 上，所以"删骨"天生是**跨文件**的一次编辑。这条测的就是
-// 两件事：两个文件都真的变了；被拒时**一个字节都没动**（拒绝要干净）。
+// 抄 draw 的 `deleteBone`：绑定依附骨头，删骨自动解绑。2026-12-12 起绑定在**原型**上
+// （`part.bone`），所以解绑在 `deleteBoneOf` 里完成；clip 侧只剩 `pose:<骨>` 轨道要清。
+// 这条测两件事：两个文件都真的变了；被拒时**一个字节都没动**（拒绝要干净）。
 import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,8 +12,7 @@ import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitDropBone } from '../../host/app/commit';
 import { clipsWithFiles, findProto } from '../../host/app/lookup';
-import { bindsOf } from '../../host/app/patch-bind';
-import { boneTreeOf } from '../../runtime/bones';
+import { boneTreeOf, partBindsOf } from '../../runtime/bones';
 
 const bonesRoot = new URL('../../projects/bones/', import.meta.url);
 const PROTO = 'prototypes/arm/proto.json';
@@ -46,25 +45,28 @@ const drop = async (bone: string) => {
   return await commitDropBone(target, proto.path, proto.proto, bone, clips, { proto: hashes[proto.path] });
 };
 
-describe('删骨：两份文件一起变', () => {
-  it('删 fore（末骨、无部件）→ 原型少一根、实例的 binds 里没有 fore 了', async () => {
+describe('删骨：两份事实一起变', () => {
+  it('删 fore（末骨）→ 原型少一根、`foreArm` 解绑、姿态轨道清掉', async () => {
     const { scene } = await loadScene(target);
     const { clip } = clipsWithFiles(scene)[0]!;
-    expect(bindsOf(clip, 'A')).toEqual(['root', 'upper', 'fore']);
+    expect(clip.behaviors.some((behavior) => behavior.action === 'pose:fore')).toBe(true);
 
     const out = await drop('fore');
-    expect(out.unbound).toEqual(['A']);
     expect(out.tracks).toBe(1);
     expect(out.clips.map((item) => item.file)).toEqual([CLIP]);
 
-    // 重读：骨表里没有 fore，绑定里也没有，姿态轨道也没有（留一条 `pose:fore` 整帧就不出）
+    // 重读：骨表里没有 fore，部件解绑成无骨，姿态轨道也没有（留一条 `pose:fore` 整帧就不出）
     const after = await loadScene(target);
-    expect(boneTreeOf(findProto(after.scene, 'arm')!.proto).map((node) => node.id)).toEqual(['root', 'upper']);
-    expect(bindsOf(clipsWithFiles(after.scene)[0]!.clip, 'A')).toEqual(['root', 'upper']);
+    const proto = findProto(after.scene, 'arm')!.proto;
+    expect(boneTreeOf(proto).map((node) => node.id)).toEqual(['root', 'upper']);
+    expect(partBindsOf(proto)).toEqual([
+      { id: 'upperArm', bone: 'upper' },
+      { id: 'foreArm', bone: null },
+    ]);
     expect(clipsWithFiles(after.scene)[0]!.clip.behaviors.some((behavior) => behavior.action === 'pose:fore')).toBe(false);
     // 磁盘上也是（不是只有内存变了）
     expect(onDisk(PROTO)).not.toContain('"id": "fore"');
-    expect(onDisk(CLIP)).toContain('"root",\n          "upper"');
+    expect(onDisk(CLIP)).not.toContain('pose:fore');
   });
 });
 

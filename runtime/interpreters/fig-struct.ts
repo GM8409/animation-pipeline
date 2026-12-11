@@ -2,8 +2,8 @@
 //
 // 三件事只在"改骨架"时发生：换父骨（保世界姿态 + 环检测）、按树序重排、拖末端改 ang/len。
 // 与"怎么画"分开读——这里不碰 raster，只算坐标与角度。
-import type { Bone, FigProto, Part } from '../../contract/schema/fig.ts';
-import { DEG, framesOf } from './fig-frames.ts';
+import type { FigProto, Part } from '../../contract/schema/fig.ts';
+import { DEG, IDENTITY_FRAME, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 
 /**
@@ -86,8 +86,8 @@ export function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
  *
  * 抄 draw 的两条，第三条是契约给的现成答案：
  * 1. **有子骨先拒**（原话"这根骨还有子骨，先删子骨"）——留下悬空子骨比拒绝更难查；
- * 2. **绑定依附骨头**：删骨时把指着它的绑定摘掉（我们这份绑定在 clip 的 `binds` 上，
- *    见 `patch-bind.dropBoneRefs`；这里只管原型里的部件）；
+ * 2. **绑定依附骨头**：删骨时把挂在它上面的部件解绑（2026-12-12 起绑定只在原型上，
+ *    见 `part.bone`；clip 侧只剩 `pose:<骨>` 轨道要清，那是调用方的事）；
  * 3. **部件解绑成无骨**，几何精确保持：`part.bone` 本来就允许为空（"空 = 按实例局部坐标画"，
  *    `frameOfPart` 返回 `IDENTITY_FRAME`），所以把 `box` 从骨静息局部换算到实例局部、
  *    朝向存进 `part.rot` 即可——解绑后**不再跟任何骨动**，与 draw 的 `unbind` 同义。
@@ -98,26 +98,65 @@ export function deleteBoneOf(proto: FigProto, boneId: string): FigProto {
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   const kids = proto.bones.filter((item) => item.parent === boneId);
   if (kids.length > 0) throw new Error(`骨 "${boneId}" 还有子骨（${kids.map((k) => k.id).join('、')}），先删子骨`);
-  const parts = proto.parts.map((part) => (part.bone === boneId ? unbone(proto, bone, part) : part));
+  const parts = proto.parts.map((part) => (part.bone === boneId ? rebind(proto, part, null) : part));
   return { ...proto, bones: proto.bones.filter((item) => item.id !== boneId), parts };
 }
 
-/** 把 `part` 从 `bone` 静息局部搬到**实例局部**（无骨），中心与朝向都不动、尺寸不变。 */
-function unbone(proto: FigProto, bone: Bone, part: Part): Part {
+/**
+ * 绑 / 解绑一个部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`boneId` 为 null = 解绑。
+ *
+ * 这条是**素材**的编辑——画素材的人从画实例到出素材，不知道视频剪辑存在；绑定写在
+ * `proto.json`，剪辑侧不参与（用户第 4 次强调的职责线，替换 `arch-1.6:53` 的旧口径）。
+ *
+ * 几何一格不动：draw 的 bind 不改变外观，我们的 box 存在骨局部坐标里，换骨等于换坐标系。
+ * 反算方式与 `reparentOf` 同一条——世界位置之差按新骨的静息角转回局部，朝向差额记进
+ * `part.rot`（`drawFig` 是"骨帧 → 缩放 → 绕 box 中心自转"，所以转中心也能精确保持）。
+ */
+export function bindPartOf(
+  proto: FigProto,
+  partId: string,
+  boneId: string | null,
+): { proto: FigProto; bone: string } {
+  const part = proto.parts.find((item) => item.id === partId);
+  if (part === undefined) throw new Error(`原型里没有部件 "${partId}"`);
+  if (boneId !== null && !proto.bones.some((item) => item.id === boneId)) {
+    throw new Error(`原型里没有骨 "${boneId}"`);
+  }
+  if ((part.bone ?? null) === boneId) return { proto, bone: boneId ?? '' };
+  const parts = proto.parts.map((item) => (item.id === partId ? rebind(proto, item, boneId) : item));
+  return { proto: { ...proto, parts }, bone: boneId ?? '' };
+}
+
+const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+
+/** 换一块几何的参照骨：世界位置与朝向保持，`box` 改写、朝向差额记进 `rot`。 */
+function rebind(proto: FigProto, part: Part, boneId: string | null): Part {
   const unit = proto.unit ?? 1;
-  const frame = framesOf(proto, undefined).get(bone.id);
-  if (frame === undefined) throw new Error(`骨 "${bone.id}" 没有静息帧`);
-  const cx = part.box.x + part.box.w / 2;
-  const cy = part.box.y + part.box.h / 2;
-  // 骨局部 → 实例局部：绕骨原点转、加骨原点，再除 unit（frame 是世界尺度，box 是原型单位）
-  const rad = frame.ang * DEG;
-  const x = (frame.x + (cx * Math.cos(rad) - cy * Math.sin(rad)) * unit) / unit;
-  const y = (frame.y + (cx * Math.sin(rad) + cy * Math.cos(rad)) * unit) / unit;
-  const rot = Math.round(((part.rot ?? 0) + frame.ang) * 1e6) / 1e6;
-  const { bone: _dropped, ...rest } = part;
+  const rest = framesOf(proto, undefined);
+  const from = part.bone === undefined ? IDENTITY_FRAME : rest.get(part.bone);
+  if (from === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
+  const to = boneId === null ? IDENTITY_FRAME : rest.get(boneId);
+  if (to === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
+
+  const { x, y, w, h } = part.box;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  // 新 box 中心 = R(旧角−新角)·旧中心 + R(−新角)·(旧原点−新原点)/unit
+  const delta = (from.ang - to.ang) * DEG;
+  const dx = (from.x - to.x) / unit;
+  const dy = (from.y - to.y) / unit;
+  const back = -to.ang * DEG;
+  const tx = dx * Math.cos(back) - dy * Math.sin(back);
+  const ty = dx * Math.sin(back) + dy * Math.cos(back);
+  const nx = cx * Math.cos(delta) - cy * Math.sin(delta) + tx;
+  const ny = cx * Math.sin(delta) + cy * Math.cos(delta) + ty;
+  const rot = round6((part.rot ?? 0) + (from.ang - to.ang));
+
+  const { bone: _dropped, rot: _rot, ...rest0 } = part;
   return {
-    ...rest,
-    box: { ...part.box, x: x - part.box.w / 2, y: y - part.box.h / 2 },
+    ...rest0,
+    ...(boneId === null ? {} : { bone: boneId }),
+    box: { x: round6(nx - w / 2), y: round6(ny - h / 2), w, h },
     ...(rot === 0 ? {} : { rot }),
   };
 }

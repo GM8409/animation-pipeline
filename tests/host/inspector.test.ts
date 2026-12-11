@@ -316,93 +316,82 @@ describe('Inspector · 父骨下拉（B8d1）', () => {
   });
 });
 
-// 抄 draw 的 `test_bound_instance_shows_binding_in_inspector`：绑了才出现绑定区（`#bindInfo`）、
-// 骨名可见（`#bindBoneName`）、点解绑把骨名交出去（`#unbindBtn`）；没绑就不出现。
-describe('Inspector · 绑定信息（B8c4）', () => {
-  it('没绑定：不出现绑定区', async () => {
-    mount();
-    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: () => {}, onEdit: () => {} }));
-    expect(document.querySelector('[data-testid="bind-info"]')).toBeNull();
-    await unmount();
-  });
+// 2026-12-12 · 绑定回到**素材**侧（`part.bone`，draw 的 `shape.binds`）：入口在骨架面板，
+// 列的是"这份素材的部件各挂哪根骨"。剪辑侧（实例面板）不再出现任何骨名——那是职责线。
+describe('BonePanel · 部件绑定（素材事实）', () => {
+  const parts = [
+    { id: 'upperArm', bone: 'upper' },
+    { id: 'foreArm', bone: null },
+  ];
 
-  it('绑两根：列出骨名，逐根 × 与“全部解绑”各交各的', async () => {
+  it('列出部件与各自的骨；没绑的给"绑到 <骨>"，已绑的给"解绑"', async () => {
     mount();
-    const calls: [string, string | null][] = [];
     await render(
       createElement(Inspector, {
         clip,
         instanceId: 'A',
-        bones: [],
+        bones: [{ instance: 'A', bone: 'fore' }],
+        boneKind: 'arm',
+        boneLen: 100,
         bid: null,
         onSelectBid: () => {},
         onEdit: () => {},
-        bindList: ['root', 'fore'],
-        onUnbind: (id: string, bone: string | null) => calls.push([id, bone]),
+        parts,
+        onBindPart: () => {},
       }),
     );
-    expect(document.querySelector('[data-testid="bind-info"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="bind-bone"]')?.textContent).toBe('root、fore');
-    await click(document.querySelector('[data-testid="unbind-fore"]'));
-    await click(document.querySelector('[data-testid="unbind-instance"]'));
+    expect(document.querySelector('[data-testid="part-binds"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="part-upperArm"]')?.getAttribute('data-bone')).toBe('upper');
+    expect(document.querySelector('[data-testid="bind-part-foreArm"]')?.textContent).toContain('绑到 fore');
+    expect(document.querySelector('[data-testid="unbind-part-upperArm"]')).toBeNull();
+    await unmount();
+  });
+
+  it('点"绑到 <骨>"交回 (kind, part, bone)；对已绑在本骨上的部件交回 null', async () => {
+    mount();
+    const calls: [string, string, string | null][] = [];
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'A',
+        bones: [{ instance: 'A', bone: 'fore' }],
+        boneKind: 'arm',
+        boneLen: 100,
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+        parts: [
+          { id: 'foreArm', bone: 'fore' },
+          { id: 'upperArm', bone: null },
+        ],
+        onBindPart: (kind: string, part: string, bone: string | null) => calls.push([kind, part, bone]),
+      }),
+    );
+    await click(document.querySelector('[data-testid="unbind-part-foreArm"]'));
+    await click(document.querySelector('[data-testid="bind-part-upperArm"]'));
     expect(calls).toEqual([
-      ['A', 'fore'],
-      ['A', null],
+      ['arm', 'foreArm', null],
+      ['arm', 'upperArm', 'fore'],
     ]);
     await unmount();
   });
 
-  // 2026-12-12：绑定入口从骨架面板搬到实例面板——`binds` 是实例参数（arch-1.6:53），
-  // 骨名候选只有**这个实例所在素材**的那几根（todo-8:127 一素材一棵骨树）。
-  it('实例面板列出这份素材的骨名，勾一根 = 交回整份 binds', async () => {
-    mount();
-    const calls: [string, readonly string[]][] = [];
-    await render(
-      createElement(Inspector, {
-        clip,
-        instanceId: 'A',
-        bones: [],
-        bid: null,
-        onSelectBid: () => {},
-        onEdit: () => {},
-        boneChoices: ['root', 'upper', 'fore'],
-        bindList: ['root'],
-        onBindBones: (id: string, bones: readonly string[]) => calls.push([id, bones]),
-      }),
-    );
-    expect(document.querySelector('[data-testid="bind-choices"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="bind-root"]')?.getAttribute('data-on')).toBe('1');
-    const fore = document.querySelector('[data-testid="bind-fore"] input') as HTMLInputElement | null;
-    expect(fore).not.toBeNull();
-    await act(async () => {
-      (fore as HTMLInputElement).click();
-    });
-    const root = document.querySelector('[data-testid="bind-root"] input') as HTMLInputElement | null;
-    await act(async () => {
-      (root as HTMLInputElement).click();
-    });
-    expect(calls).toEqual([
-      ['A', ['root', 'fore']],
-      ['A', []],
-    ]);
-    await unmount();
-  });
-
-  it('无骨素材（拿不到候选）：不出现绑定骨区，但已绑定的解绑区照旧', async () => {
+  it('拿不到原型（不给 parts）：不出现部件区，别的控件照旧', async () => {
     mount();
     await render(
       createElement(Inspector, {
         clip,
         instanceId: 'A',
-        bones: [],
+        bones: [{ instance: 'A', bone: 'root' }],
+        boneKind: 'arm',
+        boneLen: 0,
         bid: null,
         onSelectBid: () => {},
         onEdit: () => {},
-        bindList: ['fore'],
       }),
     );
-    expect(document.querySelector('[data-testid="bind-choices"]')).toBeNull();
-    expect(document.querySelector('[data-testid="bind-info"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="part-binds"]')).toBeNull();
+    expect(document.querySelector('[data-testid="bone-dock"]')).not.toBeNull();
     await unmount();
   });
 });

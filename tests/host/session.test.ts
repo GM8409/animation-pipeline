@@ -7,26 +7,29 @@ import type { InstanceView } from '../../contract/types.ts';
 import { boxSelect, nextMode, select, visibleIn } from '../../host/app/session.ts';
 import { EMPTY } from '../../host/app/session.ts';
 
-/** `binds` 是骨架态可见面的唯一判据（draw 的 `boundShape`），夹具必须带上它。 */
-const view = (id: string, proto: string, binds: readonly string[] = []): InstanceView =>
-  ({ id, proto, binds }) as unknown as InstanceView;
+/** 骨架态可见面的判据是"它的素材里有部件绑了骨"（draw 的 `boundShape`），夹具只给 proto。 */
+const view = (id: string, proto: string): InstanceView => ({ id, proto }) as unknown as InstanceView;
 
-const views = [view('A', 'fig', ['arm']), view('B', 'plain'), view('C', 'fig')];
+const views = [view('A', 'arm'), view('B', 'plain'), view('C', 'arm')];
+/** 有部件绑骨的素材只有 arm（`boundKindsOf` 的产物同形）。 */
+const bound = new Set(['arm']);
 
 describe('visibleIn', () => {
   it('对象态不限制（返回 null，调用方不用建 Set）', () => {
-    expect(visibleIn('object', EMPTY, views)).toBe(null);
+    expect(visibleIn('object', EMPTY, views, bound)).toBe(null);
   });
 
   it('编辑态也是全部：挡中间帧靠 D11，不靠"把邻居藏起来"', () => {
-    expect(visibleIn('edit', EMPTY, views)).toBe(null);
+    expect(visibleIn('edit', EMPTY, views, bound)).toBe(null);
     // 选中谁不影响可见面——摆位时要看得见旁边的文案与邻居
-    expect(visibleIn('edit', { shapes: ['B'], bones: [] }, views)).toBe(null);
+    expect(visibleIn('edit', { shapes: ['B'], bones: [] }, views, bound)).toBe(null);
   });
 
-  it('骨架态：只显示**已绑骨**的实例（draw 的 `boundShape`，不是"这份素材有骨"）', () => {
-    // A 与 C 是同一份素材，只有 A 绑了骨：C 是静态副本，骨架态不该出现。
-    expect([...(visibleIn('skeleton', EMPTY, views) ?? [])].sort()).toEqual(['A']);
+  it('骨架态：只显示**素材里绑了骨**的实例（draw 的 `boundShape`，不是"这份素材有骨"）', () => {
+    // A 与 C 用同一份 arm：绑定在素材上，两只都该出现；B 的素材没有已绑部件。
+    expect([...(visibleIn('skeleton', EMPTY, views, bound) ?? [])].sort()).toEqual(['A', 'C']);
+    // 判据不在实例上：换一个空的 bound 集，同一批实例一只都不显示
+    expect([...(visibleIn('skeleton', EMPTY, views, new Set<string>()) ?? [])]).toEqual([]);
   });
 });
 

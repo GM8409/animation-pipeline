@@ -1,8 +1,9 @@
-# todo-8 · B8：把骨架语义改回 draw（骨不是素材的私产，绑定是实例的字段）
+# todo-8 · B8：把骨架语义改回 draw（骨不是素材的私产；绑定是素材的事实）
 
 > 依据：`E:\github\anim` 的**测试原文**，不是文档转述。抄的是断言，不是措辞。
 > 口径变更（2026-12-11）：`arch-1.6 H2` 的"骨属于 fig 原型、部件必挂骨"作废。旧口径见 `change.log #008`；
-> 新口径：**骨是一份声明式的树（存绝对静息坐标），实例用 `binds` 决定自己吃哪几根骨的变形**。
+> 新口径：**骨是一份声明式的树（`x/y` 是父局部偏移），绑定是素材事实 `Part.bone`——剪辑侧不出现骨名**。
+> （2026-12-12 第二次更正：上一条曾写"存绝对静息坐标、实例用 `binds` 决定吃哪几根骨"。绝对坐标是读错 draw（见下方第 22 行），实例侧 `binds` 是职责错位（见 `arch-1.6` H2 的"再更正"）——`InstanceView` 与 clip 里都没有 `binds` 了。）
 >
 > 一句话判据：**draw 的测试能抄过来跑通，才算语义对上；抄不过来的，就是我还在发明。**
 
@@ -32,9 +33,9 @@ poses / motion / rig（预设名，不是文件）
 | `skeleton.bones` | `proto.json` 的 `bones`（**保留在素材里，位置本来就对**） | `contract/schema/fig.ts` |
 | 骨 `{x,y,ang,len}` 父局部 | 原 `{at:[x,y]}` 已是这个语义 → 还原成 `{x,y}`（2026-12-12 更正；B8a 曾改绝对） | `contract/schema/fig.ts` |
 | `bones` 可 0 根 | 现在 `min(1)` 强制 → 放开 | 同上 |
-| `shape.binds: string[]` | 实例的 `binds`（落 structure 组） | `contract/types.ts` `InstanceView` + `evaluate` |
+| `shape.binds: string[]` | **素材**的 `Part.bone`（单骨刚体，`wts` 的退化形式）；绑 / 解绑是 `figEdit({k:'bone'})`，几何保持 | `contract/schema/fig.ts` + `runtime/interpreters/fig-struct.ts` |
 | `shape.wts` | **不进 schema**；导入期判定（单骨 `w=1` 折 `Part`，`multi` 拒收报 `shapeId:点索引`） | 导入器（B8e） |
-| 无 `binds` = 基础变换 | 无 `binds` 实例不参与骨变形 | `evaluate` |
+| 无 `binds` = 基础变换 | 无骨部件（`Part.bone` 空）按实例局部画，不参与骨变形 | `fig-frames.ts` `frameOfPart` |
 | `editBone` 按世界方向算 | 拖末端改 `ang/len`（B8d） | `runtime/interpreters/fig.ts` |
 | `reparent` 保世界姿态 | 重写这一根骨的 `x/y/ang`（局部偏移），子骨数值一个不动 | 同上 |
 | `limit` clamp | 我们 schema 有 `limit` 但**没有消费者** | `solve`/`clampPose` |
@@ -90,9 +91,9 @@ B8b 只做了"数据层能表达 binds"。**绑定交互的前置是"选中"这�
 | --- | --- | --- |
 | **B8c0 组** | `project.groups: [{id,name,ids≥2}]`；对象态 `select` 展开整组、编辑/骨架态不展开；建组（≥2 选中、从旧组摘人、旧组不足 2 人解散）/ 解组；坞按钮"组合 / 解组"按选择集启停；组移动保相对偏移 | `test_group_selects_whole_group_and_ungroup`（四条断言逐条抄）、`test_group_move_keeps_relative_offsets` |
 | **B8c1 选中语义对齐** | 骨架态点实例不产生选中（点部件只清/不动选中）；`hitAll` 认 `only` 作用域（看不见就点不中）；`Selection.bones` 支持多根（Shift 累加、点空白清） | `test_instances_are_not_selectable_until_bind_pick` 的前半（`shapeId is None`）；`multi_bone_selection_blocks_brush` 的"多骨集"前提 |
-| **B8c2 bindPick 子状态** | 会话加 `bindPick: { bones: string[] } \| null`；对象态点实例时 pick 非空 → 写 `binds` 而不是选中；光标 crosshair / 悬停 pointer + `bindHot`；点完自动退出 | `test_bind_pick_shows_crosshair_and_hover`、`test_instances_are_not_selectable_until_bind_pick` 的后半 |
-| **B8c3 写盘** | 绑定/解绑落到 `appear.params.binds`（改的是"出生设定"，与 x/y/proto 同一条路）；一次 `/op`、可撤销；批量（框选多实例）一次写多条 | `test_bind_pick_on_group_binds_all_members`（降级为框选）、`test_pose_deforms_bound_instance_and_unbind_restores` 的语义面 |
-| **B8c4 坞与检查器** | 骨面板"绑定到…"按钮（带上当前选中骨）、实例检查器"已绑定 N"、绑定行逐条解绑、删骨时自动解绑 | `test_bound_instance_shows_binding_in_inspector`、`test_rig_dock_bound_row_unbinds_one_shape`、`test_pose_deforms_bound_instance_and_unbind_restores` 的 `unbound` |
+| **B8c2 bindPick 子状态** | ~~会话加 `bindPick: { bones: string[] } \| null`；对象态点实例时 pick 非空 → 写 `binds` 而不是选中；光标 crosshair / 悬停 pointer + `bindHot`；点完自动退出~~ **（2026-12-12 作废，见 B8 表后的执行更正）** | `test_bind_pick_shows_crosshair_and_hover`、`test_instances_are_not_selectable_until_bind_pick` 的后半 |
+| **B8c3 写盘** | ~~绑定/解绑落到 `appear.params.binds`~~ **（作废：绑定落 `proto.json` 的 `Part.bone`，走 `figEdit({k:'bone'})`，见执行更正）** | `test_bind_pick_on_group_binds_all_members`（降级为框选）、`test_pose_deforms_bound_instance_and_unbind_restores` 的语义面 |
+| **B8c4 坞与检查器** | ~~骨面板"绑定到…"按钮（带上当前选中骨）、实例检查器"已绑定 N"~~ **（作废：入口在骨架面板的"部件"区，实例面板不出现骨名）** | `test_bound_instance_shows_binding_in_inspector`、`test_rig_dock_bound_row_unbinds_one_shape`、`test_pose_deforms_bound_instance_and_unbind_restores` 的 `unbound` |
 
 ### 要拍的一条
 
@@ -116,6 +117,11 @@ B8b 只做了"数据层能表达 binds"。**绑定交互的前置是"选中"这�
 | **B8d 骨架结构编辑** | 加/删/改父骨（保世界姿态 + 环检测）、拖末端改 `ang/len`、`limit` 夹取、撤销一次 | `test_reparent_keeps_world_pose_and_follows_parent`、`test_reparent_rejects_cycles_and_dock_select_works`、`test_drag_bone_end_changes_length_and_undo`、`test_added_child_stays_connected_to_parent_end` | IK |
 | **B8e 权重判定（原计划"权重逐点"作废）** | `wts` **不进 schema**：导入期把 draw 的 `wts` 折成 `Part`，只接受"每点单骨且 `w=1`"；`multi` 点（`pointStateOf`）拒收并报 `shapeId:点索引`。范围/笔刷/零权/蒙皮变形一概不做——`arch-1.6` H1-3 的取舍 | `test_pointbind_core.py` 里**只剩判定类**能抄：`normalizeWeights` 同骨合并去零、`pointStateOf` 三态、`test_brush_rejects_unbound_bone`、`test_brush_add_outside_binds_reports_reason` 的"报理由"形态 | 蒙皮变形、权重笔刷、`wts` 进 schema |
 | **B8f IK + socket + mirror** | `chain/target/bend`、`aim`、超距收最大伸展；socket 拖挂点；镜像骨与镜像限制取反 | `test_rig.js`：`ik`（(1,1) / (0.3,-0.8) / 超距）、`mirror`（armR / 限制取反）、`edit`（moveSocket） | — |
+
+> **2026-12-12 执行更正（干活时以这段为准）**
+> B8b 的"实例 binds"、B8c2 的 bindPick 子状态、B8c3 的"写 `appear.params.binds`"、B8c4 的"实例检查器已绑定 N"**全部作废**。
+> 绑定落回素材：`Part.bone`（`figEdit` 的 `{k:'bone'}`，写 `proto.json`、几何不动），入口在骨架面板的"部件"区；
+> 骨架态可见面 = 用了"有已绑部件"的素材的实例（`boundKindsOf`）。clip 里没有骨名，删骨只剩 `pose:<骨>` 轨道要清（仍扫全段）。
 
 ---
 

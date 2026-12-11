@@ -47,17 +47,13 @@ export interface InspectorProps {
   readonly grouped?: boolean;
   readonly onGroup?: (mode: 'group' | 'ungroup') => void;
   /**
-   * 这个实例所在**素材**的骨名（2026-12-12，绑定入口从骨架面板搬到这里）。
-   * 一素材一棵骨树（`todo-8:127`），所以勾选项就是这份素材 `bones` 的名字；
-   * 空 / 未给（无骨素材、拿不到原型）就不显示绑定区。
+   * 选中骨所在素材的部件与绑定（2026-12-12）：绑定是**素材**的事实（`part.bone`，
+   * draw 的 `shape.binds`），所以入口在骨架面板——对象态还没有自己的面（`arch-4 G2` 待改）。
+   * `bone` 空 = 这块部件没绑骨（按实例局部画）。
    */
-  readonly boneChoices?: readonly string[];
-  /** 这个实例现在绑着哪些骨（B8c4）：空/未给就不显示绑定区。 */
-  readonly bindList?: readonly string[];
-  /** 勾/取消一根（按整份集合写回 `appear.params.binds`；组要整组一起写）。 */
-  readonly onBindBones?: (id: string, bones: readonly string[]) => void;
-  /** 摘一根（`bone` 为 null = 全解）。 */
-  readonly onUnbind?: (id: string, bone: string | null) => void;
+  readonly parts?: readonly { readonly id: string; readonly bone: string | null }[];
+  /** 绑 / 解绑：`bone` 为 null = 解绑，几何不动。写的是这份 proto.json。 */
+  readonly onBindPart?: (kind: string, part: string, bone: string | null) => void;
   readonly status?: string;
 }
 
@@ -74,6 +70,8 @@ export function Inspector(props: InspectorProps) {
         parent={props.boneParent}
         onBone={props.onBone}
         onDeleteBone={props.onDeleteBone}
+        parts={props.parts}
+        onBindPart={props.onBindPart}
       />
     );
   }
@@ -185,7 +183,7 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
 }
 
 /** 实例面板：身份、删除、绑定骨、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status, boneChoices, bindList, onBindBones, onUnbind }: InspectorProps & { readonly instanceId: string }) {
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -225,53 +223,6 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, s
           </button>
         </div>
       )}
-      {/* 绑定骨（2026-12-12，从骨架面板搬来）：`binds` 是实例的出生设定
-          （`arch-1.6:53`），所以入口在实例这一侧。骨名来自**这份实例所在的素材**——
-          一素材一棵骨树（`todo-8:127`），不存在"点别的实例的骨"这种关系。
-          一次勾选写一整份集合（`appear.params.binds` 是数组，整份替换），组由调用方展开。 */}
-      {boneChoices !== undefined && boneChoices.length > 0 ? (
-        <div data-testid="bind-choices" style={{ paddingBottom: 4 }}>
-          <span style={{ color: '#6f6f7a' }}>绑定骨（{proto} 的骨架）：</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
-            {boneChoices.map((bone) => {
-              const on = (bindList ?? []).includes(bone);
-              return (
-                <label key={bone} data-testid={`bind-${bone}`} data-on={on ? '1' : '0'} style={{ display: 'flex', alignItems: 'center', gap: 2, cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() =>
-                      onBindBones?.(
-                        instanceId,
-                        on ? (bindList ?? []).filter((item) => item !== bone) : [...(bindList ?? []), bone],
-                      )
-                    }
-                  />
-                  {bone}
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-      {/* 绑定信息（B8c4，draw 的 `#bindInfo` / `#bindBoneName` / `#unbindBtn`）：有绑定才出现。
-          每根骨一个 ×，整条一个"全部解绑"——我们的 binds 可以是多根，draw 只有一个。 */}
-      {bindList !== undefined && bindList.length > 0 ? (
-        <div data-testid="bind-info" style={{ paddingBottom: 4 }}>
-          <span style={{ color: '#6f6f7a' }}>已绑定 {bindList.length} 根：</span>
-          <span data-testid="bind-bone">{bindList.join('、')}</span>
-          <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
-            {bindList.map((bone) => (
-              <button key={bone} type="button" data-testid={`unbind-${bone}`} title={`把 ${bone} 从实例上摘掉`} onClick={() => onUnbind?.(instanceId, bone)}>
-                {bone} ×
-              </button>
-            ))}
-            <button type="button" data-testid="unbind-instance" title="全部解绑（draw 的 #unbindBtn）" onClick={() => onUnbind?.(instanceId, null)}>
-              全部解绑
-            </button>
-          </div>
-        </div>
-      ) : null}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
           <button

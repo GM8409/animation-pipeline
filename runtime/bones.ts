@@ -4,7 +4,7 @@
 // check-layers 都守着这条线）。host 要的只是"几段线 + 名字"，所以这里把 `Prototype`
 // 收进、把四个数字递出去——边界不靠自觉，靠类型上根本拿不到骨结构。
 import type { Prototype } from '../contract/schema/prototype.ts';
-import { figEdit, figSticks, figTree } from './interpreters/fig.ts';
+import { figEdit, figPartBinds, figSticks, figTree } from './interpreters/fig.ts';
 import type { BoneEdit } from './interpreters/fig.ts';
 
 /** 一段骨：关节 → 末端，坐标相对实例原点（世界量）。零长的骨两端相同，画布层画成圆点。 */
@@ -41,6 +41,37 @@ const NO_TREE: readonly BoneNode[] = [];
 /** 骨架树（侧栏用）。code / host 引擎没有骨，返回空数组。 */
 export function boneTreeOf(proto: Prototype): readonly BoneNode[] {
   return proto.engine === 'fig' ? figTree(proto) : NO_TREE;
+}
+
+/** 一块部件的绑定：`bone` 空 = 没绑（按实例局部画，draw 的 `binds: null`）。 */
+export interface PartBind {
+  readonly id: string;
+  readonly bone: string | null;
+}
+
+const NO_PARTS: readonly PartBind[] = [];
+
+/**
+ * 部件的绑定表（2026-12-12：绑定是**素材**的事实，`part.bone` 就是 draw 的 `shape.binds`）。
+ * code / host 引擎没有骨可绑，返回空表而不是抛。
+ */
+export function partBindsOf(proto: Prototype): readonly PartBind[] {
+  return proto.engine === 'fig' ? figPartBinds(proto) : NO_PARTS;
+}
+
+/**
+ * 有部件绑着骨的素材名（骨架态"看得见谁"的判据，draw 的 `modePolicy.boundShape`：
+ * `bind.bone` / `binds` / `wts` 有一个非空就算）。
+ *
+ * 2026-12-12：判据从"实例的 `binds` 非空"换成"它的素材有已绑部件"——绑定回到素材侧之后，
+ * 实例自身不再有任何骨名。语义等价，因为一个实例用的就是它那份素材。
+ */
+export function boundKindsOf(prototypes: readonly Prototype[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const proto of prototypes) {
+    if (partBindsOf(proto).some((part) => part.bone !== null)) out.add(proto.kind);
+  }
+  return out;
 }
 
 /**

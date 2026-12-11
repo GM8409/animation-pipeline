@@ -276,9 +276,12 @@ console.log(fig.measureFig(del, {})); // { x:0, y:-14, w:170, h:75 }，实际竖
 | F3 `measure` 认 `part.rot` | **已修** | `d31a3b7`（`cornersOf` + "画出去的范围 == measure"用例） |
 | F2 删骨扫全段 + 整组撤销 | **已修** | `0b1ce0c`（`commitDropBone` 吃全部 clip、`markWrittenGroup`、`undoLast` 反序回；新增两段工程用例） |
 | F4 绑定粒度（"两部件实例"） | **撤销：原判断有误** | 程序化实例是无点刚体，`binds` 写在实例上、受几根骨就是几根骨的刚体变换（draw 的 `rigidWeights`），只绑一根其余停静息帧是语义不是缺陷；`fig-frames.ts` 里那句"要覆盖全部部件用到的骨"已删 |
-| F5 骨架态可见面 / 框选作用域 | 待修（口径已定） | `arch-4 G2`：绘画区三个编辑面（原型·形 / 原型·骨 / 编排），摄像区只有视口；`arch-1.6:53`：`binds` 落 `InstanceView`、不进 `proto.json`，属编排侧；`arch-1.md:199-207`：结构归素材制作。所以：骨只在**原型·骨**面可见，绑定入口在**实例属性面板**（列该素材骨名多选），不把骨画进编排面；骨架态可见面 = 已绑实例（draw 的 `modePolicy.js:98-115`），框选同域 |
+| F5 骨架态可见面 / 框选作用域 | **已修（口径已推翻重定）** | 原判断"绑定入口在实例属性面板"作废——那是把"画素材"塞进"编排"，职责耦合（用户第三次点名）。改后：绑定落**素材**（`Part.bone`，见 F10），入口在骨架面板的"部件"区（`part-binds`），写 `proto.json`；骨架态可见面 = 用了"有已绑部件"的素材的实例（`boundKindsOf`），框选同域（`session.ts` / `pointer.ts` / `CanvasArea.tsx` 四处同一条判据） |
 | F6 `bones:[]` 时加根骨 | 待修 | `figEdit` 缺 `root`，`BonePanel` 缺入口 |
 | F7 骨角数字 / 名称·角色·limit / 姿态归零 / 批量换父 | 待补 | draw 有入口，见上表 |
 | F8 文档余项 | 部分 | `arch-1.6` / `todo-8` 已随 F1 更正；`arch-1` B10、`arch-2` E13、三处过期注释未动 |
+| F10 **`binds` 落点错了**：B8 把它放进 `appear.params` / `InstanceView`（剪辑侧知道骨名） | **已修** | 绑定是素材事实：删 `AppearParamsSchema.binds`、删 `InstanceView.binds`、删 `evaluate`/`render` 的 binds 论点、删 `frameInScope`；新增 `figPartBinds` / `partBindsOf` / `boundKindsOf` 与 `figEdit({k:'bone'})`（`bindPartOf` 保几何）；宿主 `commitBind` / `useBindInstance` / `bind-target.ts` 整删，`dropBoneTracks` 只清 `pose:<骨>` 轨道；4 个 clip 文件的 `binds` 删除、25 帧基线重写。**判据**：画素材的人不知道剪辑存在，剪辑只按 `pose:<骨>` 编排；剪辑时要动骨架结构 = 素材没装好。（`arch-1.6` H2 的"再更正"、`todo-8` 头注与执行更正、`arch-4` G2 同轮改） |
 
 验证方式：`npm run check`（`61 files / 579 tests`，check-layers / check-size / check-migrate 全 ok）+ `tools/check-baseline.mjs`（3 段 25 帧全绿）。
+
+F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git worktree` 检出 `b02fbea` 当对照，同一份 `projects/demo` 各导出三段（首 / 1/3 / 半 / 末）共 12 帧的 draw 调用表，把旧表里的 `binds` 摘掉后逐帧深比——**12 帧调用逐条一致**（`PASS：去 binds 之后调用完全一致`），临时 worktree 与脚本已删。改后门禁：`npm run check` 60 files / 566 tests 全绿，`check:baseline` 3 段 25 帧一致。

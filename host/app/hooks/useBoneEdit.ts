@@ -1,4 +1,4 @@
-// B7j · 改结构落盘：骨长 / 加子骨写的是 proto.json，不是 clip
+// B7j · 改结构落盘：骨长 / 加子骨 / 绑部件写的是 proto.json，不是 clip
 //
 // 与四个 clip hook 的差别只在"写哪份文件"：这里按 `path` 找原型、改完整份递回 `postDoc`，
 // 写回的那份替换 `scene.prototypes` 里的同一项。**不重载整个工程**——重载会把姿态、播放头
@@ -61,7 +61,11 @@ export function useBoneEdit(): BoneEditHandle {
               ? `已改 ${change.bone}：长 ${Math.round(change.len)}、朝 ${Math.round(change.worldAng)}°（${result.ms} ms）`
               : change.k === 'delete'
                 ? `已删骨 ${change.bone}（${result.ms} ms）`
-                : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
+                : change.k === 'bone'
+                  ? change.bone === null
+                    ? `已把部件 ${change.part} 解绑成无骨（几何没动，${result.ms} ms）`
+                    : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${result.ms} ms）`
+                  : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
       );
       return true;
     } catch (error) {

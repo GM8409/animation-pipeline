@@ -1,11 +1,14 @@
 // B8d4 · 骨架面板（从 `Inspector.tsx` 拆出：块内聚、Inspector 已顶到 400 行硬线）
 //
-// draw 的骨架坞（010 / 011）在这边对应四组控件：姿态 `deg`、骨长、加子骨 / 删骨、换父骨。
-// 它们的共同前提是"已经选中了一根骨"。
+// draw 的骨架坞（010 / 011）在这边对应五组控件：姿态 `deg`、骨长、加子骨 / 删骨、换父骨、
+// 以及**部件绑定**。它们的共同前提是"已经选中了一根骨"。
 //
-// 绑定**不在这里**（2026-12-12 从本面板撤掉）：`binds` 是实例参数（`arch-1.6:53`），
-// 写它属于编排侧；站在原型·骨这一面去改一个实例的出生设定，入口本身就错位了。
-// 入口在实例属性面板（`Inspector` 的 `InstancePanel`），按这份素材的骨名勾选。
+// 绑定为什么在这里（2026-12-12，第三次改口，这次按职责线定死）：绑定是**素材**的事实
+// （draw 的 `shape.binds` 是 shape 自己的字段；我们的对应物是 `part.bone`），写的是
+// proto.json。它曾经被放进实例属性面板（`appear.params.binds`），那是把 clip 当成了
+// shape——剪辑侧于是不得不知道骨名，正是用户反复讲的"职责耦合"。
+// 现在：画素材的人从画实例到出素材不知道视频剪辑存在；剪辑侧只从工程拿素材，
+// 按素材给出的 `pose:<骨>` 接口编排，不再有任何绑定字段。
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { BehaviorPatch } from '../patch.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
@@ -22,6 +25,8 @@ export function BonePanel({
   parent,
   onBone,
   onDeleteBone,
+  parts,
+  onBindPart,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -32,6 +37,10 @@ export function BonePanel({
   readonly parent?: { readonly parent: string | null; readonly options: readonly string[] };
   readonly onBone?: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone?: (path: string, bone: string) => void;
+  /** 这份素材的部件与各自的骨（`bone` 空 = 没绑）。绑定是素材事实，写在 proto.json。 */
+  readonly parts?: readonly { readonly id: string; readonly bone: string | null }[];
+  /** 绑 / 解绑：`bone` 为 null = 解绑；几何保持不动（draw 的 bind 不改变外观）。 */
+  readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -123,8 +132,47 @@ export function BonePanel({
           </select>
         </Field>
       ) : null}
-      {/* 绑定入口不在这里（2026-12-12）：`binds` 是实例参数，写在实例属性面板，
-          骨名勾选由那份素材的 `bones` 给。骨架面板只管结构（长 / 子骨 / 父骨 / 删）。 */}
+      {/* 部件绑定（2026-12-12，draw 的 `shape.binds` / `#bindInfo` / `#unbindBtn`）：
+          列出这份素材的部件与各自的骨，点一下绑/解绑。写 proto.json，几何一格不动。
+          剪辑侧看不到这一区——它只认 `pose:<骨>`。 */}
+      {/* 用 div 不用 `Field`：`Field` 是 `<label>`，里面装一排按钮时
+          点按钮会顺着 label 的激活行为再点一次（jsdom 里是实打实的双触发）。 */}
+      {path !== null && parts !== undefined && onBindPart !== undefined && parts.length > 0 ? (
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '2px 0' }}>
+          <span style={{ width: 56, flex: 'none', color: '#8a8a96' }}>部件</span>
+          <div data-testid="part-binds" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+            {parts.map((part) => (
+              <div key={part.id} data-testid={`part-${part.id}`} data-bone={part.bone ?? ''} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ minWidth: 72 }}>{part.id}</span>
+                <span style={{ color: '#6f6f7a', flex: 1 }}>{part.bone ?? '未绑骨'}</span>
+                {part.bone === bone ? (
+                  <button
+                    type="button"
+                    data-testid={`unbind-part-${part.id}`}
+                    title={`把 ${part.id} 从 ${bone} 上解绑（几何停在原处，不再跟姿态）`}
+                    style={{ background: '#2b1c1c', color: 'inherit', border: '1px solid #4a2a2a', borderRadius: 4, padding: '1px 6px' }}
+                    onClick={() => onBindPart(path, part.id, null)}
+                  >
+                    解绑
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid={`bind-part-${part.id}`}
+                    title={`把 ${part.id} 绑到 ${bone}（几何不动）`}
+                    style={{ background: '#1c2620', color: 'inherit', border: '1px solid #2a4a34', borderRadius: 4, padding: '1px 6px' }}
+                    onClick={() => onBindPart(path, part.id, bone)}
+                  >
+                    绑到 {bone}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {/* 绑定入口只在素材侧（2026-12-12）：clip 里已经没有 `binds` 这个字段，
+          剪辑侧不该为了绑一根骨去读骨架结构。 */}
       {status === undefined ? null : (
         <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
           {status}

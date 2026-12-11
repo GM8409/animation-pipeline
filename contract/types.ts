@@ -93,8 +93,6 @@ export interface InstanceView {
   readonly proto: string;
   readonly at: World;
   readonly structure: Readonly<Record<string, number>>;
-  /** 这个实例吃哪几根骨的姿态（draw 的 `shape.binds`）。空 = 不绑。 */
-  readonly binds: readonly string[];
   /** 内容：空对象 = 用原型自己的文案。`{ text: '' }` = 明确画空（`type` 的第 0 帧）。 */
   readonly content: Readonly<{ readonly text?: string }>;
   readonly box: Box;

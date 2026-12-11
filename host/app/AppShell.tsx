@@ -10,7 +10,6 @@ import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
 import type { BoneRef, Mode, Selection } from './session.ts';
-import { bindAt, unbindAt } from './bind-target.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
@@ -22,12 +21,10 @@ import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useBoneDelete } from './hooks/useBoneDelete.ts';
-import { useBindInstance } from './hooks/useBindInstance.ts';
 import { useUndo } from './hooks/useUndo.ts';
 import { ModeRail } from './ModeRail.tsx';
-import { bindsOf } from './patch-bind.ts';
 import { findProto } from './lookup.ts';
-import { boneTreeOf, parentChoicesOf } from '../../runtime/bones.ts';
+import { boneTreeOf, parentChoicesOf, partBindsOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
@@ -43,7 +40,6 @@ export function AppShell() {
   const edits = useEditClip();
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
-  const binds = useBindInstance();
   const undo = useUndo();
   const instances = useInstanceOps(stage, state.scene, t);
   useSceneLoad(state.root);
@@ -89,11 +85,7 @@ export function AppShell() {
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         status={undo.status ?? edits.status}
-        boneStatus={
-          selection.bones.length > 0
-            ? (binds.status ?? bones.status ?? boneDrop.status)
-            : (bones.status ?? boneDrop.status)
-        }
+        boneStatus={bones.status ?? boneDrop.status}
         onBone={bones.edit}
         onDeleteBone={(kind, bone) => {
           if (stage === null) return;
@@ -101,8 +93,9 @@ export function AppShell() {
         }}
         onDelete={instances.remove}
         onGroup={instances.group}
-        onBindBones={bindAt(stage, t, state.scene, (clipId, ids, bones) => binds.bind(clipId, ids, bones))}
-        onUnbind={unbindAt(stage, t, (clipId, id, bone) => binds.unbind(clipId, id, bone))}
+        onBindPart={(kind, part, bone) => {
+          void bones.edit(kind, { k: 'bone', part, bone });
+        }}
       />
     </div>
   );
@@ -130,8 +123,7 @@ function Docks({
   onDeleteBone,
   onDelete,
   onGroup,
-  onBindBones,
-  onUnbind,
+  onBindPart,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
@@ -147,8 +139,7 @@ function Docks({
   onDeleteBone: (kind: string, bone: string) => void;
   onDelete: (id: string) => void;
   onGroup: (mode: 'group' | 'ungroup') => void;
-  onBindBones: (id: string, bones: readonly string[]) => void;
-  onUnbind: (id: string, bone: string | null) => void;
+  onBindPart: (kind: string, part: string, bone: string | null) => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
@@ -165,14 +156,10 @@ function Docks({
   // 换父骨的可选项（B8d1）：下拉里不许出现自己与后代，剪枝在 `parentChoicesOf` 里做一次。
   const parent =
     ref === null || found === null ? undefined : parentChoicesOf(boneTreeOf(found.proto), ref.bone);
-  // 选中**实例** → 它那份素材的骨名（2026-12-12）：绑定区的候选项只有这一份素材的骨，
-  // 一素材一棵骨树（`todo-8:127`）。素材没骨（或拿不到原型）就不给这一区。
-  const self =
-    selectedId === null || stage === null
-      ? undefined
-      : frameAt(stage, t).instances.find((view) => view.id === selectedId);
-  const selfProto = self === undefined || scene === null ? null : findProto(scene, self.proto);
-  const boneChoices = selfProto === null ? undefined : boneTreeOf(selfProto.proto).map((item) => item.id);
+  // 选中骨 → 它那份素材的部件与各自的骨（2026-12-12）：绑定是**素材**的事实（`part.bone`，
+  // draw 的 `shape.binds`），所以这里列的是"这块几何挂在哪根骨上"，不是"这个实例吃哪几根骨"。
+  // 拿不到原型（code 原型 / 实例不在本帧）就不给这一区。
+  const parts = found === null ? undefined : partBindsOf(found.proto);
   return (
     <div
       className="docks"
@@ -196,10 +183,8 @@ function Docks({
           shapes={selection.shapes}
           grouped={selection.shapes.some((id) => scene?.groups.has(id) === true)}
           onGroup={onGroup}
-          boneChoices={boneChoices}
-          bindList={clip === null || selection.shapes.length !== 1 ? [] : bindsOf(clip, selection.shapes[0] ?? '')}
-          onBindBones={onBindBones}
-          onUnbind={onUnbind}
+          parts={parts}
+          onBindPart={onBindPart}
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">

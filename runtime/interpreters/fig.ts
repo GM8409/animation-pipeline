@@ -12,8 +12,8 @@ import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
-import { DEG, framesOf, frameInScope } from './fig-frames.ts';
-import { deleteBoneOf, dragTipOf, inTreeOrder, reparentOf } from './fig-struct.ts';
+import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
+import { bindPartOf, deleteBoneOf, dragTipOf, inTreeOrder, reparentOf } from './fig-struct.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
@@ -55,10 +55,9 @@ function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
  * 盒子 = 所有部件经骨链变换后的包围盒并集（H1-3 的 measure：刚体挂骨，不做蒙皮）。
  * 旋转后的部件取四角的外接轴对齐盒，不是原来的宽高。
  */
-export function measureFig(proto: FigProto, pose: Pose, binds?: readonly string[]): Box {
+export function measureFig(proto: FigProto, pose: Pose): Box {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
-  const rest = binds === undefined ? null : framesOf(proto, {});
 
   let x0 = Infinity;
   let y0 = Infinity;
@@ -66,7 +65,7 @@ export function measureFig(proto: FigProto, pose: Pose, binds?: readonly string[
   let y1 = -Infinity;
 
   for (const part of proto.parts) {
-    const frame = frameInScope(frames, rest, part, binds);
+    const frame = frameOfPart(frames, part);
     for (const [px, py] of cornersOf(part, frame, unit)) {
       x0 = Math.min(x0, px);
       y0 = Math.min(y0, py);
@@ -133,8 +132,17 @@ export function figTree(
   });
 }
 
-/** 改骨长 / 加子骨 / 换父骨 / 拖末端：四条都是"结构"，落 proto.json，不落 clip。 */
-export type BoneEdit =
+/**
+ * 部件的绑定表：`{id, bone}`，`bone` 空 = 没绑（按实例局部画）。
+ *
+ * 给宿主用的中立形态：绑定入口（draw 的对象态）要列出"这个素材里有哪些部件、各挂哪根骨"，
+ * 但它不许拿到 `Part`（引擎私有类型，check-layers 守着）。
+ */
+export function figPartBinds(proto: FigProto): readonly { readonly id: string; readonly bone: string | null }[] {
+  return proto.parts.map((part) => ({ id: part.id, bone: part.bone ?? null }));
+}
+
+/** 改骨长 / 加子骨 / 换父骨 / 拖末端：四条都是"结构"，落 proto.json，不落 clip。 */export type BoneEdit =
   | { readonly k: 'len'; readonly bone: string; readonly len: number }
   | { readonly k: 'add'; readonly parent: string; readonly len?: number }
   | { readonly k: 'parent'; readonly bone: string; readonly parent: string | null }
@@ -145,10 +153,19 @@ export type BoneEdit =
    */
   | { readonly k: 'end'; readonly bone: string; readonly worldAng: number; readonly len: number; readonly pose?: Pose }
   /**
-   * 删骨（B8d4，draw 的 `deleteBone`）：有子骨或骨上还挂着部件时**抛**，理由写在
-   * `deleteBoneOf` 里。绑定不在原型上（在 clip 的 `binds`），由调用方先摘。
+   * 删骨（B8d4，draw 的 `deleteBone`）：有子骨时**抛**，理由写在 `deleteBoneOf` 里；
+   * 骨上的部件由它解绑成无骨（几何保持）。绑定是原型事实（`part.bone`），所以删骨是
+   * **一份文件**的编辑——剪辑侧只剩"清掉指向这根骨的姿态轨道"，那是调用方的事。
    */
-  | { readonly k: 'delete'; readonly bone: string };
+  | { readonly k: 'delete'; readonly bone: string }
+  /**
+   * 绑 / 解绑部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`bone` 为 null = 解绑。
+   * 几何**一格不动**——`bindPartOf` 把 box 从旧骨的静息局部换算到新骨的静息局部、
+   * 朝向差额记进 `part.rot`，世界位置与朝向都保持原样（draw 的 bind 不改变外观）。
+   *
+   * 这是**素材**的编辑：写 `proto.json`，剪辑侧不参与、也读不到。
+   */
+  | { readonly k: 'bone'; readonly part: string; readonly bone: string | null };
 
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
@@ -188,6 +205,7 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
  * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
  */
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
+  if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
@@ -278,17 +296,15 @@ export function drawFig(
   raster: Raster,
   at: World,
   label?: string,
-  binds?: readonly string[],
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
-  const rest = binds === undefined ? null : framesOf(proto, {});
 
   raster.save();
   raster.translate(at.x, at.y);
 
   for (const part of proto.parts) {
-    const frame = frameInScope(frames, rest, part, binds);
+    const frame = frameOfPart(frames, part);
 
     raster.save();
     raster.translate(frame.x, frame.y);
@@ -333,10 +349,10 @@ export function createFig(proto: FigProto): Material {
       params: PoseParamsSchema,
     })),
     measure(view) {
-      return measureFig(proto, view.structure, view.binds);
+      return measureFig(proto, view.structure);
     },
     draw(raster, view) {
-      drawFig(proto, view.structure, raster, view.at, view.content.text, view.binds);
+      drawFig(proto, view.structure, raster, view.at, view.content.text);
     },
   };
 }

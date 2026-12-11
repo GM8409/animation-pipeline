@@ -61,7 +61,6 @@ const instantiated = (id: string, spec: Record<string, unknown>, box = { x: 0, y
   proto: 'spark',
   at: world(30, 40),
   structure: {},
-  binds: [],
   box,
   alpha: 1,
   focus: 1,

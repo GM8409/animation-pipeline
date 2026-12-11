@@ -19,6 +19,7 @@ import { dispatchSession } from './commands.ts';
 import { createIsland } from './canvas/island.ts';
 import type { Island, RenderOpts } from './canvas/island.ts';
 import { visibleIn } from './session.ts';
+import { boundKindsOf } from '../../runtime/bones.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
 import type { DragState } from './canvas/drag.ts';
@@ -97,7 +98,7 @@ export function CanvasArea({
     const skeleton = now.mode === 'skeleton';
     return {
       edit,
-      only: visibleIn(now.mode, now.selection, frame.instances),
+      only: visibleIn(now.mode, now.selection, frame.instances, boundKindsOf(stage.prototypes)),
       view: viewRef.current,
       ...(skeleton ? { dim: 0.35 } : {}),
       overlay: (raster, painted) => {

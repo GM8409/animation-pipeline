@@ -13,7 +13,7 @@ import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
-import { bindInstances, dropBoneRefs } from './patch-bind.ts';
+import { dropBoneTracks } from './patch-bind.ts';
 import { commitProto } from './commit-proto.ts';
 import type { ProtoResult } from './commit-proto.ts';
 import { editBoneOf } from '../../runtime/bones.ts';
@@ -103,14 +103,17 @@ async function commitClip(target: WriterTarget, file: string, next: Clip, base?:
 /** 改原型（B7j）：已挪到 `commit-proto.ts`（B8d4 拆的，见那个文件的头注释）。 */
 
 /**
- * 删骨（B8d4，draw 的 `deleteBone` 返回 `unbound`）：**扫全段**清引用，再改原型。
+ * 删骨（B8d4，draw 的 `deleteBone`）：**先扫全段**清姿态轨道，再改原型。
  *
- * 顺序是安全性的全部：clip 里少一根骨只等于少绑一根（渲染照常），
+ * 顺序是安全性的全部：clip 里少一条轨道只等于少摆一次姿态（渲染照常），
  * 反过来先删骨就有一瞬 clip 引用了不存在的骨——那是最难查的一种崩。
  *
- * 为什么是"全段"而不是"当前段"（B8e，2026-12-12）：原型是跨段共享的，`binds` 与
- * `pose:<骨>` 却散在各段里。draw 的 `deleteBone` 遍历 `project.layers` 全表解绑；
- * 只清一段的话，别的段会留一条指向空气的轨道，`buildStage` 抛错、整份工程建不出舞台。
+ * 为什么还要扫全段（B8e，2026-12-12）：原型是跨段共享的，`pose:<骨>` 轨道散在各段里。
+ * draw 的 `deleteBone` 遍历 `project.layers` 全表；只清一段的话，别的段会留一条指向空气的
+ * 轨道，`buildStage` 抛错、整份工程建不出舞台。
+ *
+ * 2026-12-12 起这里**只有**轨道这一件事：绑在骨上的部件是原型自己的事实（`part.bone`），
+ * 由 `deleteBoneOf` 在同一份 proto.json 里解绑，不再是"跨文件的一次编辑"。
  */
 export interface DropBoneClip {
   readonly file: string;
@@ -122,7 +125,6 @@ export interface DropBoneResult {
   /** 真正被写过的段（没引用这根骨的段不写），每条带文件名。 */
   readonly clips: readonly (CommitResult & { readonly file: string })[];
   readonly proto: ProtoResult;
-  readonly unbound: readonly string[];
   readonly tracks: number;
 }
 
@@ -141,15 +143,13 @@ export async function commitDropBone(
 
   const written: string[] = [];
   const results: (CommitResult & { readonly file: string })[] = [];
-  const unbound: string[] = [];
   let tracks = 0;
   try {
     for (const item of clips) {
-      const dropped = dropBoneRefs(item.clip, bone);
+      const dropped = dropBoneTracks(item.clip, bone);
       if (dropped.clip === item.clip) continue; // 这一段没引用：不写，别刷空 `/op`
       const result = await commitClip(target, item.file, dropped.clip, item.base);
       written.push(item.file);
-      unbound.push(...dropped.unbound);
       tracks += dropped.tracks;
       results.push({ ...result, file: item.file });
     }
@@ -157,30 +157,13 @@ export async function commitDropBone(
     written.push(protoFile);
     // 一次编辑写了几份：撤销要把它们当一次（`undoLast` 按反序回）。
     markWrittenGroup(written);
-    return { clips: results, proto: nextProto, unbound, tracks };
+    return { clips: results, proto: nextProto, tracks };
   } catch (error) {
     // 已经写下去的那几份也要能整体回退，否则"删一半"会停在没人说得清的状态。
     markWrittenGroup(written);
     const tail = written.length === 0 ? '' : `（已改 ${written.join('、')}，点撤销可整体回退）`;
     throw new Error(`${error instanceof Error ? error.message : String(error)}${tail}`);
   }
-}
-
-/**
- * 绑定 / 解绑（B8c2）：把一整组实例挂到同一根骨上，落一条 `/op`。
- *
- * `bones` 空数组 = 解绑。绑定只改 `appear.params.binds`（B8b 的落点），不动姿态与几何——
- * 那是 `commitPose` 的事（draw 里绑定与摆姿态也是两条路）。
- */
-export async function commitBind(
-  target: WriterTarget,
-  file: string,
-  clip: Clip,
-  ids: readonly string[],
-  bones: readonly string[],
-  base?: string,
-): Promise<CommitResult> {
-  return await commitClip(target, file, bindInstances(clip, ids, bones), base);
 }
 
 /**

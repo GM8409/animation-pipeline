@@ -80,42 +80,11 @@ export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
   return frame;
 }
 
-/**
- * 带**绑定作用域**的取帧：实例声明了 `binds`（draw 的 `shape.binds`）时，
- * 只有绑上的骨对它起作用；没绑的部件退回**静息帧**（姿态全 0 时的骨位置）——
- * 也就是 `test_pose_deforms_bound_instance_and_unbind_restores` 的"解绑回原样"：
- * 几何停在它该在的地方，只是不再跟姿态。
- *
- * 为什么不是零点帧：`part.box` 是**骨局部**坐标，静息帧里还带着骨自身的偏移和朝向；
- * 退回零点会把部件挪到实例原点，看起来像"解绑把东西甩飞了"。
- * 真无骨（`part.bone` 空）才用零点帧——那时没有静息帧可用。
- *
- * 注意 `binds` **不参与骨链解算**：`framesOf` 永远用全部姿态算，所以
- * "只绑 fore、只给 upper 摆姿态"时 fore 照样被父带走——draw 的 `solve` 也是这样。
- *
- * 两把锁要分清（2026-12-12 记）：`part.bone` 管"这块几何挂在哪根骨上"（实例不可改，属原型），
- * `binds` 管"这个实例受哪几根骨的姿态影响"。`binds` 里没有的骨，部件停在它的静息帧——
- * 这是 draw `binds:null` 的对应物（静态副本），不是"从属关系"。
- *
- * 2026-12-12 更正：上面这段曾补过半句"所以绑定时要覆盖实例全部部件用到的骨，只绑一根会让
- * 其余部件原地冻结"。那是把部件当成了独立的绑定单位、替用户编了一个"两部件实例"的需求。
- * 程序化实例是**无点刚体**：`binds` 写在实例上，受几根骨就是几根骨的刚体变换（draw 的
- * `weightsAreRigid` / `rigidWeights`）。只绑一根就只跟这一根、其余停在静息帧——这是语义，
- * 不是缺陷；要不要多绑由用户点，不由编辑器猜。
- *
- * `binds === undefined` = 不设作用域（原型自身量尺寸 / 旧调用），全按 `part.bone`。
- */
-export function frameInScope(
-  frames: Map<string, Frame>,
-  rest: Map<string, Frame> | null,
-  part: Part,
-  binds?: readonly string[],
-): Frame {
-  if (binds === undefined) return frameOfPart(frames, part);
-  if (part.bone === undefined) return IDENTITY_FRAME;
-  if (!binds.includes(part.bone)) {
-    const still = rest?.get(part.bone);
-    return still ?? frameOfPart(frames, part);
-  }
-  return frameOfPart(frames, part);
-}
+// 这里曾有一个 `frameInScope(frames, rest, part, binds)`：实例声明 `binds` 时，
+// 没绑的部件退回**静息帧**（画在它该在的地方，只是不跟姿态）。
+//
+// 2026-12-12 撤掉（用户第 4 次讲职责线）：绑定是**素材**的事实（`part.bone`，draw 的
+// `shape.binds` 其实是 shape 自己的字段），剪辑侧不该出现骨名。于是"这个部件跟不跟姿态"
+// 没有一个实例级的开关——部件挂在哪根骨，就跟着那根骨的姿态（`part.bone` 空 = 不跟，
+// 按实例局部画，等同 draw 的 `binds: null`）。`framesOf` 永远用全部姿态算，
+// "只给 upper 摆姿态"时 fore 照样被父骨带走——draw 的 `solve` 也是这样。

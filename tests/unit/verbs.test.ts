@@ -18,8 +18,10 @@ describe('SEED_PAIRS · 一份定义两处用', () => {
   it('schema 没有表外的数值字段（否则求值永远读不到它）', () => {
     // `depth` 是**单值**字段（R5 视差层），不成对，所以不在 SEED_PAIRS 里；
     // 但它由 `applyAppear` 直接读 `params.depth` 写进 `InstanceState.depth`，不是漏读的字段。
-    const known = new Set<string>(['proto', 'opacity', 'depth', 'binds', ...SEED_PAIRS.flatMap((p) => [p.a, p.b])]);
+    // `binds` 已不在表里（2026-12-12 落回素材侧 `part.bone`）：出生参数不该出现骨名。
+    const known = new Set<string>(['proto', 'opacity', 'depth', ...SEED_PAIRS.flatMap((p) => [p.a, p.b])]);
     for (const key of shapeKeys()) expect(known.has(key)).toBe(true);
+    expect(shapeKeys()).not.toContain('binds');
   });
 
   it('成对缺失会报到缺的那一个上，不是整份对象', () => {

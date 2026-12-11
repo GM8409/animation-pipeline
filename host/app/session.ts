@@ -35,25 +35,26 @@ export const EMPTY: Selection = { shapes: [], bones: [] };
  *   周围的构图（文案在哪、邻居在哪）。D11 的 `edit:true` 已经保证它们都是完成态，
  *   不需要再用作用域挡中间帧。第一版收窄成"只亮选中"，摆一张卡片时看不见旁边的文字，
  *   那是把 draw 的 `active` 作用域读成了"隐藏其余"；
- * - 骨架：只显示**已绑骨**的实例。
+ * - 骨架：只显示**素材里有部件绑骨**的实例。
  *
- * 骨架这一条 2026-12-12 更正：原判据是 `hasBones(material)`（"这份素材有骨"），那是
- * **素材**的属性，不是**这个实例**的属性——结果是四份工程里每只 arm 实例都被显示，
- * 包括一根骨都没绑、只是静态副本的那些。draw 的判据在实例自己身上：`modePolicy.js`
- * 的 `spaceScope` 骨架态返回 `'bound'`，`boundShape` 看 `bind.bone` / `binds` /
- * `wts` 三者有没有一个非空；命中也过同一个 `shapeInSpace`（`modePolicy.js:153-169`）。
- * 我们的对应物只有 `binds`（`part.bone` 挂在原型上，实例改不了），所以判据是
- * `view.binds` 非空。绑定入口因此不能开在骨架态——它在编排侧（`arch-1.6:53`）。
+ * 骨架这一条 2026-12-12 两次更正，第二次才是对的：
+ * 第一版判据是 `hasBones(material)`（"这份素材有骨"）——那是**素材**的属性，结果是每只
+ * arm 实例都被显示，包括一根部件都没绑的那些。后来改成看实例的 `binds` 非空——但 `binds`
+ * 本身就是错的落点（绑定是素材事实，见 `Part.bone`），实例上根本没有这个字段了。
+ * 现在按 draw 的 `boundShape`：骨架态显示"绑了骨的东西"，而绑定写在素材里，所以判据是
+ * **它用的素材有已绑部件**（`boundKindsOf(prototypes)`），实例只按 `proto` 对上。
+ * 骨架态仍然不许改选中集（`pointer.ts` 的 `grabInstance`），绑定入口在骨架面板。
  */
 export function visibleIn(
   mode: Mode,
   selection: Selection,
   views: readonly InstanceView[],
+  bound: ReadonlySet<string>,
 ): ReadonlySet<string> | null {
   if (mode !== 'skeleton') return null;
   const out = new Set<string>();
   for (const view of views) {
-    if (view.binds.length > 0) out.add(view.id);
+    if (bound.has(view.proto)) out.add(view.id);
   }
   return out;
 }

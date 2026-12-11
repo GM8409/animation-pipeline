@@ -70,7 +70,7 @@ const birth = (over: Record<string, unknown> = {}) => ({
   action: 'appear',
   at: 0,
   dur: 0.4,
-  params: { proto: 'arm', x: 0, y: 0, w: 100, h: 100, binds: ['root', 'arm'], ...over },
+  params: { proto: 'arm', x: 0, y: 0, w: 100, h: 100, ...over },
 });
 
 const stageOf = async (clip: Clip) => buildStage(project(), [clip], [armProto()]);

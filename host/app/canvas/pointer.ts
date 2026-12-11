@@ -22,8 +22,7 @@ import type { Pt } from './interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './drag.ts';
 import type { DragState } from './drag.ts';
 import { focusOf, hitBone, jointOf, tipOf } from './bones.ts';
-import { boneTreeOf } from '../../../runtime/bones.ts';
-
+import { boundKindsOf, boneTreeOf } from '../../../runtime/bones.ts';
 /** 末端命中容差（画布像素）：比骨线的 6px 宽一点——末端是个圆点，目标是抓住它。 */
 const END_HIT = 10;
 import type { Viewport } from './view.ts';
@@ -356,7 +355,7 @@ function selectBand(deps: PointerDeps, island: Island, rect: Box): void {
   const at = island.t();
   const mode = timelineStore.get().mode;
   const frame = frameAt(stage, at, { edit: mode !== 'object' });
-  const only = visibleIn(mode, timelineStore.get().selection, frame.instances);
+  const only = visibleIn(mode, timelineStore.get().selection, frame.instances, boundKindsOf(stage.prototypes));
   const boxes = frame.instances
     .filter((item) => only === null || only.has(item.id))
     .map((item) => ({

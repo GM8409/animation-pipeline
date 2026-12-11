@@ -95,7 +95,7 @@ describe('正例 · projects/demo', () => {
     expect(material.kind).toBe('spark');
     expect(material.actions.map((action) => action.name)).toEqual(['flare']);
     // 尖刺画在盒内（B5b 改）：measure 恒等，morph 改 size 时画面才会真的变
-    expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, binds: [], box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, depth: 1, content: {}, z: 0, spec: {} })).toEqual(
+    expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, depth: 1, content: {}, z: 0, spec: {} })).toEqual(
       { x: 0, y: 0, w: 100, h: 40 },
     );
   });

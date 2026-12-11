@@ -41,12 +41,6 @@ export const AppearParamsSchema = z
     /** 透明度从 → 到。不写就是"直接 1"，入场没有淡入。 */
     opacity: z.tuple([z.number(), z.number()]).optional(),
     /**
-     * 绑哪些骨（draw 的 `shape.binds`）：骨 id 列表，`[]` / 不写 = 不绑。
-     * **缺省不绑，不隐式全绑**——draw 里 `binds:null` 是常态，全绑反而要先说明。
-     * 指向的骨是否存在于原型由加载期查（schema 看不到 proto.json）。
-     */
-    binds: z.array(z.string().min(1, '骨 id 不能为空')).optional(),
-    /**
      * 视差层（arch-3 F2 第 4 条 / R5）：`0` = 不跟镜头动，`1` = 完全跟随。不写就是 1。
      * **不进世界盒、不进 z 序**：它只在 world→screen 的最后一步乘，所以同一 t 的盒子与它无关。
      */

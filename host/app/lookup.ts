@@ -38,8 +38,9 @@ export function findClip(
 /**
  * 全部 clip 连同文件名（按 `project.clips` 的顺序，与 `scene.clips` **同序**）。
  *
- * 给"一次要扫全段"的编辑用（删骨：`binds` 与 `pose:*` 散在各段里，只清播放头那一段
+ * 给"一次要扫全段"的编辑用（删骨：`pose:<骨>` 轨道散在各段里，只清播放头那一段
  * 会让别的段留一条指向空气的引用——加载期直接报错，整份工程建不出舞台）。
+ * 2026-12-12 起绑定在原型上（`part.bone`），clip 侧只剩轨道要扫。
  */
 export function clipsWithFiles(scene: {
   clips: readonly Clip[];

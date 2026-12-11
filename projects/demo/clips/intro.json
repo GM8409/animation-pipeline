@@ -13,7 +13,7 @@
       "action": "appear",
       "at": 0,
       "dur": 0.4,
-      "params": { "proto": "card", "x": -360, "y": -100, "w": 320, "h": 200, "opacity": [0, 1], "binds": ["root"] }
+      "params": { "proto": "card", "x": -360, "y": -100, "w": 320, "h": 200, "opacity": [0, 1] }
     },
     {
       "bid": "b2",
@@ -29,7 +29,7 @@
       "action": "appear",
       "at": 1.0,
       "dur": 0.3,
-      "params": { "proto": "text", "x": -240, "y": 40, "opacity": [0, 1], "binds": ["root"] }
+      "params": { "proto": "text", "x": -240, "y": 40, "opacity": [0, 1] }
     },
     {
       "bid": "b4",

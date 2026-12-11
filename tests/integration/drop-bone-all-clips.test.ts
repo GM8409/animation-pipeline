@@ -1,8 +1,9 @@
-// B8e · 删骨扫**全段**：原型跨段共享，`binds` 与 `pose:<骨>` 散在各段
+// B8e · 删骨扫**全段**：原型跨段共享，`pose:<骨>` 轨道散在各段
 //
 // 为什么单独立一条：`drop-bone.test.ts` 用的是只有一个 clip 的工程，删骨只清一段也能绿。
 // 真机的工程是三段共用一套原型（intro/body/outro），只清当前段会留下指向空气的 `pose:fore`，
 // `buildStage` 抛错、整份工程建不出舞台——这正是审阅报告 F2 的那条。
+// （2026-12-12 起绑定在原型上，clip 侧只剩轨道；扫全段依然必须。）
 //
 // 两件事一起守：① 两段都真的被清；② 一次删骨写了几份文件，撤销一次能整体回（反序）。
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,11 +15,10 @@ import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitDropBone } from '../../host/app/commit';
 import { clipsWithFiles, findProto } from '../../host/app/lookup';
-import { bindsOf } from '../../host/app/patch-bind';
 import { forgetWritten } from '../../host/app/last-write';
 import { undoLast } from '../../host/app/undo';
 import { buildStage } from '../../runtime/render';
-import { boneTreeOf } from '../../runtime/bones';
+import { partBindsOf } from '../../runtime/bones';
 
 const bonesRoot = new URL('../../projects/bones/', import.meta.url);
 const PROTO = 'prototypes/arm/proto.json';
@@ -68,7 +68,9 @@ describe('删骨扫全段', () => {
     const proto = findProto(scene, 'arm')!;
     const all = clipsWithFiles(scene);
     expect(all.map((item) => item.file).sort()).toEqual([CLIP1, CLIP2]);
-    for (const item of all) expect(bindsOf(item.clip, 'A')).toContain('fore');
+    for (const item of all) {
+      expect(item.clip.behaviors.some((behavior) => behavior.action === 'pose:fore')).toBe(true);
+    }
     await expect(stageOf()).resolves.toBeUndefined();
 
     const out = await commitDropBone(
@@ -80,16 +82,15 @@ describe('删骨扫全段', () => {
       { proto: hashes[proto.path] },
     );
     expect(out.clips.map((item) => item.file).sort()).toEqual([CLIP1, CLIP2]);
-    expect(out.unbound.length).toBe(2);
-    expect([...out.unbound].sort()).toEqual(['A', 'A']);
     expect(out.tracks).toBe(2);
 
-    // 磁盘：两段都没有 fore 的绑定与轨道，原型也没有这根骨
-    for (const file of [CLIP1, CLIP2]) {
-      expect(onDisk(file)).not.toContain('pose:fore');
-      expect(onDisk(file)).toContain('"root",\n          "upper"');
-    }
+    // 磁盘：两段都没有 fore 的轨道，原型也没有这根骨、旧部件解绑成无骨
+    for (const file of [CLIP1, CLIP2]) expect(onDisk(file)).not.toContain('pose:fore');
     expect(onDisk(PROTO)).not.toContain('"id": "fore"');
+    expect(partBindsOf(findProto((await loadScene(target)).scene, 'arm')!.proto)).toEqual([
+      { id: 'upperArm', bone: 'upper' },
+      { id: 'foreArm', bone: null },
+    ]);
     // 这才是"只清当前段"会红的那一条
     await expect(stageOf()).resolves.toBeUndefined();
 
@@ -99,7 +100,10 @@ describe('删骨扫全段', () => {
     expect(onDisk(PROTO)).toContain('"id": "fore"');
     for (const file of [CLIP1, CLIP2]) expect(onDisk(file)).toContain('pose:fore');
     const after = await loadScene(target);
-    expect(boneTreeOf(findProto(after.scene, 'arm')!.proto).map((node) => node.id)).toEqual(['root', 'upper', 'fore']);
+    expect(partBindsOf(findProto(after.scene, 'arm')!.proto)).toEqual([
+      { id: 'upperArm', bone: 'upper' },
+      { id: 'foreArm', bone: 'fore' },
+    ]);
     await expect(stageOf()).resolves.toBeUndefined();
   });
 });

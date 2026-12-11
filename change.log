@@ -19,6 +19,34 @@
 
 ---
 
+## #072 · 2026-12-12 · `binds` 从剪辑侧撤回素材侧（F10）+ `arch-4 G2` 按最终形态重写
+
+**做了什么**
+- 契约：`contract/schema/verbs.ts` 的 `AppearParamsSchema` 删 `binds`；`contract/types.ts` 的 `InstanceView` 删 `binds`；`contract/schema/fig.ts` 的 `Part.bone` 注释改写成"**绑定落点**"，明说它就是 draw 的 `shape.binds`。
+- 运行时：`fig-frames.ts` 删 `frameInScope`（`frameOfPart` 一个入口，骨架/编辑/对象三态不再有例外）；`fig.ts` 的 `measureFig` / `drawFig` 去掉 `binds` 参数、`createFig` 不再传 `view.binds`，新增 `figPartBinds(proto)`；`BoneEdit` 加 `{k:'bone', part, bone}`，`figEdit` 转 `bindPartOf`；`fig-struct.ts` 新增 `bindPartOf` / `rebind`（几何保持：`δ = 旧角 − 新角`，box 中心 `R(δ)·旧中心 + R(−新角)·(旧原点−新原点)/unit`，`rot' = rot + δ`，`round6`），`deleteBoneOf` 改走 `rebind(proto, part, null)`；`evaluate.ts` / `render.ts` 全链去 `binds`（`InstanceState` / `Acc` / `applyAppear` / `measureInstance` 的 provisional view 都没有了）；`bones.ts` 加 `PartBind` / `partBindsOf` / `boundKindsOf`。
+- 宿主：`patch-bind.ts` 只剩 `dropBoneTracks`（按下标删 `pose:<骨>` 轨道，没引用返回同一份）；`commit.ts` 删 `commitBind`，`commitDropBone` 结果去掉 `unbound`；`hooks/useBindInstance.ts` 与 `bind-target.ts` 删除；`session.ts` 的 `visibleIn` 判据改 `bound.has(view.proto)`（"用了有已绑部件的素材"）；`BonePanel.tsx` 加"部件"区（`part-binds`，每行 部件名 / 当前骨 / 绑到 <骨>|解绑）；`Inspector.tsx` 删 `boneChoices` / `bindList` / `onBindBones` / `onUnbind`，改透传 `parts` / `onBindPart`。
+- 部件区用 `div` 不用 `Field`：`Field` 是 `<label>`，里面装一排按钮时点一次会顺着 label 的激活行为再点一次（jsdom 实测双触发，见下方"怎么验的"）。
+- 数据：`projects/demo/clips/{intro,body,outro}.json`、`projects/bones/clips/pose.json` 共 7 处 `"binds"` 删除（这些 proto 的部件本来就带 `bone`）；25 帧基线重写（`callHash` 变，因为 draw 的调用参数少了 `binds`，像素不动）。
+- 文档：`arch-1.6` H2 追加"再更正（2026-12-12）· 绑定不落实例"，点名作废 `arch-1.6:53`；同文件 H2 校验第 1 条的括注同步改；`arch-4 G2` 按用户给的最终形态重写（**draw 原样 + 一个剪辑入口；一工程 = 多素材 + 多 clip → 一部片**；"摄像区""拆两个 app"标注作废）；`todo-8` 头注、映射表、B8c2/c3/c4 三行划掉并加"执行更正"块；`todo-0` 补"读架构要连更正块一起读"；审阅报告 F5 改写、新增 F10。
+- 测试：`tests/unit/bind.test.ts`、`tests/unit/fig-bind.test.ts`、`tests/integration/bind-to-file.test.ts` 重写为"素材侧绑定"；`drop-bone*.test.ts` 改断言 `partBindsOf`；`session.test.ts` / `inspector.test.ts` 跟口径；夹具里 `binds` 全清（`fig.test.ts`、`demo.test.ts`、`verbs.test.ts`、`verbs-extra.test.ts`、`code-engine.test.ts`、`ledger.test.ts`）。
+
+**为什么这么做**
+- 判据是职责线（用户第 4 次讲）：**画素材的人从画实例到出素材，完全不知道视频剪辑存在**；剪辑侧只从工程拿素材、按素材给出的 `pose:<骨>` 接口编排。剪辑时若还要动骨架结构，说明前置素材没装好。`binds` 留在 `appear.params` = 剪辑侧必须知道骨名，正好越线；`#071` 把绑定搬回实例侧，是把"画素材"塞进"编排"，同一个错位换了个面。
+- draw 的 `shape.binds` 本来就在角色文件里、和骨表平级；我们的落点是 `Part.bone`（单骨刚体 = `wts` 的退化形式），绑/解绑是 `figEdit({k:'bone'})` 的一次原型编辑、几何保持——和 draw 的 `bind` 改外观不改几何一致。
+- `arch-4 G2` 旧图（绘画区 / 摄像区两块）与最终形态不符；G3 的"明天拆两个 app"早被 `arch-2 E1` 废掉，一并标作废。
+
+**怎么验的**
+- `npm run check`：`[check-layers] ok`、`[check-size] ok`、`[check-migrate] ok`，`60 files / 566 tests` 全过（首轮红 3 条，全是本轮自己写的断言/夹具假设错：`fig-bind` 的"高出一截"忘了 `pc` 抬高底面、`bind` 的"没绑不动"忘了 `arm()` 的 `p2` 本来就绑着 `b`、`inspector` 的按钮双触发；改的是断言与 `BonePanel` 的一层 DOM，不是实现。`dispatch.test.ts` 的热往返 138ms 是机器在做 worktree 对照时的负载抖动，单跑 52ms 绿）。
+- `npm run check:baseline`：`intro 8 / body 9 / outro 8 帧一致，ok：3 段全绿`。
+- 像素对照（实测，不是推）：`git worktree` 检出 `b02fbea`，挂 `node_modules` junction，同一份 `projects/demo` 各导出三段（首 / 1/3 / 半 / 末）共 12 帧的 `frameAt(...).calls`；把旧表里的 `binds` 摘掉后逐帧深比 → `PASS：去 binds 之后调用完全一致`。临时 worktree、脚本、junction 全部删净（`git worktree list` 只剩主树）。
+
+**下一步**
+- F6 / F7：`bones:[]` 时加根骨入口、骨角数字输入、名称/角色/limit、姿态归零、批量换父。
+- F8 余下文档：`arch-1` B10、`arch-2` E13。
+- 界面还没按"draw 原样"逐块对过（轨 / 侧栏 / 画布 / 坞 / 工具组）；`arch-4 G2` 的图已改，但前端布局对照要单独做一轮。
+
+---
+
 ## #071 · 2026-12-12 · 绑定回实例侧（F5）+ 收工六问加"偏离架构"一条
 
 **做了什么**

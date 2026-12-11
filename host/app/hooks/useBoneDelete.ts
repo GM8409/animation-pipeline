@@ -1,7 +1,9 @@
 // B8d4 · 删骨落盘（draw 的 `deleteBone`：绑定依附骨头，删骨自动解绑）
 //
 // 为什么单独一个 hook 而不是塞进 `useBoneEdit`：那一个只写**一份**文件（proto.json），
-// 删骨要写**两份**（clip 的 `binds` + 原型的骨表），顺序还有讲究——见 `commitDropBone`。
+// 删骨要写**多份**（原型 + 各段里指向这根骨的 `pose:<骨>` 轨道），顺序还有讲究——
+// 见 `commitDropBone`。2026-12-12 起"实例的 binds"不在 clip 里了（绑定落回 `part.bone`），
+// 所以这里扫全段只为清轨道，绑定的解绑由 `deleteBoneOf` 在原型里完成。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
@@ -53,14 +55,9 @@ export function useBoneDelete(): BoneDeleteHandle {
       });
       // 选中的骨已经不存在了：不清掉的话，下一次点画布会拿一个指向空气的 ref 去命中。
       dispatchSession({ k: 'select.clear' });
-      const segs = result.clips.length;
-      const tail =
-        result.unbound.length === 0
-          ? '没有实例绑在它上面'
-          : `${segs} 段共 ${result.unbound.length} 个实例已解绑`;
-      const poseTail = result.tracks === 0 ? '' : `，清掉 ${result.tracks} 条姿态轨道`;
+      const poseTail = result.tracks === 0 ? '没有指向它的姿态轨道' : `清掉 ${result.tracks} 条姿态轨道`;
       const spent = result.proto.ms + result.clips.reduce((sum, item) => sum + item.ms, 0);
-      setStatus(`已删骨 ${bone}：${tail}${poseTail}（${spent} ms）`);
+      setStatus(`已删骨 ${bone}：${poseTail}，挂它的部件已解绑成无骨（${spent} ms）`);
       return true;
     } catch (error) {
       setStatus(`没删成：${error instanceof Error ? error.message : String(error)}`);
