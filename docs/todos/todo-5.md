@@ -128,7 +128,7 @@ npm run probe
 
 1. [已推翻 2026-12-11] 蒙版用 `globalCompositeOperation='destination-out'` 比四个 div 省——**不用合成模式**：世界与视口都是矩形，差集就是**四个矩形**，`raster.fillRect` 四次即可；`destination-out` 要多一层 canvas + 绘制顺序纪律，happy-dom 还测不了。改成纯函数 `maskRects(world, view): Box[4]`，单测直接比四个数。
 2. [验法已改] letterbox 后 `callHash` 仍跨机可比——**前半对、后半错**：hash 本来就不含 `output`（所以跨机可比），但它也**不含 cam**，推镜在 hash 上是隐形的。验法：①同 t 同片两份 stage → hash 相等；②改 `project.output` → hash 不变（证明与屏幕无关）；③改 `cam.keys` → **B4a 之后必须变**（现在是"不变"，正是那个红点）。
-3. [未验] `depth` 只在最后一步乘、与 z 序不冲突——验法：`toScreen` 单测 `depth=0`（不随视口动）与 `depth=1`（完全跟随）两端；`frameAt` 的 `instances` 顺序在 `depth` 变化时不变（z 序只看 `z`）。
+3. [已验 · B4d] `depth` 只在最后一步乘、与 z 序不冲突——`parallaxCam` 单测两端（0/1）+ 中间线性；`parallax.test` 断言"同 t 只改 depth → `view.box` 逐个相等、`callHash` 必变"，且 `render` 同帧出现两套 `translate/scale` 并配合两张实测图（`b4d-depth-t26.png` 卡片不动 / `b4d-depthoff-t26.png` 卡片全跟）。**注**：实现用取景插值，不是 R5 的 `z = 1 + (zoom−1)*depth`；两端与 R5 等价，理由写在 `framing.ts` 的文件头。
 4. [未验] 单 key 直接返回、不进插值——验法：`camAt` 单 key 时返回同一个 rect 引用（`toBe`）；多 key 在相邻 `at` 之间线性插值 + 端点严格等于 key（`at` 落在 key 上时 `toEqual`）。
 
 ---
@@ -139,7 +139,8 @@ npm run probe
 |---|---|---|---|
 | 12-11 | a 段：`camAt` 单出口、`CamTrackSchema` 加 `at` 严格递增、`frameHashOf(cam, calls)`、`render` 三处 `keys[0]` 收敛、`buildStage` 允许多 key；`probe --shot` | 两条断言我自己算错（t=1.5 的 scale 是 4/3 不是 1.5；屏幕盒 240/340 不是 −920/20） | 改断言，**不是改实现**；撞红两次（hash 不吃 cam / schema 不校验顺序）后提交 `e966ac9` |
 | 12-11 | b 段：`maskRects` 四块、`fit(boxes,pad)`、`render` 加 `cam` 覆盖、`host/cam` 整页（WorldView/CamDock/KeyTrack/commit/useEditCam）、`probe IS_CAM` | 首张截图里"框外压暗"看不出来（留白 5% + 蒙版 0.72 在深色底上只差 8/255）；`worldOf` 的 pad 与 world 互为输入 | 留白改 0.2、蒙版改 0.78（口径留旧值）；pad 按并集自身尺寸算，不做第二次 `worldOf`；撞红两次后提交 |
-| | | | |
+| 12-11 | c 段：`render` 先铺整块工程底色、`resizeRect` 第 4 参换 `ResizeOpts {min?,aspect?}`、`CamShell` 从 `project.framing.lock` 给不给 `aspect` | 我自己算错一条断言（拖 se 角时锚点是左上，不是对角） | 改断言；撞红一次（aspect 分支改 `if (false)`）后提交 `b3c1dbd` |
+| 12-11 | **d 补段（段表未列）**：`appear.params.depth`（0..1，默认 1）→ `InstanceState.depth` → `InstanceView.depth` → draw args；`parallaxCam` 取景插值；`render` 逐实例 `save/translate/scale`；`screenBoxOf` 第 5 参 + `island.hit` 传 depth | ① `verbs.test` 的"schema 没有表外数值字段"红了（depth 是单值、不在 `SEED_PAIRS`）；② `fig/code-engine/ledger/demo` 里手写的 View 夹具全部缺 `depth` | ① 把 `depth` 记进 known 并注明由 `applyAppear` 直接读；② 三个 helper 各补一处 `depth: 1`；撞红一次（`pCam = camRect` + `state.depth = 1`）红了 3 条，正好是"读 params / 进 hash / 逐实例取景"三条 |
 
 ---
 

@@ -30,6 +30,8 @@ export interface InstanceState {
   readonly content: Readonly<{ readonly text?: string }>;
   readonly alpha: number;
   readonly focus: number;
+  /** 视差层（R5）：0 = 不跟镜头动，1 = 完全跟随。不写就是 1。 */
+  readonly depth: number;
 }
 
 interface Acc {
@@ -39,6 +41,7 @@ interface Acc {
   content: { text?: string };
   alpha: number;
   focus: number;
+  depth: number;
   exists: boolean;
 }
 
@@ -69,6 +72,8 @@ function emphasizeOf(behavior: Behavior): EmphasizeParams {
 function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
   const params = appearOf(behavior);
   state.proto = params.proto;
+  // 视差层：与"在不在场"无关，出生那一刻就定了（R5 / arch-3 F2 第 4 条）。
+  state.depth = params.depth ?? 1;
 
   // 初值写字只走这张表（`contract/schema/verbs.ts` 的 SEED_PAIRS）：
   // 校验那边判"要么都给"，这里判"两个都有才写"，同一份事实一处定义。
@@ -179,6 +184,7 @@ export function evaluateAt(
       content: {},
       alpha: 1,
       focus: 1,
+      depth: 1,
       exists: ledger.carried.includes(lane.id),
     };
 
@@ -218,6 +224,7 @@ export function evaluateAt(
       content: state.content,
       alpha: round4(state.alpha),
       focus: round4(state.focus),
+      depth: state.depth,
     });
   }
 

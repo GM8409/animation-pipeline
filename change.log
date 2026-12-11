@@ -17,6 +17,55 @@
 
 ---
 
+## #033 · 2026-12-11 · B4d（补段，todo-5 段表未列）：`depth` 视差 —— 一个实例一层取景
+
+**做了什么**
+- `contract/schema/verbs.ts`：`AppearParamsSchema` 加 `depth: z.number().min(0).max(1).optional()`（单值，不成对，不进 `SEED_PAIRS`）。
+- `runtime/evaluate.ts`：`InstanceState` / `Acc` 加 `depth`，`applyAppear` 写 `params.depth ?? 1`，carry 进来的实例默认 1，出口 push。
+- `contract/types.ts`：`InstanceView` 加 `depth`（排在 `focus` 与 `z` 之间）。
+- `runtime/framing.ts`：新增 `parallaxCam(base, cam, depth)`——`depth=1` 原样返回 `cam`（同引用），`0` 原样返回 `base`，中间逐分量线性，越界抛。用"取景插值"而不是 R5 的 `z = 1 + (zoom−1)*depth`：两端等价、`toScreen` 一行不改、缩放与位移同一个数。
+- `runtime/render.ts`：`render` 从"一次 setTransform"改成**逐实例** `save → translate → scale → alpha → draw → restore`，每个实例取 `parallaxCam(该段起始 key, 当前取景, view.depth)` 再各自 `layoutOf`；`measureInstance` 与 draw args 带上 `depth`；`screenBoxOf` 加第 5 参 `depth = 1` 走同一条 `parallaxCam`。
+- `host/app/canvas/island.ts`：命中测试传 `view.depth`（屏幕盒必须与画出来的那一份取景一致）。
+- 测试：新增 `tests/unit/parallax.test.ts` 12 条；`ledger` 3 处 `toEqual` 补 `depth: 1`；`verbs` 的"schema 没有表外数值字段"把 `depth` 记进 known（并注明它是单值、由 `applyAppear` 直接读）；`fig` / `code-engine` / `schema/demo` 的手写 View 夹具补 `depth: 1`。
+
+**为什么**
+- arch-3 F2 第 4 条：`depth` 属实例属性、默认 1、**不进世界盒、不进 z 序**。所以它只能改 world→screen 的最后一步，不能进 `box`、不能改绘制顺序。
+- 逐实例变换是这条口径的直接后果：两个实例在同一帧可以看不同的取景，就不能再有一份共享的变换。`depth=1` 时每个实例算出的取景都等于整体取景，数值与 B4c 完全一致——旧的单实例画面不受影响。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/parallax.test.ts   → 12 passed
+pnpm check                                   → 333 passed / 34 文件，exit 0
+node tools/probe.mjs --at 1 --shot docs/shots/b4d-play-t1.png
+    → frames=1 t=1.000 callHash=dc998c7c34cfe204 · 跨页面同 t 同 hash ✓
+node tools/probe.mjs --project projects/.probe-depth --at 2.6 --shot docs/shots/b4d-depth-t26.png
+    → callHash=57335c6ff3ef97e6（卡片 depth 0）
+node tools/probe.mjs --project projects/.probe-depth --at 2.6 --shot docs/shots/b4d-depthoff-t26.png
+    → callHash=9583f3ed69485cc3（同 clip 去掉 depth）
+```
+
+撞红一次（两处同时改，一次跑）：`render` 里 `pCam = camRect`（不乘 depth）+ `evaluate` 里 `state.depth = 1`（不读 params）→ 3 条红：`写 0 → 0`、`同一 t 只改 depth…callHash 必须不同`、`A 不跟（translate 960,540 / scale 1）`。两条 `screenBoxOf` 用例仍绿——它们只证换算公式，不证 `render` 的接线，这一点由第三条 ops 断言覆盖。
+
+图（三张同 t=2.6 / t=1 对照）：
+- `b4d-play-t1.png`：没写 `depth` 的 demo，构图与 `b4c-play-t1.png` 一致（逐实例变换没改画面）。
+- `b4d-depth-t26.png`：`.probe-depth` 副本（cam at0 1920×1080 → at1.5 960×540，卡片 `depth: 0`）。卡片保持 320×200 留在原位，文字（默认 depth 1）放大到满宽——**同一帧两种取景**。
+- `b4d-depthoff-t26.png`：同副本删掉 `depth`，卡片跟着推镜变成 640×400 并压住文字——证明上一张的"不动"不是画面本来如此。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `depth` 存在哪 | 无 | `appear.params.depth`（0..1，可选，默认 1）→ `InstanceState.depth` → `InstanceView.depth` → draw args |
+| world→screen | 一次整体 `setTransform`，全部实例共用 | **逐实例**：`parallaxCam(该段起始 key, 当前取景, depth)` + 各自 `layoutOf`；`depth=1` 数值等价旧路径 |
+| 视差公式 | R5 `z = 1 + (zoom−1)*depth`（draw 侧） | 取景插值 `parallaxCam`（runtime 侧）；depth 0/1 两端与 R5 等价，中间不再有第二份缩放公式 |
+| `callHash` | 不含 `depth` | draw args 多 `depth`。demo t=1 的 hash `873c9ef67672e6b4` → `dc998c7c34cfe204`：**画面逐像素相同，只是入参多了一个字段** |
+| `screenBoxOf` | 4 参 | 第 5 参 `depth = 1`；`island.hit` 传 `view.depth` |
+| Clip 层负例 | — | `Behavior.params` 不锁结构（B1 决定），`depth` 越界由**求值期** `AppearParamsSchema` 抛（`parallax.test` 有对应用例），不在 `negative.test` 加 fixture |
+
+**下一步**：B4 收工反思（todo-5 阶段三的五问 + 五条验收逐条给证据）→ 台账按规则 7 拆批（已 700+ 行）。
+
+---
+
 ## #032 · 2026-12-11 · B4c：锁定比例 + 越界露工程底色（`render` 从"不清屏"改成"先铺底"）
 
 **做了什么**

@@ -15,7 +15,7 @@ import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
-import { layoutOf, toScreen } from './framing.ts';
+import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
 import type { MaterialDeps } from './interpreters/registry.ts';
@@ -109,6 +109,7 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     box: provisionalBox,
     alpha: state.alpha,
     focus: state.focus,
+    depth: state.depth,
     z: 0,
     spec: {},
   };
@@ -162,6 +163,7 @@ export function frameAt(
           box: view.box,
           alpha: view.alpha,
           focus: view.focus,
+          depth: view.depth,
           z: view.z,
           structure: view.structure,
           content: view.content,
@@ -202,6 +204,8 @@ export function render(
   const frame = frameAt(stage, t, opts);
   const layout = layoutFor(stage, t, opts.cam);
   const camRect = camOf(stage, t, opts.cam);
+  // 视差的基准取景 = 这一段**起始**那个 key 的矩形（数据事实，不受编辑覆盖影响）。
+  const base = camAt(clipAt(stage, t).clip.cam.keys, 0);
 
   // 先铺底色：视口越出世界时露出的必须是**工程底色**，不是浏览器白（todo-5 验收 5）。
   // 这一笔在 translate 之前、屏幕坐标上画，所以它永远是"整块输出"。
@@ -212,26 +216,27 @@ export function render(
     raster.restore();
   }
 
-  raster.save();
-  // 世界 → 画布：先平移到 letterbox 的偏移，再按取景原点平移，最后统一缩放。
-  raster.translate(layout.x - camRect.x * layout.scale, layout.y - camRect.y * layout.scale);
-  raster.scale(layout.scale);
-
+  // 世界 → 画布：**逐实例**算一次（视差，R5）。depth=1 时每个实例的取景都等于 camRect，
+  // 数值上与"一次 setTransform"完全相同；只有 depth<1 的实例会拿到自己的那份取景。
   for (const view of frame.instances) {
     const material = stage.materials.get(view.proto);
     if (material === undefined) continue;
+    const pCam = parallaxCam(base, camRect, view.depth);
+    const lay = layoutOf(pCam, stage.project.output);
     raster.save();
+    raster.translate(lay.x - pCam.x * lay.scale, lay.y - pCam.y * lay.scale);
+    raster.scale(lay.scale);
     raster.alpha(view.alpha);
     material.draw(raster, view);
     raster.restore();
   }
-  raster.restore();
 
   return frame;
 }
 
 /** 把一个世界盒换算到画布像素：命中测试与选中框用（B3）。取景走 `camOf`，与画面同一个数。 */
-export function screenBoxOf(stage: Stage, t: number, box: Box, cam?: Box): Box {
-  const shot = toScreen(box, camOf(stage, t, cam), layoutFor(stage, t, cam));
+export function screenBoxOf(stage: Stage, t: number, box: Box, cam?: Box, depth = 1): Box {
+  const rect = parallaxCam(camAt(clipAt(stage, t).clip.cam.keys, 0), camOf(stage, t, cam), depth);
+  const shot = toScreen(box, rect, layoutOf(rect, stage.project.output));
   return { x: round4(shot.x), y: round4(shot.y), w: round4(shot.w), h: round4(shot.h) };
 }

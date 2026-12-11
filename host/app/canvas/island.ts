@@ -75,7 +75,7 @@ export function createIsland(options: IslandOptions): Island {
       for (let index = frame.instances.length - 1; index >= 0; index -= 1) {
         const view = frame.instances[index];
         if (view === undefined) continue;
-        const box = screenBoxOf(stage, currentT, view.box);
+        const box = screenBoxOf(stage, currentT, view.box, undefined, view.depth);
         if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return view.id;
       }
       return null;

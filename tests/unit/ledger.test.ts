@@ -37,7 +37,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
   it('即时入场：t=0 就在场上（alpha 0），到 dur 时 alpha 1', () => {
     const ledger = buildLedger(clipOf([appear({ x: 100, y: 50, opacity: [0, 1] })]));
     expect(evaluateAt(ledger, 0)).toEqual([
-      { id: 'A', proto: 'card', at: { x: 100, y: 50 }, size: { w: 0, h: 0 }, content: {}, alpha: 0, focus: 1 },
+      { id: 'A', proto: 'card', at: { x: 100, y: 50 }, size: { w: 0, h: 0 }, content: {}, alpha: 0, focus: 1, depth: 1 },
     ]);
     expect(evaluateAt(ledger, 0.2)[0]?.alpha).toBe(0.5);
     expect(evaluateAt(ledger, 0.4)[0]?.alpha).toBe(1);
@@ -50,6 +50,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
       content: {},
       alpha: 1,
       focus: 1,
+      depth: 1,
     });
   });
 
@@ -64,7 +65,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
   it('延迟入场 + edit:true：t=0 就看得见，且是完成态（D11）', () => {
     const ledger = buildLedger(clipOf([appear({ x: 0, y: 0, opacity: [0, 1] }, 0.5)]));
     expect(evaluateAt(ledger, 0, { edit: true })).toEqual([
-      { id: 'A', proto: 'card', at: { x: 0, y: 0 }, size: { w: 0, h: 0 }, content: {}, alpha: 1, focus: 1 },
+      { id: 'A', proto: 'card', at: { x: 0, y: 0 }, size: { w: 0, h: 0 }, content: {}, alpha: 1, focus: 1, depth: 1 },
     ]);
   });
 

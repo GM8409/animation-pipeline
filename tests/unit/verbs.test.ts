@@ -16,7 +16,9 @@ describe('SEED_PAIRS · 一份定义两处用', () => {
   });
 
   it('schema 没有表外的数值字段（否则求值永远读不到它）', () => {
-    const known = new Set<string>(['proto', 'opacity', ...SEED_PAIRS.flatMap((p) => [p.a, p.b])]);
+    // `depth` 是**单值**字段（R5 视差层），不成对，所以不在 SEED_PAIRS 里；
+    // 但它由 `applyAppear` 直接读 `params.depth` 写进 `InstanceState.depth`，不是漏读的字段。
+    const known = new Set<string>(['proto', 'opacity', 'depth', ...SEED_PAIRS.flatMap((p) => [p.a, p.b])]);
     for (const key of shapeKeys()) expect(known.has(key)).toBe(true);
   });
 

@@ -38,3 +38,27 @@ export function toScreen(box: Box, camRect: Box, layout: Layout): Box {
     h: box.h * layout.scale,
   };
 }
+
+/**
+ * 视差取景（arch-3 F2 第 4 条 / `docs/refs/draw-facts.md` R5）：一个实例按自己的 `depth` 跟镜头走。
+ *
+ * `depth = 0` 停在 `base`（这一段的起始取景），`depth = 1` 完全跟随 `cam`，中间逐分量线性。
+ * 用"取景插值"而不是 draw 的 `z = 1 + (zoom−1)*depth`：
+ *   · 两端完全一致（depth=1 就是标准换算，depth=0 就是不缩放、不平移）；
+ *   · 一个换算出口——`toScreen` 一行不改，少一条需要各自证明的公式；
+ *   · 缩放与位移在同一个数里，不会出现"位置跟了、大小没跟"的中间态。
+ */
+export function parallaxCam(base: Box, cam: Box, depth: number): Box {
+  if (!(depth >= 0 && depth <= 1)) {
+    throw new Error(`depth 必须在 [0, 1] 内：${depth}`);
+  }
+  if (depth === 1) return cam;
+  if (depth === 0) return base;
+  const mix = (a: number, b: number): number => a + (b - a) * depth;
+  return {
+    x: mix(base.x, cam.x),
+    y: mix(base.y, cam.y),
+    w: mix(base.w, cam.w),
+    h: mix(base.h, cam.h),
+  };
+}

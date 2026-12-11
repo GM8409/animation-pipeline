@@ -99,6 +99,8 @@ export interface InstanceView {
   readonly alpha: number;
   /** 注意力强度（attention 组）。`emphasize` 改的是它；视觉表现归 B6，B2 只保证数值进账本与 hash。 */
   readonly focus: number;
+  /** 视差层（R5）：0 = 不跟镜头动，1 = 完全跟随。**不进 box、不进 z**，只在 world→screen 用。 */
+  readonly depth: number;
   readonly z: number;
   readonly spec: Readonly<Record<string, unknown>>;
 }

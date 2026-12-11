@@ -40,6 +40,11 @@ export const AppearParamsSchema = z
     h: z.number().nonnegative().optional(),
     /** 透明度从 → 到。不写就是"直接 1"，入场没有淡入。 */
     opacity: z.tuple([z.number(), z.number()]).optional(),
+    /**
+     * 视差层（arch-3 F2 第 4 条 / R5）：`0` = 不跟镜头动，`1` = 完全跟随。不写就是 1。
+     * **不进世界盒、不进 z 序**：它只在 world→screen 的最后一步乘，所以同一 t 的盒子与它无关。
+     */
+    depth: z.number().min(0).max(1).optional(),
   })
   .strict()
   .superRefine((params, ctx) => {

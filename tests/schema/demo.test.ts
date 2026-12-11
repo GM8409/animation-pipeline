@@ -82,7 +82,7 @@ describe('正例 · projects/demo', () => {
     });
     expect(material.kind).toBe('spark');
     expect(material.actions.map((action) => action.name)).toEqual(['flare']);
-    expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, content: {}, z: 0, spec: {} })).toEqual(
+    expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, depth: 1, content: {}, z: 0, spec: {} })).toEqual(
       { x: -28, y: -28, w: 156, h: 96 },
     );
   });
