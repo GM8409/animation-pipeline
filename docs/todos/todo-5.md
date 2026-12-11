@@ -129,7 +129,7 @@ npm run probe
 1. [已推翻 2026-12-11] 蒙版用 `globalCompositeOperation='destination-out'` 比四个 div 省——**不用合成模式**：世界与视口都是矩形，差集就是**四个矩形**，`raster.fillRect` 四次即可；`destination-out` 要多一层 canvas + 绘制顺序纪律，happy-dom 还测不了。改成纯函数 `maskRects(world, view): Box[4]`，单测直接比四个数。
 2. [验法已改] letterbox 后 `callHash` 仍跨机可比——**前半对、后半错**：hash 本来就不含 `output`（所以跨机可比），但它也**不含 cam**，推镜在 hash 上是隐形的。验法：①同 t 同片两份 stage → hash 相等；②改 `project.output` → hash 不变（证明与屏幕无关）；③改 `cam.keys` → **B4a 之后必须变**（现在是"不变"，正是那个红点）。
 3. [已验 · B4d] `depth` 只在最后一步乘、与 z 序不冲突——`parallaxCam` 单测两端（0/1）+ 中间线性；`parallax.test` 断言"同 t 只改 depth → `view.box` 逐个相等、`callHash` 必变"，且 `render` 同帧出现两套 `translate/scale` 并配合两张实测图（`b4d-depth-t26.png` 卡片不动 / `b4d-depthoff-t26.png` 卡片全跟）。**注**：实现用取景插值，不是 R5 的 `z = 1 + (zoom−1)*depth`；两端与 R5 等价，理由写在 `framing.ts` 的文件头。
-4. [未验] 单 key 直接返回、不进插值——验法：`camAt` 单 key 时返回同一个 rect 引用（`toBe`）；多 key 在相邻 `at` 之间线性插值 + 端点严格等于 key（`at` 落在 key 上时 `toEqual`）。
+4. [已验 · B4a] 单 key 直接返回、不进插值——`cam.test` "单 key：返回同一个 rect 引用"（`toBe`）、"端点严格等于 key"（`toBe`）、"p=0.5 每个分量取中点"、"三个 key 落在第二段"。
 
 ---
 
@@ -146,8 +146,38 @@ npm run probe
 
 ## 阶段三 · 收工反思（D3-D4，五问逐条答）
 
-1. **夹具冒充逻辑**："世界不动"这条验收的实例盒子是不是手抄的常量，而不是前一帧的真实输出？
-2. **兼容层在长**（应为 0；摄像区若 import 了绘画区的选中态，I2 第 5 条当场破）：
-3. **散弹式修改**：改输出尺寸要动几处？
-4. **超 500 行还在加**：`framing.ts` 与 `CamDock.tsx` 各多长？
-5. **作废的假设**：
+**验收五条 · 逐条证据**
+
+| # | 验收 | 证据（测试名 / 实测） | 结论 |
+|---|---|---|---|
+| 1 | 世界不动 | `frame.test` "同一刻推镜：实例盒子逐个不变"（两个 stage 真实输出互比）；`parallax.test` "只改 depth：`view.box` 逐个相等、顺序不变" | 过。**不是手抄常量**：两边都是 `frameAt` 的输出 |
+| 2 | 输出会变 | 同上两条里的 `callHash` 不等；实测 demo t=1 `873c9ef67672e6b4`（B4c）→ `dc998c7c34cfe204`（B4d 加字段）；`.probe-depth` t=2.6 depth0 `57335c6f…` vs 去 depth `9583f3ed…` | 过。B4 前置发现"hash 不含视口"这个假绿点，B4a 用 `frameHashOf(cam, calls)` 修掉 |
+| 3 | fit 稳定 | `fit.test` 8 条：`fit([a,b],7)` 两次 `toEqual`；pad 10→20 宽高各 +20（不是按比例） | 过 |
+| 4 | 锁定生效 | `cam-world` 3 条 + `cam-drag` "锁定 + 拖 se 角，左上角不动、比例 16/9"（`toBeCloseTo(16/9, 9)`） | 过。误差判据是 9 位小数，不是"看起来像" |
+| 5 | 越界露底色 | `frame.test` "视口完全移出世界：底色照铺，`translate -100000,-100000`"；图 `b4c-play-t1.png` 整屏 `#101014` | 过。修之前 `render` 根本不清屏，底色 = 宿主背景 |
+
+**五问自评**
+
+1. **夹具冒充逻辑：部分成立，已定位到 3 处。**
+   - 手抄常量（不是真实输出）：`frame.test` 的初始盒 `{x:-360,y:-100,w:320,h:200}`、`parallax.test` 的视差屏幕盒 `{600,440}` / `{-720,-200}`。它们是从 proto 尺寸 + 公式**手算**的，不是拿实现输出回填。
+   - 为什么会差点变成冒充：B4 里我自己算错过 3 次期望值（t=1.5 的 scale 写成 1.5，实为 4/3；屏幕盒写成 −920/20，实为 240/340；se 角的锚点写成对角，实为左上）。每次都是**先改断言再想理由**的诱惑最大——三次都停在"手算重推一遍"上。
+   - 真正防住的机制：验收 1/2 的两条用**两个 stage 的输出互比**，没有常量可抄；撞红（`pCam=camRect`、`state.depth=1`、`aspect` 分支 `if(false)`）证明这些断言不是空转。**残留风险**：改 proto 的 320×200 会让 3 处常量一起红，那天必须重算而不是"跟着实现改数"。
+2. **兼容层在长：0 层，共享面 3 个（都不是开关层）。**
+   - `host/cam` 的 import 全表里，跨区依赖只有：`../app/state.ts` 的 `sceneStore`（工程快照，字段只有 `scene/root/loading/error`，**没有选中态**）、`../app/hooks/{useSceneLoad,useStage}.ts`、`../app/openProject.ts` 的 `readRoot/targetOf`。这三样是"读文件 → stage"的加载设施，无分支开关。
+   - 反面证据（I2 第 5 条要的那条）：全 `host/cam` grep `timelineStore|drawStore|rigStore` **零命中**；`CamShell` 的 `selected` 是 `camStore.keyAt`，不是 `timelineStore.selectedId`。摄像区的 `camStore` 是独立 store（B4b 立的）。
+   - 唯一"复制而非共享"的地方是 `host/cam/hooks/useEditCam.ts` 与 `host/cam/commit.ts`：明知与 `host/app/commit.ts` 同形，仍各写一份——这是**有意的重复**，代价是两处同步；收益是摄像页不用跟着绘画页的 commit 演化。
+3. **散弹式修改：改输出尺寸本身 0 处代码，但"输出尺寸覆盖"要动 6 处。**
+   - 数据只一处：`project.json` 的 `output`；源码全部读 `stage.project.output`，没有第二份尺寸常量。改分辨率只改数据，这条合格。
+   - 不合格的地方：`render.ts` 有 **3 处** `layoutOf(..., stage.project.output)`（`layoutFor`、`render` 逐实例、`screenBoxOf`），`CamShell.tsx:84`、`WorldView.tsx:43` 各 1 处。若下一批要做"预览用低分辨率"，这 5 个点要一起改。**建议**：下次碰 render 时收敛成 `layoutOfStage(stage, rect)` 一个出口，别等它变成第二次"三处各读 keys[0]"。
+4. **超 500 行还在加：没有，但 `render.ts` 顶到了另一个硬线。**
+   - 实测：`framing.ts` 64、`render.ts` 242、`cam.ts` 47、`mask.ts` 54、`fit.ts` 39、`CamDock.tsx` 98、`CamShell.tsx` 164、`WorldView.tsx` 107、`world.ts` 119、`commands.ts` 44、`state.ts` 19。无一个文件超 400。
+   - 真约束：`render.ts` 现在 **8 个导出**（`buildStage/clipAt/ledgerOf/frameAt/camOf/layoutFor/render/screenBoxOf`），正好等于 `check-size` 的导出上限 8。下一段再往里加一个函数就红——这不是"文件长"，是"职责已经开始挤"。
+   - 另一处残留：`keys[0]` 还有 2 处非取景用途（`patchCam.ts:75` 判"至少留一个 key"、`CamShell.tsx:84` 初始视口 fallback），已不再参与世界→屏幕换算。
+5. **作废的假设：4 条（都留了旧值）。**
+   - 蒙版用 `destination-out` → 世界 − 视口 = 四个矩形（阶段一当场推翻）。
+   - `callHash` 跨机可比所以视口无关 → **不含 cam 是漏洞**，不是特性；改 `frameHashOf(cam, calls)`（B4a）。
+   - `depth` 照抄 R5 的 `z = 1 + (zoom−1)*depth` → 改取景插值 `parallaxCam`（两端等价、少一份缩放公式，B4d）。
+   - `worldOf` 留白 5% / `MASK_COLOR` 0.72 → 0.2 / 0.78（看图后改，B4b）。**这条是"先写数再看图"的代价**：两个数都没有推导，只有截图。
+   - 未作废：单 key 直接返回（`cam.test` 用 `toBe` 钉住引用同一性）。
+
+**统计（B4 全程）**：撞红 6 次（B4a 2 / B4b 2 / B4c 1 / B4d 1，B4d 一次改两处）、我自己算错期望值 3 次、看图后改口径 2 个数。没有一次是"测试不过就改实现"。

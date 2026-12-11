@@ -17,6 +17,39 @@
 
 ---
 
+## #034 · 2026-12-11 · B4 收工反思：五条验收逐条给证据 + 五问自评（含 3 条待办）
+
+**做了什么**
+- `docs/todos/todo-5.md` 阶段三从五个空问题改成"验收证据表 + 五问自评 + 统计"；阶段一待验假设 4（单 key 直接返回）标为已验（`cam.test` 用 `toBe` 钉引用同一性），假设 3（depth）同步标为 B4d 已验。
+- 五问的答案落到可核的数上：`host/cam` 的跨区 import 只 `sceneStore`（字段 `scene/root/loading/error`，无选中态）+ `useSceneLoad/useStage/readRoot/targetOf`；全 `host/cam` grep `timelineStore|drawStore|rigStore` **零命中**。
+- 行数实测：`framing` 64 / `render` 242 / `cam` 47 / `mask` 54 / `fit` 39 / `CamDock` 98 / `CamShell` 164 / `WorldView` 107 / `world` 119 / `commands` 44 / `state` 19。
+- 记下 3 条待办（不是本批范围）：① `render.ts` 已有 **8 个导出**，等于 `check-size` 上限，再加一个函数就红；② 输出尺寸被 **5 处** `layoutOf(..., stage.project.output)` 各读一次（`render` 3、`CamShell` 84、`WorldView` 43），做"预览低分辨率"要一起改，建议收敛成 `layoutOfStage`；③ `keys[0]` 还有 2 处非取景用途（`patchCam.ts:75` 判至少留一个 key、`CamShell.tsx:84` 初始视口 fallback）。
+
+**为什么**
+- 收工条件写在 todo-5 段表：五条验收 + 五问逐条答。没有证据的"过"不算过，所以每条验收都指到具体的 `it` 名或实测 hash/图。
+- 五问里第 1、3、4 问的答案会直接决定下一批的改法（手算常量的风险面、`layoutOf` 的 5 个点、`render.ts` 的导出上限），不写下来下一批会重新踩。
+
+**怎么验的**
+
+```
+pnpm check   → 34 文件 / 333 passed，exit 0（B4d 提交后复跑，文档未改代码）
+git log --oneline -6
+  f9591f7 feat(runtime): depth 视差…
+  b3c1dbd feat(runtime): B4c…
+  0ebf789 feat(runtime): B4b…
+  e966ac9 feat(runtime): B4a…
+  2f3deb7 docs: B4 前置…
+  bca28e7 docs: B3 反思…
+```
+
+**口径**：无变更。
+
+**自评（不看过程看数）**：B4 全程撞红 6 次（B4a 2 / B4b 2 / B4c 1 / B4d 1），我自己算错期望值 3 次，看图后改数值口径 2 处。0 次"测试不过就改实现"。**最差的一处**：`worldOf` 留白 0.05 与蒙版 0.72 是先写数再看图，两个数都没有推导，返工一次。**最有价值的一处**：B4 前置发现 `callHash` 不含 cam，否则验收 2 会一直假绿。
+
+**下一步**：`change.log` 已 900+ 行，按规则 7 拆批（#000–#010 已在 `docs/logs/change-log-b0.md`，本次该搬 #011–#024 左右）→ 再开 B5。
+
+---
+
 ## #033 · 2026-12-11 · B4d（补段，todo-5 段表未列）：`depth` 视差 —— 一个实例一层取景
 
 **做了什么**
