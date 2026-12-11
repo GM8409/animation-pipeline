@@ -20,6 +20,7 @@ import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
+import { useBoneDelete } from './hooks/useBoneDelete.ts';
 import { useBindInstance } from './hooks/useBindInstance.ts';
 import { useUndo } from './hooks/useUndo.ts';
 import { ModeRail } from './ModeRail.tsx';
@@ -41,6 +42,7 @@ export function AppShell() {
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   const bones = useBoneEdit();
+  const boneDrop = useBoneDelete();
   const binds = useBindInstance();
   const undo = useUndo();
   const instances = useInstanceOps(stage, state.scene, t);
@@ -87,8 +89,16 @@ export function AppShell() {
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         status={undo.status ?? edits.status}
-        boneStatus={selection.bones.length > 0 ? (binds.status ?? bones.status) : bones.status}
+        boneStatus={
+          selection.bones.length > 0
+            ? (binds.status ?? bones.status ?? boneDrop.status)
+            : (bones.status ?? boneDrop.status)
+        }
         onBone={bones.edit}
+        onDeleteBone={(kind, bone) => {
+          if (stage === null) return;
+          void boneDrop.remove(clipAt(stage, t).clip.id, kind, bone);
+        }}
         onDelete={instances.remove}
         onGroup={instances.group}
         bindPick={bindPick}
@@ -133,6 +143,7 @@ function Docks({
   status,
   boneStatus,
   onBone,
+  onDeleteBone,
   onDelete,
   onGroup,
   onUnbind,
@@ -150,6 +161,7 @@ function Docks({
   status: string | undefined;
   boneStatus: string | undefined;
   onBone: ReturnType<typeof useBoneEdit>['edit'];
+  onDeleteBone: (kind: string, bone: string) => void;
   onDelete: (id: string) => void;
   onGroup: (mode: 'group' | 'ungroup') => void;
   onUnbind: (id: string, bone: string | null) => void;
@@ -185,6 +197,7 @@ function Docks({
           boneLen={node?.len ?? null}
           boneParent={parent}
           onBone={onBone}
+          onDeleteBone={onDeleteBone}
           bid={bid}
           onSelectBid={onSelectBid}
           onEdit={edit}

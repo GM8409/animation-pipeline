@@ -28,9 +28,11 @@ const three = (): Prototype =>
     { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
   ]);
 
-const asFig = (proto: Prototype) => {
+/** 过一遍 schema，并收窄到 fig 分支（本文件所有断言都只看骨与部件）。 */
+const asFig = (proto: Prototype): Extract<Prototype, { engine: 'fig' }> => {
   const parsed = PrototypeSchema.safeParse(proto);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error.issues));
+  if (parsed.data.engine !== 'fig') throw new Error(`不是 fig 原型：${parsed.data.engine}`);
   return parsed.data;
 };
 
@@ -205,6 +207,89 @@ describe('editBoneOf · 拖末端', () => {
     expect(() => editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: 0, len: -1 })).toThrow(/骨长/);
     expect(() => editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: Number.NaN, len: 10 })).toThrow(/骨角/);
     expect(() => editBoneOf(chain(), { k: 'end', bone: 'nope', worldAng: 0, len: 10 })).toThrow(/没有骨/);
+  });
+});
+
+// 抄 draw 的 `deleteBone`（`test_pose_deforms_bound_instance_and_unbind_restores` 尾部）：
+// 有子骨先拒；骨上的部件**改挂父骨**（几何精确保持，靠 `part.rot`），只有根骨带部件才真拒。
+describe('editBoneOf · 删骨', () => {
+  it('删一根没有子骨、没有部件的末骨：只少这一根，别的骨与部件一个数都不动', () => {
+    // 部件挂在 upper 上，tail 是"光骨"——这才是能删的那种
+    const result = PrototypeSchema.safeParse({
+      kind: 'arm',
+      engine: 'fig',
+      bones: [
+        { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+        { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+        { id: 'tail', parent: 'upper', x: 120, y: 0, ang: 0, len: 30 },
+      ],
+      parts: [{ id: 'hand', bone: 'upper', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+    const proto = asFig(result.data);
+    const out = editBoneOf(proto, { k: 'delete', bone: 'tail' });
+    expect(out).not.toBeNull();
+    const after = asFig(out!.proto);
+    expect(boneTreeOf(after).map((node) => node.id)).toEqual(['root', 'upper']);
+    expect(after.bones.find((bone) => bone.id === 'upper')?.len).toBe(120);
+    expect(after.parts.map((part) => part.id)).toEqual(['hand']);
+    // 原原型不变（不可变：写盘拿的是新对象）
+    expect(boneTreeOf(proto).map((node) => node.id)).toEqual(['root', 'upper', 'tail']);
+  });
+
+  it('有子骨时拒：理由里点名子骨，原型不动（draw 原话"先删子骨"）', () => {
+    const proto = three();
+    expect(() => editBoneOf(proto, { k: 'delete', bone: 'upper' })).toThrow(/还有子骨（fore）/);
+    expect(boneTreeOf(proto).map((node) => node.id)).toEqual(['root', 'upper', 'fore']);
+  });
+
+  it('末骨上挂着部件也**能删**：部件改挂父骨，中心与尺寸一个数都不动（draw 的 shape 解绑后仍在）', () => {
+    // `three()` 的末骨 fore 上挂着 hand（box 左上 (0,-10)，20×20 → 中心相对 fore 原点 (10,0)）
+    const proto = three();
+    const out = editBoneOf(proto, { k: 'delete', bone: 'fore' });
+    const after = asFig(out!.proto);
+    expect(boneTreeOf(after).map((node) => node.id)).toEqual(['root', 'upper']);
+    const part = after.parts.find((item) => item.id === 'hand')!;
+    // fore 静息在 (120,0)、ang 0、父 upper 也在原点 ang 0 → 中心原样落在上骨局部 (130,0)
+    expect(part.bone).toBe('upper');
+    expect(part.box).toMatchObject({ x: 120, y: -10, w: 20, h: 20 });
+    expect(part.rot).toBeUndefined();
+  });
+
+  it('骨有转角时改挂要带 `rot`：世界朝向不丢（不然矩形会被摆歪）', () => {
+    const result = PrototypeSchema.safeParse({
+      kind: 'arm',
+      engine: 'fig',
+      bones: [
+        { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+        { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+        { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 90, len: 100 },
+      ],
+      parts: [{ id: 'hand', bone: 'fore', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+    const out = editBoneOf(asFig(result.data), { k: 'delete', bone: 'fore' });
+    const part = asFig(out!.proto).parts.find((item) => item.id === 'hand')!;
+    expect(part.bone).toBe('upper');
+    // 中心 (10,0) 绕 fore 原点转 90° → (0,10)，再加 fore 原点 (120,0) → (120,10)
+    expect(part.box.x).toBeCloseTo(110, 6);
+    expect(part.box.y).toBeCloseTo(0, 6);
+    expect(part.rot).toBeCloseTo(90, 6);
+  });
+
+  it('根骨上还挂着部件时拒：没有父骨可改挂，理由点名部件', () => {
+    const result = PrototypeSchema.safeParse({
+      kind: 'arm',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'hand', bone: 'root', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+    expect(() => editBoneOf(asFig(result.data), { k: 'delete', bone: 'root' })).toThrow(/根骨.*还挂着部件（hand）/);
+  });
+
+  it('骨不存在时抛，不静默当成功', () => {
+    expect(() => editBoneOf(three(), { k: 'delete', bone: 'nope' })).toThrow(/没有骨/);
   });
 });
 

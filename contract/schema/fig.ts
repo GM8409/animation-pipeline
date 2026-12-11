@@ -111,6 +111,14 @@ const PartShape = z
     bone: IdSchema.optional(),
     /** 骨局部矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
     box: BoxSchema,
+    /**
+     * 骨局部自转（度），绕 box 中心，缺省 0。
+     *
+     * 为什么需要它：draw 的 shape 是点集，天然可以任意朝向。我们的部件是一个轴对齐矩形，
+     * 一旦"删骨后把部件改挂父骨"（`deleteBoneOf`），不跟着转就会把矩形摆歪——那不是保留几何，
+     * 是用实现便利改写语义。有 `rot` 之后，"骨 B 上的部件"可以精确表达成"骨 P 上的部件 + 转角"。
+     */
+    rot: Num.optional(),
     paint: PaintShape,
   })
   .strict();

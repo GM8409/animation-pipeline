@@ -71,3 +71,43 @@ export function dropBind(clip: Clip, ids: readonly string[], bone: string): Clip
   });
   return changed ? { ...clip, behaviors } : clip;
 }
+
+/**
+ * 删骨时清掉**所有指向这根骨的引用**（B8d4，draw 的 `deleteBone` 返回 `unbound`）。
+ *
+ * 为什么不止 `binds`：真机手测第一次就撞上了——删掉 `fore` 之后画面直接空，
+ * 因为段里还留着一条 `action: "pose:fore"` 的姿态轨道（`runtime/render.ts` 会明确报
+ * "点了骨 fore，但原型没有这根骨"，整帧不出）。绑定只是"实例→骨"的一半，
+ * 姿态轨道是另一半，不清就是留下一条指向空气的轨道。
+ *
+ * 与 `dropBind` 的分工：那个是"我点名要摘这几个人"，这个是"这根骨没了，谁还挂着它"——
+ * 调用方不知道有哪些实例绑过、有几条轨道（散在各条 behavior 里），只能全段扫。
+ */
+export function dropBoneRefs(
+  clip: Clip,
+  bone: string,
+): { readonly clip: Clip; readonly unbound: readonly string[]; readonly tracks: number } {
+  const unbound: string[] = [];
+  const poseTag = `pose:${bone}`;
+  let tracks = 0;
+  const behaviors: Clip['behaviors'] = [];
+  for (const behavior of clip.behaviors) {
+    if (behavior.action === poseTag) {
+      tracks += 1;
+      continue;
+    }
+    if (behavior.action !== 'appear') {
+      behaviors.push(behavior);
+      continue;
+    }
+    const params = behavior.params as { binds?: string[] };
+    const list = params.binds ?? [];
+    if (!list.includes(bone)) {
+      behaviors.push(behavior);
+      continue;
+    }
+    unbound.push(behavior.id);
+    behaviors.push({ ...behavior, params: { ...params, binds: list.filter((item) => item !== bone) } });
+  }
+  return { clip: unbound.length === 0 && tracks === 0 ? clip : { ...clip, behaviors }, unbound, tracks };
+}

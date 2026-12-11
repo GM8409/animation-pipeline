@@ -13,7 +13,7 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameInScope } from './fig-frames.ts';
-import { dragTipOf, inTreeOrder, reparentOf } from './fig-struct.ts';
+import { deleteBoneOf, dragTipOf, inTreeOrder, reparentOf } from './fig-struct.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
@@ -127,7 +127,12 @@ export type BoneEdit =
    * `worldAng` 是**画布上看到的**世界角（含当前姿态），`pose` 是此刻该实例的姿态增量——
    * 结构存的是静息角，所以这里把姿态那一段减掉再落盘，免得"带着 pose 拖一次，静息角就被写歪"。
    */
-  | { readonly k: 'end'; readonly bone: string; readonly worldAng: number; readonly len: number; readonly pose?: Pose };
+  | { readonly k: 'end'; readonly bone: string; readonly worldAng: number; readonly len: number; readonly pose?: Pose }
+  /**
+   * 删骨（B8d4，draw 的 `deleteBone`）：有子骨或骨上还挂着部件时**抛**，理由写在
+   * `deleteBoneOf` 里。绑定不在原型上（在 clip 的 `binds`），由调用方先摘。
+   */
+  | { readonly k: 'delete'; readonly bone: string };
 
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
@@ -169,6 +174,7 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
+  if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
@@ -284,6 +290,15 @@ export function drawFig(
     raster.translate(frame.x, frame.y);
     raster.rotate(frame.ang * DEG);
     raster.scale(unit);
+    const rot = part.rot ?? 0;
+    if (rot !== 0) {
+      // 绕 box 中心自转：`scale` 之后 translate 仍在原型单位里，正好对上 box 的坐标
+      const cx = part.box.x + part.box.w / 2;
+      const cy = part.box.y + part.box.h / 2;
+      raster.translate(cx, cy);
+      raster.rotate(rot * DEG);
+      raster.translate(-cx, -cy);
+    }
     paintPart(part, raster, label);
     raster.restore();
   }

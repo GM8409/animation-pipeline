@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
-import { commitProto } from '../../host/app/commit';
+import { commitProto } from '../../host/app/commit-proto';
 import { findProto } from '../../host/app/lookup';
 import { boneSticksOf, boneTreeOf, editBoneOf } from '../../runtime/bones';
 

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { ClipSchema } from '../../contract/schema/index';
 import type { Clip } from '../../contract/schema/clip';
-import { BindError, bindInstances, bindsOf, dropBind } from '../../host/app/patch-bind';
+import { BindError, bindInstances, bindsOf, dropBind, dropBoneRefs } from '../../host/app/patch-bind';
 
 const clipOf = (ids: readonly string[], binds?: readonly string[]): Clip =>
   ClipSchema.parse({
@@ -83,5 +83,51 @@ describe('bindsOf / dropBind（逐行解绑与删骨自动解绑共用）', () =
     const next = dropBind(clip, ['A', 'B'], 'fore');
     expect(bindsOf(next, 'A')).toEqual(['root']);
     expect(bindsOf(next, 'B')).toEqual(['root']);
+  });
+});
+
+// 抄 draw 的 `deleteBone` 返回 `unbound`：删骨自动解绑，而且要**报出是谁**被解了。
+// 调用方不知道有哪些实例绑过（绑定散在各条 appear 里），只能全段扫。
+describe('dropBoneRefs（删骨自动解绑 + 清姿态轨道）', () => {
+  const withPose = (clip: Clip, bone: string): Clip =>
+    ClipSchema.parse({
+      ...clip,
+      behaviors: [
+        ...clip.behaviors,
+        { bid: 'p1', id: 'A', action: `pose:${bone}`, at: 0.6, dur: 0.8, params: { deg: -45 } },
+      ],
+    });
+
+  it('全段扫：绑了的都要摘，并列出被解绑的实例', () => {
+    const clip = bindInstances(clipOf(['A', 'B']), ['A', 'B'], ['root', 'fore']);
+    const out = dropBoneRefs(clip, 'fore');
+    expect(out.unbound).toEqual(['A', 'B']);
+    expect(bindsOf(out.clip, 'A')).toEqual(['root']);
+    expect(bindsOf(out.clip, 'B')).toEqual(['root']);
+  });
+
+  it('只有一部分实例绑过这根骨：unbound 只列它们', () => {
+    const clip = bindInstances(clipOf(['A', 'B']), ['A'], ['fore']);
+    const out = dropBoneRefs(clip, 'fore');
+    expect(out.unbound).toEqual(['A']);
+    expect(bindsOf(out.clip, 'B')).toEqual([]);
+  });
+
+  it('`pose:<骨>` 的轨道一起清掉并报数：留下它整帧都不出（手测第一次就撞上了）', () => {
+    const clip = withPose(bindInstances(clipOf(['A']), ['A'], ['fore']), 'fore');
+    const out = dropBoneRefs(clip, 'fore');
+    expect(out.tracks).toBe(1);
+    expect(out.clip.behaviors.some((behavior) => behavior.action === 'pose:fore')).toBe(false);
+    // 别的轨道不许误伤
+    const other = withPose(bindInstances(clipOf(['A']), ['A'], ['root']), 'upper');
+    expect(dropBoneRefs(other, 'fore').tracks).toBe(0);
+  });
+
+  it('没人绑、也没有轨道指着这根骨：原样返回同一份（调用方据此跳过写盘）', () => {
+    const clip = bindInstances(clipOf(['A']), ['A'], ['root']);
+    const out = dropBoneRefs(clip, 'fore');
+    expect(out.clip).toBe(clip);
+    expect(out.unbound).toEqual([]);
+    expect(out.tracks).toBe(0);
   });
 });

@@ -6,7 +6,7 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
-import { commitProto } from '../commit.ts';
+import { commitProto } from '../commit-proto.ts';
 import { findProto } from '../lookup.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
@@ -59,7 +59,9 @@ export function useBoneEdit(): BoneEditHandle {
             ? `已把 ${change.bone} 挂到 ${change.parent ?? '根'}（世界位置没动，${result.ms} ms）`
             : change.k === 'end'
               ? `已改 ${change.bone}：长 ${Math.round(change.len)}、朝 ${Math.round(change.worldAng)}°（${result.ms} ms）`
-              : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
+              : change.k === 'delete'
+                ? `已删骨 ${change.bone}（${result.ms} ms）`
+                : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
       );
       return true;
     } catch (error) {

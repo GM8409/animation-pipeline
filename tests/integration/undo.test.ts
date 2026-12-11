@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
-import { commitProto } from '../../host/app/commit';
+import { commitProto } from '../../host/app/commit-proto';
 import { findProto } from '../../host/app/lookup';
 import { forgetWritten, lastWritten } from '../../host/app/last-write';
 import { UndoError, undoLast } from '../../host/app/undo';

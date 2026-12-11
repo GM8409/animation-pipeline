@@ -2,7 +2,7 @@
 //
 // 三件事只在"改骨架"时发生：换父骨（保世界姿态 + 环检测）、按树序重排、拖末端改 ang/len。
 // 与"怎么画"分开读——这里不碰 raster，只算坐标与角度。
-import type { FigProto } from '../../contract/schema/fig.ts';
+import type { Bone, FigProto, Part } from '../../contract/schema/fig.ts';
 import { DEG, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 
@@ -77,6 +77,59 @@ export function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
  *    （`framesOf(pose).ang - framesOf(undefined).ang` 正是它），再减父的静息世界角。
  *  · 子骨跟着动只在**静息空间**里算：子的 `x/y` 是绝对静息坐标，与姿态无关。
  */
+/**
+ * 删骨（B8d4，draw 的 `deleteBone`）。
+ *
+ * 抄 draw 的两条，第三条是我们契约逼出来的：
+ * 1. **有子骨先拒**（原话"这根骨还有子骨，先删子骨"）——留下悬空子骨比拒绝更难查；
+ * 2. **绑定依附骨头**：删骨时把指着它的绑定摘掉（我们这份绑定在 clip 的 `binds` 上，
+ *    见 `patch-bind.dropBindEverywhere`；这里只管原型里的部件）；
+ * 3. **骨上的部件改挂父骨**，几何**精确保持**：draw 的 shape 是点集能自由摆，我们的部件是
+ *    轴对齐矩形，所以把"中心平移到父骨局部 + 转角累加成 `part.rot`"——不这样做就只能拒绝，
+ *    而"一律拒绝"等于没有删骨（demo 里每根骨都挂着部件），那就比 draw 少了功能。
+ *    唯一真拒的是**根骨带部件**：没有父骨可挂，无处安放。
+ */
+export function deleteBoneOf(proto: FigProto, boneId: string): FigProto {
+  const bone = proto.bones.find((item) => item.id === boneId);
+  if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
+  const kids = proto.bones.filter((item) => item.parent === boneId);
+  if (kids.length > 0) throw new Error(`骨 "${boneId}" 还有子骨（${kids.map((k) => k.id).join('、')}），先删子骨`);
+  const here = proto.parts.filter((part) => part.bone === boneId);
+  if (here.length > 0 && bone.parent === null) {
+    const ids = here.map((part) => part.id).join('、');
+    throw new Error(`骨 "${boneId}" 是根骨，还挂着部件（${ids}）：没有父骨可改挂，先给部件另找一根骨`);
+  }
+  const parts =
+    here.length === 0 ? proto.parts : proto.parts.map((part) => (part.bone === boneId ? rehang(proto, bone, bone.parent!, part) : part));
+  return { ...proto, bones: proto.bones.filter((item) => item.id !== boneId), parts };
+}
+
+/** 把 `part` 从 `bone` 局部搬到 `parentId` 局部，中心与朝向都不动（尺寸不变）。 */
+function rehang(proto: FigProto, bone: Bone, parentId: string, part: Part): Part {
+  const unit = proto.unit ?? 1;
+  const frames = framesOf(proto, undefined);
+  const self = frames.get(bone.id);
+  const up = frames.get(parentId);
+  if (self === undefined || up === undefined) throw new Error(`骨 "${bone.id}" 或父骨 "${parentId}" 没有变换`);
+  const cx = part.box.x + part.box.w / 2;
+  const cy = part.box.y + part.box.h / 2;
+  // 骨局部 → 骨架局部：绕骨原点转，再乘 unit（frame 的坐标是世界尺度，box 是原型单位）
+  const rad = self.ang * DEG;
+  const wx = self.x + (cx * Math.cos(rad) - cy * Math.sin(rad)) * unit;
+  const wy = self.y + (cx * Math.sin(rad) + cy * Math.cos(rad)) * unit;
+  // 骨架局部 → 父局部：反向转回去，再除 unit
+  const back = -up.ang * DEG;
+  const lx = ((wx - up.x) * Math.cos(back) - (wy - up.y) * Math.sin(back)) / unit;
+  const ly = ((wx - up.x) * Math.sin(back) + (wy - up.y) * Math.cos(back)) / unit;
+  const rot = Math.round(((part.rot ?? 0) + bone.ang) * 1e6) / 1e6;
+  return {
+    ...part,
+    bone: parentId,
+    box: { ...part.box, x: lx - part.box.w / 2, y: ly - part.box.h / 2 },
+    ...(rot === 0 ? {} : { rot }),
+  };
+}
+
 export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len: number, pose: Pose): { proto: FigProto; bone: string } {
   const bone = proto.bones.find((item) => item.id === boneId);
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);

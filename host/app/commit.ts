@@ -5,7 +5,7 @@
 // 一条链路只有这一处把"用户改了数"变成"文件变了"。
 import type { Clip } from '../../contract/schema/clip.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { ClipSchema, PrototypeSchema } from '../../contract/schema/index.ts';
+import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { markWritten } from './last-write.ts';
 import { postDoc } from '../store/dispatch.ts';
@@ -13,7 +13,10 @@ import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
-import { bindInstances } from './patch-bind.ts';
+import { bindInstances, dropBoneRefs } from './patch-bind.ts';
+import { commitProto } from './commit-proto.ts';
+import type { ProtoResult } from './commit-proto.ts';
+import { editBoneOf } from '../../runtime/bones.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -97,24 +100,36 @@ async function commitClip(target: WriterTarget, file: string, next: Clip, base?:
   return { clip: checked.data, ms: posted.ms, hash: posted.hash };
 }
 
-/** 改原型（B7j）：骨长 / 加子骨都落这里，写回的那份照样过 schema 再进内存。 */
-export interface ProtoResult {
-  readonly proto: Prototype;
-  readonly ms: number;
-  readonly hash: string;
-}
+/** 改原型（B7j）：已挪到 `commit-proto.ts`（B8d4 拆的，见那个文件的头注释）。 */
 
-export async function commitProto(
+/**
+ * 删骨（B8d4，draw 的 `deleteBone` 返回 `unbound`）：两块一起落，**先 clip 后原型**。
+ *
+ * 顺序是安全性的全部：clip 里少一根骨只等于少绑一根（渲染照常），
+ * 反过来先删骨就有一瞬 clip 引用了不存在的骨——那是最难查的一种崩。
+ */
+export async function commitDropBone(
   target: WriterTarget,
-  file: string,
+  clipFile: string,
+  clip: Clip,
+  protoFile: string,
   proto: Prototype,
-  base?: string,
-): Promise<ProtoResult> {
-  const posted = await postDoc(target, file, proto, base);
-  markWritten(file);
-  const checked = validate<Prototype>(PrototypeSchema, posted.doc, file);
-  if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
-  return { proto: checked.data, ms: posted.ms, hash: posted.hash };
+  bone: string,
+  bases: { readonly clip?: string; readonly proto?: string },
+): Promise<{
+  readonly clip: CommitResult;
+  readonly proto: ProtoResult;
+  readonly unbound: readonly string[];
+  readonly tracks: number;
+}> {
+  // 先算原型：`editBoneOf` 会在这里就抛"还有子骨 / 根骨带部件"，
+  // 此时一个字节都还没写——拒绝的理由必须是干净的，不能先动了 clip 再说不行。
+  const next = editBoneOf(proto, { k: 'delete', bone });
+  if (next === null) throw new Error('这个原型不是 fig：没有骨可删');
+  const dropped = dropBoneRefs(clip, bone);
+  const nextClip = await commitClip(target, clipFile, dropped.clip, bases.clip);
+  const nextProto = await commitProto(target, protoFile, next.proto, bases.proto);
+  return { clip: nextClip, proto: nextProto, unbound: dropped.unbound, tracks: dropped.tracks };
 }
 
 /**

@@ -19,6 +19,38 @@
 
 ---
 
+## #066 · 2026-12-11 · B8d4：删骨（draw 的 `deleteBone`：自动解绑 + 部件改挂 + 清姿态轨道）
+
+**做了什么**
+- `runtime/interpreters/fig-struct.ts`：`deleteBoneOf(proto, boneId)`——有子骨先拒（`…还有子骨（fore），先删子骨`）；骨上的部件**改挂父骨**（新的 `rehang`：中心映射到父骨局部 + 朝向累加成 `part.rot`，尺寸不动）；只有**根骨带部件**才真拒（`没有父骨可改挂`）。删完返回新原型（不可变）。
+- `contract/schema/fig.ts`：`part.rot`（度，骨局部、绕 `box` 中心，缺省 0）。`runtime/interpreters/fig.ts` 在 `translate/rotate/scale` 之后、`paintPart` 之前按 `rot` 再转一次——没有它，"改挂父骨"只能把矩形摆歪。
+- `runtime/interpreters/fig.ts`：`BoneEdit` 加 `{ k: 'delete'; bone }`，`figEdit` 分派 `deleteBoneOf`。
+- `host/app/patch-bind.ts`：`dropBoneRefs(clip, bone) → { clip, unbound, tracks }`——整段扫：摘 `appear.params.binds` 里的这根骨（记 `unbound`）**并删掉 `action: "pose:<骨>"` 的姿态轨道**（记 `tracks`）。
+- `host/app/commit.ts`：`commitDropBone`——**先算原型 → 写 clip → 写原型**；拒绝发生在第一句，一个字节都没写。`commitProto` 拆到 `host/app/commit-proto.ts`（值导出顶线 8 个）。
+- `host/app/hooks/useBoneDelete.ts`（新）+ `AppShell` 接线：成功后 `select.clear`（选中的骨已不存在），status 写"已删骨 X：N 个实例已解绑（A），清掉 M 条姿态轨道（T ms）"。
+- `host/app/docks/BonePanel.tsx`（新，从 `Inspector.tsx` 拆出）：带 `delete-bone-<骨>` 按钮；`Inspector.tsx` 423 → 276 行。
+- 测试：`tests/unit/fig-edit.test.ts` 删骨 4 条（含"有转角时带 `rot`"与"根骨带部件拒"）、`tests/unit/bind.test.ts` `dropBoneRefs` 4 条、`tests/integration/drop-bone.test.ts`（新）2 条（真 writer 写盘 + 拒绝时两文件一字节不动）。
+
+**为什么这么做**
+- 抄 draw：`deleteBone` 返回 `unbound`、有子骨先拒、删完选中改到父骨；differently——draw 的 shape 是点集能无骨自由摆，我们的 `part` 必须有骨，所以"骨上的部件"不是解绑而是**精确改挂**。
+- 第一版写成"骨上有部件就拒"，集成测试立刻撞红：`projects/bones` 的 `fore` 上挂着 `foreArm`、`upper` 上挂着 `upperArm`、`root` 有子骨——**每根骨都不可删**，等于没有删骨功能。这不是保守，是比 draw 少了功能。于是加 `part.rot` 把几何精确搬到父骨，只留"根骨带部件"这一条真拒（真的无处安放）。
+
+**怎么验的**
+- `npm run check`：**574 passed / 60 files**（B8d3 是 562）；`node tools/check-baseline.mjs` 三段 25 帧全绿（`part.rot` 缺省 0，现有数据一个像素没变）；`node tools/check-size.mjs` ok（拆分后 Inspector 276 行、BonePanel 145 行）。
+- 手测（`projects/bones` 副本，t=0.5）：`docs/shots/b8d4-before.png`（骨链 root/upper/fore，选中 fore，坞里 deg -45 / 骨长 100 / 父骨 upper / ＋子骨 / 删骨）→ 点 `delete-bone-fore` → `docs/shots/b8d4-after.png`（骨线只剩 root/upper，两块部件**位置原样**）。落盘：`prototypes/arm/proto.json` 只剩 root/upper 两根，`upperArm`/`foreArm` 都挂 `upper`；`clips/pose.json` 的 `binds` 变 `["root","upper"]`、`pose:fore` 那条 behavior 整条没了。
+- 撞红（三条，都真撞出来的）
+  1. **`pose:<骨>` 轨道残留 → 整帧不出**：只清 `binds` 时重开页面直接报"clip pose 的 pose:fore（b2）点了骨 fore，但原型 arm 没有这根骨"，舞台空白看着像"删骨把场景删了"。绑定只是引用的一半，姿态轨道是另一半。
+  2. **入参顺序**：`--click "mode-skeleton;930,520"` 里的 `930,520` 会被当成 testid；正确写法是 `mode-skeleton|930,520`（一步内先点按钮再点画布）。
+  3. **集成测试互相污染**：同一份副本里先删 `fore`、再想用 `upper` 验"有子骨拒"——此时 `upper` 已经没有子骨了，测试反而红在"居然成功"。改成删 `root`（永远有子骨）。
+- 另记：点击删骨后的**当帧截图不可信**（异步写盘 + 场景重载还没回环，画面会短暂空白），判据要"重开一次页面再截"。
+
+**下一步**
+- B8e 权重 `wts` 逐点（`test_pointbind_core.py` 19 条）、B8f IK/socket/mirror（`test_rig.js`）全部未动。
+- 骨架态多骨选中（draw 的 `multi_bone_selection_blocks_brush`）仍未做，`select.bone` 只写一根。
+- 删骨没有二次确认（draw 也没有），误点就写盘；要不要加"撤销一次"之外的确认层，未定。
+
+---
+
 ## #065 · 2026-12-11 · B8d3：拖骨末端改 `ang/len`（draw 的 `test_drag_bone_end_changes_length_and_undo`）
 
 **做了什么**
