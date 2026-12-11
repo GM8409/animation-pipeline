@@ -34,3 +34,21 @@ export function findClip(
   }
   return { clip, file: slot.file };
 }
+
+/**
+ * 全部 clip 连同文件名（按 `project.clips` 的顺序，与 `scene.clips` **同序**）。
+ *
+ * 给"一次要扫全段"的编辑用（删骨：`binds` 与 `pose:*` 散在各段里，只清播放头那一段
+ * 会让别的段留一条指向空气的引用——加载期直接报错，整份工程建不出舞台）。
+ */
+export function clipsWithFiles(scene: {
+  clips: readonly Clip[];
+  project: { clips: { clip: string; file: string }[] };
+}): { clip: Clip; file: string }[] {
+  return scene.project.clips
+    .map((slot) => {
+      const clip = scene.clips.find((item) => item.id === slot.clip);
+      return clip === undefined ? null : { clip, file: slot.file };
+    })
+    .filter((item): item is { clip: Clip; file: string } => item !== null);
+}

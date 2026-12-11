@@ -97,7 +97,7 @@ export function AppShell() {
         onBone={bones.edit}
         onDeleteBone={(kind, bone) => {
           if (stage === null) return;
-          void boneDrop.remove(clipAt(stage, t).clip.id, kind, bone);
+          void boneDrop.remove(kind, bone);
         }}
         onDelete={instances.remove}
         onGroup={instances.group}

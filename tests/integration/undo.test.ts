@@ -64,7 +64,7 @@ describe('撤销一次', () => {
     expect(lenOf('upper')).toBe(200);
 
     const undone = await undoLast(target);
-    expect(undone.file).toBe(FILE);
+    expect(undone.files).toEqual([FILE]);
     // 磁盘回去了
     expect(lenOf('upper')).toBe(before);
     // 读回来的整份工程也回去了（不是只有磁盘对、内存还是新的）
@@ -82,11 +82,11 @@ describe('撤销一次', () => {
     expect(lenOf('fore')).toBe(80);
 
     const once = await undoLast(target);
-    expect(once.file).toBe(FILE);
+    expect(once.files).toEqual([FILE]);
     expect(lenOf('fore')).not.toBe(80);
     const afterOnce = lenOf('fore');
     // 第二次：`.bak` 还在（undo 只 rename 不删），所以还是成功——但值已经回不到"更早那一版"
-    await expect(undoLast(target)).resolves.toMatchObject({ file: FILE });
+    await expect(undoLast(target)).resolves.toMatchObject({ files: [FILE] });
     expect(lenOf('fore')).toBe(afterOnce);
   });
 });

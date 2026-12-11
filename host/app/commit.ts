@@ -7,7 +7,7 @@ import type { Clip } from '../../contract/schema/clip.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
-import { markWritten } from './last-write.ts';
+import { markWritten, markWrittenGroup } from './last-write.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
@@ -103,33 +103,67 @@ async function commitClip(target: WriterTarget, file: string, next: Clip, base?:
 /** 改原型（B7j）：已挪到 `commit-proto.ts`（B8d4 拆的，见那个文件的头注释）。 */
 
 /**
- * 删骨（B8d4，draw 的 `deleteBone` 返回 `unbound`）：两块一起落，**先 clip 后原型**。
+ * 删骨（B8d4，draw 的 `deleteBone` 返回 `unbound`）：**扫全段**清引用，再改原型。
  *
  * 顺序是安全性的全部：clip 里少一根骨只等于少绑一根（渲染照常），
  * 反过来先删骨就有一瞬 clip 引用了不存在的骨——那是最难查的一种崩。
+ *
+ * 为什么是"全段"而不是"当前段"（B8e，2026-12-12）：原型是跨段共享的，`binds` 与
+ * `pose:<骨>` 却散在各段里。draw 的 `deleteBone` 遍历 `project.layers` 全表解绑；
+ * 只清一段的话，别的段会留一条指向空气的轨道，`buildStage` 抛错、整份工程建不出舞台。
  */
-export async function commitDropBone(
-  target: WriterTarget,
-  clipFile: string,
-  clip: Clip,
-  protoFile: string,
-  proto: Prototype,
-  bone: string,
-  bases: { readonly clip?: string; readonly proto?: string },
-): Promise<{
-  readonly clip: CommitResult;
+export interface DropBoneClip {
+  readonly file: string;
+  readonly clip: Clip;
+  readonly base?: string;
+}
+
+export interface DropBoneResult {
+  /** 真正被写过的段（没引用这根骨的段不写），每条带文件名。 */
+  readonly clips: readonly (CommitResult & { readonly file: string })[];
   readonly proto: ProtoResult;
   readonly unbound: readonly string[];
   readonly tracks: number;
-}> {
-  // 先算原型：`editBoneOf` 会在这里就抛"还有子骨 / 根骨带部件"，
-  // 此时一个字节都还没写——拒绝的理由必须是干净的，不能先动了 clip 再说不行。
+}
+
+export async function commitDropBone(
+  target: WriterTarget,
+  protoFile: string,
+  proto: Prototype,
+  bone: string,
+  clips: readonly DropBoneClip[],
+  bases: { readonly proto?: string },
+): Promise<DropBoneResult> {
+  // 先算原型：`editBoneOf` 会在这里就抛"还有子骨"，此时一个字节都还没写——
+  // 拒绝的理由必须是干净的，不能先动了 clip 再说不行。
   const next = editBoneOf(proto, { k: 'delete', bone });
   if (next === null) throw new Error('这个原型不是 fig：没有骨可删');
-  const dropped = dropBoneRefs(clip, bone);
-  const nextClip = await commitClip(target, clipFile, dropped.clip, bases.clip);
-  const nextProto = await commitProto(target, protoFile, next.proto, bases.proto);
-  return { clip: nextClip, proto: nextProto, unbound: dropped.unbound, tracks: dropped.tracks };
+
+  const written: string[] = [];
+  const results: (CommitResult & { readonly file: string })[] = [];
+  const unbound: string[] = [];
+  let tracks = 0;
+  try {
+    for (const item of clips) {
+      const dropped = dropBoneRefs(item.clip, bone);
+      if (dropped.clip === item.clip) continue; // 这一段没引用：不写，别刷空 `/op`
+      const result = await commitClip(target, item.file, dropped.clip, item.base);
+      written.push(item.file);
+      unbound.push(...dropped.unbound);
+      tracks += dropped.tracks;
+      results.push({ ...result, file: item.file });
+    }
+    const nextProto = await commitProto(target, protoFile, next.proto, bases.proto);
+    written.push(protoFile);
+    // 一次编辑写了几份：撤销要把它们当一次（`undoLast` 按反序回）。
+    markWrittenGroup(written);
+    return { clips: results, proto: nextProto, unbound, tracks };
+  } catch (error) {
+    // 已经写下去的那几份也要能整体回退，否则"删一半"会停在没人说得清的状态。
+    markWrittenGroup(written);
+    const tail = written.length === 0 ? '' : `（已改 ${written.join('、')}，点撤销可整体回退）`;
+    throw new Error(`${error instanceof Error ? error.message : String(error)}${tail}`);
+  }
 }
 
 /**

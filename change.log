@@ -19,6 +19,31 @@
 
 ---
 
+## #070 · 2026-12-12 · 审阅收口（2/3）：删骨扫全段 + 撤销按"一次编辑"整组回
+
+**做了什么**
+- `host/app/commit.ts`：`commitDropBone` 从"一份 clip + proto"改成"**全部 clip** + proto"（`DropBoneClip[]` / `DropBoneResult`）。顺序不变：先 `editBoneOf` 拒（干净）→ 逐段 `dropBoneRefs`（**没引用的段不写**，别刷空 `/op`）→ 写原型；中途失败时把已写的那几份记成一组并报出来。
+- `host/app/lookup.ts`：新增 `clipsWithFiles(scene)`（按 `project.clips` 顺序，与 `scene.clips` 同序）。
+- `host/app/last-write.ts`：存的是"上次编辑写过的**文件表**"（JSON 数组，兼容旧的单字符串），新增 `markWrittenGroup` / `lastWrittenFiles`；`lastWritten()` 仍给最后一份。
+- `host/app/undo.ts`：`undoLast` 按**反序**逐份 `/undo`，中途失败把"已回 / 未回"写进错误；返回 `files` 代替 `file`。
+- `host/app/hooks/useBoneDelete.ts`：`remove(kind, bone)`（不再需要播放头段），扫全段提交，内存里按 clip id 更新 + 逐份 hash；提示改成"N 段共 M 个实例已解绑"。
+- 测试：新增 `tests/integration/drop-bone-all-clips.test.ts`（两段共用 arm → 删 fore → 两段都清、`buildStage` 建得出来、撤销一次三份文件全回）；`drop-bone.test.ts` 跟着新签名；`undo.test.ts` 断言改 `files`。
+
+**为什么这么做**
+- 原型是跨段共享的，`binds` 与 `pose:<骨>` 却散在各段。只清当前段时，别的段留一条 `pose:fore`，`runtime/render.ts:92` 在加载期抛错，`useStage` 把异常收成 `stage = null`——**画布全死、每段都放不了**，而删骨入口要先选中骨，用户连进去修都难。draw 的 `deleteBone` 是遍历 `project.layers` 全表解绑的。
+- 一次编辑写了几份文件，撤销就必须把它们当一次编辑回；否则"删骨 → 撤销"只回 proto（骨回来了）而 clips 仍解绑，工程能跑但状态对不上，等于半截撤销。
+
+**怎么验的**
+- `npm run check`：`check-layers ok / check-size ok / check-migrate ok`，`61 files / 579 tests` 全过。
+- `node --experimental-strip-types tools/check-baseline.mjs`：`intro 8 / body 9 / outro 8 帧一致，3 段全绿`。
+- 新增用例的关键断言：删骨后 `await buildStage(...)` 不抛（改前会抛 `点了骨 fore，但原型没有这根骨`）；`undoLast` 返回 `[clips/pose.json, clips/pose2.json, prototypes/arm/proto.json]` 且三份磁盘内容都回到删前。
+
+**下一步**
+- 审阅报告剩 F4（绑定粒度：单骨绑定会冻住多部件素材的其余部件）、F5（骨架态可见面/框选）、F6（`bones:[]` 时没有"加根骨"入口）、F8 余下的文档（`arch-1` B10 与 host 改结构冲突、`arch-2` E13 缺 `groups`、三处过期注释）。
+
+---
+
+
 ## #069 · 2026-12-12 · 审阅收口（1/3）：骨坐标回到父局部偏移 + measure 认 `part.rot`
 
 **做了什么**
@@ -46,6 +71,8 @@
 
 ---
 
+
+## #068 · 2026-12-12 · 文档口径修正：`todo-8` 的 B8e 不再写"权重逐点"
 
 **做了什么**
 - `docs/todos/todo-8.md` 三处改口径：第 24 行（draw 数据说明）改为"`wts` 逐点——draw 有，我们主动不做（`arch-1.6` H1-3），只在导入期用它判定"；第 36 行映射表改为"**不进 schema**，导入期单骨 `w=1` 才折 `Part`，`multi` 拒收报 `shapeId:点索引`"；第 117 行段表 B8e 整行重写为"**权重判定**（原计划'权重逐点'作废）"，可抄的验收缩到 `normalizeWeights` / `pointStateOf` / 两条"报理由"形态。

@@ -6,12 +6,12 @@ import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { commitDropBone } from '../commit.ts';
-import { findClip, findProto } from '../lookup.ts';
+import { clipsWithFiles, findProto } from '../lookup.ts';
 import { dispatchSession } from '../commands.ts';
 
 export interface BoneDeleteHandle {
-  /** 删一根骨（`clipId` = 此刻播放头所在那一段）：成功返回 true，失败把理由写进 `status`（不抛）。 */
-  readonly remove: (clipId: string, kind: string, bone: string) => Promise<boolean>;
+  /** 删一根骨（扫全段）：成功返回 true，失败把理由写进 `status`（不抛）。 */
+  readonly remove: (kind: string, bone: string) => Promise<boolean>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -20,7 +20,7 @@ export function useBoneDelete(): BoneDeleteHandle {
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
-  const remove = useCallback(async (clipId: string, kind: string, bone: string): Promise<boolean> => {
+  const remove = useCallback(async (kind: string, bone: string): Promise<boolean> => {
     const state = sceneStore.get();
     if (state.scene === null || state.root === null) return false;
     const target = targetOf(state.root);
@@ -30,38 +30,37 @@ export function useBoneDelete(): BoneDeleteHandle {
       setStatus(`工程里没有原型 "${kind}"：原型表与磁盘不同步，先重开工程`);
       return false;
     }
-    // 绑定落在哪一段：调用方给的就是"此刻播放头所在的那一段"（与 `useBindInstance` 同一条）。
-    const { clip, file } = findClip(state.scene, clipId);
+    // 删骨要扫**全段**：`binds` 与 `pose:<骨>` 散在各段，只清当前段会让别的段在建舞台时报错。
+    const clips = clipsWithFiles(state.scene).map((item) => ({
+      file: item.file,
+      clip: item.clip,
+      base: state.hashes[item.file],
+    }));
 
     setBusy(true);
     try {
-      const result = await commitDropBone(
-        target,
-        file,
-        clip,
-        found.path,
-        found.proto,
-        bone,
-        { clip: state.hashes[file], proto: state.hashes[found.path] },
-      );
+      const result = await commitDropBone(target, found.path, found.proto, bone, clips, {
+        proto: state.hashes[found.path],
+      });
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
-        const clips = prev.scene.clips.map((item) => (item.id === result.clip.clip.id ? result.clip.clip : item));
+        const byId = new Map(result.clips.map((item) => [item.clip.id, item.clip]));
+        const clipsNext = prev.scene.clips.map((item) => byId.get(item.id) ?? item);
         const prototypes = prev.scene.prototypes.map((item) => (item.kind === kind ? result.proto.proto : item));
-        return {
-          ...prev,
-          scene: { ...prev.scene, clips, prototypes },
-          hashes: { ...prev.hashes, [file]: result.clip.hash, [found.path]: result.proto.hash },
-        };
+        const hashes = { ...prev.hashes, [found.path]: result.proto.hash };
+        for (const item of result.clips) hashes[item.file] = item.hash;
+        return { ...prev, scene: { ...prev.scene, clips: clipsNext, prototypes }, hashes };
       });
       // 选中的骨已经不存在了：不清掉的话，下一次点画布会拿一个指向空气的 ref 去命中。
       dispatchSession({ k: 'select.clear' });
+      const segs = result.clips.length;
       const tail =
         result.unbound.length === 0
           ? '没有实例绑在它上面'
-          : `${result.unbound.length} 个实例已解绑（${result.unbound.join('、')}）`;
+          : `${segs} 段共 ${result.unbound.length} 个实例已解绑`;
       const poseTail = result.tracks === 0 ? '' : `，清掉 ${result.tracks} 条姿态轨道`;
-      setStatus(`已删骨 ${bone}：${tail}${poseTail}（${result.proto.ms + result.clip.ms} ms）`);
+      const spent = result.proto.ms + result.clips.reduce((sum, item) => sum + item.ms, 0);
+      setStatus(`已删骨 ${bone}：${tail}${poseTail}（${spent} ms）`);
       return true;
     } catch (error) {
       setStatus(`没删成：${error instanceof Error ? error.message : String(error)}`);
