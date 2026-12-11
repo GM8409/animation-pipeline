@@ -1,0 +1,284 @@
+# B8 骨架改动审阅 · 2026-12-12
+
+> 审阅对象：`change.log` #056–#068（B7j 骨架编辑第一刀 → B8d4 删骨口径修正）。
+> 判据（用户反复强调的那条）：**功能参照 `E:\github\anim` 的 draw-lab，不能比它少；多不在代码量，在语义、操作性、契约与分层**。
+> 方式：先读 arch（arch-0/1/1.5/1.6/1.7/2/4/5/6 + todo-0/todo-8 + refs/draw-\*），再对着 draw 的**源码与测试原文**核，最后跑三支只读探针复现问题。**本轮没有改动任何仓库文件**（`git status` 干净），探针脚本放在 agent 工作区，源码见文末附录。
+
+---
+
+## 一、一句话结论
+
+B8 这一批的**方向是对的**（骨回到 draw 的"声明式树"、绑定回到实例、删骨改回"解绑"而不是发明"改挂父骨"），但**地基那条事实读错了**：draw 的骨 `x/y` 是**父局部偏移**，不是"静息绝对坐标"。这条误读把整份 B8a 建立在一个只在"所有父骨角恰好为 0"时成立的等式上，于是：
+
+- 现在能用、能过 25 帧基线，是因为四份工程数据的父骨角**全是 0**，判别式被数据消掉了；
+- 一旦某根骨转过角（`#065` 拖末端就会产生 45°/90°），**加子骨、换父、导入**都会错位；
+- 抄 draw 的测试时，恰好把唯一能验出这件事的用例（`test_rig.js` 的 `edit2`、`basic` 里 `x:1` 的局部含义）**按 ang=0 抄了过来**，所以"抄测试跑通"这件事并没有真正发生。
+
+另外三处必须收口：删骨只清当前 clip（多段工程会建不出舞台、画布全死）、`part.rot` 没有进 `measure`（删过骨的部件，选中框/命中盒与画面不一致）、实例级 `binds` 与部件级 `part.bone` 是**两把锁**（单骨绑定会让多部件素材的其余部件冻结）。
+
+---
+
+## 二、发现清单（按严重度）
+
+| # | 结论 | 严重度 | 类型 | 复现难度 |
+|---|---|---|---|---|
+| F1 | 骨坐标"绝对"与求解器不自洽：父骨角 ≠ 0 时，子骨被多转一次 | **P0** | 语义漂移（事实读错） | 2 次点击 / 3 行探针 |
+| F2 | 删骨只清**当前 clip**；别的段引用同一原型，舞台就建不出来（画布全死） | **P0** | 功能比 draw 少 | 两段工程 |
+| F3 | `part.rot` 只进绘制、不进 `measure`：盒子/命中/选中框与画面错开 | P1 | 半边改动 | 删一根转过角的骨 |
+| F4 | 绑定粒度：实例 `binds` × 部件 `part.bone` 两把锁，绑一根骨会冻住其余部件 | P1 | 语义设计问题 | 多部件素材 |
+| F5 | 骨架态"只显示已绑定"没落（用的是"有骨"）；框选仍会选进看不见的实例 | P2 | 计划内漏做 | 已有测试可覆盖 |
+| F6 | 没有"加根骨"入口：`bones:[]` 是合法态，却再也长不出第一根骨 | P2 | 功能比 draw 少 | 删光根骨后 |
+| F7 | 骨的角度/名称/角色/`limit` 没有编辑入口；多骨选择、批量换父没有 | P2 | 功能比 draw 少 | — |
+| F8 | 文档口径：三处"draw 存绝对坐标"是误读；arch-1 B10 与 B7j+ 冲突；arch-2 E13 缺 `groups`；两处过期注释 | P2 | 文档漂移 | — |
+| F9 | `commitDropBone` 两文件非原子；另一个段的 `binds`/轨道本就没清，队列顺序只保证"不会引到不存在的骨" | P3 | 健壮性 | 409 中断 |
+
+---
+
+## 三、逐条查证
+
+### F1（P0）"静息绝对坐标"与求解器不自洽
+
+**draw 的事实（读源码，不是转述）**
+
+- `apps/paint/src/lib/rig.js:154-158`：
+  ```js
+  x: px + (b.x || 0) * cs - (b.y || 0) * sn,
+  y: py + (b.x || 0) * sn + (b.y || 0) * cs,
+  ang: pa + (b.ang || 0) + limitOf(pose, b),
+  ```
+  `b.x/b.y` 直接乘父的世界角 → **父局部偏移**。
+- `apps/paint/src/rig/bone.js:94-110`（`reparentBone`）：换父时重算
+  `b.x = dx*cos(-pa) - dy*sin(-pa)`，再自检 `drift`（`bone.js:112-116`）。也就是说 **draw 的换父同样重写这一根骨的 x/y/ang**，不是"只改 parent"。
+- `apps/paint/src/command.js:840` 的原话：**"换父骨：只改 parent 与局部偏移"**。
+- 真实数据 `data/projects/char-mxdejoyg0.json`：`b2 { x: 0.08, ang: -79.8 }`，父骨 `len` 也是 0.08 → 0.08 是"父骨长度"，不是坐标。
+- 测试 `tests/node/test_rig.js:193-204`（`edit2`）：`root {ang:90}`、`child {x:1}`，把 child 拖到世界 `(0,3)` 断言 **`len === 2`**。若 `x:1` 是绝对坐标，child 关节在 `(1,0)`，到 `(0,3)` 的距离是 √10≈3.16，**只有 `x` 是局部偏移这一条能让断言等于 2**。
+- `tests/node/test_rig.js:51-71`（`basic`）：`b {x:1}` = `a.len`，且所有 `ang` 都是 0 —— 所以这条测试**恰好验不出**坐标系。
+
+**本仓的写法**
+
+- `contract/schema/fig.ts:19-25` 把 `x/y` 定成"骨架局部绝对坐标"，理由是"存相对偏移时改父骨必须重算整棵子树的 `at`"——**这条理由不成立**：draw 存的就是相对偏移，换父也只重写一根骨。
+- `runtime/interpreters/fig-frames.ts:52-57`：
+  ```ts
+  const baseAng = parent?.ang ?? 0;              // 父的"当前"角（含静息角）
+  const dx = (bone.x - (parent?.rx ?? 0)) * unit; // 绝对坐标之差
+  ```
+  静息时 `baseAng` 已经含父的静息角，等于**把区间差再转一次**。正确写法应该转 `父当前角 − 父静息角`。
+
+**实测（只读探针，`node --experimental-strip-types`）**
+
+合成链 `root(0,0,ang0) → upper(100,0,ang30) → fore(186.603,50)`（`fore` 声明在 `upper` 的末端）：
+
+```
+upper  { x:100, y:0,    ang:30 }   声明末端 (186.603, 50)
+fore   { x:150, y:86.6, ang:30 }   声明位置 (186.603, 50)   ← 多转了 30°
+加子骨 bone4 起点 [150, 86.6]（应等于 upper 末端 186.60, 50）
+```
+
+拿**真实工程** `projects/bones/prototypes/arm/proto.json` 复现，只做内存里的两步：
+
+```
+拖 fore 末端到正下方：fore { ang: 90, len: 100 }，骨段 120,0 → 120,100   ✅
+再给 fore 加子骨：     bone4 { x:120, y:100 }，实际起点 [20, 0]          ❌ 差 100
+```
+
+也就是说：**"拖末端"和"加子骨"两个都在 UI 里的动作，连着做就错**。而 `fig.ts:216-223` 的 `born` 公式本身是照 draw 写的（落在父的末端），错在求解器把它又转了一次。
+
+其余被这条连累的地方（同一根因，改一处全好）：
+
+- `fig.ts:188-193`（改骨长的"末端"判定）混用了「画出来的位置」与「声明的坐标」；
+- `fig-struct.ts:121-174`（拖末端）的 `worldOf/local` 与 `fig-frames` 同源，父角非 0 时"接在旧末端"判定会失真；
+- 将来的 draw 导入（B8e）会把局部数当绝对数写进去 → 整条骨链直接错。
+
+**判断：这是"读错事实 + 夹具丢掉判别式"，不是取舍。** 它属于他们自己"收工五问"第 1 条（夹具冒充逻辑）的典型：数据抄了，判别式（`ang ≠ 0` / `x` 的局部含义）没抄。
+
+**建议（决策点，不替你定）**
+
+- **A. 改回父局部偏移（与 draw 同构）**。四份数据**一个数都不用动**——因为父角全是 0 时"局部 == 绝对"，`upper {x:0}` 就是 `root.len`、`fore {x:120}` 就是 `upper.len`。要改的是：`fig.ts` 字段注释 + `framesOf`（去掉 `rx/ry` 的绝对用法）+ `figEdit` 的三条公式 + 迁移说明里那句 `×R(父ang)`。好处：换父/加子骨/拖末端/导入全部与 draw 逐比特同构，`edit2` 那条测试可以直接抄。
+- **B. 保留绝对坐标**，但 `Frame` 里加 `restAng`，偏移按 `父当前角 − 父静息角` 转，并且**凡是改父骨静息角的操作都要把整棵子树的绝对坐标一起重写**（否则中途挂点的子骨不跟父转，与 draw 不同）。代价：多一份"静息角"状态 + 每次结构编辑都要扫子树，正好回到他们当初想避免的那件事。
+
+两条都能过 25 帧基线（现有数据父角为 0，数值完全一致）；A 的代码面更小、语义更贴 draw。
+
+---
+
+### F2（P0）删骨只清当前 clip
+
+- `host/app/commit.ts:129`：`dropBoneRefs(clip, bone)` —— 只吃**一个** clip。
+- `host/app/patch-bind.ts` 的 `dropBoneRefs` 整段扫的是传入的那一份。
+- 但原型是**跨段共享**的：`proto.json` 一份，`clips/*.json` 各自 `binds` 与 `pose:<骨>`。
+- `runtime/render.ts:92-110`：加载期发现 `pose:<骨>` 悬空就 **`throw`**（arch-2 E9 要求"加载期报错"）。`buildStage` 是**整份工程一起建**（`host/app/hooks/useStage.ts:21-28` 把异常收成 `stage = null`），所以第二段里残留一条 `pose:fore` → 舞台建不出来、画布全死、每一段都放不了；而删骨入口要先选中骨（靠画面或骨树），画面没了就只剩手改 JSON 一条路。
+- draw 的做法：`rig/bone.js:163-183` 的 `deleteBone` 遍历 **`state.project.layers` 全表**解绑；还有 `deleteBoneTrees` 删整棵子树（`bone.js:186-208`）。
+
+**判断：这是"功能比 draw 少"，而且是会把工程锁死的那种少。** 修法很小：`commitDropBone` 扫 `scene.clips` 全部，把每段的 `binds` 与 `pose:*` 一起清（一条 `/op` 只写一份文档，所以是 N 次写盘——要么接受多次写，要么把"清骨引用"提到文档层一次提交，这个取舍得先定）。至少要在 `dropBoneRefs` 外面加一层"还有别的段引用吗"，有就**拒绝并点名**，不要写一半。
+
+---
+
+### F3（P1）`part.rot` 只进绘制、不进 `measure`
+
+- 画：`fig.ts:293-301` 绕 `box` 中心自转 `part.rot`。
+- 量：`fig.ts:20-36` `cornersOf` **不认识 `rot`**，`measureFig` 的并集盒子因此少转了一次。
+
+实测（真实数据，先把 `fore` 拖到 90° 再删）：
+
+```
+foreArm = { box:{x:70,y:39,w:100,h:22}, rot:90 }
+measureFig(删后) = { x:0, y:-14, w:170, h:75 }
+实际画出占的范围 = { x:109, y:0,  w:22,  h:100 }
+```
+
+画出来是一根竖条（y 0→100），盒子只到 y=61。后果：**选中框、命中、`fit`、相机 fit 全按错的盒子算**；点竖条下半截点不中，点上方空白反而可能命中。修法一行：`cornersOf` 里先按 `rot` 绕中心转四角。
+
+---
+
+### F4（P1）绑定是"两把锁"，绑一根骨会冻住别的部件
+
+- 部件级：`Part.bone`（`fig.ts:102-111`，语义"全点权重 1、绑这一根骨"）。
+- 实例级：`appear.params.binds`（`fig.ts`/`evaluate.ts`/`fig-frames.ts:98-111`），不在 `binds` 里的部件退回**静息帧**。
+- UI 的"绑定到实例…"写的是 `selection.bones`（`commands.ts:114+`、`BonePanel` 的 `bone-bind`），而 `select.bone` 只写**一根**（`commands.ts:101-113`）。
+
+于是对一个两部件的臂（`upperArm` 在 `upper`、`foreArm` 在 `fore`）**绑 `fore`**：`foreArm` 跟、`upperArm` 冻在静息 → 手臂断成两截。draw 里"绑"是按 **shape** 的（一个 shape 一根/多根骨 + 权重），不会出现"绑一下冻一半"。
+
+**判断：模型本身能自洽（`binds=[]` = 静态副本，这就是 draw 的 `binds:null`），但"绑一根"这个动作的粒度错了。** 两条路选一条：
+
+1. 绑定时写"该实例所有部件用到的骨"（`union(part.bone)`）——一句代码，语义是"整只臂挂上";
+2. 先把 B8c1 的多骨选择做出来，绑"选中的那几根"（draw 的 `bindPick.bones` 本来就是数组）。
+
+现在这条路（单选一根 + 整实例生效）是三者里唯一说不清的那个。
+
+---
+
+### F5（P2）骨架态可见面与框选
+
+- `session.ts:48-61`：骨架态可见 = `hasBones(material)`，**不是** `binds` 非空。`todo-8` B8c 写的是"骨架态只显示已绑定"（draw 的 `visibleShapes:'bound'`），这条没落：一个 `binds:[]` 的实例会以"半透明、动不了"的样子混在骨架里。
+- 点击已经认 `only`（`island.ts:173-175`，`#060` 修的），但**框选没认**：`pointer.ts:369-381` 用 `frame.instances` 全表，`select.box` 直接写 `shapes`（`commands.ts:86-93`）——骨架态拖一个框，能选中画面上根本没画出来的实例，而且会写进"对象态选中集"，正好破 `#060` 立的那条铁律。
+
+同一个根因，改两处：`boxSelect` 的入参按 `visibleIn` 过滤；`visibleIn` 的骨架态判据改成"这个实例的 `binds` 非空"（或显式定义成"有骨且有绑定"）。
+
+---
+
+### F6（P2）造不出第一根骨
+
+- `figEdit` 只有 `{len, add, parent, end, delete}`（`fig.ts:174-227`），`add` 必须给一个已存在的 `parent`。
+- `BonePanel` 只有"＋ 子骨 / 删骨 / 骨长 / 父骨 / 绑定"。
+- 而 `bones:[]` 现在是**合法态**（B8a 特意放开，抄 `test_empty_rig_stays_empty_until_explicit_root_creation`）。
+- draw 有 `#skAddRoot`（`ui/skeletonPanel.js:99`，`addRootBone`），而且那条 draw 测试的原始语义就是"空骨架保持空，**直到显式创建根骨**"——"显式创建"这一半我们没做。
+
+后果：删光骨之后这个素材**永远**没有骨（只能手改 JSON）。这是 B8a 放开约束后必须同时补的入口，否则"放开"变成了"放开成死角"。
+
+---
+
+### F7（P2）骨架坞的能力缺口（都是 draw 有、有 UI 入口、不是废弃分支）
+
+| draw 入口 | 作用 | 本仓 |
+|---|---|---|
+| `#skAddRoot` | 加根骨 | ✗（F6） |
+| `#skAng` | 骨角数字输入 | ✗（只能拖末端；坞里的 `deg` 是**姿态块**的值，不是静息角，两个概念不能混） |
+| `#skPoseReset` | 姿态归零 | ✗（我们得删 `pose:*` 块，没有"一次清空"的入口） |
+| 骨 `name`/`role`/`limit` 编辑（`setBoneMeta`） | 命名、限位 | ✗（`limit` 已有消费者，但没人能写） |
+| 多骨选择（`multi_bone_selection_blocks_brush`） | 批量 | ✗（`select.bone` 只写一根，`#065/#066` 自己记了） |
+| 批量换父（`reparentChildren`、`skeleton.bone.children`、`#selChildBindBtn` 的 Shift 攒多根） | 一批挂同一父 | ✗（只有下拉单根） |
+| JSON 里 `mirror` / `ik` / `sockets` / `moveSocket` | 镜像、IK、挂点 | ✗（B8f，计划内） |
+| 权重（`wtR` 范围/笔刷/缓冲） | 蒙皮 | ✗（**主动不做**，arch-1.6 H1-3 + todo-0 T7，有依据，不算少） |
+
+前六行是**计划外或计划内但没做**；最后一行是**主动不做且有文档依据**，审阅同意。
+
+---
+
+### F8（P2）文档口径（按他们自己的规矩：发现口径错了要改源头）
+
+1. `arch-1.6.md:47-51`（H2 变更块）与 `todo-8.md:22/33/39` 三处都写"draw 的骨 x/y 是静息绝对坐标，所以 reparent 只改层级、不动任何子骨" —— **事实错**（见 F1）。旧值留档的做法值得保留，但**新值本身也得对**：这三句要按"局部偏移"重写，并把"换父重写一根骨"的实测摆上去。
+2. `arch-1.md:203-207` 明写"视频制作只消费原型包……**它不生产结构，也不修结构**；改结构就是回素材制作重绑"，而 `#056` 起 host 直接改 `proto.json`（骨长/加骨/换父/删骨）。这不是小事：要么承认"本工程自己就是素材工坊"并把 B10 的两段式改写（加一条"已废/已扩展"），要么这条改动越界。现在两句话同时在仓库里，下一个人必然挑对自己方便的那条用。
+3. `arch-2.md:332-339`（E13 `Clip` 全字段）没有 `groups`，但 `contract/schema/clip.ts` 已经有（#059）。E13 是"全部字段"的定义处，缺字段等于没有权威表。
+4. 过期注释三处：`contract/schema/fig.ts:114-119`（`part.rot` 还写"删骨后改挂父骨"）、`tests/unit/fig-edit.test.ts:213-214`（"改挂父骨…只有根骨带部件才真拒"）、`host/app/commit.ts:125`（"会在这里就抛…根骨带部件"）。`#067` 已经改了行为，注释没跟，正是"过期计划留在文档里，下个窗口必然再踩一次"。
+
+---
+
+### F9（P3）删骨的两文件写入
+
+`commit.ts:130-131`：先写 clip、再写 proto。拒绝发生在第一句（干净），这点做得对；但**中途失败**（proto 409、网络断）会留下"clip 已解绑、骨还在"的半截状态。加上 F2（别的段本来就没清），删骨这件事目前只有"当前段 + 当前文件"这一层保证。至少把 proto 的 409 前置检查（先 HEAD 一次或先拿 hash）挪到写 clip 之前。
+
+---
+
+## 四、这一批里"确定是好改动"的部分（免得只挑刺）
+
+- `#060`：废掉"骨架态点实例 = 选它根骨"，`hitAll` 认 `only`。这条是**把发明出来的手感收回 draw 的语义**（`shapeId is None`），并且同时修了"点中看不见的东西"，属于两层一起收的正确做法。
+- `#059`：组没有降级成"框选多实例"，而是照 draw 做成**持久数据 + 对象态展开 + 从旧组摘人 + 不足两人解散 + 名字取空号**，并且把"为什么不能用随机 uid"（重放确定性）写进了注释。这是"多"而不是"少"。
+- `#067`：自己推翻了 `#066` 的"改挂父骨"，回到"解绑成无骨"。**推翻自己的上一版**且把旧值留在 change.log，这条纪律比功能本身值钱。
+- `#057`：放开 `min(1)` 与单根限制、给 `limit` 补上消费者、四份数据迁移 + 25 帧像素不变 —— 迁移本身做得干净（问题只在坐标系这一条）。
+- change.log 的"撞红"如实记录（比如 probe 读旧快照、`bindPick` 跨文件残留、`grabBone` 抢在 pick 前面），这些都是只有手测能撞出来的，留下了就是资产。
+
+---
+
+## 五、建议的处理顺序（只给顺序，不动代码）
+
+1. **先定坐标系**（F1 的 A/B）。这条不定，后面加子骨、换父、导入、IK 都是建在沙上；定完补一条"父角 30° + 子接末端"的用例，和 draw `edit2` 的直译用例。
+2. **F2**：删骨扫全段（或先拒绝多段引用）。这条会让舞台建不出来，优先级高于任何新功能。
+3. **F3 一行修**：`cornersOf` 认 `rot`。
+4. **F4**：绑定动作改成"绑该实例全部骨"，或等 B8c1 多骨选择一起做。
+5. **F5/F6**：骨架态可见面与框选同一条判据；补 `add root` 入口。
+6. **F8**：按"改源头"的规矩改 arch/todo/注释，并在 change.log 追加一条口径变更（旧值留档）。
+7. **F7 剩下的**（骨角数字、名称/角色/limit、姿态归零、批量换父）按 draw 的入口一次补一档，别一件一件补。
+
+---
+
+## 六、下一轮照着跑的临时验证清单
+
+- [ ] 父角 30°、子骨接在末端：子骨的**声明坐标 == 画出来的位置**（F1）
+- [ ] 拖 `fore` 到 90° 后再"＋子骨"：新骨起点 == `fore` 末端（现在差 100）
+- [ ] 直译 draw `edit2`：`root ang 90`、拖子骨到世界 `(0,3)` → `len == 2`（现在是 √10 量级）
+- [ ] `reparent` 在一根"祖辈有角"的链上往返两次：世界末端漂移 < 1e-6
+- [ ] 两段工程共享 `arm`：在 A 段删骨 → B 段也必须干净（现在舞台建不出来，画布全死）
+- [ ] 删一根转过角的骨：选中框/命中必须落在画出来的矩形上（F3）
+- [ ] `upperArm`+`foreArm` 两部件实例只绑 `fore`：手臂必须不断（F4，先看现象再定方案）
+- [ ] 骨架态框选：不许选进无骨/未绑定实例（F5）
+- [ ] `bones:[]` 的原型：能从 UI 造出第一根骨（F6）
+- [ ] `limit:[0,30]`、拖到 90：夹到 30，且落盘的静息角不被写歪
+- [ ] 修完回归：25 帧基线一字不变（A 方案下应当天然不变）
+
+---
+
+## 附录：探针（只读，`node --experimental-strip-types probe.ts`）
+
+```ts
+// 复现 F1：父角 30° 时子骨被多转一次
+const fig = await import('file:///E:/github/animation-pipeline/runtime/interpreters/fig.ts');
+const f = fig.figSticks({ kind:'arm', engine:'fig', unit:1, bones:[
+  { id:'root', parent:null, x:0, y:0, ang:0, len:100 },
+  { id:'upper', parent:'root', x:100, y:0, ang:30, len:100 },
+  { id:'fore', parent:'upper', x:186.6025, y:50, ang:0, len:50 },
+], parts:[{ id:'p', bone:'fore', box:{x:0,y:-5,w:10,h:10}, paint:{type:'shape',fill:'#fff'} }] }, undefined);
+console.log(f); // fore 起点是 [150, 86.6]，声明是 [186.6, 50]
+```
+
+```ts
+// 复现 F1/F3：真实工程——拖过头再算子骨；删骨后的盒子
+import { readFileSync } from 'node:fs';
+const fig = await import('file:///E:/github/animation-pipeline/runtime/interpreters/fig.ts');
+const raw = JSON.parse(readFileSync('E:/github/animation-pipeline/projects/bones/prototypes/arm/proto.json','utf8'));
+const dragged = fig.figEdit(raw, { k:'end', bone:'fore', worldAng:90, len:100 }).proto;
+console.log(fig.figSticks(fig.figEdit(dragged, { k:'add', parent:'fore', len:40 }).proto, undefined));
+const del = fig.figEdit(dragged, { k:'delete', bone:'fore' }).proto;
+console.log(fig.measureFig(del, {})); // { x:0, y:-14, w:170, h:75 }，实际竖条到 y=100
+```
+
+---
+
+## 附：审阅用到的证据索引
+- draw：`lib/rig.js:154-158`（solve 用局部）、`rig/bone.js:79-117`（换父重算局部 + drift 自检）、`rig/bone.js:163-208`（删骨扫全 layer / 删骨树）、`tests/node/test_rig.js:51-71`（basic，ang 全 0）、`:193-204`（edit2，len=2 证明局部）、`ui/skeletonPanel.js:99/113/124/155/176/182-218/239-240`（坞入口）。
+- 本仓：`contract/schema/fig.ts:19-25/102-119`、`runtime/interpreters/fig-frames.ts:36-66/98-111`、`runtime/interpreters/fig.ts:20-69/174-227/293-301`、`runtime/interpreters/fig-struct.ts:16-43/92-174`、`host/app/commit.ts:111-133`、`host/app/patch-bind.ts`（`dropBoneRefs`）、`runtime/render.ts:92-110`、`host/app/session.ts:48-61`、`host/app/commands.ts:86-113`、`host/app/canvas/pointer.ts:369-381`。
+
+---
+
+## 处理记录（2026-12-12）
+
+| 条目 | 状态 | 落点 |
+|---|---|---|
+| F1 骨坐标回到父局部偏移 | **已修** | `64273e9`（`framesOf` / `figEdit` / `fig-struct` + arch-1.6 / todo-8 + 三条"父骨带角"用例，基线 25 帧不变） |
+| F3 `measure` 认 `part.rot` | **已修** | `d31a3b7`（`cornersOf` + "画出去的范围 == measure"用例） |
+| F2 删骨扫全段 + 整组撤销 | **已修** | `0b1ce0c`（`commitDropBone` 吃全部 clip、`markWrittenGroup`、`undoLast` 反序回；新增两段工程用例） |
+| F4 绑定粒度（单骨绑定冻其余部件） | 待定 | 两条路：绑"该实例全部部件用到的骨"，或等 B8c1 多骨选择 |
+| F5 骨架态可见面 / 框选作用域 | 待修 | `visibleIn` 用"有骨"而非"binds 非空"；`select.box` 未过滤 |
+| F6 `bones:[]` 时加根骨 | 待修 | `figEdit` 缺 `root`，`BonePanel` 缺入口 |
+| F7 骨角数字 / 名称·角色·limit / 姿态归零 / 批量换父 | 待补 | draw 有入口，见上表 |
+| F8 文档余项 | 部分 | `arch-1.6` / `todo-8` 已随 F1 更正；`arch-1` B10、`arch-2` E13、三处过期注释未动 |
+
+验证方式：`npm run check`（`61 files / 579 tests`，check-layers / check-size / check-migrate 全 ok）+ `tools/check-baseline.mjs`（3 段 25 帧全绿）。
