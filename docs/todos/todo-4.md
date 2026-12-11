@@ -147,7 +147,7 @@ npx vitest run tests/integration
 
 1. [已验 2026-12-11] happy-dom 能跑 `createRoot` + `useSyncExternalStore`（不必换 jsdom）——`tests/integration/store.test.tsx` 3 条；
 2. [已验 2026-12-11] `dispatch → op → reload` 往返 < 100 ms：热连接 `GET /scene` 5 次中位数 **28.5 ms**（25.7–30.2），`POST /op` **24.6 ms**；首次含建连 71 ms。测法在 `tests/integration/dispatch.test.ts`；
-3. [验法已改] `ResizeObserver` 在坞收起时确实触发——happy-dom 无布局，只能在 `probe` 里验；
+3. [验法已改 + 半解决] `ResizeObserver` 在坞收起时确实触发——happy-dom 无布局，只能在 `probe` 里验；**而且 b 段选了另一条路**：画布内部分辨率固定为 `project.output`，坞开合只改 CSS 显示尺寸，因此不需要在坞收起时重设画布像素。风险 2 剩下的部分（CSS 尺寸变了之后命中坐标要跟着变）已由 `toCanvasPoint` 按 `rect / canvas.width` 解决，单测覆盖；
 4. [未验] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这一类多余渲染（c 段，断言列表 DOM 节点引用不变）。
 
 ---
@@ -158,6 +158,7 @@ npx vitest run tests/integration
 |---|---|---|---|
 | 12-11 | 前置：查 runtime 纯度；`tests/integration/store.test.tsx`（3 条，验 happy-dom + `useSyncExternalStore`） | `// @vitest-environment happy-dom` 写在第二行等于没写，报 `document is not defined` | 挪到第一行；记进阶段一结论 2 |
 | 12-11 | a 段：`store/createStore.ts`、`store/useSnap.ts`、`store/dispatch.ts`（`loadScene`/`postDoc`）、`perf.ts`、`app/openProject.ts`、`app/state.ts`（四棵树）、`AppShell`/`main` 空壳；`probe` 加 app 判据 | ① `useSnap` 不传比较器 + 返回对象 → `Maximum update depth exceeded`（白屏）；② app 页 favicon 404 被探针记成 console.error；③ `perf` 常量与 `perf()` 同名，tsc 报重声明 | ① 加浅比较兜底 + 一次 `console.warn`（撞红验过）；② `index.html` 加 `href="data:,"`；③ 常量改名 `state` |
+| 12-11 | b 段：`canvas/island.ts`（命令式画布）、`canvas/interact.ts`（命中）、`CanvasArea.tsx`、`AppShell` 真壳（rail/画布/侧板）、`hooks/useSceneLoad`+`useStage`、`commands.ts` 会话命令、`clock.ts` 挪到 `components/clock/`；`probe-app.mjs` 拆出 | ① 子组件 effect 先于父执行，`IslandPointer` 挂监听时画布还没建（点了没反应）；② `useSnap` 的兜底让"撞红"失效——把 `lastFrame` 换成 `frameAt(stage,0)` 才是真判据；③ `probe.mjs` 433 行撞 400 硬线；④ AppShell 101 行撞 80 行 | ① 监听改在父 effect 里挂；② 用例改用"盒子左边界 +2px"并换撞红手法；③ 拆 `probe-app.mjs`；④ 拆 `SidePanel` 与 `useSpacebar` |
 
 ---
 

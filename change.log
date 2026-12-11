@@ -17,6 +17,48 @@
 
 ---
 
+## #025 · 2026-12-11 · B3b：真壳（rail｜画布｜侧板）+ 孤岛 + 命中；能播、能点选、播放期壳不渲染
+
+**做了什么**
+- `host/app/canvas/island.ts`：`createIsland({container,width,height,stage,raster?})` → `render(t)` / `t()` / `hit()` / `resize()` / `destroy()`；`raster` 可注入（happy-dom 没有 2D context）。
+- `host/app/canvas/interact.ts`：`pickAt(stage,t,point)`（倒序 = 后画在上；`alpha ≤ 0.01` 不抢点击）、`toCanvasPoint(canvas,event)`（吃 CSS 缩放）。
+- `host/app/CanvasArea.tsx`：挂孤岛一次、`pointerdown` 在父 effect 里挂、播放走 `clock`、**播放期不写 store**、暂停才把 `t` 交回 store。
+- `host/app/AppShell.tsx`：四态 + rail/画布/侧板；空格与按钮同走 `dispatchSession`；`data-state`/`data-clips`/`data-playing`/`data-selected` 给探针。
+- `host/app/hooks/useSceneLoad.ts`、`useStage.ts`：把 a 段的加载与 `buildStage` 挪出壳。
+- `host/app/commands.ts`：会话命令 `select`/`seek`/`play`/`pause`（工程命令留到 c 段）。
+- `host/components/clock/clock.ts`：从 `host/play/` 挪来（第二个消费者出现），实现未改；`play/main.ts` 改一行 import。
+- `host/store/codeLoader.ts`：`code` 引擎的 `/@fs/` + blob `import()`，play 与 app 共用。
+- `tools/probe-app.mjs`（新，112 行）：`readShell`/`drivePlay`/`drivePick`/`judgeApp`；`tools/probe.mjs` 从 433 行降到 332 行。
+- `tests/integration/island.test.ts`（新，7 条）。
+
+**为什么**
+- **画布内部分辨率固定为 `project.output`**：坞开合只改 CSS 尺寸，于是不需要在坞收起时重设画布像素（风险 2 的一半直接消失），命中坐标靠 `rect/canvas.width` 换算。
+- **`pointerdown` 挂在父 effect**：React 子 effect 先于父执行，第一版用子组件挂监听时画布还没建出来，点了没反应。
+- **播放期不写 store**：`t` 一旦进 store，每个订阅者都跟着每帧重渲染，A7 的 `renders === 0` 就再也测不出来。暂停时才回写。
+- **探针按页面分两套判据**：app 页验"壳 ready + 播放帧数 + 壳渲染次数 + 点选"，play 页验"挂载 + 帧 + hash"。混用就会有一边永远红。
+
+**怎么验的**
+
+```
+npx vitest run tests/integration/island   → 7 passed
+（撞红：`hit` 用 `frameAt(stage,0)` 代替 `lastFrame` → "命中…"那条红；改回即绿）
+node tools/probe.mjs --page host/app/index.html --duration 3000
+  → ok：9 s，壳 state=ready clips=1 · 播 1.2 s 帧 74 / 壳渲染 1 · 点选 A · 无 pageerror
+node tools/probe.mjs                      → ok：6 s，frames=113 mounts=1 callHash=c22e924f7fb19994
+pnpm check                                → exit 0，226 passed（21 文件）
+```
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `clock` 位置 | `host/play/clock.ts` | `host/components/clock/clock.ts`（第二个消费者出现；实现不动） |
+| 画布尺寸 | 计划用 `ResizeObserver` 盯 `cvBox` | 内部分辨率固定 = `output`；CSS 自适应；`toCanvasPoint` 吃缩放。**`ResizeObserver` 不再需要** |
+| 探针 | 一套判据 | play / app 两套（`probe.mjs` / `probe-app.mjs`） |
+
+**下一步**：c 段——`DockFrame` + `defineDock` + 三个坞，改一个数值走 `postDoc` 落盘（`ui-to-file`）。
+
+---
+
 ## #024 · 2026-12-11 · B3a：数据通道（store / useSnap / loadScene+postDoc / perf）+ 空壳能读 `/scene`
 
 **做了什么**

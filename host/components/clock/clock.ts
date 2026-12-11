@@ -1,10 +1,13 @@
 // B1c · 放映时钟：在壳里，不在后端（arch-2 E14）
 //
+// B3b 挪位：原本在 host/play/ 下，编排页成为第二个消费者后移到 host/components/clock/。
+// 实现一个字没改——它本来就是纯的（now / requestFrame 都可注入）。
+//
 // 时间只有一条来源：真实秒。`t` 由 `now()` 的差累加，不按"第几帧 × 1/60"算——
 // 后者在掉帧的机器上会让片子变慢，而 `callHash` 是按 `t` 取的，于是两台机器对不上同一个时刻。
 //
 // `now` / `requestFrame` 都可注入：测试里不需要真的等 16 ms。
-import type { Secs } from '../../contract/types.ts';
+import type { Secs } from '../../../contract/types.ts';
 
 export interface ClockOptions {
   /** 一段的总长；到末尾后按 `loop` 决定回零还是停。 */

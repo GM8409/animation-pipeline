@@ -18,7 +18,7 @@ import type { Stage } from '../../runtime/render.ts';
 import { buildStage, render } from '../../runtime/render.ts';
 import type { MaterialDeps } from '../../runtime/interpreters/registry.ts';
 import { CanvasHost } from '../components/canvas/CanvasHost.tsx';
-import { createClock } from './clock.ts';
+import { createClock } from '../components/clock/clock.ts';
 
 declare const __PROJECT_ROOT__: string;
 

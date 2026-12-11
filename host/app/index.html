@@ -6,6 +6,25 @@
     <!-- 空 favicon：否则探针会把一条 404 记成 console.error，真错误被它淹没 -->
     <link rel="icon" href="data:," />
     <title>anim · 编排</title>
+    <style>
+      /* 四层布局（arch-4 G1）：rail | 画布 | 侧板，dock 在 c 段进到底部。
+         不做主题系统、不做响应式（G12）——只有这几个尺寸。 */
+      :root { color-scheme: dark; }
+      html, body, #root { height: 100%; margin: 0; }
+      body { background: #101014; color: #d8d8de; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; }
+      .shell { display: flex; height: 100%; }
+      .rail { width: 44px; flex: none; border-right: 1px solid #24242c; }
+      .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #0b0b0f; }
+      .stage canvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+      .side { width: 240px; flex: none; border-left: 1px solid #24242c; padding: 12px; overflow: auto; }
+      .side h2 { font-size: 12px; font-weight: 600; color: #8a8a96; margin: 16px 0 6px; }
+      .side h2:first-child { margin-top: 0; }
+      .side button { background: #1e1e26; color: inherit; border: 1px solid #2c2c36; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+      .side button:hover { background: #26262f; }
+      .row { display: flex; justify-content: space-between; gap: 8px; }
+      .muted { color: #8a8a96; }
+      .empty { padding: 24px; color: #8a8a96; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

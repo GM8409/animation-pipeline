@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -183,22 +184,6 @@ function pageUrlOf() {
   return AT === null ? rooted : `${rooted}&t=${encodeURIComponent(AT)}`;
 }
 
-/**
- * app 页的"读到了没有"只能问 DOM：壳把状态写在 `data-state` 上，
- * 读 `__perf` 只能证明"入口跑起来了"，证明不了"工程读进来了"。
- */
-async function readShell(cdp) {
-  const result = await cdp.send('Runtime.evaluate', {
-    expression: `(() => {
-      const el = document.querySelector('[data-testid="shell"]');
-      if (el === null) return null;
-      return { state: el.dataset.state ?? '', clips: Number(el.dataset.clips ?? -1), text: (el.textContent ?? '').slice(0, 200) };
-    })()`,
-    returnByValue: true,
-  });
-  return result?.result?.value ?? null;
-}
-
 async function launchBrowser(rig, browser, pageUrl) {
   rig.track(
     spawn(
@@ -262,22 +247,13 @@ const errorOf = (events) => ({
     ),
 });
 
-/** 断言集中在这里：每条都给"怎么修"，不是只说"错了"（arch-6 J1 第 3 条）。 */
-function judge({ perf, crossHash, pageErrors, consoleErrors, shell }) {
+/** 放映页的判据（app 页的判据在 `probe-app.mjs`，两边的 DOM 契约不同，不共用一个函数）。 */
+function judge({ perf, crossHash, pageErrors, consoleErrors }) {
   const failures = [];
   if (pageErrors.length > 0) failures.push(`pageerror ${pageErrors.length} 条：${pageErrors[0]}`);
   if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors[0]}`);
   if (perf === null) return [...failures, '页面没有暴露 __perf：入口没跑起来（看 main 有没有抛）'];
   if (perf.errors.length > 0) failures.push(`运行期报错：${perf.errors[0]}`);
-
-  if (IS_APP) {
-    if (shell === null) return [...failures, '页面上没有 [data-testid="shell"]：壳没挂上'];
-    if (shell.state !== 'ready') {
-      return [...failures, `壳的状态是 "${shell.state}"，不是 ready：${shell.text}`];
-    }
-    if (shell.clips < 1) failures.push(`壳读到的 clips=${shell.clips}（要求 ≥ 1）：/scene 没喂进来`);
-    return failures;
-  }
 
   if ((perf.mounts ?? 0) < 1) failures.push('画布没挂载（__perf.mounts = 0）：CanvasHost 的 paint 没被调用');
   if ((perf.frames ?? 0) < MIN_FRAMES) failures.push(`只画了 ${perf.frames} 帧（要求 ≥ ${MIN_FRAMES}）：时钟没跑或被节流`);
@@ -312,6 +288,8 @@ async function main() {
     await sleep(DURATION);
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
     const shell = IS_APP ? await readShell(cdp) : null;
+    const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp) : null;
+    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
 
     // 跨页面：同一个 t 在**两份独立的文档**里各算一次，hash 必须相同。
     // 同一进程内连调三次证明不了它——那证明的是"函数没读全局状态"。
@@ -323,7 +301,9 @@ async function main() {
     const { pageErrors, consoleErrors } = errorOf(cdp.events);
     cdp.close();
 
-    const failures = judge({ perf, crossHash, pageErrors, consoleErrors, shell });
+    const failures = IS_APP
+      ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked })
+      : judge({ perf, crossHash, pageErrors, consoleErrors });
     if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
       for (const failure of failures) console.error(`  · ${failure}`);
@@ -331,10 +311,11 @@ async function main() {
       return;
     }
 
+    const played = play === null ? '' : ` · 播 1.2 s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips} renders=${perf.renders} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +

@@ -1,0 +1,148 @@
+// @vitest-environment happy-dom
+// B3b · 孤岛与命中：命令式画布在这一层能不能"只被点名才画"
+//
+// 为什么注入 `raster` 而不是让它建 canvas：happy-dom 没有 2D context（`getContext('2d')` 返回 null），
+// 那样每条用例都只能 skip。注入一个记录器，验的就是"render 真的把调用打出去了"。
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schema/index';
+import { validate } from '../../contract/validate';
+import type { Clip } from '../../contract/schema/clip';
+import type { Project } from '../../contract/schema/project';
+import type { Prototype } from '../../contract/schema/prototype';
+import type { Raster } from '../../contract/types';
+import { buildStage, frameAt, screenBoxOf } from '../../runtime/render';
+import { createIsland } from '../../host/app/canvas/island';
+import { pickAt, toCanvasPoint } from '../../host/app/canvas/interact';
+import { perf } from '../../host/perf';
+
+const demo = <T>(relative: string, schema: Parameters<typeof validate<T>>[0], file: string): T => {
+  const raw = JSON.parse(readFileSync(path.join(process.cwd(), 'projects/demo', relative), 'utf8')) as unknown;
+  const result = validate<T>(schema, raw, file);
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.data;
+};
+
+const stageOf = async () => {
+  const project = demo<Project>('project.json', ProjectSchema, 'project.json');
+  const intro = demo<Clip>('clips/intro.json', ClipSchema, 'clips/intro.json');
+  const prototypes = ['prototypes/card/proto.json', 'prototypes/text/proto.json'].map((relative) =>
+    demo<Prototype>(relative, PrototypeSchema, relative),
+  );
+  return await buildStage(project, [intro], prototypes);
+};
+
+const recorder = (): { raster: Raster; ops: string[] } => {
+  const ops: string[] = [];
+  const raster: Raster = {
+    save: () => ops.push('save'),
+    restore: () => ops.push('restore'),
+    translate: () => ops.push('translate'),
+    rotate: () => ops.push('rotate'),
+    scale: () => ops.push('scale'),
+    alpha: () => ops.push('alpha'),
+    rect: () => ops.push('rect'),
+    path: () => ops.push('path'),
+    text: () => ops.push('text'),
+  };
+  return { raster, ops };
+};
+
+const hostOf = (): HTMLDivElement => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  return host;
+};
+
+describe('createIsland', () => {
+  it('建一张输出尺寸的 canvas；render 真的画了东西，且帧号进 __perf', async () => {
+    const stage = await stageOf();
+    const { raster, ops } = recorder();
+    const host = hostOf();
+    const island = createIsland({ container: host, width: 1920, height: 1080, stage, raster });
+
+    expect(island.canvas.width).toBe(1920);
+    expect(island.canvas.height).toBe(1080);
+    expect(host.contains(island.canvas)).toBe(true);
+
+    const before = perf().frames;
+    const frame = island.render(1);
+    expect(ops.length).toBeGreaterThan(0);
+    expect(frame.callHash).not.toBe('');
+    expect(perf().frames).toBe(before + 1);
+    expect(perf().lastHash).toBe(frame.callHash);
+
+    island.destroy();
+  });
+
+  it('不点名就不画：建完之后 ops 为空（"每帧自动画"是 React 的活，不是这里的）', async () => {
+    const stage = await stageOf();
+    const { raster, ops } = recorder();
+    const host = hostOf();
+    const island = createIsland({ container: host, width: 1920, height: 1080, stage, raster });
+    expect(ops).toEqual([]);
+    island.destroy();
+  });
+
+  it('命中用"上一次画的那一帧"的 t：A 的盒子中心点得到 A，画布角落得到 null', async () => {
+    const stage = await stageOf();
+    const host = hostOf();
+    const island = createIsland({ container: host, width: 1920, height: 1080, stage, raster: recorder().raster });
+
+    const frame = island.render(1);
+    const a = frame.instances.find((view) => view.id === 'A');
+    expect(a).toBeDefined();
+    const box = screenBoxOf(stage, 1, a!.box);
+
+    // 用**左边界 + 2px** 而不是中心：`appear` 在 t=0 时盒子是零尺寸，
+    // 中心点在"t=0 的帧"里也可能成立（盒子退化成一点）。撞红验过：
+    // 把 `lastFrame` 换成 `frameAt(stage, 0)`，这条就红。
+    expect(island.hit(box.x + 2, box.y + box.h / 2)).toBe('A');
+    expect(island.hit(1, 1)).toBe(null);
+    expect(island.t()).toBe(1);
+    island.destroy();
+  });
+
+  it('resize 只改画布像素尺寸，并且会补一帧（改尺寸会清空画布）', async () => {
+    const stage = await stageOf();
+    const { raster, ops } = recorder();
+    const host = hostOf();
+    const island = createIsland({ container: host, width: 1920, height: 1080, stage, raster });
+    island.render(1);
+    const drawn = ops.length;
+    island.resize(960, 540);
+    expect(island.canvas.width).toBe(960);
+    expect(ops.length).toBeGreaterThan(drawn);
+    island.destroy();
+  });
+});
+
+describe('pickAt / toCanvasPoint', () => {
+  it('pickAt 与 island.hit 同一答案（两份实现会漂，所以只留一份判据）', async () => {
+    const stage = await stageOf();
+    const frame = frameAt(stage, 1);
+    const a = frame.instances.find((view) => view.id === 'A')!;
+    const box = screenBoxOf(stage, 1, a.box);
+    expect(pickAt(stage, 1, { x: box.x + 2, y: box.y + 2 })).toBe('A');
+  });
+
+  it('透明实例点不中（alpha ≤ 0.01）：不可见的别抢点击', async () => {
+    const stage = await stageOf();
+    const frame = frameAt(stage, 0);
+    const a = frame.instances.find((view) => view.id === 'A');
+    expect(a).toBeDefined();
+    expect(a!.alpha).toBeLessThanOrEqual(0.01);
+    const box = screenBoxOf(stage, 0, a!.box);
+    expect(pickAt(stage, 0, { x: box.x + 1, y: box.y + 1 })).toBe(null);
+  });
+
+  it('CSS 缩放：画布 1920 宽显示成 960，点 (480,270) 对应画布 (960,540)', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 1080;
+    // happy-dom 没有布局：矩形要手动给，否则 getBoundingClientRect 全是 0
+    canvas.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 960, height: 540 }) as DOMRect;
+    expect(toCanvasPoint(canvas, { clientX: 480, clientY: 270 })).toEqual({ x: 960, y: 540 });
+  });
+});
