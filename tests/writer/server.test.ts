@@ -40,11 +40,12 @@ describe('server · GET /scene', () => {
     expect(status).toBe(200);
     expect(body.ok).toBe(true);
     expect(body.project.id).toBe('demo');
-    expect(body.clips.map((clip: { id: string }) => clip.id)).toEqual(['intro']);
+    expect(body.clips.map((clip: { id: string }) => clip.id)).toEqual(['intro', 'body', 'outro']);
     expect(body.prototypes.map((p: { path: string }) => p.path)).toEqual([
       'prototypes/card/proto.json',
       'prototypes/text/proto.json',
       'prototypes/spark/proto.json',
+      'prototypes/badge/proto.json',
     ]);
   });
 

@@ -1,0 +1,75 @@
+{
+  "id": "body",
+  "duration": 3,
+  "entry": [],
+  "exit": { "kind": "cut" },
+  "cam": {
+    "keys": [{ "at": 0, "rect": { "x": -960, "y": -540, "w": 1920, "h": 1080 } }]
+  },
+  "behaviors": [
+    {
+      "bid": "b1",
+      "id": "A",
+      "action": "appear",
+      "at": 0,
+      "dur": 0.4,
+      "params": { "proto": "card", "x": -160, "y": -100, "w": 320, "h": 200, "opacity": [0, 1] }
+    },
+    {
+      "bid": "b2",
+      "id": "A",
+      "action": "point",
+      "at": 0.6,
+      "dur": 0.4,
+      "params": { "target": "S" }
+    },
+    {
+      "bid": "b3",
+      "id": "S",
+      "action": "appear",
+      "at": 0.5,
+      "dur": 0.4,
+      "params": { "proto": "spark", "x": -620, "y": 60, "w": 120, "h": 120, "opacity": [0, 1] }
+    },
+    {
+      "bid": "b4",
+      "id": "S",
+      "action": "morph",
+      "at": 1.0,
+      "dur": 1.0,
+      "params": { "to": { "w": 280, "h": 280 }, "ease": "inOut" }
+    },
+    {
+      "bid": "b5",
+      "id": "B",
+      "action": "appear",
+      "at": 1.2,
+      "dur": 0.3,
+      "params": { "proto": "badge", "x": 420, "y": -260, "opacity": [0, 1] }
+    },
+    {
+      "bid": "b6",
+      "id": "B",
+      "action": "pose:flag",
+      "at": 1.6,
+      "dur": 0.5,
+      "params": { "deg": 40 }
+    },
+    {
+      "bid": "b7",
+      "id": "B",
+      "action": "pose:root",
+      "at": 2.0,
+      "dur": 0.4,
+      "params": { "deg": 20 }
+    },
+    {
+      "bid": "b8",
+      "id": "B",
+      "action": "derive",
+      "at": 2.4,
+      "dur": 0.4,
+      "params": { "from": "root", "to": "flag" }
+    }
+  ]
+}

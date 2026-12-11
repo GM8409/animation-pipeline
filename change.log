@@ -19,6 +19,39 @@
 
 ---
 
+## #036 · 2026-12-11 · B5b：三段 clip + `cut`/`fade` 缝 + 连放断言
+
+**做了什么**
+- 新增 `projects/demo/prototypes/badge/proto.json`：demo 里第一个**双骨** fig 原型（`root` 无父、`flag` 挂 root 的 `at:[70,0]`）；部件 `body`（80×80 蓝方块）挂 root、`leaf`（60×12 黄条）挂 flag。理由：B5a 结尾留下的"card/text 都只有一根 root 骨 → derive 写不出合法参数"，用素材数据补，不动架构。
+- 新增 `projects/demo/clips/body.json`（3s，`exit:{kind:'cut'}`）：A（card）在 `{-160,-100,320,200}` appear 接 intro 末帧；S（spark）做 `morph` 120→280；B（badge）做 `pose:flag 40°` → `pose:root 20°` → `derive root→flag`（flag 从 40° 收到 20°）；A 做 `point → "S"`（只进账本与 hash）。
+- 新增 `projects/demo/clips/outro.json`（2s，`exit:{kind:'cut'}`）：A 同坐标 appear 接 body 末帧 + `emphasize`；`T:end` 逐字出"第一部片"。
+- `projects/demo/project.json`：`clips` 1→3（intro/body/outro）、`prototypes` 3→4（+badge）。连放顺序就是数组顺序（`read.mjs` 按 `project.clips` 顺序读）。
+- 新增 `tests/integration/seam.test.ts` 9 条：顺序（0.5/3.5/6.5 各在哪段）、边界归属（t=3 属 body 的 local 0、t=6 属 outro 的 local 0）、**不跨段延续**（outro 首帧只有 A，body 的 S/B 没跟过来）、`cut` 盒子逐个 deep equal（`frameAt(6-1e-6)` vs `frameAt(6)`，A 都是 `{-160,-100,320,200}`）、`cut` 只接盒子不接 alpha（1 vs 0）、`fade` alpha 两端（intro 末 1 → body 首 0 → 3.4s 回到 1）、exit 表 `['fade','cut','cut']`、七动词覆盖、每段 bid 唯一。
+- 六处"段数=1"的旧断言改成数据事实：`dispatch.test`（clips 的 id 序列 + prototypes 4）、`open-flow.test.tsx`、`server.test.ts`（clips 三段 + prototypes 四路径）、`demo.test.ts`（clips 三段、prototypes 4、found 4，另加一条 badge 双骨单测）、`fs-export.test.ts`（原断言 `readdirSync(clips)==['intro.json']` 的意图是"没有 .bak"，改成只筛 `.bak`）。
+
+**为什么这么做**
+- 缝不靠"改 intro 的既有坐标 + 让 body 引用槽位"：demo 用默认 `DEFAULT_SLOTS`，x 步长 240，落不到 intro 已定的 `-160`；与其回头改已交付的 intro（旧截图全废），不如 body/outro 手写同值、由 seam 测试的"两端 deep equal"来守——哪天 intro 改坐标，测试先红。
+- `badge` 的新骨只为让 `derive` 有合法的 `from≠to`，没有引入共享模块或新引擎。
+- 三段之间**不放 carry**：`evaluate.ts` 里 carried 实例没 appear 定 proto 会抛（carry 属 B8），所以每段各自 appear。
+
+**怎么验的**
+- `pnpm check` → 36 文件 / 366 passed（B5a 是 35/356；+seam 9 条、+badge 1 条）。
+- 撞红 6 处，全是"数据变了、断言没跟上"，没有一处改实现迁就测试：`demo.test` 3（段数/原型数/登记表数）、`dispatch.test` 1、`open-flow` 1、`server.test` 2、`fs-export` 1。`spark.measure` 那条不是松动断言，是这次真改了素材语义（见下）。
+- 看图（`docs/shots/`，probe 每帧都报"跨页面同 t 同 hash"）：
+  - `b5b-intro-t26.png` t=2.6 hash `0693b69317f808d1`——与 B5a 基线**逐位相同**，三段连放没有污染第一段。
+  - `b5b-body-t42.png` t=4.2（morph 进行中，尖刺直径约 152）vs `b5b-body-t51.png` t=5.1（morph 完成，约 260）：spark 真的长大了。
+  - `b5b-body-t51.png` vs `b5b-body-t59.png` t=5.9（flag 20°、蓝方块也转 20°）：`derive` 把 root 的 20° 压给 flag，40°→20° 肉眼可辨。
+  - `b5b-outro-t72.png` t=7.2：卡片 + 下方"第一部片"，白卡片与文字不再叠在一起。
+- **看图抓出的两个真问题（数据层断言看不见）**：
+  1. `morph` 原本在 demo 里**没有任何可见面**：fig 的 card 不吃实例 size；`spark/code.js` 的 `draw` 只读盒子中心、尖刺长写死 `len:28`，`measure` 还把盒子外扩 28。处置：`measure` 改恒等、`draw` 用 `Math.min(box.w, box.h)/2 - width` 当尖刺半径、删掉 `spec.len`；`demo.test` 的 measure 断言改 `{x:0,y:0,w:100,h:40}`。语义变更：**spark 的盒子从此就是盒子，尖刺不出界**（旧值：外扩 `spec.len`，默认 28）。
+  2. outro 的 4 字文字整块落在白卡片里，`#e8e8ef` 白字白底 → 完全隐形（t=7.2 第一版截图上只有一个白块）。处置：文字 y 从 40 挪到 130（卡片底边 100 之下）。这条是 `frameAt` 数据全对、图上什么都看不见，**只能靠截图抓**。
+
+**下一步**
+- B5c：`tools/compile.mjs`（vite lib → IIFE，写 `dist/index.html` + `dist/film.js` + `dist/media/`）、`tools/check-baseline.mjs`、`tests/baseline/demo.json`（≥20 帧、`edit:false` 生成）、`debt.json`。
+- 已知未做：`point` 仍无渲染面（只有 `relation` 进账本/hash）；intro 的文字 y=40 同样压在卡片上（长句溢出到卡片外才看得见），是否统一挪到卡片下沿留到反思段决定；badge 在 body 右侧偏小，观感一般，不影响验收。
+
+---
+
 ## #035 · 2026-12-11 · B5a：`morph` / `derive` / `point` + 一个前提 `pose:<骨>`（七动词全通）
 
 **做了什么**

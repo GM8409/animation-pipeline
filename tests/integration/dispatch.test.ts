@@ -33,8 +33,8 @@ afterAll(async () => {
 describe('loadScene', () => {
   it('拿到校验过的三份，往返耗时记在返回值里（假设 2 的数）', async () => {
     const { scene, ms } = await loadScene(target);
-    expect(scene.clips).toHaveLength(1);
-    expect(scene.prototypes).toHaveLength(3);
+    expect(scene.clips.map((clip) => clip.id)).toEqual(['intro', 'body', 'outro']);
+    expect(scene.prototypes).toHaveLength(4);
     expect(scene.project.title).toContain('demo');
     expect(ms).toBeGreaterThan(0);
     // 本机实测个位数到二十几毫秒；250 是"明显坏了"的线，不是目标值

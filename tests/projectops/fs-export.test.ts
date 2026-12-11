@@ -101,8 +101,10 @@ describe('POST /export · 编译（B5c 之前必须是红的）', () => {
         status: 500,
         issues: [expect.objectContaining({ path: '(export)', message: expect.stringContaining('index.html') })],
       });
-      // 导出不进 op：工程里不会多出 .bak
-      expect(readdirSync(path.join(proj.root, 'clips'))).toEqual(['intro.json']);
+      // 导出不进 op：工程里不会多出 .bak（段数是数据，只锁"没有多出来的文件"）
+      expect(
+        readdirSync(path.join(proj.root, 'clips')).filter((name) => name.endsWith('.bak')),
+      ).toEqual([]);
     } finally {
       proj.dispose();
     }

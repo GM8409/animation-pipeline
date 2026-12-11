@@ -148,6 +148,7 @@ node tools/probe.mjs dist/index.html
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
 | 12-11 | a 段：`morph` / `derive` / `point` 三个 schema（strict，`morph` 不收 `r`、`point` 不收 `style`、`derive` 用骨 id）；`PoseParamsSchema` 从 fig.ts 搬到 verbs.ts；`evaluate` 加 `structure` / `relation` + 四个 apply（含 `pose:<骨>`）；`render` 传 structure 到 measure/draw args；`buildStage` 查骨名；`conflict` 的 `writesOf` 细到骨 | ① `derive` 的来源只有 `structure`，而唯一写 `structure` 的 `pose:<骨>` 没实现 → **derive 只能派生 0**；② check-layers 拦下 `evaluate.ts` 读 `contract/schema/fig.ts`；③ card/text 各只有一根 `root` 骨 → demo 里 `derive` 写不出合法参数 | ① 把 `pose:<骨>` 一起接上（B5a 的前提，不是范围外）；② `PoseActionParamsSchema` 搬进 `verbs.ts` 改名 `PoseParamsSchema`，fig 反过来引它；③ 记进待办：B5b 用 derive 前要先给一个原型加第二根骨（素材数据） |
+| 12-11 | b 段：新增 `prototypes/badge`（唯一双骨原型：`root`+`flag`，`leaf` 挂 flag）、`clips/body.json`（3s/`cut`）、`clips/outro.json`（2s/`cut`），`project.json` 的 `clips`/`prototypes` 各扩一行；`tests/integration/seam.test.ts` 9 条（顺序 / 边界归属 / 不跨段延续 / cut 盒子相等 / fade alpha 两端 / 七动词覆盖 / bid 唯一）；六处"段数=1"的旧断言跟着改成数据事实 | ① fig 的 `card` 不吃实例 size，`spark` 的 `draw` 原先也只读中心点、尖刺长写死 28 → **morph 在 demo 里没有任何可见面**（画面纹丝不动，只有 hash 变）；② outro 的文字（4 字）整块落在白卡片里，`#e8e8ef` 白字白底 → **看不见** | ① 改 `spark/code.js`：`measure` 恒等、尖刺直径由盒子短边推导（`spec.len` 删掉），morph 变成可见的 120→280；`demo.test` 对应断言改 `{x:0,y:0,w:100,h:40}`；② outro 的文字 y 从 40 挪到 130（卡片底边之下），重拍确认 |
 
 ---
 

@@ -35,9 +35,13 @@ describe('正例 · projects/demo', () => {
     const project = ok(ProjectSchema, readJson('project.json'), 'project.json');
     expect(project.version).toBe(1);
     expect(project.id).toBe('demo');
-    expect(project.clips).toEqual([{ clip: 'intro', file: 'clips/intro.json' }]);
+    expect(project.clips).toEqual([
+      { clip: 'intro', file: 'clips/intro.json' },
+      { clip: 'body', file: 'clips/body.json' },
+      { clip: 'outro', file: 'clips/outro.json' },
+    ]);
     expect(project.output).toEqual({ w: 1920, h: 1080 });
-    expect(project.prototypes).toHaveLength(3);
+    expect(project.prototypes).toHaveLength(4);
     expect(project.beats?.beats.map((beat) => beat.intent)).toEqual([
       'gap',
       'conclusion',
@@ -52,6 +56,14 @@ describe('正例 · projects/demo', () => {
     expect(clip.cam.keys).toHaveLength(1);
     expect(clip.behaviors).toHaveLength(5);
     expect(new Set(clip.behaviors.map((behavior) => behavior.bid)).size).toBe(clip.behaviors.length);
+  });
+
+  it('badge 是 demo 里唯一的双骨原型：flag 挂 leaf，root 不挂', () => {
+    const badge = ok(PrototypeSchema, readJson('prototypes/badge/proto.json'), 'badge/proto.json');
+    if (badge.engine !== 'fig') throw new Error('badge 必须是 fig，否则 draw 不会分派');
+    expect(badge.bones.map((bone) => bone.id)).toEqual(['root', 'flag']);
+    expect(badge.bones[1]?.parent).toBe('root');
+    expect(badge.parts.map((part) => `${part.id}:${part.bone}`)).toEqual(['body:root', 'leaf:flag']);
   });
 
   it('每个 proto.json 过 Prototype：fig 带骨与部件，code 只是指向脚本', () => {
@@ -82,8 +94,9 @@ describe('正例 · projects/demo', () => {
     });
     expect(material.kind).toBe('spark');
     expect(material.actions.map((action) => action.name)).toEqual(['flare']);
+    // 尖刺画在盒内（B5b 改）：measure 恒等，morph 改 size 时画面才会真的变
     expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, depth: 1, content: {}, z: 0, spec: {} })).toEqual(
-      { x: -28, y: -28, w: 156, h: 96 },
+      { x: 0, y: 0, w: 100, h: 40 },
     );
   });
 
@@ -97,7 +110,7 @@ describe('正例 · projects/demo', () => {
       .filter((relative) => existsSync(demoUrl(relative)))
       .sort();
 
-    expect(found).toHaveLength(3);
+    expect(found).toHaveLength(4);
     expect(checkPrototypeRegistry(project.prototypes, found)).toEqual([]);
   });
 

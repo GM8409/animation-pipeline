@@ -1,0 +1,23 @@
+{
+  "kind": "badge",
+  "engine": "fig",
+  "unit": 1,
+  "bones": [
+    { "id": "root", "parent": null, "at": [0, 0], "angle": 0, "len": 0 },
+    { "id": "flag", "parent": "root", "at": [70, 0], "angle": 0, "len": 0 }
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "bone": "root",
+      "box": { "x": -40, "y": -40, "w": 80, "h": 80 },
+      "paint": { "type": "shape", "radius": 16, "fill": "#4c8dff" }
+    },
+    {
+      "id": "leaf",
+      "bone": "flag",
+      "box": { "x": 0, "y": -6, "w": 60, "h": 12 },
+      "paint": { "type": "shape", "radius": 6, "fill": "#ffd166" }
+    }
+  ]
+}

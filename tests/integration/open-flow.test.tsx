@@ -96,7 +96,7 @@ describe('没有工程 → 面板 → 打开 → store 有段', () => {
     const state = sceneStore.get();
     expect(state.error).toBeNull();
     expect(state.root).toBe(path.join(work, 'demo'));
-    expect(state.scene?.clips.map((clip) => clip.id)).toEqual(['intro']);
+    expect(state.scene?.clips.map((clip) => clip.id)).toEqual(['intro', 'body', 'outro']);
     // 面板消失的前提是 root 已就位（壳据此切 ready）
     expect(state.loading).toBe(false);
   });

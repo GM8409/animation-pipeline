@@ -2,7 +2,11 @@
   "version": 1,
   "id": "demo",
   "title": "demo · 一条最小片",
-  "clips": [{ "clip": "intro", "file": "clips/intro.json" }],
+  "clips": [
+    { "clip": "intro", "file": "clips/intro.json" },
+    { "clip": "body", "file": "clips/body.json" },
+    { "clip": "outro", "file": "clips/outro.json" }
+  ],
   "output": { "w": 1920, "h": 1080 },
   "framing": { "aspect": 1.7777777777777777, "lock": true },
   "beats": {
@@ -17,6 +21,7 @@
   "prototypes": [
     "prototypes/card/proto.json",
     "prototypes/text/proto.json",
-    "prototypes/spark/proto.json"
+    "prototypes/spark/proto.json",
+    "prototypes/badge/proto.json"
   ]
 }

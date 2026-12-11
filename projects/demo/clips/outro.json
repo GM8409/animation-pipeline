@@ -1,0 +1,43 @@
+{
+  "id": "outro",
+  "duration": 2,
+  "entry": [],
+  "exit": { "kind": "cut" },
+  "cam": {
+    "keys": [{ "at": 0, "rect": { "x": -960, "y": -540, "w": 1920, "h": 1080 } }]
+  },
+  "behaviors": [
+    {
+      "bid": "b1",
+      "id": "A",
+      "action": "appear",
+      "at": 0,
+      "dur": 0.4,
+      "params": { "proto": "card", "x": -160, "y": -100, "w": 320, "h": 200, "opacity": [0, 1] }
+    },
+    {
+      "bid": "b2",
+      "id": "A",
+      "action": "emphasize",
+      "at": 0.6,
+      "dur": 0.4,
+      "params": { "level": 1 }
+    },
+    {
+      "bid": "b3",
+      "id": "T:end",
+      "action": "appear",
+      "at": 0.3,
+      "dur": 0.3,
+      "params": { "proto": "text", "x": -240, "y": 130, "opacity": [0, 1] }
+    },
+    {
+      "bid": "b4",
+      "id": "T:end",
+      "action": "type",
+      "at": 0.4,
+      "dur": 0.6,
+      "params": { "text": "第一部片" }
+    }
+  ]
+}
