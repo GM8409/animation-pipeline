@@ -6,3 +6,8 @@ out/
 .DS_Store
 .idea/
 .vscode/
+
+# 片子工程是工作产出，不进仓库；demo 是脚手架的验收载体，白名单放行（arch-5 I9-9）
+/projects/*
+!/projects/demo/
+!/projects/demo/**

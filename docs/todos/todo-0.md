@@ -49,6 +49,7 @@
 | B0 | b2 工程层 | 0.25 | `GET /fs` 列目录 + `POST /init` 骨架 + `POST /export` 调编译 | `npx vitest run tests/projectops` | ~190 |
 | B0 | c 门禁 | 0.5 | 结构/尺寸两条 check + `gate:self`（R18/R22 落地） | `npm run gate:self` | ~300 |
 | B1 | a 单帧 | 0.5 | `fig` 把 `proto.json` 画成一个静止矩形 + `measure` | `npx vitest run tests/unit/fig` | ~300 |
+| B1 | a2 程序化 | 0.5 | `engine:'code'`：加载 `code.js` + 校验导出/`actions` + 调 `draw`/`measure` | `npx vitest run tests/unit/code-engine` | ~220 |
 | B1 | b 账本 | 1 | `ledger` 只从 clip 重建 + `appear` 两种写法 + `move` | `npx vitest run tests/unit/ledger` | ~400 |
 | B1 | c 时钟与 hash | 1 | `frameAt` + `callHash` + `framing` + `play.html` + 编辑态开关 | `node tools/probe.mjs play.html` | ~400 |
 | B2 | a 动词 | 1 | 单动词接口 + `type`/`emphasize`，`appear` 迁入 | `npx vitest run tests/unit/verbs` | ~300 |
@@ -65,9 +66,9 @@
 | B5 | b 片子与缝 | 0.5 | 3 个 clip + `exit` + 连放断言 | `npx vitest run tests/integration/seam` | ~250 |
 | B5 | c 编译与基线 | 1 | `compile.mjs` + `check-baseline` + `debt` 落数 | `npm run build:film && node tools/check-baseline.mjs` | ~350 |
 
-估算合计 ≈ **6.3k 行 / 13.75 施工日 ≈ 460 行每天**。这个数比"一天三百行"的经验值高一截，所以**压力点在代码量，不在日程**——第一次按 T6 砍单是算得出来的结果，不是失控。
+估算合计 ≈ **6.5k 行 / 14.25 施工日 ≈ 455 行每天**。这个数比"一天三百行"的经验值高一截，所以**压力点在代码量，不在日程**——第一次按 T6 砍单是算得出来的结果，不是失控。
 
-十九段（B3 多一段 d"选工程"）。
+二十段（B0 拆 b1/b2，B1 多一段 a2"程序化引擎"，B3 多一段 d"路径面板"）。
 
 三条段级规矩：
 
@@ -276,14 +277,16 @@ B0 ──→ B1 ──→ B2 ──→ B3 ──→ B5
 | 批 | 总天 | 前置 | 施工（写代码） | 反思 |
 |---|---|---|---|---|
 | B0 | 3 | 0.5 | 1.75 | 0.75 |
-| B1 | 6 | 1.5 | 2.5 | 2 |
+| B1 | 6 | 1.5 | 3 | 1.5 |
 | B2 | 6 | 1 | 3 | 2 |
 | B3 | 6 | 1 | 3 | 2 |
 | B4 | 4 | 1 | 1.5 | 1.5 |
 | B5 | 4 | 0.5 | 2 | 1.5 |
-| 合计 | 29 | 5.5 | **13.75** | 9.75 |
+| 合计 | 29 | 5.5 | **14.25** | 9.25 |
 
-13.75 / 29 ≈ 47%，不是 1/3。要到 1/3 只有一条路：**减功能**（B5 砍到 2 段、B3 只做两个坞），不是减反思。这个选择留到 B4 收工时按实际速度定，现在不预设。
+14.25 / 29 ≈ 49%，不是 1/3。要到 1/3 只有一条路：**减功能**（B5 砍到 2 段、B3 只做两个坞），不是减反思。这个选择留到 B4 收工时按实际速度定，现在不预设。
+
+B1 的施工从 2.5 涨到 3，是 a2 段（`engine:'code'`）进来的，从反思挪 0.5 抵掉——**这一挪是有代价的，写在 B1 的收工反思第一问里**：反思变薄，夹具冒充逻辑更容易漏。
 
 B0 的反思压到 0.75 天，因为它 c 段本身就是`gate:self`——门禁自检是"反思"的机械版。B3 施工从 2.5 涨到 3，是多出来的 d 段（选工程），从批首尾各挪 0.5 出来抵掉，日历不动。
 

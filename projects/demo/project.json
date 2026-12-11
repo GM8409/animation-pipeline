@@ -5,5 +5,9 @@
   "framing": { "aspect": 1.7777777777777777, "lock": true },
   "background": "#101014",
   "slots": [],
+  "prototypes": [
+    "prototypes/card/proto.json",
+    "prototypes/text/proto.json"
+  ],
   "clips": ["clips/intro.json"]
 }

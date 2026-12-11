@@ -27,6 +27,7 @@ runtime/cam.ts              B1 只做"单矩形直接返回"，多 key 插值留
 runtime/framing.ts          world → screen（含 letterbox 与 depth）
 runtime/interpreters/registry.ts
 runtime/interpreters/fig.ts 读 proto.json：骨链变换、part 绘制、measure、actions 派生
+runtime/interpreters/code.ts 加载工程的 code.js：导出形状校验、actions 全量校验、调 draw/measure（H5）
 
 host/components/canvas/CanvasHost.tsx   <canvas> + ref，只渲染一次
 host/play/main.tsx          B1 唯一入口：createRoot(<CanvasHost/>) + 时钟
@@ -83,11 +84,14 @@ node tools/probe.mjs host/play.html      # 能开、无 pageerror
 |---|---|---|---|
 | 前置 | 1.5 | 读 B0 的施工记录与实际产物；核 `Clip` 字段够不够；读 draw 里 `render(t)` 的原调用点；假设表填完 | — |
 | a 单帧 | 0.5 | `fig` 把 `proto.json` 画成一个静止矩形，`measure` 正确 | `npx vitest run tests/unit/fig` |
+| a2 程序化 | 0.5 | `engine:'code'`：加载 `code.js` → 校验导出形状与 `actions` → 调 `draw`、`measure` | `npx vitest run tests/unit/code-engine`（坏 actions 必须被拒） |
 | b 账本 | 1 | `ledger` 只从 clip 重建 + `appear` 两种写法 + `move` | `npx vitest run tests/unit/ledger`（两种 appear 各一条） |
 | c 时钟与 hash | 1 | `frameAt` + `callHash` + `framing` + `play.html` + 编辑态开关 | `node tools/probe.mjs play.html` |
-| 反思 | 2 | 纯度测试、五问逐条答 | — |
+| 反思 | 1.5 | 纯度测试、五问逐条答 | — |
 
-> 估算约 1,100 行。b 段是最可能超 500 的：如果 `appear` 的两种写法把段顶满，**把 `move` 挪到 c 段头半天**，不要靠加班。两条 `appear` 都得留——只留一种等于没验"延迟入场"。
+> 估算约 1,320 行。b 段是最可能超 500 的：如果 `appear` 的两种写法把段顶满，**把 `move` 挪到 c 段头半天**，不要靠加班。两条 `appear` 都得留——只留一种等于没验"延迟入场"。
+>
+> a2 段是本批唯一"新引擎"的活（arch-1.6 H5）。它有两个不许省的分支：`measure` 缺省时返回 box、`actions` 校验失败时**加载期就拒**（不许"先跑起来再说"）。若 a2 超时，允许退到"只校验不执行"，但必须在收工反思里点名，并把它挪进 B5 的开工前置。
 
 ---
 
@@ -115,6 +119,8 @@ node tools/probe.mjs host/play.html      # 能开、无 pageerror
 3. **`calls` 要可读。** 只给 hash 等于只给红灯；基线失败时人要能看出"哪一条多了"。
 4. **`card` 的位置不在 `spec` 里。** 塞进去，B2 的 `appear` 就没有初值可带，"静态构图也是行为"当场破。
 5. **`edit:true` 不许改冲突检测。** 它只是"看得见"，冲突仍按真实时间判。
+6. **`code.js` 在 dev 与产物里必须是同一份文件。** dev 动态 `import()`、编译期内联（H5）。一旦有人为了让产物好打包而写第二份实现，`callHash` 的跨机可比性当场作废。
+7. **`actions` 校验失败要停在加载期。** "先跑起来再说"意味着一个坏组件会把整份工程的账本搞脏，而报错点会飘到渲染深处。
 
 ---
 

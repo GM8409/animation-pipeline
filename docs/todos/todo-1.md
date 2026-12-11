@@ -94,13 +94,15 @@ npm run verify       # check + op 往返 + undo（会写盘，顺序跑）
 | 段 | 天 | 到什么 | 段末一条命令 |
 |---|---|---|---|
 | 前置 | 0.5 | `git init` + `docs/` 首次入库；读 R18 / R22 原文；假设表填完 | — |
-| a 契约 | 0.5 | `Project`/`Clip`/`Behavior` 写到能过真实 demo；`Prototype`/`Baseline` 只到字段齐、拒多余键 | `npx vitest run tests/schema`（负例 ≥5 条必红，报错指到字段路径） |
+| a 契约 | 0.5 | `Project`/`Clip`/`Behavior` 写到能过真实 demo（含 `prototypes` 登记表）；`Prototype`/`Baseline` 只到字段齐、拒多余键 | `npx vitest run tests/schema`（负例 ≥7 条必红，报错指到字段路径） |
 | b1 文档层 | 0.5 | `resolveProject` + `GET /scene`/`POST /op`/`POST /undo` + 原子写 + `.bak` + realpath 白名单 | `npx vitest run tests/writer`（往返幂等、undo、越界） |
 | b2 工程层 | 0.25 | `GET /fs` 列目录 + `POST /init` 建骨架 + `POST /export` 调编译，都不进 op | `npx vitest run tests/projectops`（init 出来的目录能被 `GET /scene` 读） |
 | c 门禁 | 0.5 | 结构（三层方向）/ 尺寸两条 check + `gate:self` | `npm run gate:self`（注入违规必须 exit 1） |
 | 反思 | 0.75 | 五问逐条答；`npm run check` 进 20 s；`projects/demo` 能被 `GET /scene` 读出来 | — |
 
 > 估算约 1,180 行。b 段是本批唯一会超 500 的地方：**超了就把 `GET /fs` + `project.mjs` 切成 b2**（同批内，不算新批），不要靠压缩测试。a 段不许贪：`Prototype` / `Baseline` 只求"字段齐、拒多余键"。c 段如果 `check-size` 用括号计数写不对（R18），宁可先只数行不数函数，也不要报假绿。
+>
+> a 段有两条负例容易被漏掉，必须显式写：**登记了但文件不存在**、**文件在但没登记**（arch-2 E13 第 4 条）。这两条不是警告，是错误。
 
 ---
 

@@ -74,6 +74,8 @@
 
 `Math.random` 的例外只有一处：显式传入种子的 `rnd(seed)` 工具函数，它自己内部用。
 
+**工程里的代码同规则**：`projects/*/prototypes/*/code.js`（arch-1.6 H5）受与 `runtime/` **完全相同**的限制——不许 `Date.now` / `performance.now` / `Math.random` / `document` / `fetch`。它是我们唯一允许进工程的代码，所以也是唯一需要单独扫的一处。
+
 ### ⑤ 产物（`verify` 层）
 
 对 `dist/` 做文本级检查，三条：

@@ -252,3 +252,7 @@ resolveProject(argv) → { root, out, allow[], fsRoot }   // 全部 realpath 过
 工程层三条共同约束：realpath + 在 `--fs-root` 内、不缓存、不返回文件内容（`/fs` 只返目录名与"有没有 project.json"）。
 
 **工程层永远不许写进 `op`。** `op` 只承载一整份文档（A14 / arch-1.7 D9），把 init / export 塞进去，就会让"撤销一次导出"变成合法操作——那条一旦成立，撤销链里就有了一半文件一半目录的东西。
+
+**8. 工程目录里可以有代码，只有一处。** `prototypes/<name>/code.js`（arch-1.6 H5 的 `engine:'code'`）。这是"工程自洽"的代价：想看别人的片子，得连代码一起拷。除此之外，工程目录里不出现可执行文件。
+
+**9. 仓库与工程分开管。** `projects/*` 进 `.gitignore`，只白名单 `projects/demo/`——demo 是脚手架的验收载体，不入库则 clone 下来 `pnpm check` 全红。自己的片子工程不进仓库；将来 demo 不再是验收载体时，整体迁到 `examples/demo` 并删掉这条白名单即可。
