@@ -3,6 +3,7 @@
 // 读完是"整份工程进内存"，但内存只活一次请求：后端不缓存（A8），下次请求重新读、重新校验。
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { checkPrototypeRegistry } from '../contract/registry.ts';
@@ -35,15 +36,19 @@ export async function scanPrototypes(rootDir) {
     .sort();
 }
 
-async function readJson(rootDir, file) {
+async function readJson(rootDir, file, hashes) {
   const abs = resolveInside(rootDir, file);
-  let text;
+  let bytes;
   try {
-    text = await readFile(abs, 'utf8');
+    bytes = await readFile(abs);
   } catch (error) {
     const reason = error.code === 'ENOENT' ? '文件不存在' : String(error.code ?? error.message);
     throw new ReadError(`读不到 ${file}`, [{ path: file, message: `读不到：${reason}` }]);
   }
+  // hash 算在**磁盘字节**上：`write.mjs` 的 `hashFile` 也是 Buffer，两边必须同一口径，
+  // 否则 `/scene` 给的 base 与 `/op` 校验的 base 永远不相等（差一个解码）。
+  if (hashes !== undefined) hashes[file] = createHash('sha256').update(bytes).digest('hex');
+  const text = bytes.toString('utf8');
   try {
     return JSON.parse(text);
   } catch (error) {
@@ -66,10 +71,13 @@ function parseOrThrow(schema, doc, file) {
  *   project: import('../contract/schema/index.ts').Project,
  *   clips: import('../contract/schema/index.ts').Clip[],
  *   prototypes: { path: string, proto: import('../contract/schema/index.ts').Prototype }[],
+ *   hashes: Record<string, string>,
  * }>}
  */
 export async function readProject(rootDir) {
-  const project = parseOrThrow(ProjectSchema, await readJson(rootDir, 'project.json'), 'project.json');
+  /** @type {Record<string, string>} */
+  const hashes = {};
+  const project = parseOrThrow(ProjectSchema, await readJson(rootDir, 'project.json', hashes), 'project.json');
 
   const found = await scanPrototypes(rootDir);
   const registryIssues = checkPrototypeRegistry(project.prototypes, found);
@@ -81,7 +89,7 @@ export async function readProject(rootDir) {
   const clips = [];
   const seen = new Set();
   for (const [i, slot] of project.clips.entries()) {
-    const clip = parseOrThrow(ClipSchema, await readJson(rootDir, slot.file), slot.file);
+    const clip = parseOrThrow(ClipSchema, await readJson(rootDir, slot.file, hashes), slot.file);
     if (clip.id !== slot.clip) {
       throw new ReadError(`clip id 与表里不一致：${slot.file}`, [
         {
@@ -101,9 +109,9 @@ export async function readProject(rootDir) {
 
   const prototypes = [];
   for (const file of project.prototypes) {
-    const proto = parseOrThrow(PrototypeSchema, await readJson(rootDir, file), file);
+    const proto = parseOrThrow(PrototypeSchema, await readJson(rootDir, file, hashes), file);
     prototypes.push({ path: file, proto });
   }
 
-  return { project, clips, prototypes };
+  return { project, clips, prototypes, hashes };
 }

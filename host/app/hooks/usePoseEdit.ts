@@ -28,11 +28,11 @@ export function usePoseEdit(): PoseHandle {
 
     setBusy(true);
     try {
-      const result = await commitPose(target, file, clip, set);
+      const result = await commitPose(target, file, clip, set, state.hashes[file]);
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
         const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
-        return { ...prev, scene: { ...prev.scene, clips } };
+        return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
       });
       setStatus(`已写入 ${set.bone} ${Math.round(set.deg)}°（${result.ms} ms）`);
       return true;

@@ -19,6 +19,33 @@
 
 ---
 
+## #054 · 2026-12-11 · B7h：`base` 乐观锁接通（读版本 → 带版本写 → 别处改过就 409）
+
+**做了什么**
+- `writer/read.mjs`：`readJson(rootDir, file, hashes?)` 改为读 **Buffer** 再解，顺手 `sha256` 记进 `hashes`；`readProject` 逐文件累积并返回 `hashes`。`/scene` 在 `server.mjs` 是 `{ok:true, ...scene}` 展开，所以版本自动随附，不用改路由。
+- `host/store/dispatch.ts`：`Loaded` 加 `hashes`（`raw.hashes ?? {}`）；`Posted` 加 `hash`（`body.hash ?? ''`）。
+- `host/app/state.ts`：`SceneState` 加 `hashes`，初值 `{}`。**放 store 独立字段，不塞进 `Scene`**：hash 是"文件版本"，不是片子内容，塞进去会波及所有手造 `Scene` 的测试，也会让"改一刻画面"看起来像"换了一份工程"。
+- `host/app/hooks/useSceneLoad.ts`：四处 `set` 全部带上 `hashes`（这个 store 是**整体替换**，漏一处就把版本擦成 `undefined`）。
+- `host/app/commit.ts`：`commitClip(target,file,next,base?)` → `postDoc(...,base)`；`commitBehavior/commitInstance/commitCreate/commitRemove/commitPose` 全部加可选 `base` 透传；`CommitResult` 加 `hash`。
+- 四个写盘 hook（`useEditClip` / `useMoveInstance` / `useInstanceEdit` / `usePoseEdit`）：写前取 `state.hashes[file]` 当 base，写成功后把 `result.hash` 并回 `hashes`。**这一步是锁真正闭合的地方**：不回写，第二次编辑必 409，等于把编辑做成只读。
+- 新增 `tests/integration/lock-to-file.test.ts` 6 条（真 writer / 真磁盘）。
+
+**为什么这么做**
+- 后端 `writeDoc({base})` 的 409 从 B0 就在，`dispatch.postDoc` 也早就支持第 4 参——缺的只有前端：没人传 base，`loadScene` 也没把版本拿出来。**五个批次以来，两个人的改动互撞都是后写覆盖先写，一个字都不报。**
+- hash 必须算在**磁盘字节**上，与 `write.mjs` 的 `hashFile` 同口径。若走 `readFile(abs,'utf8')` 再 `update(text)`，遇到 BOM/换行差异就会与写侧算出不同的值——**那等于永远 409，锁变成砖**。
+
+**怎么验的**
+- `npm run check`：**48 文件 / 465 passed**（459 + 6），tsc×2 / layers / size / migrate 全绿。
+- `node tools/check-baseline.mjs`：intro 8 / body 9 / outro 8 全绿（这一批不碰求值，基线应一动不动）。
+- `lock-to-file` 6 条断言了完整链：① `/scene` 的 `hashes[clips/intro.json]` 与本地 `sha256(文件字节)` 逐字相等；② 带 base 写成功后回的 `hash` 就是新文件 sha256 且与原值不同；③ 拿上一次回的 hash 再写仍放行（链不断）；④ 绕过 `/op` 直接改盘后拿旧 base 写 → 抛 `409`，且**盘上留的是别人的 `duration: 9.5`**，我这一笔没落；⑤ 重读之后再写就通（409 不是死锁）；⑥ 不传 base 仍无条件覆盖（老调用点不变）。
+- 真机回归：骨架态 t=1.2 同手势拖 `fore`（915,485 → 990,400），落盘仍 `"deg": -47.5`，`docs/shots/b7h-drag.png`——说明 base 链在真界面上也没把原来能写的写挂。
+- 撞红 2 次：① `open-flow.test.tsx` 的 `beforeEach` 手造 `SceneState` 少了 `hashes`（TS2345），补 `{}`——正是"必填才不会被忘"的证据，若当初写成可选，这里就静默跳过；② `useInstanceEdit` 的 `apply` 壳签名是 `(target,clip,file)=>...`，加 base 后必须同步改三处调用点的箭头函数参数表，tsc 一次全拦下。
+
+**下一步**
+- 409 目前只到状态栏一句"没写进去：POST /op 409"，**没有"重读并重试"**：最小方案是人工刷新，按钮化留到有并发实测需求时再说。
+- `probe.mjs`（400 行）/ `probe-app.mjs`（8 导出）仍顶格，下一次动 probe 必须先迁移成 `--act` 表。
+- 骨侧仍缺：新建骨 / 改父骨 / 改骨长 / 蒙皮权重 / 绑定统计；骨架态也没做"只画选中实例的骨"。
+
 ## #053 · 2026-12-11 · B7g：指针三段搬出 `CanvasArea`（399 → 223 行，行为一字未改）
 
 **做了什么**

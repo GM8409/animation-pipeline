@@ -29,11 +29,11 @@ export function useMoveInstance(): MoveHandle {
     const { clip, file } = findClip(state.scene, clipId);
     setBusy(true);
     try {
-      const result = await commitInstance(target, file, clip, ids, delta);
+      const result = await commitInstance(target, file, clip, ids, delta, state.hashes[file]);
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
         const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
-        return { ...prev, scene: { ...prev.scene, clips } };
+        return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
       });
       setStatus(`已平移 ${ids.length} 个 · 写入 ${file}（${result.ms} ms）`);
       return true;

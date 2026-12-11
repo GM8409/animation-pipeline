@@ -60,7 +60,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  sceneStore.set({ scene: null, root: null, loading: false, error: null });
+  sceneStore.set({ scene: null, root: null, loading: false, error: null, hashes: {} });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

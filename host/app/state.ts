@@ -17,6 +17,11 @@ export interface SceneState {
   readonly root: string | null;
   readonly loading: boolean;
   readonly error: string | null;
+  /**
+   * 每份文件的版本（`/scene` 给、每次 `/op` 成功后换一个）。`postDoc` 的 `base` 就是它：
+   * 两次编辑之间别处改过这个文件，writer 会 409，而不是把别人的改动悄悄盖掉。
+   */
+  readonly hashes: Readonly<Record<string, string>>;
 }
 
 export const sceneStore = createStore<SceneState>({
@@ -24,6 +29,7 @@ export const sceneStore = createStore<SceneState>({
   root: null,
   loading: false,
   error: null,
+  hashes: {},
 });
 
 /** 绘画区：当前图层（B6 才填内容；现在只占住"哪棵树"这件事）。 */

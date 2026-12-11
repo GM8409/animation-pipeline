@@ -14,7 +14,7 @@ import { sceneStore } from '../state.ts';
 export function useSceneLoad(root: string | null): void {
   useEffect(() => {
     if (root === null) {
-      sceneStore.set((prev) => ({ ...prev, scene: null, loading: false, error: null }));
+      sceneStore.set((prev) => ({ ...prev, scene: null, loading: false, error: null, hashes: {} }));
       return;
     }
     const target = targetOf(root);
@@ -25,9 +25,9 @@ export function useSceneLoad(root: string | null): void {
     sceneStore.set((prev) => ({ ...prev, root, loading: true, error: null }));
 
     void loadScene(target)
-      .then(({ scene, ms }) => {
+      .then(({ scene, ms, hashes }) => {
         if (!alive) return;
-        sceneStore.set({ scene, root, loading: false, error: null });
+        sceneStore.set({ scene, root, loading: false, error: null, hashes });
         // 往返耗时进 `__perf`：假设 2 的数是量出来的，不是估的。
         (globalThis as { __perfSceneMs?: number }).__perfSceneMs = ms;
       })
@@ -40,7 +40,7 @@ export function useSceneLoad(root: string | null): void {
             : error instanceof Error
               ? error.message
               : String(error);
-        sceneStore.set({ scene: null, root, loading: false, error: detail });
+        sceneStore.set({ scene: null, root, loading: false, error: detail, hashes: {} });
       });
     return () => {
       alive = false;

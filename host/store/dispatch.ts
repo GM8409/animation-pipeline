@@ -59,6 +59,11 @@ export interface Loaded {
   readonly scene: Scene;
   /** 往返耗时（ms）。假设 2 要的就是这个数，顺手带出来。 */
   readonly ms: number;
+  /**
+   * 每个文件的内容 hash（项目根相对路径 → sha256）。
+   * `/scene` 顺手给出来，`/op` 的 `base` 乐观锁就用它：读与写之间的版本由同一个数说清。
+   */
+  readonly hashes: Readonly<Record<string, string>>;
 }
 
 export async function loadScene(target: WriterTarget, signal?: AbortSignal): Promise<Loaded> {
@@ -68,14 +73,16 @@ export async function loadScene(target: WriterTarget, signal?: AbortSignal): Pro
   if (!response.ok) {
     throw new SceneError(`GET /scene ${response.status}`, [{ path: '/scene', message: text.slice(0, 400) }]);
   }
-  const raw = JSON.parse(text) as Parameters<typeof toScene>[0];
-  return { scene: toScene(raw), ms: elapsed(start) };
+  const raw = JSON.parse(text) as Parameters<typeof toScene>[0] & { hashes?: Record<string, string> };
+  return { scene: toScene(raw), ms: elapsed(start), hashes: raw.hashes ?? {} };
 }
 
 export interface Posted {
-  /** 写盘后的整份文档（writer 目前回 `{ ok, file, doc }`）——用它更新内存，不多发一次 GET。 */
+  /** 写盘后的整份文档（writer 回 `{ ok, hash, bak, doc }`）——用它更新内存，不多发一次 GET。 */
   readonly doc: unknown;
   readonly ms: number;
+  /** 写完之后的文件 hash：下一次写要拿它当 `base`。 */
+  readonly hash: string;
 }
 
 /**
@@ -95,9 +102,14 @@ export async function postDoc(
     headers: { ...headersOf(target), 'content-type': 'application/json' },
     body: JSON.stringify(base === undefined ? { file, doc } : { file, doc, base }),
   });
-  const body = (await response.json()) as { ok?: boolean; doc?: unknown; errors?: { path: string; message: string }[] };
+  const body = (await response.json()) as {
+    ok?: boolean;
+    doc?: unknown;
+    hash?: string;
+    errors?: { path: string; message: string }[];
+  };
   if (!response.ok || body.ok !== true) {
     throw new SceneError(`POST /op ${response.status}`, body.errors ?? []);
   }
-  return { doc: body.doc ?? doc, ms: elapsed(start) };
+  return { doc: body.doc ?? doc, ms: elapsed(start), hash: body.hash ?? '' };
 }
