@@ -19,7 +19,33 @@
 
 ---
 
-## #068 · 2026-12-12 · 文档口径修正：`todo-8` 的 B8e 不再写"权重逐点"
+## #069 · 2026-12-12 · 审阅收口（1/3）：骨坐标回到父局部偏移 + measure 认 `part.rot`
+
+**做了什么**
+- `runtime/interpreters/fig-frames.ts`：`framesOf` 不再用"绝对差再转父角"，直接 `x = 父.x + (bone.x, bone.y)·R(父当前角)`；`Frame` 去掉 `rx/ry`。
+- `runtime/interpreters/fig.ts`：加子骨 `born = (父骨长, 0, ang 0)`；改骨长 / 拖末端里"接在末端"改成 `x === 旧长 && y === 0`，落点 `x = 新长, y = 0`。
+- `runtime/interpreters/fig-struct.ts`：`reparentOf` 按 `R(−新父静息角)·(世界差)` 反算 `x/y`；`dragTipOf` 删掉世界坐标的 `worldOf/local/tipWorld` 一套换算。
+- `runtime/interpreters/fig.ts` 的 `cornersOf`：四角先绕 `box` 中心按 `part.rot` 转，再走骨帧——`measureFig` 与 `drawFig` 同序（第二个 commit）。
+- 文档：`arch-1.6` H2 变更块补"更正（2026-12-12）"，`Bone.x` 注释改回局部偏移；`todo-8` 三处（数据说明、映射表两行）同步。
+- 测试：`fig-skeleton.test.ts` 补三条"父骨带角"（含 draw `edit2` 直译：父角 90°、拖到世界 (0,3) → `len===2`）；`fig.test.ts` 补"部件带 rot：measure == 画面"；`fig-edit.test.ts` 两处按绝对坐标写的三代骨夹具改成局部值（`hand 220→100`、`fore 160→120`）。
+
+**为什么这么做**
+- B8a 的前提是"draw 存静息绝对坐标、reparent 只改层级"，**读错了**。draw 的 `lib/rig.js` 是 `x: px + b.x*cs - b.y*sn`（局部偏移）；`rig/bone.js` 的 `reparentBone` 换父同样重算这一根骨的局部偏移；`test_rig.js` 的 `edit2` 断言 `len===2`、若 `x` 是绝对坐标该是 √10。
+- 旧实现在 `framesOf` 里把"子−父"的绝对差再按父**当前**角转一次，父角非 0 时子骨多转一次。真实数据可复现：`projects/bones` 的 arm，把 `fore` 拖到 90° 再"＋子骨"，新骨落在 `(20,0)` 而父骨末端在 `(120,100)`。
+- 为什么不是"再补一个 restAng"：局部偏移是 draw 的原形，换父/加骨/拖末端/导入四件事全部逐比特同构；四份工程数据父角全 0，局部==绝对，**一个数都不用改**。
+- `part.rot` 是 `#067` 删骨解绑写下的，只进了 `drawFig` 没进 `cornersOf`：删一根转过角的骨后，盒子 22×100 的形状只量到 100×22，选中框/命中/取景全错。
+
+**怎么验的**
+- `npx tsc -p tsconfig.json --noEmit && npx tsc -p tsconfig.host.json --noEmit`：无输出。
+- `npx vitest run`：60 个文件、577 条全过（改前 1 红：`拖 fore 末端到朝下 200` 的 hand 断言 220≠200，根因就是夹具按绝对坐标写）。
+- `node --experimental-strip-types tools/check-baseline.mjs`：`intro 8 / body 9 / outro 8 帧一致，3 段全绿`。
+- 只读探针（复算真实 arm 原型）：改前 `拖到 90 后加子骨 → 起点 [20,0]`；改后 `[120,100] == fore 末端`。删骨后 `measureFig = {x:0,y:-14,w:131,h:114}`，`foreArm` 竖条实际占 `{x:109,y:0,w:22,h:100}`，已落在并集盒里。
+
+**下一步**
+- 审阅报告 `docs/reviews/2026-12-12-b8-skeleton-review.md` 的 F2（删骨只清当前 clip）、F4（绑定粒度）、F5/F6（骨架态可见面与框选、加根骨）继续按顺序收。
+
+---
+
 
 **做了什么**
 - `docs/todos/todo-8.md` 三处改口径：第 24 行（draw 数据说明）改为"`wts` 逐点——draw 有，我们主动不做（`arch-1.6` H1-3），只在导入期用它判定"；第 36 行映射表改为"**不进 schema**，导入期单骨 `w=1` 才折 `Part`，`multi` 拒收报 `shapeId:点索引`"；第 117 行段表 B8e 整行重写为"**权重判定**（原计划'权重逐点'作废）"，可抄的验收缩到 `normalizeWeights` / `pointStateOf` / 两条"报理由"形态。

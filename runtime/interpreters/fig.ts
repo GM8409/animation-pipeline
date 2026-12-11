@@ -19,12 +19,28 @@ import type { Frame, Pose } from './fig-frames.ts';
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
 function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
   const { x, y, w, h } = part.box;
-  const local: [number, number][] = [
+  const raw: [number, number][] = [
     [x, y],
     [x + w, y],
     [x + w, y + h],
     [x, y + h],
   ];
+  // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕 box 中心转"，
+  // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上（删骨解绑会写 `rot`）。
+  const rad = (part.rot ?? 0) * DEG;
+  const local =
+    rad === 0
+      ? raw
+      : (() => {
+          const cx = x + w / 2;
+          const cy = y + h / 2;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+          return raw.map(([px, py]): [number, number] => [
+            cx + (px - cx) * cos - (py - cy) * sin,
+            cy + (px - cx) * sin + (py - cy) * cos,
+          ]);
+        })();
   const cos = Math.cos(frame.ang * DEG);
   const sin = Math.sin(frame.ang * DEG);
 

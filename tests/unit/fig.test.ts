@@ -164,6 +164,22 @@ describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子'
     createFig(armProto()).draw(raster, viewOf('arm', { x: 0, y: 0 }, { arm: 90 }, ['arm']));
     closeTo(extent(), measureFig(armProto(), { arm: 90 }));
   });
+
+  it('部件带 rot（删骨解绑写下的朝向）：measure 与画面一致，长边立起来', () => {
+    // `deleteBoneOf` 把骨局部盒子搬到实例局部时会留下 `rot`（= 骨静息帧的世界角）。
+    // measure 若只按原宽高算，盒子与画出来的矩形就错开——2026-12-12 修：四角先绕中心转再量。
+    const proto: FigProto = {
+      kind: 'plate',
+      engine: 'fig',
+      unit: 1,
+      bones: [],
+      parts: [{ id: 'p', box: { x: 0, y: -10, w: 100, h: 20 }, rot: 90, paint: { type: 'shape', fill: '#fff' } }],
+    };
+    const { raster, extent } = extentRecorder();
+    createFig(proto).draw(raster, viewOf('plate', { x: 0, y: 0 }));
+    closeTo(extent(), measureFig(proto, undefined));
+    closeTo(measureFig(proto, undefined), { x: 40, y: -50, w: 20, h: 100 });
+  });
 });
 
 describe('几何 · measure 是骨链变换后的包围盒', () => {
