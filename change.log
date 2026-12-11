@@ -19,6 +19,35 @@
 
 ---
 
+## #057 · 2026-12-11 · B8a：骨改绝对静息坐标、`bones` 可为 0、`part.bone` 可空（语义向 draw 收回）
+
+**口径变更（旧值留档，规则 3）**
+- 旧（B1–B7）：`Bone { at:[dx,dy]（父骨局部）, angle }`；`bones` 至少 1 根（`min(1,'fig 至少要有一根根骨')`）；`Part.bone` 必填；arch-1.6 H2.2 第 1 条写"一个实例一根主骨"。
+- 新：`Bone { x, y（骨架局部绝对，原型单位）, ang（相对父）, len, limit? }`；`bones` 可为空；`Part.bone` 可选，缺省＝部件按实例局部画。
+- 为什么废：这三条把骨写成了**素材的私产**。证据在我们的数据里——一张白卡片 `projects/demo/prototypes/card/proto.json` 也被塞了一根零长 `root` 骨、`parts[0].bone:"root"`；而 draw 的 `char-mxdejoyg0.json` 里 `skeleton.bones` 与 `layers` 平级、`shape.binds:null` 是常态，骨位置是绝对坐标所以 `reparent` 不必重算子骨。详细对照见 `docs/todos/todo-8.md`。
+
+**做了什么**
+- `contract/schema/fig.ts`：`BoneShape` 改 `x/y/ang`（删 `at/angle`）；`bones` 去掉 `min(1)`；`PartShape.bone` 改可选；`assertFig` 的部件检查改"给了才必须存在"，单根规则加"若有骨"。
+- `runtime/interpreters/fig.ts`：`framesOf` 的偏移改为 "子静息绝对 − 父静息绝对"（`Frame` 加 `rx/ry`），并在这里消费 `limit`（`clampDeg`，夹姿态增量）；新增 `frameOfPart`——没挂骨的部件用零点帧（`IDENTITY_FRAME`），`measureFig` 与 `drawFig` 都走它，不再要求 `part.bone` 存在；`figEdit` 的改长/加骨改按世界静息帧算末端与子骨位置。
+- 数据迁移：`projects/{demo/prototypes/{card,text,badge}, bones/prototypes/arm}/proto.json` 的 `at/angle` 换成绝对 `x/y/ang`（`x = 父x + at·R(父ang)`；四份数据父角都是 0，数值即 `x=父x+at.x`）。
+- 测试：`tests/unit/fig-skeleton.test.ts` 新增 6 条（抄 draw 的断言，见下）；5 个文件的夹具与 `tests/fixtures/docs/{fig,card}.json` 换字段。
+- 文档：`docs/todos/todo-8.md`（B8 段表＝draw 测试名对照）、`docs/archs/arch-1.6.md` H2 变更块（旧值留档）。
+
+**为什么这么做（与 draw 的对账）**
+- 抄自 `E:\github\anim\tests\node\test_rig.js`：`basic`（骨链挂点静止 1.5、root 转 90 → (0,1.5)）、`limit`（90→30、−90→0、12→12）。
+- 抄自 `E:\github\anim\tests\studio\test_skeleton.py`：`test_empty_rig_stays_empty_until_explicit_root_creation`（空骨保持空，不自动补根骨）。
+- 这三条原来一条都过不了：`bones` 至少 1 根 → 空骨直接 schema 拒；`limit` 在 schema 里但**没有消费者**；`at` 是父局部 → "按世界方向拖末端/改父骨"没有可落的数据。
+
+**怎么验的**
+- `npm run check`：**51 文件 / 485 passed**（479 + 6），tsc×2 / layers / size / migrate 全绿。
+- **`node tools/check-baseline.mjs`：intro 8 / body 9 / outro 8 全绿**——这是本次迁移的主判据：骨头换了字段、算法换成"存绝对算相对"，25 帧像素一字未变，说明数学等价、迁移没搬错。
+- 新测 6 条：`basic` 静止与转 90 的骨段端点、`limit` 三个夹取值、空骨 `bones:[]` 不补根、无骨部件 `box` 落在实例局部且 `structure` 为空。
+- 撞红 3 次：① `tests/schema` 全红——`fixtures/docs/fig.json` 还是 `at/angle`，zod strict 把 `x/y/ang` 当多余键、把 `at/angle` 当缺失，一次报了 6 条路径；② 新测试里 `p.bones` 在 `Prototype` 联合上取不到（TS2339），改成 `p.engine === 'fig' ? ...`；③ `view.box` 我按世界坐标写了 `-160,-100`，实际是实例局部 `0,0`——把"局部盒 + at"记混了。
+
+**下一步**
+- B8b：`InstanceView.binds: string[]`（可空）+ 求值只对 binds 内的骨应用姿态 + 解绑恢复原样（抄 `test_pose_deforms_bound_instance_and_unbind_restores`）。
+- 之后 B8c 绑定交互、B8d 结构编辑（reparent/拖末端）、B8e 权重、B8f IK/socket/镜像。
+
 ## #056 · 2026-12-11 · B7j：骨架编辑第一刀（改骨长 + 加子骨，写 proto.json）
 
 **做了什么**

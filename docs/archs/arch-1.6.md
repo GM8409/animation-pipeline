@@ -42,12 +42,20 @@
 
 ## H2 · 形状
 
+> **口径变更（2026-12-11 · B8a，旧值留档）**
+>
+> 旧：`Bone { at: [dx,dy]（父骨局部）, angle }`；`bones` 至少 1 根；`Part.bone` 必填；H2.2 第 1 条写"一个实例一根主骨"。
+>
+> 废的理由：这三条一起把"骨"写成了**素材的私产**——无骨原型在契约层就被拒（`min(1)`），部件必挂骨，实例没有任何"绑不绑"的选择。draw 的事实是反的：`skeleton.bones` 可以与几何平级存在、可为空；`shape.binds` 是**实例**的字段、可为 `null`；骨的位置是**静息绝对坐标**，所以 `reparent` 只改层级、不动任何子骨的数值（`test_skeleton.py::test_reparent_keeps_world_pose_and_follows_parent`）。
+>
+> 新：见下方 `FigProto`。`x/y` 绝对（原型单位）、`ang` 相对父；`bones` 可为空；`part.bone` 可选（缺省＝部件按实例局部画，等同 draw 的 `binds:null`）；`part.bone` 的语义收窄为"该部件全部顶点权重 1、绑这一根骨"，是 `wts` 的退化形式，**不是从属关系**。实例侧的 `binds` 与权重在 B8b/B8e 落 `InstanceView`，不进 `proto.json`。
+
 ```ts
 // proto.json（engine: 'fig'）
 interface FigProto {
   kind: string;                 // 'card' | 'person' | 'arrow' …
   unit?: number;                // 基本单位（draw 的 unit: 头高），缺省 1
-  bones: Bone[];                // 根在前，父必须已出现
+  bones: Bone[];                // 可为空；根在前，父必须已出现
   parts: Part[];                // 绘制顺序 = 数组顺序
   sockets?: Socket[];           // 命名挂点：别的实例的根挂上来（变换父级，见 H2.1）
 }
@@ -55,15 +63,16 @@ interface FigProto {
 interface Bone {
   id: string;                   // 'root' | 'left' | 'left:fore'
   parent: string | null;
-  at: [number, number];         // 静息位置（父骨局部坐标）
-  angle: number;                // 静息角度，单位：度
+  x: number;                    // 静息位置：骨架局部绝对坐标（原型单位，draw 同名）
+  y: number;
+  ang: number;                  // 静息角度，单位：度，**相对父骨**
   len: number;
   limit?: [number, number];     // 可选角度限制（度），照抄 draw 的做法
 }
 
 interface Part {
   id: string;
-  bone: string;                 // 挂在哪根骨上（必须是本原型 bones 里存在的 id）
+  bone?: string;                // 可空（无骨原型）；给了就必须存在。语义＝全点权重 1 绑这一根
   box: Box;                     // 骨局部坐标：画法放在哪、多大（按 paint.type 分权威，见 H2.2）
   paint: Paint;                 // 画法：三种型，对应 arch-0 A11 的 shape / text / media
 }
@@ -139,9 +148,9 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 以下四条在 B0 只是注释或没写，B1 落进 schema。理由统一：这些数据一旦合法，B4 的骨链变换与 B5 的编译会拿到无法解释的输入。
 
-1. **单根**：`bones` 里有且只有一根 `parent: null`，且必须是 `bones[0]`。"一个实例一根主骨"是校验，不是口头约定。
+1. **单根**：`bones` 里若有骨，有且只有一根 `parent: null`，且必须是 `bones[0]`；`bones` 为空是合法的（无骨原型）。（2026-12-11：原文是"一个实例一根主骨"，那句把"实例"与"骨"绑死了——实例绑不绑骨由 `binds` 决定，见 H2 变更块。）
 2. **父先出现**：`parent` 指向的骨必须排在它前面（H2 注释里写了顺序，但没落到校验）。
-3. **`part.bone` 必须存在**：指向本原型 `bones` 里的 id。
+3. **`part.bone` 若给出必须存在**：指向本原型 `bones` 里的 id；为空 = 该部件不吃骨变换。（2026-12-11：原文是"必须存在"。）
 4. **`socket.bone` 必须存在**，且 `bone`/`part`/`socket` 的 id 各自唯一。
 
 **`box` 与固有尺寸谁说了算，按画法分支**：`shape` 带 `path` 时坐标即骨局部，`box` 是派生包围盒；`media` 由 `box` 定位与缩放（`fit` 决定是否保持比例）；`text` 由 `box` 定排版区。一刀切会错在 `path` 上——它没有"固有像素"这回事。

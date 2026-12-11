@@ -23,9 +23,9 @@ const arm = (bones: unknown[]): Prototype => {
 
 const three = (): Prototype =>
   arm([
-    { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-    { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
-    { id: 'fore', parent: 'upper', at: [120, 0], angle: 0, len: 100 },
+    { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+    { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+    { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
   ]);
 
 const asFig = (proto: Prototype) => {
@@ -55,9 +55,9 @@ describe('editBoneOf · 改骨长', () => {
 
   it('挂在骨中间的子骨不跟着走（只有 at 恰在旧末端的才挪）', () => {
     const mid = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
-      { id: 'hook', parent: 'upper', at: [40, 0], angle: 0, len: 20 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+      { id: 'hook', parent: 'upper', x: 40, y: 0, ang: 0, len: 20 },
     ]);
     const out = editBoneOf(mid, { k: 'len', bone: 'upper', len: 200 });
     expect(boneSticksOf(asFig(out!.proto), {}).find((item) => item.id === 'hook')?.x1).toBeCloseTo(40, 6);

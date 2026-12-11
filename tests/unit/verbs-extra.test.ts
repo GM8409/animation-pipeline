@@ -36,8 +36,8 @@ const armProto = (): Prototype => {
       kind: 'arm',
       engine: 'fig',
       bones: [
-        { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-        { id: 'arm', parent: 'root', at: [100, 0], angle: 0, len: 50 },
+        { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+        { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
       ],
       parts: [{ id: 'hand', bone: 'arm', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape' } }],
     },

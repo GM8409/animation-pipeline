@@ -48,8 +48,8 @@ const recorder = (): { raster: Raster; ops: string[]; lines: string[] } => {
 describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
   it('零长的根骨两端相同，子骨从父的 (at) 出发画 len 长', () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'arm', parent: 'root', at: [100, 0], angle: 0, len: 50 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
     ]);
     const sticks = boneSticksOf(proto, {});
     expect(sticks).toHaveLength(2);
@@ -58,7 +58,7 @@ describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
   });
 
   it('角度 90° 且 unit=2：长度按 unit 放大，方向朝下', () => {
-    const proto = arm([{ id: 'root', parent: null, at: [0, 0], angle: 90, len: 50 }], 2);
+    const proto = arm([{ id: 'root', parent: null, x: 0, y: 0, ang: 90, len: 50 }], 2);
     const [stick] = boneSticksOf(proto, {});
     expect(stick?.x2).toBeCloseTo(0, 6);
     expect(stick?.y2).toBeCloseTo(100, 6);
@@ -66,9 +66,9 @@ describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
 
   it('姿态增量沿父链累积：fore 转 -45° 后末端偏离父骨轴线', () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
-      { id: 'fore', parent: 'upper', at: [120, 0], angle: 0, len: 100 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+      { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
     ]);
     const rest = boneSticksOf(proto, {}).find((stick) => stick.id === 'fore');
     const bent = boneSticksOf(proto, { fore: -45 }).find((stick) => stick.id === 'fore');
@@ -87,9 +87,9 @@ describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
 describe('boneTreeOf：侧栏骨架树只要名字与层级', () => {
   it('根 depth 0、子按父链递增，顺序沿用书写顺序', () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
-      { id: 'fore', parent: 'upper', at: [120, 0], angle: 0, len: 100 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+      { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
     ]);
     expect(boneTreeOf(proto).map((node) => [node.id, node.depth])).toEqual([
       ['root', 0],
@@ -107,8 +107,8 @@ describe('boneTreeOf：侧栏骨架树只要名字与层级', () => {
 describe('hitBone：点骨线选骨（容差内取最近，走同一条 view）', () => {
   const stageOf = async () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
     ]);
     const project = ProjectSchema.parse({
       version: 1,
@@ -152,8 +152,8 @@ describe('hitBone：点骨线选骨（容差内取最近，走同一条 view）'
 describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨（B7i）', () => {
   const twoStage = async () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
     ]);
     const project = ProjectSchema.parse({
       version: 1,
@@ -216,8 +216,8 @@ describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨�
 describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
   const stageOf = async () => {
     const proto = arm([
-      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
-      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
     ]);
     const project = ProjectSchema.parse({
       version: 1,

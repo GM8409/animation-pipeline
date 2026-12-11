@@ -72,7 +72,7 @@ describe('H2.2 骨图四条', () => {
 
   it('两个根骨，第二根报在 bones[1]', () => {
     const bad = figWith((d) => {
-      d.bones.push({ id: 'extra', parent: null, at: [0, 0], angle: 0, len: 1 });
+      d.bones.push({ id: 'extra', parent: null, x: 0, y: 0, ang: 0, len: 1 });
     });
     expect(paths(bad)).toEqual(['bones[2].parent']);
   });
@@ -80,7 +80,7 @@ describe('H2.2 骨图四条', () => {
   it('父骨排在后面', () => {
     const bad = figWith((d) => {
       d.bones[1].parent = 'tip';
-      d.bones.push({ id: 'tip', parent: 'arm', at: [0, 0], angle: 0, len: 1 });
+      d.bones.push({ id: 'tip', parent: 'arm', x: 0, y: 0, ang: 0, len: 1 });
     });
     expect(paths(bad)).toEqual(['bones[1].parent']);
   });

@@ -21,12 +21,28 @@ interface Frame {
   readonly x: number;
   readonly y: number;
   readonly ang: number;
+  /** 静息绝对位置（原型单位，不乘 unit）：子骨算"相对父的偏移"时要它。 */
+  readonly rx: number;
+  readonly ry: number;
+}
+
+/**
+ * 角度夹到 `limit` 区间（draw 的 `limit`，`test_rig.js` 的 'limit' 三条）。
+ * 夹的是**姿态增量**：`limit:[0,30]` 表示"这根骨只能从静息角往正方向 0–30°"。
+ */
+function clampDeg(bone: FigProto['bones'][number], deg: number): number {
+  if (bone.limit === undefined) return deg;
+  const [lo, hi] = bone.limit;
+  return Math.min(Math.max(deg, lo), hi);
 }
 
 /**
  * 骨链变换：静息角 + 姿态增量，沿父链累积。
  *
- * `bone.at` 是**父骨局部坐标**、单位是 `unit` 的倍数（R1），所以先乘 unit 再旋转。
+ * `bone.x/y` 是**骨架局部的绝对静息坐标**（原型单位），`bone.ang` 是相对父的角度。
+ * 子骨的世界位置 = 父的世界位置 + R(父当前角) · (子静息绝对 − 父静息绝对)——
+ * 这就是 draw 的 `solve`：存绝对、算相对，于是改父骨不必动任何子骨的数值。
+ *
  * 父不在表里说明 schema 的"父先出现"被绕过了；这里直接抛，不静默当根骨。
  */
 function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
@@ -42,16 +58,31 @@ function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
     const baseAng = parent?.ang ?? 0;
     const cos = Math.cos(baseAng * DEG);
     const sin = Math.sin(baseAng * DEG);
-    const ax = bone.at[0] * unit;
-    const ay = bone.at[1] * unit;
+    // 相对父的静息偏移（原型单位）：绝对坐标之差，根骨就是它自己的坐标。
+    const dx = (bone.x - (parent?.rx ?? 0)) * unit;
+    const dy = (bone.y - (parent?.ry ?? 0)) * unit;
+    const swing = clampDeg(bone, pose?.[bone.id] ?? 0);
 
     frames.set(bone.id, {
-      x: (parent?.x ?? 0) + ax * cos - ay * sin,
-      y: (parent?.y ?? 0) + ax * sin + ay * cos,
-      ang: baseAng + bone.angle + (pose?.[bone.id] ?? 0),
+      x: (parent?.x ?? 0) + dx * cos - dy * sin,
+      y: (parent?.y ?? 0) + dx * sin + dy * cos,
+      ang: baseAng + bone.ang + swing,
+      rx: bone.x,
+      ry: bone.y,
     });
   }
   return frames;
+}
+
+/** 没挂骨的部件用零点帧：它直接落在实例局部坐标里（draw 的"无 binds shape"）。 */
+const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0, rx: 0, ry: 0 };
+
+/** 部件 → 它该用的帧。挂骨就必须有那根骨；没挂就是零点帧。 */
+function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
+  if (part.bone === undefined) return IDENTITY_FRAME;
+  const frame = frames.get(part.bone);
+  if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
+  return frame;
 }
 
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
@@ -87,8 +118,7 @@ export function measureFig(proto: FigProto, pose: Pose): Box {
   let y1 = -Infinity;
 
   for (const part of proto.parts) {
-    const frame = frames.get(part.bone);
-    if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
+    const frame = frameOfPart(frames, part);
     for (const [px, py] of cornersOf(part, frame, unit)) {
       x0 = Math.min(x0, px);
       y0 = Math.min(y0, py);
@@ -202,12 +232,24 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
     if (!Number.isFinite(edit.len) || edit.len < 0) throw new Error(`骨长必须是有限非负数，收到 ${edit.len}`);
     const old = proto.bones[index]!;
+    const unit = proto.unit ?? 1;
+    // 静息帧（不带姿态）：父骨末端在世界里的位置，用来判断"哪根子骨是接在末端上的"。
+    const rest = framesOf(proto, undefined);
+    const parentFrame = rest.get(old.id);
+    if (parentFrame === undefined) throw new Error(`骨 "${old.id}" 没有静息帧`);
+    const tip = (len: number): [number, number] => [
+      (parentFrame.x + len * unit * Math.cos(parentFrame.ang * DEG)) / unit,
+      (parentFrame.y + len * unit * Math.sin(parentFrame.ang * DEG)) / unit,
+    ];
+    const [oldX, oldY] = tip(old.len);
+    const [newX, newY] = tip(edit.len);
+
     const bones = proto.bones.map((bone, i) => {
       if (i === index) return { ...bone, len: edit.len };
-      // 接在**末端**的直接子骨跟着走：`at` 恰好是旧末端（x = 旧长、y = 0）就挪到新末端。
-      // 挂在骨中间的子骨（x < 旧长）不动——它不是"接着长出来"的，跟着动就是把整只臂拽变形。
-      if (bone.parent === old.id && bone.at[1] === 0 && bone.at[0] === old.len) {
-        return { ...bone, at: [edit.len, 0] as [number, number] };
+      // 接在**末端**的直接子骨跟着走；挂在骨中间的（位置不等于旧末端）不动——
+      // 它不是"接着长出来"的，跟着动就是把整只臂拽变形。
+      if (bone.parent === old.id && Math.abs(bone.x - oldX) < 1e-6 && Math.abs(bone.y - oldY) < 1e-6) {
+        return { ...bone, x: newX, y: newY };
       }
       return bone;
     });
@@ -216,12 +258,21 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
 
   const parentIndex = proto.bones.findIndex((bone) => bone.id === edit.parent);
   if (parentIndex < 0) throw new Error(`原型里没有骨 "${edit.parent}"`);
-  const parent = proto.bones[parentIndex]!;
   const taken = new Set(proto.bones.map((bone) => bone.id));
   const id = freshBoneId(proto, taken);
   const len = edit.len ?? NEW_BONE_LEN;
-  // 子骨的 `at` 是父骨局部坐标：沿父骨方向走到它的末端，就是 `[父长, 0]`。
-  const born = { id, parent: edit.parent, at: [parent.len, 0] as [number, number], angle: 0, len };
+  // 子骨的静息位置 = 父的末端（绝对坐标）：沿父的静息世界角走它自己的长度。
+  const unit = proto.unit ?? 1;
+  const rest = framesOf(proto, undefined).get(edit.parent);
+  if (rest === undefined) throw new Error(`骨 "${edit.parent}" 没有静息帧`);
+  const born = {
+    id,
+    parent: edit.parent,
+    x: (rest.x + proto.bones[parentIndex]!.len * unit * Math.cos(rest.ang * DEG)) / unit,
+    y: (rest.y + proto.bones[parentIndex]!.len * unit * Math.sin(rest.ang * DEG)) / unit,
+    ang: 0,
+    len,
+  };
   const at = lastOfSubtree(proto.bones, parentIndex) + 1;
   const bones = [...proto.bones.slice(0, at), born, ...proto.bones.slice(at)];
   return { proto: { ...proto, bones }, bone: id };
@@ -283,8 +334,7 @@ export function drawFig(
   raster.translate(at.x, at.y);
 
   for (const part of proto.parts) {
-    const frame = frames.get(part.bone);
-    if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
+    const frame = frameOfPart(frames, part);
 
     raster.save();
     raster.translate(frame.x, frame.y);

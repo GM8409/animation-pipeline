@@ -2,7 +2,7 @@
   "kind": "card",
   "engine": "fig",
   "unit": 1,
-  "bones": [{ "id": "root", "parent": null, "at": [0, 0], "angle": 0, "len": 0 }],
+  "bones": [{ "id": "root", "parent": null, "x": 0, "y": 0, "ang": 0, "len": 0 }],
   "parts": [
     {
       "id": "body",

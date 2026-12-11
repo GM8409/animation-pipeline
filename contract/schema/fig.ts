@@ -16,12 +16,19 @@ const BoneShape = z
     id: IdSchema,
     /** 父骨 id；根骨为 null。唯一性与"父必须已出现"由 assertFig 判，不在这里。 */
     parent: IdSchema.nullable(),
-    /** 静息位置（父骨局部坐标）。 */
-    at: Vec2,
-    /** 静息角度，单位：度（R1：人能说出口的量，不是矩阵）。 */
-    angle: Num,
+    /**
+     * 静息位置：**骨架局部的绝对坐标**（原型单位），不是父局部偏移。
+     *
+     * 旧口径（B1–B7）是 `at: [dx, dy]` 父局部。改绝对的理由在 draw 的测试里：
+     * `test_rig.js` 的 `editBone` 按世界方向算，`test_skeleton.py` 的 `reparent` 要求
+     * "改父骨后世界姿态不变"——存相对偏移时，改父骨必须重算整棵子树的 `at`，那是发明出来的工作。
+     */
+    x: Num,
+    y: Num,
+    /** 静息角度，单位：度，**相对父骨**（R1：人能说出口的量，不是矩阵）。 */
+    ang: Num,
     len: Num.nonnegative('骨长不能为负'),
-    /** 角度限制（度），相对静息角的增量区间。 */
+    /** 角度限制（度），相对静息角的增量区间；`solve` 时夹取（draw 的 `limit`）。 */
     limit: Vec2.optional(),
   })
   .strict();
@@ -95,8 +102,13 @@ const PaintShape = z.discriminatedUnion('type', [
 const PartShape = z
   .object({
     id: IdSchema,
-    /** 挂在哪根骨上；必须是本原型 bones 里的 id（assertFig 判）。 */
-    bone: IdSchema,
+    /**
+     * 挂在哪根骨上（可空）。**空 = 部件按实例局部坐标画**，不吃任何骨变换——draw 里
+     * `shape.binds: null` 的实例就是这条路。给了就必须是本原型 bones 里的 id。
+     *
+     * 语义是"该部件全部顶点权重 1、绑这一根骨"（`wts` 的退化形式），不是"骨属于这个部件"。
+     */
+    bone: IdSchema.optional(),
     /** 骨局部矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
     box: BoxSchema,
     paint: PaintShape,
@@ -125,8 +137,12 @@ export const FigProtoShape = z
     engine: z.literal('fig'),
     /** 基本单位（draw 的 unit：头高），缺省 1。 */
     unit: Num.positive('unit 必须大于 0').optional(),
-    /** 根在前，父必须已出现。 */
-    bones: z.array(BoneShape).min(1, 'fig 至少要有一根根骨'),
+    /**
+     * 骨架。**允许 0 根**：无骨原型只吃实例的基础变换（draw 的"空 rig 保持空"，
+     * `test_skeleton.py::test_empty_rig_stays_empty_until_explicit_root_creation`）。
+     * 根在前，父必须已出现。
+     */
+    bones: z.array(BoneShape),
     /** 绘制顺序 = 数组顺序。没有部件就没有盒子，进不了片子（arch-1 A2）。 */
     parts: z.array(PartShape).min(1, 'fig 至少要有一个部件，否则量不出盒子'),
     sockets: z.array(SocketShape).optional(),
@@ -187,7 +203,6 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
         message: `父骨 "${bone.parent}" 必须排在它前面（骨按根到叶的顺序写）`,
       });
     }
-
     if (boneIds.has(bone.id)) {
       ctx.addIssue({
         code: 'custom',
@@ -209,7 +224,9 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
 
   const partIds = new Set<string>();
   proto.parts.forEach((part, i) => {
-    if (!boneIds.has(part.bone)) {
+    // `bone` 可空（无骨原型）；给了就必须真的存在——挂到一根不存在的骨上，
+    // 运行时只能静默画在原点，那是"看起来对、其实错了"的一类。
+    if (part.bone !== undefined && !boneIds.has(part.bone)) {
       ctx.addIssue({
         code: 'custom',
         path: ['parts', i, 'bone'],
