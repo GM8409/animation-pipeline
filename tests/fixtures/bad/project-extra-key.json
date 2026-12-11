@@ -6,5 +6,5 @@
   "output": { "w": 1920, "h": 1080 },
   "framing": { "aspect": 1.7777777777777777, "lock": true },
   "prototypes": ["prototypes/card/proto.json"],
-  "slots": []
+  "instances": []
 }

@@ -11,6 +11,9 @@ import { world } from '../contract/types.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
 import type { AppearParams, EmphasizeParams, MoveParams, TypeParams } from '../contract/schema/verbs.ts';
 import { IMPLEMENTED_VERBS, SEED_PAIRS } from '../contract/schema/verbs.ts';
+import type { Slot } from '../contract/schema/project.ts';
+import { DEFAULT_SLOTS } from '../contract/schema/project.ts';
+import { resolveTo } from './slots.ts';
 import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
 import { eased, lerp, progressOf } from './time.ts';
@@ -91,19 +94,19 @@ function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): vo
   state.alpha = lerp(from, to, p);
 }
 
-/** `move`：从当前落点线性/缓动到 `to`。落点只认坐标；`{slot}` 在加载期就被拒了（B2）。 */
-function applyMove(state: Acc, behavior: Behavior, t: Secs): void {
+/** `move`：从当前落点线性/缓动到 `to`（世界坐标或命名落点）。 */
+function applyMove(
+  state: Acc,
+  behavior: Behavior,
+  t: Secs,
+  slots: readonly Slot[],
+  clipId: string,
+): void {
   if (!state.exists) return;
   const params = moveOf(behavior);
-  const target = params.to;
-  if (target.slot !== undefined || target.x === undefined || target.y === undefined) {
-    throw new Error(
-      `行为 "${behavior.bid}" 的 to 用了落点名：` +
-        '`project.slots` 在 B2（todo-3）；B1 的 move 只认世界坐标',
-    );
-  }
   if (t < behavior.at) return;
 
+  const target = resolveTo(params, slots, { clip: clipId, bid: behavior.bid });
   const p = eased(params.ease, progressOf(behavior.at, behavior.dur, t));
   state.at = world(lerp(state.at.x, target.x, p), lerp(state.at.y, target.y, p));
 }
@@ -160,9 +163,10 @@ function applyEmphasize(state: Acc, behavior: Behavior, t: Secs, edit: boolean):
 export function evaluateAt(
   ledger: Ledger,
   t: Secs,
-  opts: { readonly edit?: boolean } = {},
+  opts: { readonly edit?: boolean; readonly slots?: readonly Slot[] } = {},
 ): InstanceState[] {
   const edit = opts.edit ?? false;
+  const slots = opts.slots ?? DEFAULT_SLOTS;
   const states: InstanceState[] = [];
 
   for (const lane of ledger.lanes) {
@@ -184,7 +188,7 @@ export function evaluateAt(
           applyAppear(state, behavior, t, edit);
           break;
         case 'move':
-          applyMove(state, behavior, t);
+          applyMove(state, behavior, t, slots, ledger.clip);
           break;
         case 'type':
           applyType(state, behavior, t, edit);

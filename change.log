@@ -17,6 +17,49 @@
 
 ---
 
+## #019 · 2026-12-11 · B2b：命名落点 + 同刻冲突检测（半开区间 / 细到骨）
+
+**做了什么**
+- `contract/schema/project.ts`：`SlotSchema`（`{id,x,y}`）+ `slots?`（含 id 唯一校验）+ `DEFAULT_SLOTS`（8 列 × 4 行 = 32 个，A1…H4，不写进文件）。
+- `contract/schema/verbs.ts`：`move.params.to` 支持 `{ slot, dx?, dy? }`；`dx/dy` 必须成对且只跟 `slot` 一起用。
+- `runtime/conflict.ts`（新）：`writesOf`（D7 表 + `pose:<骨>` 细到骨 + 未知能力 `judged:false`）、`conflictsOf`（分桶 + 按 `at` 排序扫描）、`ConflictError`（带 `conflicts`）、`assertNoConflicts`、`unjudgedActions`。
+- `runtime/slots.ts`（新）：`slotsOf`（缺省 32 个）、`slotAt`、`resolveTo`（slot + 偏移，报错点名 bid）、`assertSlots`（加载期）。
+- `runtime/evaluate.ts`：`evaluateAt` 收 `slots`，`applyMove` 走 `resolveTo`。
+- `runtime/render.ts`：`buildStage` 每个 clip 调 `assertNoConflicts` + `assertSlots`；`frameAt` 把 `slotsOf(project)` 传给求值。
+- `tests/unit/conflict.test.ts`（新，18 条）：writes 解析、该报的四类、**不该报的三类（端点相接 / 不同组并行 / 两只手不同骨）**、落点解析与偏移、换 slots 跟着变。
+
+**为什么**
+- **半开区间**：`appear` 结束在 0.4、`move` 从 0.4 开始是最常见的衔接，闭区间判会把所有自然衔接拒掉。
+- **细到骨**：`structure` 整组判，"两只手同刻各转各的"会红——那是编舞的常态（todo-3 前置发现 3）。
+- **加载期算一次**：冲突只跟 clip 有关、与 t 无关；放进每帧 `buildLedger` 就是 O(n²)×60fps，而且把"文档错了"报成"这一帧算不出来"。
+- **`slots` 缺省不进文件**：32 个是编辑器的网格，不是作者的数据；作者真按 C4 排了才需要落盘（B3 的 op 决定）。
+- **未知能力不判冲突也不静默**：`pulse` 这类名字的 writes 只有素材自己知道，进 `unjudgedActions` 列出来，免得"没报错"被当成"检查过了"。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/conflict   → 18 passed
+（撞红：把 `b.at >= end` 改成 `b.at > end`（闭区间）→ "端点相接不算冲突"红；改回即绿）
+pnpm check                           → exit 0，190 passed（16 文件），3.5 s
+node tools/probe.mjs                 → ok，frames=70，callHash=93049c60f24a3224（demo 无冲突，放映不受影响）
+```
+
+**第一次撞红没红，改完才红——这条比功能本身值得记**
+
+第一版写了两条并列判据：扫描时 `if (b.at >= endsAt(a)) break`，另有一个 `overlaps(a, b)` 做半开判断。把 `overlaps` 改成闭区间，**18 条一条都没红**——宽的判据先挡住了。删掉 `overlaps()`、只留一条 `b.at < end` 之后，闭区间一改就红。已写进 arch-6 ⑩ 第 3 条。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `Project` 字段 | B0 明确"没有 slots"（"实例表"的担忧） | `slots?`：纯坐标常量表，不引用实例、不随实例动；改动见本条目 |
+| `move.params.to` | `{x,y}` 或 `{slot}` | 加 `dx?/dy?`（成对，只跟 slot） |
+| 冲突报错体 | 未定 | `{ a: bid, b: bid, group }`，`group` 对姿态细到 `structure:<骨id>` |
+| 负例 7 的多余键 | `slots` | `instances`（`slots` 已合法） |
+
+**下一步**：c 段——`Scale` + `BehaviorTrack`（零状态、只发命令），dom 环境只给这一组，验收 `npx vitest run tests/integration/track`。
+
+---
+
 ## #018 · 2026-12-11 · B2a：`type` / `emphasize` 求值 + `content` 通道（第四条）
 
 **做了什么**

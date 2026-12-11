@@ -18,6 +18,8 @@ import { layoutOf, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
 import type { MaterialDeps } from './interpreters/registry.ts';
+import { assertNoConflicts } from './conflict.ts';
+import { assertSlots, slotsOf } from './slots.ts';
 import round4 from './round.ts';
 
 export interface Stage {
@@ -52,6 +54,9 @@ export async function buildStage(
         `clip "${clip.id}" 有 ${clip.cam.keys.length} 个取景关键帧：推拉摇在 B4（arch-3 F4）`,
       );
     }
+    // 冲突与落点都在加载期查一次：它们只跟 clip + project 有关，与 t 无关（B2）。
+    assertNoConflicts(clip);
+    assertSlots(clip, slotsOf(project));
     for (const behavior of clip.behaviors) {
       if (behavior.action !== 'appear') continue;
       const proto = behavior.params.proto;
@@ -137,7 +142,7 @@ export function frameAt(
 ): FrameInfo {
   const { clip, local } = clipAt(stage, t);
   const ledger = buildLedger(clip);
-  const states = evaluateAt(ledger, local, opts);
+  const states = evaluateAt(ledger, local, { ...opts, slots: slotsOf(stage.project) });
 
   const calls: DrawCall[] = [];
   const instances: InstanceView[] = [];

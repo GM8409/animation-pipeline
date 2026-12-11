@@ -324,6 +324,7 @@ interface Project {
   framing: { aspect: number; lock: boolean };// 取景宽高比与是否锁定（arch-3 F4）
   beats?: BeatMap;                           // 拍子表（E11），整部片一份
   background?: string;                       // 世界底色，视口越界时露出的就是它（arch-3 F3-5）
+  slots?: { id: string; x: number; y: number }[]; // 命名落点（R12，B2）；缺省 = 8×4 = 32 个，不进文件
   prototypes: string[];                      // 原型登记表：proto.json 的相对路径，顺序 = 面板顺序
   compile?: { out: string };                 // 编译产物目录，默认 'dist'
 }
