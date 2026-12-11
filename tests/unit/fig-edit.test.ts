@@ -113,7 +113,8 @@ describe('editBoneOf · 换父骨', () => {
     arm([
       { id: 'hip', parent: null, x: 0, y: 0, ang: 0, len: 40 },
       { id: 'upper', parent: 'hip', x: 40, y: 0, ang: 0, len: 120 },
-      { id: 'fore', parent: 'upper', x: 160, y: 0, ang: 90, len: 100 },
+      // x 是相对父骨的偏移：接在 upper 的末端 = upper 的长度 120（世界位置 40+120=160）
+      { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 90, len: 100 },
     ]);
 
   const joint = (proto: Prototype, id: string) => boneSticksOf(proto, {}).find((item) => item.id === id)!;
@@ -176,7 +177,8 @@ describe('editBoneOf · 拖末端', () => {
       { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
       { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
       { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
-      { id: 'hand', parent: 'fore', x: 220, y: 0, ang: 0, len: 40 },
+      // hand 接在 fore 的末端：局部偏移 = fore 的长度 100（世界位置 220）
+      { id: 'hand', parent: 'fore', x: 100, y: 0, ang: 0, len: 40 },
     ]);
 
   const stick = (proto: Prototype, id: string) => boneSticksOf(proto, {}).find((item) => item.id === id)!;

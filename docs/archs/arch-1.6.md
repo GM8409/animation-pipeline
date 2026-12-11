@@ -42,13 +42,15 @@
 
 ## H2 · 形状
 
-> **口径变更（2026-12-11 · B8a，旧值留档）**
+> **口径变更（2026-12-11 · B8a，旧值留档；2026-12-12 更正坐标口径）**
 >
 > 旧：`Bone { at: [dx,dy]（父骨局部）, angle }`；`bones` 至少 1 根；`Part.bone` 必填；H2.2 第 1 条写"一个实例一根主骨"。
 >
-> 废的理由：这三条一起把"骨"写成了**素材的私产**——无骨原型在契约层就被拒（`min(1)`），部件必挂骨，实例没有任何"绑不绑"的选择。draw 的事实是反的：`skeleton.bones` 可以与几何平级存在、可为空；`shape.binds` 是**实例**的字段、可为 `null`；骨的位置是**静息绝对坐标**，所以 `reparent` 只改层级、不动任何子骨的数值（`test_skeleton.py::test_reparent_keeps_world_pose_and_follows_parent`）。
+> 废的理由：这三条一起把"骨"写成了**素材的私产**——无骨原型在契约层就被拒（`min(1)`），部件必挂骨，实例没有任何"绑不绑"的选择。draw 的事实是反的：`skeleton.bones` 可以与几何平级存在、可为空；`shape.binds` 是**实例**的字段、可为 null。
 >
-> 新：见下方 `FigProto`。`x/y` 绝对（原型单位）、`ang` 相对父；`bones` 可为空；`part.bone` 可选（缺省＝部件按实例局部画，等同 draw 的 `binds:null`）；`part.bone` 的语义收窄为"该部件全部顶点权重 1、绑这一根骨"，是 `wts` 的退化形式，**不是从属关系**。实例侧的 `binds` 与权重在 B8b/B8e 落 `InstanceView`，不进 `proto.json`。
+> **更正（2026-12-12）**：B8a 原文还写了"骨的位置是静息绝对坐标，所以 reparent 只改层级、不动任何子骨的数值"。这句读错了 draw：`lib/rig.js` 的 `solve` 是 `x: px + b.x*cs - b.y*sn`（b.x 是父局部偏移），`rig/bone.js` 的 `reparentBone` 换父时也重算这一根骨的局部偏移；`test_rig.js` 的 `edit2`（父角 90°、子 `x:1`、拖到世界 (0,3) 断言 `len===2`）只有"局部偏移"才成立。照绝对坐标算会把区间差再转一次父角，父角非 0 时子骨被多转——`todo-8` 同一句一并改。
+>
+> 新：见下方 `FigProto`。`x/y` 是**父局部偏移**（原型单位；根骨的父是世界原点，故根骨的 x/y 即世界坐标）、`ang` 相对父；`bones` 可为空；`part.bone` 可选（缺省＝部件按实例局部画，等同 draw 的 `binds:null`）；`part.bone` 的语义收窄为"该部件全部顶点权重 1、绑这一根骨"，是 `wts` 的退化形式，**不是从属关系**。实例侧的 `binds` 与权重在 B8b/B8e 落 `InstanceView`，不进 `proto.json`。
 
 ```ts
 // proto.json（engine: 'fig'）
@@ -63,7 +65,7 @@ interface FigProto {
 interface Bone {
   id: string;                   // 'root' | 'left' | 'left:fore'
   parent: string | null;
-  x: number;                    // 静息位置：骨架局部绝对坐标（原型单位，draw 同名）
+  x: number;                    // 静息位置：相对父骨的偏移（原型单位；根骨 = 世界坐标，draw 同名）
   y: number;
   ang: number;                  // 静息角度，单位：度，**相对父骨**
   len: number;

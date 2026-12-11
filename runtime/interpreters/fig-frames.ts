@@ -15,9 +15,6 @@ export interface Frame {
   readonly x: number;
   readonly y: number;
   readonly ang: number;
-  /** 静息绝对位置（原型单位，不乘 unit）：子骨算"相对父的偏移"时要它。 */
-  readonly rx: number;
-  readonly ry: number;
 }
 
 /**
@@ -33,9 +30,15 @@ function clampDeg(bone: FigProto['bones'][number], deg: number): number {
 /**
  * 骨链变换：静息角 + 姿态增量，沿父链累积。
  *
- * `bone.x/y` 是**骨架局部的绝对静息坐标**（原型单位），`bone.ang` 是相对父的角度。
- * 子骨的世界位置 = 父的世界位置 + R(父当前角) · (子静息绝对 − 父静息绝对)——
- * 这就是 draw 的 `solve`：存绝对、算相对，于是改父骨不必动任何子骨的数值。
+ * `bone.x/y` 是**相对父骨的偏移**（原型单位；根骨的父是世界原点，所以根骨的 x/y 就是世界坐标），
+ * `bone.ang` 是相对父骨的角度。子骨的世界位置 = 父的世界位置 + R(父当前角) · (bone.x, bone.y)。
+ * 这就是 draw 的 `solve`（`apps/paint/src/lib/rig.js` 的 `x: px + b.x*cs - b.y*sn`）：
+ * 偏移只在父的坐标系里存一份，父骨转多少它就跟着转多少，不用改任何子骨的数。
+ *
+ * 2026-12-12 更正：B8a 曾把 x/y 定为"静息绝对坐标"，理由是"draw 存绝对、换父只改层级"。
+ * 那是读错——draw 的换父同样重算这一根骨的局部偏移（`rig/bone.js` 的 `reparentBone`），
+ * 而 `test_rig.js` 的 `edit2`（父角 90°、子骨 x:1、拖到世界 (0,3) 断言 len===2）只有
+ * "x 是局部偏移"才成立。照绝对坐标算会把区间差再转一次父角，父角非 0 时子骨被多转。
  *
  * 父不在表里说明 schema 的"父先出现"被绕过了；这里直接抛，不静默当根骨。
  */
@@ -52,24 +55,22 @@ export function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
     const baseAng = parent?.ang ?? 0;
     const cos = Math.cos(baseAng * DEG);
     const sin = Math.sin(baseAng * DEG);
-    // 相对父的静息偏移（原型单位）：绝对坐标之差，根骨就是它自己的坐标。
-    const dx = (bone.x - (parent?.rx ?? 0)) * unit;
-    const dy = (bone.y - (parent?.ry ?? 0)) * unit;
+    // 父局部偏移（原型单位）。乘 unit 是因为这里要直接产出世界量给画布。
+    const dx = bone.x * unit;
+    const dy = bone.y * unit;
     const swing = clampDeg(bone, pose?.[bone.id] ?? 0);
 
     frames.set(bone.id, {
       x: (parent?.x ?? 0) + dx * cos - dy * sin,
       y: (parent?.y ?? 0) + dx * sin + dy * cos,
       ang: baseAng + bone.ang + swing,
-      rx: bone.x,
-      ry: bone.y,
     });
   }
   return frames;
 }
 
 /** 没挂骨的部件用零点帧：它直接落在实例局部坐标里（draw 的"无 binds shape"）。 */
-export const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0, rx: 0, ry: 0 };
+export const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0 };
 
 /** 部件 → 它该用的帧。挂骨就必须有那根骨；没挂就是零点帧。 */
 export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
@@ -90,8 +91,12 @@ export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
  * 真无骨（`part.bone` 空）才用零点帧——那时没有静息帧可用。
  *
  * 注意 `binds` **不参与骨链解算**：`framesOf` 永远用全部姿态算，所以
- * "只绑 fore、只给 upper 摆姿态"时 fore 照样被父带走——draw 的 `solve` 也是这样，
- * 绑定管的是"这块几何挂在哪根骨上"，不是"哪根骨的姿态算不算"。
+ * "只绑 fore、只给 upper 摆姿态"时 fore 照样被父带走——draw 的 `solve` 也是这样。
+ *
+ * 两把锁要分清（2026-12-12 记）：`part.bone` 管"这块几何挂在哪根骨上"（实例不可改，属原型），
+ * `binds` 管"这个实例受哪几根骨的姿态影响"。`binds` 里没有的骨，部件停在它的静息帧——
+ * 这是 draw `binds:null` 的对应物（静态副本），不是"从属关系"。
+ * 所以绑定时要覆盖实例**全部部件用到的骨**，只绑一根会让其余部件原地冻结。
  *
  * `binds === undefined` = 不设作用域（原型自身量尺寸 / 旧调用），全按 `part.bone`。
  */

@@ -28,13 +28,15 @@ export function reparentOf(proto: FigProto, boneId: string, parentId: string | n
   const rest = framesOf(proto, undefined);
   const self = rest.get(boneId);
   if (self === undefined) throw new Error(`骨 "${boneId}" 没有静息帧`);
-  const scope = parentId === null ? null : (rest.get(parentId) ?? null);
-  // 静息帧的 x/y 已乘 unit，rx/ry 是原型单位：逆旋转摊回新父的局部坐标，单位再除回去。
+  const scope = parentId === null ? null : rest.get(parentId);
+  if (parentId !== null && scope === undefined) throw new Error(`骨 "${parentId}" 没有静息帧`);
+  // 新父局部偏移 = R(−新父静息世界角) · (世界位置之差)，再除回原型单位。
+  // 根骨的父是世界原点，所以 scope 为空时直接取世界坐标。
   const rad = (scope?.ang ?? 0) * DEG;
   const dx = self.x - (scope?.x ?? 0);
   const dy = self.y - (scope?.y ?? 0);
-  const x = (scope?.rx ?? 0) + (Math.cos(rad) * dx + Math.sin(rad) * dy) / unit;
-  const y = (scope?.ry ?? 0) + (-Math.sin(rad) * dx + Math.cos(rad) * dy) / unit;
+  const x = (Math.cos(rad) * dx + Math.sin(rad) * dy) / unit;
+  const y = (-Math.sin(rad) * dx + Math.cos(rad) * dy) / unit;
   // 角度是相对父的：世界角减去新父的静息世界角，仍是"这根骨相对父歪多少"。
   const ang = self.ang - (scope?.ang ?? 0);
 
@@ -75,7 +77,9 @@ export function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
  * 两个换算很容易写错，所以写在这里说清：
  *  · 指针给的是"画布上看到的世界角"，而结构存的是**静息**相对角 → 先减掉这条骨链上的姿态增量
  *    （`framesOf(pose).ang - framesOf(undefined).ang` 正是它），再减父的静息世界角。
- *  · 子骨跟着动只在**静息空间**里算：子的 `x/y` 是绝对静息坐标，与姿态无关。
+ *  · 子骨跟着动只在**静息空间**里认：子的 `x/y` 是相对本骨的偏移，与姿态无关；
+ *    "接在旧末端"就是 `x === 旧长度 && y === 0`（draw 的 `syncConnectedChildren` 同一条判据），
+ *    新末端落地就是 `x = 新长度, y = 0`。
  */
 /**
  * 删骨（B8d4，draw 的 `deleteBone`）。
@@ -124,7 +128,6 @@ export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len
   if (!Number.isFinite(len) || len < 0) throw new Error(`骨长必须是有限非负数，收到 ${len}`);
   if (!Number.isFinite(worldAng)) throw new Error(`骨角必须是有限数，收到 ${worldAng}`);
 
-  const unit = proto.unit ?? 1;
   const rest = framesOf(proto, undefined);
   const posed = framesOf(proto, pose);
   const rSelf = rest.get(boneId);
@@ -135,38 +138,12 @@ export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len
   const parentRest = bone.parent === null ? 0 : (rest.get(bone.parent)?.ang ?? 0);
   const ang = restWorld - parentRest;
 
-  // 子骨判据与落点都在**世界**里算：`bone.x/y` 是绝对静息坐标，但父的角一变，
-  // 同样一串数字指向的世界位置就变了——"接在末端"这件事只能按世界位置认（B8d3 第一版就红在这）。
-  const cos = Math.cos(restWorld * DEG);
-  const sin = Math.sin(restWorld * DEG);
-  const tipWorld = (length: number, degrees: number): [number, number] => [
-    rSelf.rx + length * Math.cos(degrees * DEG),
-    rSelf.ry + length * Math.sin(degrees * DEG),
-  ];
-  const worldOf = (lx: number, ly: number): [number, number] => {
-    const dx = lx - rSelf.rx;
-    const dy = ly - rSelf.ry;
-    const a = rSelf.ang * DEG;
-    return [rSelf.rx + dx * Math.cos(a) - dy * Math.sin(a), rSelf.ry + dx * Math.sin(a) + dy * Math.cos(a)];
-  };
-  const [oldX, oldY] = tipWorld(bone.len, rSelf.ang);
-  const [newX, newY] = tipWorld(len, restWorld);
-  /** 新末端的世界位置 → 新父角下的绝对坐标（`worldOf` 的逆变换）。 */
-  const local = (wx: number, wy: number): [number, number] => {
-    const dx = wx - rSelf.rx;
-    const dy = wy - rSelf.ry;
-    return [rSelf.rx + dx * cos + dy * sin, rSelf.ry + -dx * sin + dy * cos];
-  };
-  const [localX, localY] = local(newX, newY);
-
   const bones = proto.bones.map((item) => {
     if (item.id === boneId) return { ...item, ang, len };
     // 与改骨长同一条规矩：只有**刚好接在旧末端**的直接子骨跟着走。
-    if (item.parent === boneId) {
-      const [wx, wy] = worldOf(item.x, item.y);
-      if (Math.abs(wx - oldX) < 1e-6 && Math.abs(wy - oldY) < 1e-6) {
-        return { ...item, x: localX, y: localY };
-      }
+    // 局部坐标下这件事与父角无关（x = 旧长度、y = 0），不会因为祖宗转过角就认错。
+    if (item.parent === boneId && Math.abs(item.x - bone.len) < 1e-6 && Math.abs(item.y) < 1e-6) {
+      return { ...item, x: len, y: 0 };
     }
     return item;
   });

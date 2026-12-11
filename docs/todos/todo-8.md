@@ -19,7 +19,7 @@ poses / motion / rig（预设名，不是文件）
 ```
 
 - **没有 rig.json**。骨是角色文件里的一个表，和 `layers` 平级。
-- 骨的 `x/y/ang` 是**静息绝对坐标**（不是父局部），`parent` 只是层级；所以 `reparent` 是纯改层级，世界姿态不变。
+- 骨的 `x/y` 是**相对父骨的偏移**（根骨 = 世界坐标），`ang` 相对父骨；`reparent` 要重写这一根骨的 `x/y/ang`，其余骨不动（2026-12-12 更正：原先写"静息绝对坐标、reparent 纯改层级"是读错 draw——`rig.js` 的 `solve` 与 `bone.js` 的 `reparentBone` 都按局部偏移算，`test_rig.js` 的 `edit2` 是判据）。
 - `shape.binds` 可空（`binds:null` 是常态）；一骨多实例、一实例多骨都靠这个数组。
 - 权重 `shape.wts` 逐点——**draw 有，我们主动不做**（`arch-1.6` H1-3：几何实例是"刚体挂骨"，`weight` 字段根本不出现）。`wts` 只在**导入期**用它：单骨且 `w=1` 才折成 `Part`，`multi` 点拒收并报 `shapeId:点索引`。
 
@@ -30,13 +30,13 @@ poses / motion / rig（预设名，不是文件）
 | draw | 我们 | 落点 |
 | --- | --- | --- |
 | `skeleton.bones` | `proto.json` 的 `bones`（**保留在素材里，位置本来就对**） | `contract/schema/fig.ts` |
-| 骨 `{x,y,ang,len}` 绝对 | 现在是 `{at:[x,y] 父局部, angle}` → 改绝对 | 同上 + `figSticks` 一处 offset |
+| 骨 `{x,y,ang,len}` 父局部 | 原 `{at:[x,y]}` 已是这个语义 → 还原成 `{x,y}`（2026-12-12 更正；B8a 曾改绝对） | `contract/schema/fig.ts` |
 | `bones` 可 0 根 | 现在 `min(1)` 强制 → 放开 | 同上 |
 | `shape.binds: string[]` | 实例的 `binds`（落 structure 组） | `contract/types.ts` `InstanceView` + `evaluate` |
 | `shape.wts` | **不进 schema**；导入期判定（单骨 `w=1` 折 `Part`，`multi` 拒收报 `shapeId:点索引`） | 导入器（B8e） |
 | 无 `binds` = 基础变换 | 无 `binds` 实例不参与骨变形 | `evaluate` |
 | `editBone` 按世界方向算 | 拖末端改 `ang/len`（B8d） | `runtime/interpreters/fig.ts` |
-| `reparent` 保世界姿态 | 改父骨只改 `parent`（绝对坐标的推论） | 同上 |
+| `reparent` 保世界姿态 | 重写这一根骨的 `x/y/ang`（局部偏移），子骨数值一个不动 | 同上 |
 | `limit` clamp | 我们 schema 有 `limit` 但**没有消费者** | `solve`/`clampPose` |
 | `mirror:'R'` 自动镜像 | 没有 | B8f |
 | `ik{chain,target,bend}` | 没有 | B8f |

@@ -3,15 +3,20 @@
 // 抄自 `E:\github\anim\tests\node\test_rig.js`：
 //   · 'basic'：骨链的挂点位置（我们用骨段端点代替 socket：同一份变换链）
 //   · 'limit'：`limit:[0,30]` 下 90→30、-90→0、12→12
+//   · 'edit2'：父骨已转 90° 时拖子骨末端，"按世界方向算角、按世界距离算长"（2026-12-12 补）
 // 抄自 `E:\github\anim\tests\studio\test_skeleton.py`：
 //   · `test_empty_rig_stays_empty_until_explicit_root_creation`：空骨就是空，不自动补根骨
 //
 // 这三条一起守的是"骨不是素材的私产"：无骨原型能画（部件落实例局部），有骨原型吃 limit，
 // 两种都在同一个 `fig` 引擎里，不靠两套代码。
+//
+// 2026-12-12 记：`basic` 的 `b {x:1}` 是**父局部偏移**（= a 的长度），而它的 `ang` 恰好是 0，
+// 所以单抄这条验不出坐标系。下面单独补了"父骨带角"的三条——B8a 曾把 x/y 当绝对坐标，
+// 正是这一处被 ang=0 的夹具盖住的。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
-import { boneSticksOf } from '../../runtime/bones';
+import { boneSticksOf, editBoneOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
 import { ClipSchema, ProjectSchema } from '../../contract/schema/index';
 
@@ -63,8 +68,55 @@ describe('骨链（test_rig.js · basic）', () => {
   });
 });
 
-describe('角度限制（test_rig.js · limit）', () => {
-  const limited = (): Prototype =>
+describe('骨坐标是父局部偏移（test_rig.js · edit2，2026-12-12 补）', () => {
+  const rotated = (): Prototype =>
+    proto({
+      kind: 'arm',
+      engine: 'fig',
+      unit: 1,
+      bones: [
+        { id: 'root', parent: null, x: 0, y: 0, ang: 90, len: 1 },
+        { id: 'child', parent: 'root', x: 1, y: 0, ang: 0, len: 1 },
+      ],
+      parts: [{ id: 'p', bone: 'child', box: { x: 0, y: 0, w: 0.2, h: 0.2 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+
+  it('父骨带角时，子骨的 (x,y) 是沿父骨方向的偏移：起点 = 父骨末端', () => {
+    const b = boneSticksOf(rotated(), {}).find((item) => item.id === 'child')!;
+    // root 长 1、朝 90°：末端在 (0,1)。若把 x 当绝对坐标会落到 (1,0)。
+    expect(b.x1).toBeCloseTo(0, 6);
+    expect(b.y1).toBeCloseTo(1, 6);
+  });
+
+  it('edit2 直译：父骨转 90° 后拖子骨末端，角度按世界方向、长度按世界距离', () => {
+    const edited = editBoneOf(rotated(), { k: 'end', bone: 'child', worldAng: 90, len: 2 });
+    if (edited === null || edited.proto.engine !== 'fig') throw new Error('应该是 fig 原型');
+    const child = edited.proto.bones.find((item) => item.id === 'child')!;
+    // 拖到世界 (0,3)：关节在 (0,1)、目标在正下方 2 个单位 → 相对父角 0、长 2
+    expect(child.ang).toBeCloseTo(0, 6);
+    expect(child.len).toBeCloseTo(2, 6);
+    const stick = boneSticksOf(edited.proto, {}).find((item) => item.id === 'child')!;
+    expect(stick.x1).toBeCloseTo(0, 6);
+    expect(stick.y1).toBeCloseTo(1, 6);
+    expect(stick.x2).toBeCloseTo(0, 6);
+    expect(stick.y2).toBeCloseTo(3, 6);
+  });
+
+  it('转过角的父骨下加子骨：新骨起点 = 父骨末端（不是再转一次父角）', () => {
+    // 先把 child 拖到 90°（正下方、长 2），再在它末端加一根子骨
+    const dragged = editBoneOf(rotated(), { k: 'end', bone: 'child', worldAng: 90, len: 2 });
+    if (dragged === null) throw new Error('拖末端应该成功');
+    const added = editBoneOf(dragged.proto, { k: 'add', parent: 'child', len: 1 });
+    if (added === null) throw new Error('加子骨应该成功');
+    const sticks = boneSticksOf(added.proto, {});
+    const parent = sticks.find((item) => item.id === 'child')!;
+    const born = sticks.find((item) => item.id === added.bone)!;
+    expect(born.x1).toBeCloseTo(parent.x2, 6);
+    expect(born.y1).toBeCloseTo(parent.y2, 6);
+  });
+});
+
+describe('角度限制（test_rig.js · limit）', () => {  const limited = (): Prototype =>
     proto({
       kind: 'arm',
       engine: 'fig',

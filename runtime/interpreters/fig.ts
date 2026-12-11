@@ -180,24 +180,14 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
     if (!Number.isFinite(edit.len) || edit.len < 0) throw new Error(`骨长必须是有限非负数，收到 ${edit.len}`);
     const old = proto.bones[index]!;
-    const unit = proto.unit ?? 1;
-    // 静息帧（不带姿态）：父骨末端在世界里的位置，用来判断"哪根子骨是接在末端上的"。
-    const rest = framesOf(proto, undefined);
-    const parentFrame = rest.get(old.id);
-    if (parentFrame === undefined) throw new Error(`骨 "${old.id}" 没有静息帧`);
-    const tip = (len: number): [number, number] => [
-      (parentFrame.x + len * unit * Math.cos(parentFrame.ang * DEG)) / unit,
-      (parentFrame.y + len * unit * Math.sin(parentFrame.ang * DEG)) / unit,
-    ];
-    const [oldX, oldY] = tip(old.len);
-    const [newX, newY] = tip(edit.len);
 
     const bones = proto.bones.map((bone, i) => {
       if (i === index) return { ...bone, len: edit.len };
       // 接在**末端**的直接子骨跟着走；挂在骨中间的（位置不等于旧末端）不动——
       // 它不是"接着长出来"的，跟着动就是把整只臂拽变形。
-      if (bone.parent === old.id && Math.abs(bone.x - oldX) < 1e-6 && Math.abs(bone.y - oldY) < 1e-6) {
-        return { ...bone, x: newX, y: newY };
+      // 局部坐标下"接在末端"就是 x === 旧长度、y === 0（draw 的 `syncConnectedChildren` 同一条判据）。
+      if (bone.parent === old.id && Math.abs(bone.x - old.len) < 1e-6 && Math.abs(bone.y) < 1e-6) {
+        return { ...bone, x: edit.len, y: 0 };
       }
       return bone;
     });
@@ -209,15 +199,13 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   const taken = new Set(proto.bones.map((bone) => bone.id));
   const id = freshBoneId(proto, taken);
   const len = edit.len ?? NEW_BONE_LEN;
-  // 子骨的静息位置 = 父的末端（绝对坐标）：沿父的静息世界角走它自己的长度。
-  const unit = proto.unit ?? 1;
-  const rest = framesOf(proto, undefined).get(edit.parent);
-  if (rest === undefined) throw new Error(`骨 "${edit.parent}" 没有静息帧`);
+  // 子骨的静息位置 = 父的末端。局部坐标下就是 (父骨长, 0)，不用先算世界角——
+  // draw 的 `addChildBone` 也是 `x: parent.len, y: 0, ang: 0`。
   const born = {
     id,
     parent: edit.parent,
-    x: (rest.x + proto.bones[parentIndex]!.len * unit * Math.cos(rest.ang * DEG)) / unit,
-    y: (rest.y + proto.bones[parentIndex]!.len * unit * Math.sin(rest.ang * DEG)) / unit,
+    x: proto.bones[parentIndex]!.len,
+    y: 0,
     ang: 0,
     len,
   };
