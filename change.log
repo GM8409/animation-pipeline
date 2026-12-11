@@ -19,6 +19,27 @@
 
 ---
 
+## #053 · 2026-12-11 · B7g：指针三段搬出 `CanvasArea`（399 → 223 行，行为一字未改）
+
+**做了什么**
+- 新增 `host/app/canvas/pointer.ts`（262 行）：`createPointer(deps)` 只做组装，`onDown` / `onMove` / `onUp` / `grabBone` / `grabInstance` 是模块级函数，`capture` / `release` / `normRect` / `angleOf` / `PoseDrag` 一并搬入。依赖全用结构化的 `Slot<T> = { current }`，这一层不认 React。
+- `host/app/CanvasArea.tsx`：399 → **223 行**。剩下的只有"建孤岛、挂监听、按 t 重画、滚轮 / 双击"四件事；三段指针变成 `createPointer(...)` 的一行组装 + 三个 ref 赋值。
+- 没有新测试：这是搬运，`459 passed` 一条不多一条不少就是判据；另外补了两张真机图作回归证据。
+
+**为什么这么做**
+- `CanvasArea.tsx` 已经顶到 399/400，B7 后面每一件（骨拖动之外的命中扩展、视图记忆）都会碰它。这次不拆，下次就得在一行余量里挤。
+- 为什么不是"再拆一个 hook"：指针逻辑不产生状态，只读写 ref 与 store，做成 hook 会多一层 React 语义而没有收益；做成纯工厂，测试可以不挂 React。
+
+**怎么验的**
+- `npm run check`：**47 文件 / 459 passed**，tsc×2 / layers / size / migrate 全绿。
+- **同手势同结果**：拆之前 `b7e-drag.png` 的手势（915,485 → 990,400，骨架态 t=1.2）在拆之后重跑，落盘仍是 `"deg": -47.5`——同输入同输出，这是"没改行为"最硬的判据。
+- 真机 `docs/shots/b7g-drag.png`（骨架态拖 `fore`：树高亮 fore、坞 `deg -47.5`）与 `b7g-object-pick.png`（对象态点选仍命中 A）。
+- 撞红 3 次：① `createPointer` 第一版把三段都写在工厂体内，175 行超 80 硬线——拆成三个模块级函数才过（判词"它同时在管三件事"也说对了）；② 删 import 时把 `chrome()` 还要用的 `isDrag/dragPx` 与 `drawBones/drawAim` 一起删了，tsc 四处拦下；③ 平移分支我第一版手写成 `{...view, ox: ox + dx}` 而不是调 `panBy`——等于悄悄换了平移实现，发现后改回，`panBy` 是唯一入口。
+
+**下一步**
+- `postDoc` 的 `base` 乐观锁：`writer` 侧 409 早就实现，`dispatch.postDoc` 也支持传参，只差调用方与 `loadScene` 把 hash 暴露出来——这是欠了五轮的并发覆盖问题，下一项就做它。
+- `probe.mjs`（400 行）/ `probe-app.mjs`（8 导出）仍是顶格，下次加参数前必须先迁移成 `--act` 表。
+
 ## #052 · 2026-12-11 · B7f：侧栏骨架树（从画布选骨到"树上也能选骨"）
 
 **做了什么**

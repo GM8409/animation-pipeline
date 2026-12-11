@@ -18,38 +18,19 @@ import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
 import { createIsland } from './canvas/island.ts';
 import type { Island, RenderOpts } from './canvas/island.ts';
-import { boxSelect, visibleIn } from './session.ts';
+import { visibleIn } from './session.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
-import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
 import type { DragState } from './canvas/drag.ts';
+import { dragPx, isDrag } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
-import { drawBones, drawAim, hitBone, jointOf } from './canvas/bones.ts';
-import type { BoneRef } from './session.ts';
+import { drawAim, drawBones } from './canvas/bones.ts';
+import { createPointer } from './canvas/pointer.ts';
+import type { PoseDrag } from './canvas/pointer.ts';
 import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
-import { IDENTITY, fitTo, panBy, zoomAt } from './canvas/view.ts';
+import { IDENTITY, fitTo, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
-
-const normRect = (a: Pt, b: Pt): Box => ({
-  x: Math.min(a.x, b.x),
-  y: Math.min(a.y, b.y),
-  w: Math.abs(b.x - a.x),
-  h: Math.abs(b.y - a.y),
-});
-
-/** 关节 → 指针的角度（度）。世界与屏幕只差等比缩放与平移，角度可以照抄。 */
-const angleOf = (a: { readonly x: number; readonly y: number }, b: Pt): number =>
-  (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-
-/** 一次拖骨：按下时的角度与姿态增量，松手时用"起点 + 角度差"算最终 deg。 */
-interface PoseDrag {
-  readonly ref: BoneRef;
-  readonly joint: { readonly x: number; readonly y: number };
-  readonly ang0: number;
-  readonly deg0: number;
-  deg: number;
-}
 
 export function CanvasArea({ stage }: { stage: Stage }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -124,182 +105,25 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     };
   };
 
-  downRef.current = (event) => {
-    const island = islandRef.current;
-    if (island === null) return;
-    // 中键（或 Alt+左键）= 平移视图：不选中、不框选，只挪画布。
-    if (event.button === 1 || (event.button === 0 && event.altKey)) {
-      panRef.current = toCanvasPoint(island.canvas, event);
-      event.preventDefault();
-      return;
-    }
-    if (event.button !== 0) return;
-    const point = toCanvasPoint(island.canvas, event);
-    // 骨架态先点骨：骨是这一态真正被操作的东西，点它的 6px 内就选它，
-    // 落在部件上才回落到"选这根实例的根骨"（B7d）。
-    if (timelineStore.get().mode === 'skeleton') {
-      const bone = hitBone(stage, frameAt(stage, island.t(), { edit: true }), viewRef.current, point.x, point.y);
-      if (bone !== null) {
-        dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });
-        // 选中的同时起"拖骨"：按下不动 = 只选中；挪超过 1° 才算在转（B7e）。
-        const frame = frameAt(stage, island.t(), { edit: true });
-        const joint = jointOf(stage, frame, viewRef.current, bone);
-        const deg0 = frame.instances.find((view) => view.id === bone.instance)?.structure[bone.bone] ?? 0;
-        if (joint !== null) {
-          poseRef.current = { ref: bone, joint, ang0: angleOf(joint, point), deg0, deg: deg0 };
-          try {
-            island.canvas.setPointerCapture(event.pointerId);
-          } catch {
-            /* 合成事件没有真实 pointerId：抓不到也照样收 move/up */
-          }
-        }
-        return;
-      }
-    }
-    const hit = island.hitAll(point.x, point.y)[0] ?? null;
-    if (hit !== null) {
-      if (event.shiftKey) {
-        // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
-        dispatchSession({ k: 'select', id: hit, additive: true });
-        return;
-      }
-      const before = timelineStore.get().selection;
-      // 骨架态点实例 = 选它的一根骨（B6d：骨树与骨拖动还没进来，先选根骨看姿态）：
-      // 骨名只能从素材的动作表读——工程数据里没有骨。
-      if (timelineStore.get().mode === 'skeleton') {
-        const view = frameAt(stage, timelineStore.get().t).instances.find((item) => item.id === hit);
-        const material = view === undefined ? undefined : stage.materials.get(view.proto);
-        const pose = material?.actions.find((action) => action.name.startsWith('pose:'))?.name;
-        dispatchSession({ k: 'select.bone', id: hit, bone: pose === undefined ? null : pose.slice('pose:'.length) });
-        return;
-      }
-      if (!before.shapes.includes(hit)) dispatchSession({ k: 'select', id: hit });
-      // 起拖快照取"点完之后"的选中：按住一个没选中的实例，先选中它、再拖它。
-      dragRef.current = dragStart(timelineStore.get().selection.shapes, point);
-      try {
-        island.canvas.setPointerCapture(event.pointerId);
-      } catch {
-        /* 合成事件（探针）没有真实 pointerId，捕获会抛：抓不到也照样收 move/up */
-      }
-      return;
-    }
-    // 空白：开框选。Shift 在空白上不清空已选（加选的下一次点击才是意图）。
-    bandStartRef.current = point;
-    bandRef.current = { x: point.x, y: point.y, w: 0, h: 0 };
-    // 合成事件（探针）没有真实 pointerId，捕获会抛 InvalidPointerId：抓不抓得到都不影响框选。
-    try {
-      island.canvas.setPointerCapture(event.pointerId);
-    } catch {
-      /* 没有指针可捕获：指针已经在画布上，事件照样来 */
-    }
-  };
-
-  moveRef.current = (event) => {
-    const island = islandRef.current;
-    if (island === null) return;
-    const point = toCanvasPoint(island.canvas, event);
-    const pan = panRef.current;
-    if (pan !== null) {
-      viewRef.current = panBy(viewRef.current, point.x - pan.x, point.y - pan.y);
-      panRef.current = point;
-      island.render(island.t(), chrome());
-      return;
-    }
-    const drag = dragRef.current;
-    if (drag !== null) {
-      dragRef.current = dragTo(drag, point);
-      island.render(island.t(), chrome());
-      return;
-    }
-    const bone = poseRef.current;
-    if (bone !== null) {
-      bone.deg = bone.deg0 + angleOf(bone.joint, point) - bone.ang0;
-      aimRef.current = { joint: bone.joint, pointer: point, deg: bone.deg };
-      island.render(island.t(), chrome());
-      return;
-    }
-    const from = bandStartRef.current;
-    if (from === null) return;
-    bandRef.current = normRect(from, point);
-    island.render(island.t(), chrome());
-  };
-
-  upRef.current = (event) => {
-    const island = islandRef.current;
-    if (island === null) return;
-
-    const pan = panRef.current;
-    if (pan !== null) {
-      panRef.current = null;
-      return;
-    }
-
-    const drag = dragRef.current;
-    if (drag !== null) {
-      dragRef.current = null;
-      try {
-        island.canvas.releasePointerCapture(event.pointerId);
-      } catch {
-        /* 同上：没捕获过就没有可释放的 */
-      }
-      // 先把拖影撤掉，再决定要不要落盘：写盘失败时画面不能停在"看起来已经挪了"。
-      island.render(island.t(), chrome());
-      if (isDrag(drag)) {
-        const at = island.t();
-        const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
-        const depth = frame.instances.find((view) => view.id === drag.ids[0])?.depth ?? 1;
-        const delta = worldDeltaOf(stage, at, dragPx(drag), depth);
-        void commitMoveRef.current(clipAt(stage, at).clip.id, drag.ids, delta);
-      }
-      return;
-    }
-
-    const bone = poseRef.current;
-    if (bone !== null) {
-      poseRef.current = null;
-      aimRef.current = null;
-      try {
-        island.canvas.releasePointerCapture(event.pointerId);
-      } catch {
-        /* 同上：没捕获过就没有可释放的 */
-      }
-      island.render(island.t(), chrome());
-      if (Math.abs(bone.deg - bone.deg0) > 1) {
-        const at = island.t();
-        void commitPoseRef.current(clipAt(stage, at).clip.id, {
-          instance: bone.ref.instance,
-          bone: bone.ref.bone,
-          deg: bone.deg,
-          at: clipAt(stage, at).local,
-        });
-      }
-      return;
-    }
-
-    const from = bandStartRef.current;
-    if (from === null) return;
-    bandStartRef.current = null;
-    const band = bandRef.current;
-    bandRef.current = null;
-    if (band !== null && band.w > DRAG_MIN_PX && band.h > DRAG_MIN_PX) {
-      const at = island.t();
-      const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
-      const boxes = frame.instances.map((view) => ({
-        id: view.id,
-        box: screenBoxOf(stage, at, view.box, undefined, view.depth),
-      }));
-      dispatchSession({ k: 'select.box', ids: boxSelect(band, boxes) });
-    } else if (island.hitAll(from.x, from.y).length === 0) {
-      // 原地按一下空白（没拖出框）= 清空选中，与 draw 的"点空白取消"同义。
-      dispatchSession({ k: 'select.clear' });
-    }
-    try {
-      island.canvas.releasePointerCapture(event.pointerId);
-    } catch {
-      /* 同上：没捕获过就没有可释放的 */
-    }
-    island.render(island.t(), chrome());
-  };
+  // 指针三段在 `canvas/pointer.ts`：依赖全是 ref + store + 两个命令函数，
+  // 搬出去之后这个组件只剩"建孤岛、绑事件、按 t 重画"（B7g，行数顶到 400 才拆的）。
+  const pointer = createPointer({
+    island: () => islandRef.current,
+    stage,
+    chrome,
+    view: viewRef,
+    pan: panRef,
+    drag: dragRef,
+    bandStart: bandStartRef,
+    band: bandRef,
+    pose: poseRef,
+    aim: aimRef,
+    commitMove: (clipId, ids, delta) => commitMoveRef.current(clipId, ids, delta),
+    commitPose: (clipId, set) => commitPoseRef.current(clipId, set),
+  });
+  downRef.current = pointer.down;
+  moveRef.current = pointer.move;
+  upRef.current = pointer.up;
 
   /** 滚轮：以指针为锚缩放（不做锚点的话，滚一下画面就往左上飞）。 */
   const wheelRef = useRef<(event: WheelEvent) => void>(() => {});

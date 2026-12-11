@@ -1,0 +1,262 @@
+// B7g · 画布的指针三段（down / move / up）：从 `CanvasArea` 搬出来，行为一字不改
+//
+// 搬的原因只有一条：`CanvasArea.tsx` 顶到 399 行（硬线 400），而它还要继续长。
+// 指针逻辑的依赖全部是 ref + store + 两三个命令函数，搬出去之后组件只剩
+// "建孤岛、绑事件、按 t 重画"——没有一处需要读 props 的新状态。
+//
+// 三段各自是模块级函数（`createPointer` 只做组装）：一个 175 行的工厂会被
+// check-size 判成"同时在管三件事"，事实也如此。
+//
+// 一个约定保持不动：`drag` / `band` / `pose` 三者互斥，且**先判 pan**
+// （中键平移最优先，任何模态下都不该改选中）。
+import type { Box } from '../../../contract/types.ts';
+import type { Stage } from '../../../runtime/render.ts';
+import { clipAt, frameAt, screenBoxOf } from '../../../runtime/render.ts';
+import { dispatchSession } from '../commands.ts';
+import { timelineStore } from '../state.ts';
+import { boxSelect } from '../session.ts';
+import type { BoneRef } from '../session.ts';
+import type { Island, RenderOpts } from './island.ts';
+import { toCanvasPoint } from './interact.ts';
+import type { Pt } from './interact.ts';
+import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './drag.ts';
+import type { DragState } from './drag.ts';
+import { hitBone, jointOf } from './bones.ts';
+import type { Viewport } from './view.ts';
+import { panBy } from './view.ts';
+import type { PoseSet } from '../patch.ts';
+
+/** 一个可写的槽。用结构类型而不是 React 的 `MutableRefObject`：这一层不认 React。 */
+export interface Slot<T> {
+  current: T;
+}
+
+const normRect = (a: Pt, b: Pt): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  w: Math.abs(b.x - a.x),
+  h: Math.abs(b.y - a.y),
+});
+
+/** 关节 → 指针的角度（度）。取景只有等比缩放与平移，屏幕角度可以直接当世界角度用。 */
+const angleOf = (a: { readonly x: number; readonly y: number }, b: Pt): number =>
+  (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+
+/** 一次拖骨：按下时的角度与姿态增量，松手时用"起点 + 角度差"算最终 deg。 */
+export interface PoseDrag {
+  readonly ref: BoneRef;
+  readonly joint: { readonly x: number; readonly y: number };
+  readonly ang0: number;
+  readonly deg0: number;
+  deg: number;
+}
+
+export interface PointerDeps {
+  readonly island: () => Island | null;
+  readonly stage: Stage;
+  readonly chrome: () => RenderOpts;
+  readonly view: Slot<Viewport>;
+  readonly pan: Slot<Pt | null>;
+  readonly drag: Slot<DragState | null>;
+  readonly bandStart: Slot<Pt | null>;
+  readonly band: Slot<Box | null>;
+  readonly pose: Slot<PoseDrag | null>;
+  readonly aim: Slot<
+    { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
+  >;
+  readonly commitMove: (clipId: string, ids: readonly string[], delta: { readonly dx: number; readonly dy: number }) => Promise<unknown>;
+  readonly commitPose: (clipId: string, set: PoseSet) => Promise<unknown>;
+}
+
+export interface PointerHandlers {
+  readonly down: (event: PointerEvent) => void;
+  readonly move: (event: PointerEvent) => void;
+  readonly up: (event: PointerEvent) => void;
+}
+
+/** 抓一个指针（合成事件没有真实 pointerId，捕获会抛：抓不到也照样收 move/up）。 */
+const capture = (island: Island, event: PointerEvent): void => {
+  try {
+    island.canvas.setPointerCapture(event.pointerId);
+  } catch {
+    /* 没有可捕获的指针 */
+  }
+};
+
+const release = (island: Island, event: PointerEvent): void => {
+  try {
+    island.canvas.releasePointerCapture(event.pointerId);
+  } catch {
+    /* 没捕获过就没有可释放的 */
+  }
+};
+
+/** 骨架态点骨：选中 + 起"拖骨"。返回 true 表示这件事已经处理完（B7d / B7e）。 */
+function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt): boolean {
+  const { stage, view, pose } = deps;
+  const bone = hitBone(stage, frameAt(stage, island.t(), { edit: true }), view.current, point.x, point.y);
+  if (bone === null) return false;
+
+  dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });
+  // 按下不动 = 只选中；挪超过 1° 才算在转（松手时才判）。
+  const frame = frameAt(stage, island.t(), { edit: true });
+  const joint = jointOf(stage, frame, view.current, bone);
+  const deg0 = frame.instances.find((item) => item.id === bone.instance)?.structure[bone.bone] ?? 0;
+  if (joint !== null) {
+    pose.current = { ref: bone, joint, ang0: angleOf(joint, point), deg0, deg: deg0 };
+    capture(island, event);
+  }
+  return true;
+}
+
+/** 点中一个实例时的分派：Shift 只加选、骨架态选根骨、其余进拖动。 */
+function grabInstance(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt, hit: string): void {
+  const { stage, drag } = deps;
+  if (event.shiftKey) {
+    // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
+    dispatchSession({ k: 'select', id: hit, additive: true });
+    return;
+  }
+  const before = timelineStore.get().selection;
+  // 骨架态点实例 = 选它的一根骨（骨名只能从素材的动作表读，工程数据里没有骨）。
+  if (timelineStore.get().mode === 'skeleton') {
+    const item = frameAt(stage, timelineStore.get().t).instances.find((view) => view.id === hit);
+    const material = item === undefined ? undefined : stage.materials.get(item.proto);
+    const entry = material?.actions.find((action) => action.name.startsWith('pose:'))?.name;
+    dispatchSession({ k: 'select.bone', id: hit, bone: entry === undefined ? null : entry.slice('pose:'.length) });
+    return;
+  }
+  if (!before.shapes.includes(hit)) dispatchSession({ k: 'select', id: hit });
+  // 起拖快照取"点完之后"的选中：按住一个没选中的实例，先选中它、再拖它。
+  drag.current = dragStart(timelineStore.get().selection.shapes, point);
+  capture(island, event);
+}
+
+function onDown(deps: PointerDeps, event: PointerEvent): void {
+  const island = deps.island();
+  if (island === null) return;
+  // 中键（或 Alt+左键）= 平移视图：不选中、不框选，只挪画布。
+  if (event.button === 1 || (event.button === 0 && event.altKey)) {
+    deps.pan.current = toCanvasPoint(island.canvas, event);
+    event.preventDefault();
+    return;
+  }
+  if (event.button !== 0) return;
+  const point = toCanvasPoint(island.canvas, event);
+  // 骨架态先点骨：骨是这一态真正被操作的东西，落在部件上才回落到"选根骨"。
+  if (timelineStore.get().mode === 'skeleton' && grabBone(deps, island, event, point)) return;
+
+  const hit = island.hitAll(point.x, point.y)[0] ?? null;
+  if (hit !== null) {
+    grabInstance(deps, island, event, point, hit);
+    return;
+  }
+  // 空白：开框选。Shift 在空白上不清空已选（加选的下一次点击才是意图）。
+  deps.bandStart.current = point;
+  deps.band.current = { x: point.x, y: point.y, w: 0, h: 0 };
+  capture(island, event);
+}
+
+function onMove(deps: PointerDeps, event: PointerEvent): void {
+  const island = deps.island();
+  if (island === null) return;
+  const point = toCanvasPoint(island.canvas, event);
+
+  const held = deps.pan.current;
+  if (held !== null) {
+    deps.view.current = panBy(deps.view.current, point.x - held.x, point.y - held.y);
+    deps.pan.current = point;
+    island.render(island.t(), deps.chrome());
+    return;
+  }
+  const dragged = deps.drag.current;
+  if (dragged !== null) {
+    deps.drag.current = dragTo(dragged, point);
+    island.render(island.t(), deps.chrome());
+    return;
+  }
+  const bone = deps.pose.current;
+  if (bone !== null) {
+    bone.deg = bone.deg0 + angleOf(bone.joint, point) - bone.ang0;
+    deps.aim.current = { joint: bone.joint, pointer: point, deg: bone.deg };
+    island.render(island.t(), deps.chrome());
+    return;
+  }
+  const from = deps.bandStart.current;
+  if (from === null) return;
+  deps.band.current = normRect(from, point);
+  island.render(island.t(), deps.chrome());
+}
+
+/** 松手：拖实例 / 拖骨 / 框选，三选一；每次最多落一条 `/op`。 */
+function onUp(deps: PointerDeps, event: PointerEvent): void {
+  const island = deps.island();
+  if (island === null) return;
+  const { stage } = deps;
+
+  if (deps.pan.current !== null) {
+    deps.pan.current = null;
+    return;
+  }
+
+  const dragged = deps.drag.current;
+  if (dragged !== null) {
+    deps.drag.current = null;
+    release(island, event);
+    // 先把拖影撤掉，再决定要不要落盘：写盘失败时画面不能停在"看起来已经挪了"。
+    island.render(island.t(), deps.chrome());
+    if (isDrag(dragged)) {
+      const at = island.t();
+      const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
+      const depth = frame.instances.find((item) => item.id === dragged.ids[0])?.depth ?? 1;
+      void deps.commitMove(clipAt(stage, at).clip.id, dragged.ids, worldDeltaOf(stage, at, dragPx(dragged), depth));
+    }
+    return;
+  }
+
+  const bone = deps.pose.current;
+  if (bone !== null) {
+    deps.pose.current = null;
+    deps.aim.current = null;
+    release(island, event);
+    island.render(island.t(), deps.chrome());
+    if (Math.abs(bone.deg - bone.deg0) > 1) {
+      const at = island.t();
+      void deps.commitPose(clipAt(stage, at).clip.id, {
+        instance: bone.ref.instance,
+        bone: bone.ref.bone,
+        deg: bone.deg,
+        at: clipAt(stage, at).local,
+      });
+    }
+    return;
+  }
+
+  const from = deps.bandStart.current;
+  if (from === null) return;
+  deps.bandStart.current = null;
+  const rect = deps.band.current;
+  deps.band.current = null;
+  if (rect !== null && rect.w > DRAG_MIN_PX && rect.h > DRAG_MIN_PX) {
+    const at = island.t();
+    const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
+    const boxes = frame.instances.map((item) => ({
+      id: item.id,
+      box: screenBoxOf(stage, at, item.box, undefined, item.depth),
+    }));
+    dispatchSession({ k: 'select.box', ids: boxSelect(rect, boxes) });
+  } else if (island.hitAll(from.x, from.y).length === 0) {
+    // 原地按一下空白（没拖出框）= 清空选中，与 draw 的"点空白取消"同义。
+    dispatchSession({ k: 'select.clear' });
+  }
+  release(island, event);
+  island.render(island.t(), deps.chrome());
+}
+
+export function createPointer(deps: PointerDeps): PointerHandlers {
+  return {
+    down: (event) => onDown(deps, event),
+    move: (event) => onMove(deps, event),
+    up: (event) => onUp(deps, event),
+  };
+}
