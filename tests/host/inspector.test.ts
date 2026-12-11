@@ -282,3 +282,40 @@ describe('Inspector · 三张表', () => {
     await unmount();
   });
 });
+
+// 抄 draw 的 `test_bound_instance_shows_binding_in_inspector`：绑了才出现绑定区（`#bindInfo`）、
+// 骨名可见（`#bindBoneName`）、点解绑把骨名交出去（`#unbindBtn`）；没绑就不出现。
+describe('Inspector · 绑定信息（B8c4）', () => {
+  it('没绑定：不出现绑定区', async () => {
+    mount();
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: () => {}, onEdit: () => {} }));
+    expect(document.querySelector('[data-testid="bind-info"]')).toBeNull();
+    await unmount();
+  });
+
+  it('绑两根：列出骨名，逐根 × 与“全部解绑”各交各的', async () => {
+    mount();
+    const calls: [string, string | null][] = [];
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'A',
+        bones: [],
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+        bindList: ['root', 'fore'],
+        onUnbind: (id: string, bone: string | null) => calls.push([id, bone]),
+      }),
+    );
+    expect(document.querySelector('[data-testid="bind-info"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="bind-bone"]')?.textContent).toBe('root、fore');
+    await click(document.querySelector('[data-testid="unbind-fore"]'));
+    await click(document.querySelector('[data-testid="unbind-instance"]'));
+    expect(calls).toEqual([
+      ['A', 'fore'],
+      ['A', null],
+    ]);
+    await unmount();
+  });
+});

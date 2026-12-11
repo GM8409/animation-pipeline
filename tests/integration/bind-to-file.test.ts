@@ -60,4 +60,17 @@ describe('绑定落盘', () => {
     const again = await loadScene(target);
     expect(bindsOf(findClip(again.scene, 'pose').clip, 'A')).toEqual([]);
   });
+
+  // B8c4 的逐根解绑：hook 里就是"取剩下那些再交回 commitBind"，这条锁住那个组合的结果。
+  it('绑三根再摘中间一根：只剩另外两根，重载后仍只剩两根', async () => {
+    const loaded = await loadScene(target);
+    const { clip, file } = findClip(loaded.scene, 'pose');
+    const three = await commitBind(target, file, clip, ['A'], ['root', 'upper', 'fore'], loaded.hashes[file]);
+    expect(bindsOf(three.clip, 'A')).toEqual(['root', 'upper', 'fore']);
+
+    const rest = bindsOf(three.clip, 'A').filter((bone) => bone !== 'upper');
+    const dropped = await commitBind(target, file, three.clip, ['A'], rest, three.hash);
+    expect(bindsOf(dropped.clip, 'A')).toEqual(['root', 'fore']);
+    expect(bindOf()?.binds).toEqual(['root', 'fore']);
+  });
 });

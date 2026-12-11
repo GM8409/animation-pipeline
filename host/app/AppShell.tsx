@@ -4,6 +4,7 @@
 // **不许在这里读写工程数据**：改数值是 c 段坞的事，走 `postDoc`；这里连那个函数都不 import。
 import { useEffect } from 'react';
 import { clipAt, frameAt } from '../../runtime/render.ts';
+import type { Stage } from '../../runtime/render.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
@@ -14,12 +15,13 @@ import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
 import { useInstanceOps } from './hooks/useInstanceOps.ts';
 import { CanvasArea } from './CanvasArea.tsx';
-import { ProjectModal } from './ProjectModal.tsx';
+import { EarlyShell } from './EarlyShell.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useBindInstance } from './hooks/useBindInstance.ts';
+import { bindsOf } from './patch-bind.ts';
 import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
@@ -56,19 +58,7 @@ export function AppShell() {
       data-sel-shapes={selection.shapes.length}
       data-sel-bones={selection.bones.length}
     >
-      <nav className="rail" aria-label="模式">
-        {MODES.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            data-testid={`mode-${entry.id}`}
-            data-on={mode === entry.id ? '1' : '0'}
-            onClick={() => dispatchSession({ k: 'mode', mode: entry.id })}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </nav>
+      <ModeRail mode={mode} />
       <main className="stage">
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} />}
       </main>
@@ -100,37 +90,26 @@ export function AppShell() {
         onGroup={instances.group}
         bindPick={bindPick}
         onBind={() => dispatchSession(bindPick === null ? { k: 'bind.start' } : { k: 'bind.cancel' })}
+        onUnbind={unbindAt(stage, t, (clipId, id, bone) => binds.unbind(clipId, id, bone))}
       />
     </div>
   );
 }
 
+/** 壳外的三种状态（没有工程 / 正在读 / 读失败）——见 `EarlyShell.tsx`，这里只管把状态递过去。 */
 /**
- * 没有工程 / 正在读 / 读失败：三种壳外的状态。
- *
- * 拆出去不是为了好看：`AppShell` 的硬线是 80 行（check-size），四段早退挤在里面时是 106 行。
- * 拆完 `AppShell` 只剩"取数 + ready 的那棵树"，状态判断也只在一个地方。
+ * 摘绑定（B8c4）：要用"此刻播到的那段"去取 id，所以拿 stage/t 现算一次，
+ * 不能把 clip 从壳里闭进来——切段之后闭包里的那段就过期了。
  */
-function EarlyShell({ state }: { state: ReturnType<typeof sceneStore.get> }) {
-  if (state.root === null) {
-    return (
-      <main className="shell" data-testid="shell" data-state="no-root">
-        <ProjectModal root={null} onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))} />
-      </main>
-    );
-  }
-  if (state.loading) {
-    return (
-      <div className="shell" data-testid="shell" data-state="loading">
-        <p className="empty">读取 {state.root} …</p>
-      </div>
-    );
-  }
-  return (
-    <div className="shell" data-testid="shell" data-state="error">
-      <p className="empty">读不进来：{state.error}</p>
-    </div>
-  );
+function unbindAt(
+  stage: Stage | null,
+  t: number,
+  unbind: (clipId: string, id: string, bone: string | null) => Promise<boolean>,
+): (id: string, bone: string | null) => void {
+  return (id, bone) => {
+    const now = stage === null ? null : clipAt(stage, t).clip;
+    if (now !== null) void unbind(now.id, id, bone);
+  };
 }
 
 /**
@@ -153,6 +132,7 @@ function Docks({
   onBone,
   onDelete,
   onGroup,
+  onUnbind,
   bindPick,
   onBind,
 }: {
@@ -169,6 +149,7 @@ function Docks({
   onBone: ReturnType<typeof useBoneEdit>['edit'];
   onDelete: (id: string) => void;
   onGroup: (mode: 'group' | 'ungroup') => void;
+  onUnbind: (id: string, bone: string | null) => void;
   bindPick: { readonly bones: readonly string[] } | null;
   onBind: () => void;
 }) {
@@ -206,6 +187,8 @@ function Docks({
           onGroup={onGroup}
           bindPick={bindPick}
           onBind={onBind}
+          bindList={clip === null || selection.shapes.length !== 1 ? [] : bindsOf(clip, selection.shapes[0] ?? '')}
+          onUnbind={onUnbind}
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
@@ -221,6 +204,25 @@ const MODES = [
   { id: 'edit', label: '编辑' },
   { id: 'skeleton', label: '骨架' },
 ] as const satisfies readonly { readonly id: Mode; readonly label: string }[];
+
+/** 左侧模式条：三个按钮各自发一条 `mode` 命令。 */
+function ModeRail({ mode }: { readonly mode: Mode }) {
+  return (
+    <nav className="rail" aria-label="模式">
+      {MODES.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          data-testid={`mode-${entry.id}`}
+          data-on={mode === entry.id ? '1' : '0'}
+          onClick={() => dispatchSession({ k: 'mode', mode: entry.id })}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 /**
  * 空格播放/暂停 + 模式快捷键（draw 的 Tab / Esc / 1 2 3，见 `draw-interact.md` §10）。

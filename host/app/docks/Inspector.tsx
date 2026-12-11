@@ -44,6 +44,10 @@ export interface InspectorProps {
   /** 绑定拾取（B8c2）：`picking` 非空 = 正在等一次"点实例"，再点一次按钮就是取消。 */
   readonly bindPick?: { readonly bones: readonly string[] } | null;
   readonly onBind?: () => void;
+  /** 这个实例现在绑着哪些骨（B8c4）：空/未给就不显示绑定区。 */
+  readonly bindList?: readonly string[];
+  /** 摘一根（`bone` 为 null = 全解）。 */
+  readonly onUnbind?: (id: string, bone: string | null) => void;
   readonly status?: string;
 }
 
@@ -171,7 +175,7 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
 }
 
 /** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status }: InspectorProps & { readonly instanceId: string }) {
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status, bindList, onUnbind }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -211,6 +215,24 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, s
           </button>
         </div>
       )}
+      {/* 绑定信息（B8c4，draw 的 `#bindInfo` / `#bindBoneName` / `#unbindBtn`）：有绑定才出现。
+          每根骨一个 ×，整条一个"全部解绑"——我们的 binds 可以是多根，draw 只有一个。 */}
+      {bindList !== undefined && bindList.length > 0 ? (
+        <div data-testid="bind-info" style={{ paddingBottom: 4 }}>
+          <span style={{ color: '#6f6f7a' }}>已绑定 {bindList.length} 根：</span>
+          <span data-testid="bind-bone">{bindList.join('、')}</span>
+          <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+            {bindList.map((bone) => (
+              <button key={bone} type="button" data-testid={`unbind-${bone}`} title={`把 ${bone} 从实例上摘掉`} onClick={() => onUnbind?.(instanceId, bone)}>
+                {bone} ×
+              </button>
+            ))}
+            <button type="button" data-testid="unbind-instance" title="全部解绑（draw 的 #unbindBtn）" onClick={() => onUnbind?.(instanceId, null)}>
+              全部解绑
+            </button>
+          </div>
+        </div>
+      ) : null}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
           <button

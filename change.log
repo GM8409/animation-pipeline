@@ -19,6 +19,29 @@
 
 ---
 
+## #062 · 2026-12-11 · B8c4：实例面板的绑定信息 + 逐根解绑
+
+**做了什么**
+- `host/app/hooks/useBindInstance.ts`：`bind` 旁边加 `unbind(clipId, id, bone | null)`（`null` = 全解）。实现就是"读**此刻**那份 clip 的 `bindsOf`、滤掉要摘的那根、再走 `bind`"——不吃调用点的快照，连点两下不会用过期数据覆盖。
+- `host/app/docks/Inspector.tsx`：`InspectorProps` 加 `bindList` / `onUnbind`；实例面板在"组合/解组"下面加绑定区（`data-testid="bind-info"`）：`已绑定 N 根：root、fore`（`bind-bone`），每根一个 `unbind-<骨名>` 按钮，外加 `unbind-instance`（"全部解绑"）。有绑定才出现。
+- `host/app/AppShell.tsx`：`bindsOf(clip, 选中那一个)` 传给坞；`onUnbind` 走新抽的 `unbindAt(stage, t, unbind)`——用"此刻播到的那段"取 clip id，不把 clip 闭进壳里（切段后会过期）。
+- 为腾 check-size 的位置：`EarlyShell` 整段搬 `host/app/EarlyShell.tsx`（AppShell 函数 81→69 行、文件 412→399 行）、模式条抽成同文件里的 `ModeRail`。
+
+**为什么这么做**
+- 抄 `test_bound_instance_shows_binding_in_inspector`：绑后选中实例 → `#bindInfo` 可见、`#bindBoneName` 是骨名；点 `#unbindBtn` → `shape.bind is null`、`#bindInfo` 隐藏。我们的 binds 是数组，所以"一根一个 ×" + "全部解绑（= draw 的 `#unbindBtn`）"，比 draw 多一层粒度、语义不变。
+- 删骨自动解绑（draw `deleteBone` 返回 `unbound` 列表）**没做**：删骨本身属 B8d 结构编辑，等那条一起落。
+
+**怎么验的**
+- `npx vitest run tests/host/inspector.test.ts` 26 passed（新增 2 条：没绑不出现；绑两根 → `bind-bone` 是"root、fore"、点 `unbind-fore` 和 `unbind-instance` 各自交 `('A','fore')` / `('A',null)`）。
+- `npx vitest run tests/integration/bind-to-file.test.ts` 4 passed（新增：真 writer 绑三根 → 摘中间一根 → 文件里只剩 `["root","fore"]`）。
+- `npm run check` 543 passed、`node tools/check-baseline.mjs` 25 帧全绿、`check-size` 三条硬线 ok。
+- 手测（`projects/bones` 副本）：`docs/shots/b8c4-unbind-info.png`（选中 A，坞"已绑定 3 根：root、upper、fore" + 三颗 ×）；`docs/shots/b8c4-unbound.png`（点 `unbind-upper` 后变"已绑定 2 根：root、fore"，`clips/pose.json` 真写成 `["root","fore"]`）。
+- 撞红：`commitBind` 返回的是 `{clip, ms, hash}` 不是 `{hashes}`（测试读到 undefined）；`AppShell` 函数 84 行超 80、文件 412 行超 400（两次都靠 `defer` 后才被 check-size 拦下）；`unbindAt` 里 `binds` 在 `Docks` 作用域外。
+
+**下一步**
+- B8d 结构编辑：改父骨保世界姿态 + 环检测、删骨（带回 `unbound` 并顺手解绑）、拖末端写 `ang/len`。
+- 之后 B8e 权重 `wts` 逐点、B8f IK / socket / mirror。
+
 ## #061 · 2026-12-11 · B8c2：绑定拾取（`bindPick` → 点实例即绑，整组一起绑）
 
 **做了什么**
