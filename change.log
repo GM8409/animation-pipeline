@@ -19,6 +19,29 @@
 
 ---
 
+## #043 · 2026-12-11 · 改名：落点 `slot` → `mark`（与 paint 的废弃 slot 脱钩）
+
+**做了什么**
+- `contract/schema/project.ts`：`SlotSchema` → `MarkSchema`、`Slot` → `Mark`、`DEFAULT_SLOTS` → `DEFAULT_MARKS`、工程键 `slots` → `marks`（`superRefine` 的重复检查与报错路径跟着改）。
+- `contract/schema/verbs.ts`：`move.to.slot` → `move.to.mark`，三条互斥/成对报错的文案改词（`mark 与 x / y 只能二选一` 等）。
+- `runtime/slots.ts` → `runtime/marks.ts`（`git rm` + 新文件）：`slotsOf` → `marksOf`、`slotAt` → `markAt`、`assertSlots` → `assertMarks`；`resolveTo` 读 `to.mark`。
+- `runtime/evaluate.ts`：`evaluateAt` 的 `opts.slots` → `opts.marks`，`applyMove` 形参改名。
+- `runtime/render.ts`：`buildStage` 的加载期检查与 `frameAt` 的求值调用改新名。
+- `tests/unit/conflict.test.ts`：落点那 7 条整体改新名（含"换一份 marks 跟着变"）。
+- `docs/todos/todo-6.md` 两处、`todo-3.md` 加一行改名注（原文保留）。
+
+**为什么这么做**
+- paint 里的 `slot` 是**图层的身体部位分区**（`body` / `hair.back` / `hair.front` / `head` / `face` / `accessory`），默认 `'body'`，而且早已废弃：`core.js` 的 `SLOTS` / `SLOT_LABEL` 定义并导出但零 import，渲染/排序/命中都不读，`doc/normalize.js:27,59` 还主动 `delete sh.slot`，只剩 `layer.add/update/import` 的参数透传。
+- 我们这套是 R12 的**命名落点**（A1–H4，32 个），真正的出处是 `anim/player/runtime/stocks/stage.js:509` 的 `ST.slots`，那边有测试断言 32 个、`slotName(410,600)==='C4'`，是活的。同名不同义，用户已经先混了一次；改名的成本现在最低（B6b 会开始写 `move.to.mark`）。
+
+**怎么验的**
+- `npm run check`：**38 文件 / 385 passed**，check-layers / check-size 全绿（改名没有动任何判据）。
+- `grep -n "\bslots\b|DEFAULT_SLOTS|slotsOf|assertSlots|slotAt|SlotSchema" --include=*.ts --include=*.tsx --include=*.mjs .`：代码侧 0 命中，只剩历史文档里的旧写法（change-log-b1 / todo-2 / todo-3 原文）。
+- 未跑 `pnpm verify`：它含 `check:baseline`，与本次改名无关（基线求值只吃坐标数值，不吃键名）。
+
+**下一步**
+- B6b：拖动 → `move`/基础变换；`move.to.mark` 是 agent 侧的写法，人拖产生的是世界坐标。
+
 ## #042 · 2026-12-11 · B6a 补：把 D11（编辑态按完成态画）接到 app 页
 
 **做了什么**

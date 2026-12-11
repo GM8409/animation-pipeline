@@ -22,7 +22,7 @@ import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
 import type { MaterialDeps } from './interpreters/registry.ts';
 import { assertNoConflicts } from './conflict.ts';
-import { assertSlots, slotsOf } from './slots.ts';
+import { assertMarks, marksOf } from './marks.ts';
 import round4 from './round.ts';
 
 export interface Stage {
@@ -69,7 +69,7 @@ export async function buildStage(
   for (const clip of clips) {
     // 冲突与落点都在加载期查一次：它们只跟 clip + project 有关，与 t 无关（B2）。
     assertNoConflicts(clip);
-    assertSlots(clip, slotsOf(project));
+    assertMarks(clip, marksOf(project));
     const born = new Map<string, string>();
     for (const behavior of clip.behaviors) {
       if (behavior.action !== 'appear') continue;
@@ -183,7 +183,7 @@ export function frameAt(
   // `cam` 是**编辑态覆盖**（拖视口时的预览）：不写盘、不进 clip，只换这一帧从哪看。
   const camRect = opts.cam ?? camAt(clip.cam.keys, local);
   const ledger = buildLedger(clip);
-  const states = evaluateAt(ledger, local, { ...opts, slots: slotsOf(stage.project) });
+  const states = evaluateAt(ledger, local, { ...opts, marks: marksOf(stage.project) });
 
   const calls: DrawCall[] = [];
   const instances: InstanceView[] = [];

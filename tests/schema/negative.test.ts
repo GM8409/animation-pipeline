@@ -71,7 +71,7 @@ describe('负例 · 七条', () => {
   });
 
   it('7 · 多余键（Project / Clip / Prototype 三处都拒，params 里不锁）', () => {
-    // B2 之前这条用的是 `slots`——`slots` 现在合法了（命名落点），换成 `instances`：
+    // B2 之前这条用的是 `slots`——后来落点表合法了（现名 `marks`），换成 `instances`：
     // 那才是真正不许出现的键（arch-2 E13：没有实例表）。
     const projectErrors = errorsOf(ProjectSchema, fixture('project-extra-key.json'), 'project.json');
     expect(projectErrors.map((e) => e.path)).toEqual(['project.json → instances']);

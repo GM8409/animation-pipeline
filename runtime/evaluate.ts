@@ -19,9 +19,9 @@ import type {
   TypeParams,
 } from '../contract/schema/verbs.ts';
 import { IMPLEMENTED_VERBS, PoseParamsSchema, SEED_PAIRS } from '../contract/schema/verbs.ts';
-import type { Slot } from '../contract/schema/project.ts';
-import { DEFAULT_SLOTS } from '../contract/schema/project.ts';
-import { resolveTo } from './slots.ts';
+import type { Mark } from '../contract/schema/project.ts';
+import { DEFAULT_MARKS } from '../contract/schema/project.ts';
+import { resolveTo } from './marks.ts';
 import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
 import { eased, lerp, progressOf } from './time.ts';
@@ -130,14 +130,14 @@ function applyMove(
   state: Acc,
   behavior: Behavior,
   t: Secs,
-  slots: readonly Slot[],
+  marks: readonly Mark[],
   clipId: string,
 ): void {
   if (!state.exists) return;
   const params = moveOf(behavior);
   if (t < behavior.at) return;
 
-  const target = resolveTo(params, slots, { clip: clipId, bid: behavior.bid });
+  const target = resolveTo(params, marks, { clip: clipId, bid: behavior.bid });
   const p = eased(params.ease, progressOf(behavior.at, behavior.dur, t));
   state.at = world(lerp(state.at.x, target.x, p), lerp(state.at.y, target.y, p));
 }
@@ -280,10 +280,10 @@ function applyPose(state: Acc, bone: string, behavior: Behavior, t: Secs, edit: 
 export function evaluateAt(
   ledger: Ledger,
   t: Secs,
-  opts: { readonly edit?: boolean; readonly slots?: readonly Slot[] } = {},
+  opts: { readonly edit?: boolean; readonly marks?: readonly Mark[] } = {},
 ): InstanceState[] {
   const edit = opts.edit ?? false;
-  const slots = opts.slots ?? DEFAULT_SLOTS;
+  const marks = opts.marks ?? DEFAULT_MARKS;
   const states: InstanceState[] = [];
 
   for (const lane of ledger.lanes) {
@@ -313,7 +313,7 @@ export function evaluateAt(
           applyAppear(state, behavior, t, edit);
           break;
         case 'move':
-          applyMove(state, behavior, t, slots, ledger.clip);
+          applyMove(state, behavior, t, marks, ledger.clip);
           break;
         case 'type':
           applyType(state, behavior, t, edit);

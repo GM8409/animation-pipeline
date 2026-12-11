@@ -69,6 +69,7 @@ node --input-type=module -e "…"   # 或 curl：POST /op 写一份 clip
 2. **冲突可读**：同刻两条 `move` → 报错含两条 `bid` 与 `position`；
 3. **组件纯**：`BehaviorTrack` 给一组块能渲染出对应数量的块，拖右端派发 `drag.edge` 命令（不落盘、不改数据）；
 4. **落点可用**：`move.params.to = {slot:'C4'}` 求值结果等于落点坐标，换 `project.slots` 坐标后同一份 clip 跟着变。
+   - 2026-12-11 起这套名字整体改过：`slots` → `marks`、`to.slot` → `to.mark`、`runtime/slots.ts` → `runtime/marks.ts`（理由见 change.log #043）。本条保留当初的写法。
 
 ---
 

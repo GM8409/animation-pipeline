@@ -8,10 +8,10 @@ import { ClipSchema } from '../../contract/schema/index';
 import type { Clip } from '../../contract/schema/clip';
 import { validate } from '../../contract/validate';
 import { ConflictError, assertNoConflicts, conflictsOf, unjudgedActions, writesOf } from '../../runtime/conflict';
-import { DEFAULT_SLOTS } from '../../contract/schema/project';
+import { DEFAULT_MARKS } from '../../contract/schema/project';
 import { buildLedger } from '../../runtime/ledger';
 import { evaluateAt } from '../../runtime/evaluate';
-import { assertSlots, resolveTo, slotsOf } from '../../runtime/slots';
+import { assertMarks, marksOf, resolveTo } from '../../runtime/marks';
 
 const clipOf = (behaviors: unknown[]): Clip => {
   const raw = {
@@ -155,46 +155,46 @@ describe('冲突 · 不该报的（乱叫会拒掉最常见的衔接）', () => 
 
 describe('落点 · 命名落点与偏移', () => {
   it('缺省 32 个，A1 在左上、H4 在右下', () => {
-    expect(DEFAULT_SLOTS).toHaveLength(32);
-    expect(DEFAULT_SLOTS[0]).toEqual({ id: 'A1', x: -840, y: -405 });
-    expect(DEFAULT_SLOTS.at(-1)).toEqual({ id: 'H4', x: 840, y: 405 });
+    expect(DEFAULT_MARKS).toHaveLength(32);
+    expect(DEFAULT_MARKS[0]).toEqual({ id: 'A1', x: -840, y: -405 });
+    expect(DEFAULT_MARKS.at(-1)).toEqual({ id: 'H4', x: 840, y: 405 });
   });
 
-  it('解析 slot + 偏移', () => {
-    expect(resolveTo({ to: { slot: 'C4' } }, DEFAULT_SLOTS, { clip: 'c1', bid: 'b2' })).toEqual({
+  it('解析 mark + 偏移', () => {
+    expect(resolveTo({ to: { mark: 'C4' } }, DEFAULT_MARKS, { clip: 'c1', bid: 'b2' })).toEqual({
       x: -360,
       y: 405,
     });
     expect(
-      resolveTo({ to: { slot: 'C4', dx: 20, dy: -30 } }, DEFAULT_SLOTS, { clip: 'c1', bid: 'b2' }),
+      resolveTo({ to: { mark: 'C4', dx: 20, dy: -30 } }, DEFAULT_MARKS, { clip: 'c1', bid: 'b2' }),
     ).toEqual({ x: -340, y: 375 });
   });
 
   it('落点不存在时点名 bid 与落点名', () => {
-    expect(() => resolveTo({ to: { slot: 'Z9' } }, DEFAULT_SLOTS, { clip: 'c1', bid: 'b7' })).toThrow(
+    expect(() => resolveTo({ to: { mark: 'Z9' } }, DEFAULT_MARKS, { clip: 'c1', bid: 'b7' })).toThrow(
       /b7.*Z9/,
     );
   });
 
-  it('加载期就查落点名：assertSlots 报 bid，不等到求值', () => {
-    expect(() => assertSlots(clipOf([birth(), moveTo({ slot: 'Z9' }, 0.5, 1, 'b2')]), DEFAULT_SLOTS)).toThrow(
+  it('加载期就查落点名：assertMarks 报 bid，不等到求值', () => {
+    expect(() => assertMarks(clipOf([birth(), moveTo({ mark: 'Z9' }, 0.5, 1, 'b2')]), DEFAULT_MARKS)).toThrow(
       /b2.*Z9/,
     );
   });
 
   it('求值用落点：到点后位置等于落点坐标', () => {
-    const ledger = buildLedger(clipOf([birth(), moveTo({ slot: 'C4' }, 0.4, 1, 'b2')]));
-    expect(evaluateAt(ledger, 5, { slots: DEFAULT_SLOTS })[0]?.at).toEqual({ x: -360, y: 405 });
+    const ledger = buildLedger(clipOf([birth(), moveTo({ mark: 'C4' }, 0.4, 1, 'b2')]));
+    expect(evaluateAt(ledger, 5, { marks: DEFAULT_MARKS })[0]?.at).toEqual({ x: -360, y: 405 });
   });
 
-  it('换一份 slots，同一份 clip 跟着变（落点是常量表，不是缓存）', () => {
-    const clip = clipOf([birth(), moveTo({ slot: 'C4' }, 0.4, 1, 'b2')]);
+  it('换一份 marks，同一份 clip 跟着变（落点是常量表，不是缓存）', () => {
+    const clip = clipOf([birth(), moveTo({ mark: 'C4' }, 0.4, 1, 'b2')]);
     const moved = [{ id: 'C4', x: 999, y: 111 }];
-    expect(evaluateAt(buildLedger(clip), 5, { slots: moved })[0]?.at).toEqual({ x: 999, y: 111 });
+    expect(evaluateAt(buildLedger(clip), 5, { marks: moved })[0]?.at).toEqual({ x: 999, y: 111 });
   });
 
-  it('工程写了自己的 slots 就用它，否则缺省 32 个', () => {
-    expect(slotsOf({})).toHaveLength(32);
-    expect(slotsOf({ slots: [{ id: 'X1', x: 0, y: 0 }] })).toEqual([{ id: 'X1', x: 0, y: 0 }]);
+  it('工程写了自己的 marks 就用它，否则缺省 32 个', () => {
+    expect(marksOf({})).toHaveLength(32);
+    expect(marksOf({ marks: [{ id: 'X1', x: 0, y: 0 }] })).toEqual([{ id: 'X1', x: 0, y: 0 }]);
   });
 });

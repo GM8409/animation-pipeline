@@ -65,14 +65,15 @@ export const AppearParamsSchema = z
  *
  * 写成一个对象 + superRefine，不用 `z.union`：union 的错误路径停在 `to` 上，
  * 只说"Invalid input"；拆开写能报到 `to.y`——人一晚上要找的就是这个键。
- * `{ slot, dx?, dy? }` 的 `dx/dy` 是相对落点的偏移（`move i7 C4 20 -30` 的 20 / -30）。
- * 落点名是否存在由 `assertSlots` 在加载期查（schema 看不到 project）。
+ * `{ mark, dx?, dy? }` 的 `dx/dy` 是相对落点的偏移（`move i7 C4 20 -30` 的 20 / -30）。
+ * 名字用 `mark` 不用 `slot`：paint 的 `slot` 是废弃的图层分区标签，同名会让读者先想错（见 `project.ts`）。
+ * 落点名是否存在由 `assertMarks` 在加载期查（schema 看不到 project）。
  */
 const ToSchema = z
   .object({
     x: z.number().optional(),
     y: z.number().optional(),
-    slot: z.string().min(1, 'slot 不能为空').optional(),
+    mark: z.string().min(1, '落点名不能为空').optional(),
     dx: z.number().optional(),
     dy: z.number().optional(),
   })
@@ -80,9 +81,9 @@ const ToSchema = z
   .superRefine((to, ctx) => {
     const hasPoint = to.x !== undefined || to.y !== undefined;
     const hasOffset = to.dx !== undefined || to.dy !== undefined;
-    if (to.slot !== undefined) {
+    if (to.mark !== undefined) {
       if (hasPoint) {
-        ctx.addIssue({ code: 'custom', path: ['slot'], message: 'slot 与 x / y 只能二选一' });
+        ctx.addIssue({ code: 'custom', path: ['mark'], message: 'mark 与 x / y 只能二选一' });
       }
       if ((to.dx === undefined) !== (to.dy === undefined)) {
         ctx.addIssue({
@@ -94,14 +95,14 @@ const ToSchema = z
       return;
     }
     if (hasOffset) {
-      ctx.addIssue({ code: 'custom', path: ['dx'], message: 'dx / dy 只能跟 slot 一起用' });
+      ctx.addIssue({ code: 'custom', path: ['dx'], message: 'dx / dy 只能跟 mark 一起用' });
     }
     const missing = to.x === undefined ? 'x' : to.y === undefined ? 'y' : undefined;
     if (missing !== undefined) {
       ctx.addIssue({
         code: 'custom',
         path: [missing],
-        message: '落点要么给 x 与 y（世界坐标），要么给 slot（落点名，可选 dx / dy 偏移）',
+        message: '落点要么给 x 与 y（世界坐标），要么给 mark（落点名，可选 dx / dy 偏移）',
       });
     }
   });

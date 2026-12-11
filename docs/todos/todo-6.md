@@ -8,7 +8,7 @@
 ## background（来自 draw 的实测）
 
 1. **基线必须在 `edit:false` 下生成**：draw 编辑时按"入场已完成"画（R6 / arch-1.7 D11）。用编辑态出基线，基线永远全构图，片子播出来缺入场，而门禁是绿的。
-2. **构图靠落点，不靠像素**：draw 用 32 个落点 + 一行指令摆位（R12）。落点表已经在 `project.slots`（B2 落地）。
+2. **构图靠落点，不靠像素**：draw 用 32 个落点 + 一行指令摆位（R12）。落点表已经在 `project.marks`（B2 落地，原名 `slots`，见 change.log #043）。
 3. **编译是"把 fetch 变内联"**：draw 的 `import_svg.py` 早在做同一件事——构建期生成 `.js`，"同步加载、无 fetch、`file://` 也能跑"（`docs/骨架与图形.md` §2.2）。
 4. **产物是目录，不设内联阈值**（arch-2 E12.4）。
 
@@ -134,7 +134,7 @@ node tools/probe.mjs dist/index.html
 |---|---|
 | `framing` 能不能在无 DOM 的进程里跑 | 已查：`runtime/framing.ts` 无 `window`/`devicePixelRatio`，纯函数（结论 1） |
 | 前五批实际交了什么 | 已查：contract 五份 schema + `runtime`（求值/取景/渲染/蒙版/fit）+ `writer` + `host`（app/play/cam）+ 34 文件 333 测试 |
-| 参照处照抄还是改进 | `refs/draw-facts.md` R6（基线必须 `edit:false`，已由 D11 实现）、R12（命名落点，已在 `project.slots`）、`arch-2` E12.4（目录产物、零 fetch、不设阈值） |
+| 参照处照抄还是改进 | `refs/draw-facts.md` R6（基线必须 `edit:false`，已由 D11 实现）、R12（命名落点，已在 `project.marks`）、`arch-2` E12.4（目录产物、零 fetch、不设阈值） |
 | 编译入口与产物形态 | `arch-2` E15 第 4 条（生成 `dist/index.html`：零 fetch、媒体相对路径）；形态见结论 3 |
 
 **本批待验假设**
