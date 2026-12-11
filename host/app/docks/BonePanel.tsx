@@ -85,12 +85,12 @@ export function BonePanel({
             ＋ 子骨
           </button>
           {/* 删骨（B8d4，draw 的 `deleteBone`）：画在"子骨"旁边，因为它被拒的理由正是"还有子骨"。
-              骨上的部件会改挂父骨、几何不动（靠 `part.rot`）；只有根骨带部件才真拒。 */}
+              骨上的部件解绑成无骨（几何停在原位，靠 `part.rot` 保住朝向），不再跟任何骨动。 */}
           {onDeleteBone === undefined ? null : (
             <button
               type="button"
               data-testid={`delete-bone-${bone}`}
-              title={`删掉 ${bone}：有子骨会被拒；骨上的部件改挂父骨、绑在它上面的实例自动解绑`}
+              title={`删掉 ${bone}：有子骨会被拒；骨上的部件解绑成无骨（位置不动）、绑在它上面的实例自动解绑`}
               onClick={() => onDeleteBone(path, bone)}
               style={{
                 marginLeft: 6,

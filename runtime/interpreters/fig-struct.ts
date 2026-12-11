@@ -80,52 +80,40 @@ export function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
 /**
  * 删骨（B8d4，draw 的 `deleteBone`）。
  *
- * 抄 draw 的两条，第三条是我们契约逼出来的：
+ * 抄 draw 的两条，第三条是契约给的现成答案：
  * 1. **有子骨先拒**（原话"这根骨还有子骨，先删子骨"）——留下悬空子骨比拒绝更难查；
  * 2. **绑定依附骨头**：删骨时把指着它的绑定摘掉（我们这份绑定在 clip 的 `binds` 上，
- *    见 `patch-bind.dropBindEverywhere`；这里只管原型里的部件）；
- * 3. **骨上的部件改挂父骨**，几何**精确保持**：draw 的 shape 是点集能自由摆，我们的部件是
- *    轴对齐矩形，所以把"中心平移到父骨局部 + 转角累加成 `part.rot`"——不这样做就只能拒绝，
- *    而"一律拒绝"等于没有删骨（demo 里每根骨都挂着部件），那就比 draw 少了功能。
- *    唯一真拒的是**根骨带部件**：没有父骨可挂，无处安放。
+ *    见 `patch-bind.dropBoneRefs`；这里只管原型里的部件）；
+ * 3. **部件解绑成无骨**，几何精确保持：`part.bone` 本来就允许为空（"空 = 按实例局部坐标画"，
+ *    `frameOfPart` 返回 `IDENTITY_FRAME`），所以把 `box` 从骨静息局部换算到实例局部、
+ *    朝向存进 `part.rot` 即可——解绑后**不再跟任何骨动**，与 draw 的 `unbind` 同义。
+ *    （B8d4 第一版写的是"改挂父骨"，那是错的：父骨一转部件还会跟着转，等于没解绑。）
  */
 export function deleteBoneOf(proto: FigProto, boneId: string): FigProto {
   const bone = proto.bones.find((item) => item.id === boneId);
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   const kids = proto.bones.filter((item) => item.parent === boneId);
   if (kids.length > 0) throw new Error(`骨 "${boneId}" 还有子骨（${kids.map((k) => k.id).join('、')}），先删子骨`);
-  const here = proto.parts.filter((part) => part.bone === boneId);
-  if (here.length > 0 && bone.parent === null) {
-    const ids = here.map((part) => part.id).join('、');
-    throw new Error(`骨 "${boneId}" 是根骨，还挂着部件（${ids}）：没有父骨可改挂，先给部件另找一根骨`);
-  }
-  const parts =
-    here.length === 0 ? proto.parts : proto.parts.map((part) => (part.bone === boneId ? rehang(proto, bone, bone.parent!, part) : part));
+  const parts = proto.parts.map((part) => (part.bone === boneId ? unbone(proto, bone, part) : part));
   return { ...proto, bones: proto.bones.filter((item) => item.id !== boneId), parts };
 }
 
-/** 把 `part` 从 `bone` 局部搬到 `parentId` 局部，中心与朝向都不动（尺寸不变）。 */
-function rehang(proto: FigProto, bone: Bone, parentId: string, part: Part): Part {
+/** 把 `part` 从 `bone` 静息局部搬到**实例局部**（无骨），中心与朝向都不动、尺寸不变。 */
+function unbone(proto: FigProto, bone: Bone, part: Part): Part {
   const unit = proto.unit ?? 1;
-  const frames = framesOf(proto, undefined);
-  const self = frames.get(bone.id);
-  const up = frames.get(parentId);
-  if (self === undefined || up === undefined) throw new Error(`骨 "${bone.id}" 或父骨 "${parentId}" 没有变换`);
+  const frame = framesOf(proto, undefined).get(bone.id);
+  if (frame === undefined) throw new Error(`骨 "${bone.id}" 没有静息帧`);
   const cx = part.box.x + part.box.w / 2;
   const cy = part.box.y + part.box.h / 2;
-  // 骨局部 → 骨架局部：绕骨原点转，再乘 unit（frame 的坐标是世界尺度，box 是原型单位）
-  const rad = self.ang * DEG;
-  const wx = self.x + (cx * Math.cos(rad) - cy * Math.sin(rad)) * unit;
-  const wy = self.y + (cx * Math.sin(rad) + cy * Math.cos(rad)) * unit;
-  // 骨架局部 → 父局部：反向转回去，再除 unit
-  const back = -up.ang * DEG;
-  const lx = ((wx - up.x) * Math.cos(back) - (wy - up.y) * Math.sin(back)) / unit;
-  const ly = ((wx - up.x) * Math.sin(back) + (wy - up.y) * Math.cos(back)) / unit;
-  const rot = Math.round(((part.rot ?? 0) + bone.ang) * 1e6) / 1e6;
+  // 骨局部 → 实例局部：绕骨原点转、加骨原点，再除 unit（frame 是世界尺度，box 是原型单位）
+  const rad = frame.ang * DEG;
+  const x = (frame.x + (cx * Math.cos(rad) - cy * Math.sin(rad)) * unit) / unit;
+  const y = (frame.y + (cx * Math.sin(rad) + cy * Math.cos(rad)) * unit) / unit;
+  const rot = Math.round(((part.rot ?? 0) + frame.ang) * 1e6) / 1e6;
+  const { bone: _dropped, ...rest } = part;
   return {
-    ...part,
-    bone: parentId,
-    box: { ...part.box, x: lx - part.box.w / 2, y: ly - part.box.h / 2 },
+    ...rest,
+    box: { ...part.box, x: x - part.box.w / 2, y: y - part.box.h / 2 },
     ...(rot === 0 ? {} : { rot }),
   };
 }

@@ -19,6 +19,28 @@
 
 ---
 
+## #067 · 2026-12-12 · B8d4 口径修正：删骨后部件**解绑成无骨**，不是"改挂父骨"
+
+**做了什么**
+- `runtime/interpreters/fig-struct.ts`：`deleteBoneOf` 的 `rehang(父骨)` 换成 `unbone(实例局部)`——把 `part.box` 从骨静息局部换算到**实例局部**（绕骨原点转、加骨原点、除 `unit`），朝向存 `part.rot`，然后**删掉 `bone` 字段**。
+- 连带放宽：**根骨也能删**（原来"根骨带部件"要拒，现在没有"必须挂一根骨"的约束）；`BonePanel` 的按钮 `title` 与注释同步改口径。
+- 测试同步：`fig-edit.test.ts` 三条改为断言 `part.bone === undefined` / 中心与 `rot` 数值 / 根骨删后 `bones: []` 且部件无骨。
+
+**为什么这么做**
+- 旧口径（#066 写的"改挂父骨 + `part.rot`"）是错的：**父骨之后一转，部件还会跟着转**——那不是解绑，只是换了个驱动者，等于凭空发明一条 draw 没有的语义。
+- 契约本来就给了现成答案：`part.bone` **可空**，"空 = 部件按实例局部坐标画，不吃任何骨变换"（`contract/schema/fig.ts` 的字段注释），`frameOfPart` / `frameInScope` 对无骨部件返回 `IDENTITY_FRAME`。draw 的 `unbindShape` 也是"解绑后 deform 恒等"（`test_pose_deforms_bound_instance_and_unbind_restores`）。
+- 旧值留在这里：`#066` 里"骨上的部件改挂父骨（新的 `rehang`）"整句作废，其余（有子骨先拒、`dropBoneRefs` 清 `binds` 与 `pose:<骨>`、`commitDropBone` 先 clip 后原型、`part.rot` 字段本身）仍然有效——`part.rot` 现在的用途是"无骨部件保住静息朝向"，不再服务于改挂。
+
+**怎么验的**
+- `npm run check`：**574 passed / 60 files**；`node tools/check-baseline.mjs` 三段 25 帧全绿（无骨路径只在删骨之后的工程里出现，基线素材没变）。
+- 手测（`projects/bones` 副本，t=0.5，骨架态点 fore → 点"删骨" → 重开页面截图）：`docs/shots/b8d4-after.png` 骨线只剩 root/upper，两块部件位置原样；落盘 `prototypes/arm/proto.json` 的 `foreArm` 变成 `{id, box:{x:120,y:-11,w:100,h:22}, paint}`——**没有 `bone` 键**，`box` 已平移到实例局部（原中心 (170,0) 不变）；`upperArm` 仍挂 `upper`。
+
+**下一步**
+- B8e 按 `arch-1.6` 收敛为"导入期权重判定"（`wts` 不进 schema；单骨 w=1 才折 `Part`，`multi` 点拒收并报 `shapeId:点索引`）——`todo-8.md` 里"`wts` 逐点、笔刷"那行是过期计划，待改。
+- 删骨后原本绑在它上面的实例：`binds` 已摘，被解绑的部件停在静息位置（与 draw 一致）；"实物跟着掉到地上"这类重力语义我们没有，也不该有。
+
+---
+
 ## #066 · 2026-12-11 · B8d4：删骨（draw 的 `deleteBone`：自动解绑 + 部件改挂 + 清姿态轨道）
 
 **做了什么**
