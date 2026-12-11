@@ -1,33 +1,38 @@
-// B3b · 打开工程：读 `/scene` 并写 `sceneStore`（a 段那段逻辑原样搬出来，换一处）
+// B3b · 打开工程：读 `/scene` 并写 `sceneStore`
 //
-// 搬出来的原因：壳开始有布局了，一个 40 行的 effect 混在 JSX 上面会让"这里在做什么"
-// 读不出来。逻辑没改——四态（no-root / loading / error / ready）仍然由壳按 store 渲染。
+// **依赖 `root` 参数**（d 段改的）：路径面板打开一个工程时只是 `sceneStore.set(root)`，
+// 真正去读 `/scene` 的是这条 effect——否则"打开"这个动作要自己再写一遍加载逻辑（含四态、
+// 含错误拼装），那就是第二份真理。
+//
+// 逻辑没改——四态（no-root / loading / error / ready）仍然由壳按 store 渲染。
 import { useEffect } from 'react';
 import { loadScene, SceneError } from '../../store/dispatch.ts';
 import { noteError } from '../../perf.ts';
-import { readRoot, saveRoot, targetOf } from '../openProject.ts';
+import { saveRoot, targetOf } from '../openProject.ts';
 import { sceneStore } from '../state.ts';
 
-export function useSceneLoad(): void {
+export function useSceneLoad(root: string | null): void {
   useEffect(() => {
-    const root = readRoot();
     if (root === null) {
-      sceneStore.set((prev) => ({ ...prev, root: null, loading: false, error: null }));
+      sceneStore.set((prev) => ({ ...prev, scene: null, loading: false, error: null }));
       return;
     }
     const target = targetOf(root);
     if (target === null) return;
 
+    let alive = true;
     saveRoot(root);
     sceneStore.set((prev) => ({ ...prev, root, loading: true, error: null }));
 
     void loadScene(target)
       .then(({ scene, ms }) => {
+        if (!alive) return;
         sceneStore.set({ scene, root, loading: false, error: null });
         // 往返耗时进 `__perf`：假设 2 的数是量出来的，不是估的。
         (globalThis as { __perfSceneMs?: number }).__perfSceneMs = ms;
       })
       .catch((error: unknown) => {
+        if (!alive) return;
         noteError(error);
         const detail =
           error instanceof SceneError && error.issues.length > 0
@@ -37,5 +42,8 @@ export function useSceneLoad(): void {
               : String(error);
         sceneStore.set({ scene: null, root, loading: false, error: detail });
       });
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [root]);
 }

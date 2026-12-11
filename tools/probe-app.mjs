@@ -136,14 +136,55 @@ export async function driveEdit(cdp) {
   );
 }
 
+/**
+ * 没有 `?root=` 启动时的第一段：面板应该自己出来，点一个带 ▣ 的目录就能进去。
+ *
+ * 这一步验的是"远程 Linux 上唯一的入口"（验收 5 的前半）：页面不靠 URL 参数也能开工程。
+ * 面板为空、或者点了没反应，都在这里报——不要等到后面 `state !== 'ready'` 才发现。
+ */
+export async function driveOpen(cdp, timeout = 6000) {
+  const deadline = Date.now() + timeout;
+  let appeared = false;
+  while (Date.now() < deadline) {
+    appeared = await evalIn(cdp, `document.querySelector('[data-testid="project-modal"]') !== null`);
+    if (appeared) break;
+    await sleep(100);
+  }
+  if (!appeared) return { ok: false, reason: '没有 ?root= 启动时，页面上没有 project-modal' };
+
+  const picked = await evalIn(
+    cdp,
+    `(() => {
+      const button = document.querySelector('[data-testid="project-modal"] [data-project="1"]');
+      if (button === null) return { ok: false, reason: '面板里没有一个带 ▣ 的工程目录（/fs 没喂进来，或 fsRoot 选错了）' };
+      const name = button.textContent ?? '';
+      button.click();
+      return { ok: true, name };
+    })()`,
+  );
+  if (picked.ok !== true) return picked;
+
+  while (Date.now() < deadline) {
+    const state = await evalIn(cdp, `document.querySelector('[data-testid="shell"]')?.dataset.state ?? ''`);
+    if (state === 'ready') return { ok: true, name: picked.name };
+    if (state === 'error') {
+      const text = await evalIn(cdp, `document.querySelector('[data-testid="shell"]')?.textContent ?? ''`);
+      return { ok: false, reason: `打开之后壳报错：${text.slice(0, 160)}` };
+    }
+    await sleep(100);
+  }
+  return { ok: false, reason: `点了"${picked.name ?? ''}"之后 ${timeout} ms 内没到 ready` };
+}
+
 /** app 页的判据。每条都说"怎么修"，不是只说"错了"（arch-6 J1 第 3 条）。 */
-export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited }) {
+export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited, opened }) {
   const failures = [];
   if (pageErrors.length > 0) failures.push(`pageerror ${pageErrors.length} 条：${pageErrors[0]}`);
   if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors[0]}`);
   if (perf === null) return [...failures, '页面没有暴露 __perf：入口没跑起来（看 main 有没有抛）'];
   if (perf.errors.length > 0) failures.push(`运行期报错：${perf.errors[0]}`);
 
+  if (opened !== null && opened !== undefined && opened.ok !== true) failures.push(`打开工程失败：${opened.reason}`);
   if (shell === null) return [...failures, '页面上没有 [data-testid="shell"]：壳没挂上'];
   if (shell.state !== 'ready') return [...failures, `壳的状态是 "${shell.state}"，不是 ready：${shell.text}`];
   if (shell.clips < 1) failures.push(`壳读到的 clips=${shell.clips}（要求 ≥ 1）：/scene 没喂进来`);

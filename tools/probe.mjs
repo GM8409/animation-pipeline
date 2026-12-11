@@ -14,7 +14,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { driveEdit, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
+import { driveEdit, driveOpen, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -34,6 +34,12 @@ const CDP_PORT = Number(argOf('cdp-port', 9333));
 // app 页没有画布：它验的是"壳能开、能读 /scene"，不是"帧在跑"。
 // 用页面自己判，不靠调用方记得加参数——忘了加就变成一条永远绿的假探针。
 const IS_APP = PAGE.includes('/app/');
+// `--no-root`：不带 `?root=` 启动，验路径面板（面板 → /fs → 打开 → /scene 那条路）。
+const NO_ROOT = process.argv.includes('--no-root');
+// `--edit`：允许 `driveEdit` 真写盘。**默认关**——这一条会把 `projects/demo` 的
+// `dur` 改成 1.2，跑完不还原（第一次就是这么把仓库弄脏的）。要跑就配一个副本：
+// `--edit --project projects/.probe-tmp`。
+const ALLOW_EDIT = process.argv.includes('--edit');
 const PROJECT_ROOT = path.resolve(ROOT, argOf('project', 'projects/demo'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -180,7 +186,7 @@ async function startServers(rig) {
 
 function pageUrlOf() {
   const base = `http://127.0.0.1:${VITE_PORT}/${PAGE}?writer=${encodeURIComponent(`http://127.0.0.1:${WRITER_PORT}`)}`;
-  const rooted = IS_APP ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
+  const rooted = IS_APP && !NO_ROOT ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
   return AT === null ? rooted : `${rooted}&t=${encodeURIComponent(AT)}`;
 }
 
@@ -287,11 +293,13 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: true });
     await sleep(DURATION);
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
+    // 没有 ?root= 时先走面板：打开一个工程之后，后面的判据才成立
+    const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
     const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp) : null;
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
-    // 只有选中了 A 才有坞可改：没选中时这一条是 null，不当成失败（失败已经由上一条报）
-    const edited = picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
+    // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
+    const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
 
     // 跨页面：同一个 t 在**两份独立的文档**里各算一次，hash 必须相同。
     // 同一进程内连调三次证明不了它——那证明的是"函数没读全局状态"。
@@ -304,7 +312,7 @@ async function main() {
     cdp.close();
 
     const failures = IS_APP
-      ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited })
+      ? judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited, opened })
       : judge({ perf, crossHash, pageErrors, consoleErrors });
     if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
@@ -315,10 +323,11 @@ async function main() {
 
     const played = play === null ? '' : ` · 播 1.2 s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
     const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
+    const openedLine = opened === null ? '' : ` · 面板打开 ${opened.ok === true ? '✓' : `✗ ${opened.reason}`}`;
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${openedLine} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +

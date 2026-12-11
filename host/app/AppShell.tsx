@@ -12,6 +12,7 @@ import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
 import { CanvasArea } from './CanvasArea.tsx';
+import { ProjectModal } from './ProjectModal.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { PropsDock } from './docks/PropsDock.tsx';
 import { TimelineDock } from './docks/TimelineDock.tsx';
@@ -24,15 +25,16 @@ export function AppShell() {
   const selectedId = useSnap(timelineStore, (snapshot) => snapshot.selectedId);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
-  useSceneLoad();
+  useSceneLoad(state.root);
   useSpacebar(playing);
 
   if (state.root === null) {
     return (
       <main className="shell" data-testid="shell" data-state="no-root">
-        <p className="empty">
-          还没有打开工程。用 <code>?root=&lt;工程目录&gt;</code> 打开一个；B3d 会在这里放打开面板。
-        </p>
+        <ProjectModal
+          root={null}
+          onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))}
+        />
       </main>
     );
   }

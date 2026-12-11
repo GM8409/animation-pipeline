@@ -17,6 +17,52 @@
 
 ---
 
+## #027 · 2026-12-11 · B3d：路径面板（打开 / 新建 / 出片 / 另存）——没有 `?root=` 也能进工程
+
+**做了什么**
+- `host/store/fsClient.ts`：`listDir(at, base)` → `{path,parent,isProject,canInit,entries[{name,hasProject}]}`；`initProject(dir,title)`；`exportAt('film'|'project', out, root)`。**不读会话、不碰 `location`**（`base` 由壳给）：否则它就成了第二个"当前编辑哪个工程"的答案。
+- `host/app/ProjectModal.tsx` + `modal/{modes.ts,DirList.tsx,Actions.tsx}` + `hooks/useListing.ts`：一套控件四种模式（tab 切换），目录列表在 `open` 模式下"带 ▣ 的点=打开、别的点=进去"；底部动作区按模式换，判据全部来自后端响应（`isProject`/`canInit`），前端不预先复述拒法。
+- `host/app/main.tsx`：首帧之前把 `readRoot()` 写进 `sceneStore`（否则会先闪一下面板再变 ready）。
+- `host/app/hooks/useSceneLoad.ts`：签名改成 `useSceneLoad(root)`，deps `[root]`——面板"打开"只负责 `sceneStore.set(root)`，去读 `/scene` 的仍是这一条。
+- `host/app/AppShell.tsx`：`root === null` 时渲染 `<ProjectModal>`（替掉原来那句"用 ?root= 打开"的占位）。
+- 测试：`tests/integration/project-modal.test.tsx`（8 条，假 fetch 走四种模式 + 一条"源码里没有 `showDirectoryPicker`"）；`tests/integration/open-flow.test.tsx`（2 条，**真起 writer**：面板列 `demo` → 点它 → `/scene` 真拉 → store 里 `['intro']`）。
+- 探针：`--no-root`（不带 `?root=` 启动，`driveOpen` 点第一个带 ▣ 的目录并等 `state=ready`）、`--edit`（允许 `driveEdit` 真写盘，**默认关**）。
+
+**为什么**
+- **四种模式共用一个控件**：它们只有一个动作——"在服务器上选一个目录"。做成四个弹窗就是四份列目录、四份面包屑、四份错误显示。
+- **出片与另存是同一个路由**（`POST /export`，`mode:'film'|'project'`），所以 `Actions` 里它们只差一个 `mode`；界面上分两个 tab 是因为用户心里是两件事。
+- **只走 `/fs`，不碰 `showDirectoryPicker`**：远程 Linux 上它选的是客户端磁盘，路径在服务器上不存在（已知坑 5）。测试里那条反例断言是给"以后有人图省事"看的。
+- **打开之后不自己加载**：面板只管"根是谁"，加载仍归 `useSceneLoad`——否则四态、错误拼装、耗时打点要写两遍。
+
+**怎么验的**
+
+```
+npx vitest run tests/integration/project-modal.test.tsx → 8 passed
+npx vitest run tests/integration/open-flow.test.tsx    → 2 passed（真 writer + 真 /fs + 真 /scene）
+（撞红 ①：DirList 不分模式、一律"进去" → "点带 ▣ 的目录：直接打开"红；
+  撞红 ②：useSceneLoad 的 deps 改回 [] → "点 demo：/scene 真拉回来"红；改回即绿）
+pnpm check                                             → exit 0，256 passed（26 文件），13.3 s
+node tools/probe.mjs --page host/app/index.html --no-root --duration 1500
+  → ok：9 s，壳 state=ready clips=1 · 播 1.2 s 帧 74 / 壳渲染 1 · 点选 A · 面板打开 ✓ · 无 pageerror
+node tools/probe.mjs                                    → ok：7 s，frames=118 mounts=1 t=1.964 callHash=c22e924f7fb19994
+node tools/probe.mjs --page host/app/index.html --project projects/.probe-tmp --edit
+  → ok：9 s，… · 坞改 dur→1.2 已写入 clips/intro.json（28.9 ms） · 无 pageerror
+```
+
+**踩到的坑（第四个，属于"工具反过来咬仓库"）**
+第一次跑 `--no-root` 时忘了 `driveEdit` 会真写盘：writer 的工程就是 `projects/demo`，于是 `clips/intro.json` 的 `dur` 被改成 1.2、旁边多出一个 `intro.json.bak`，`git status` 里两条脏。已 `git checkout` 恢复 + 删 `.bak`，并给探针加 `--edit` 开关：**默认只读**，要写盘必须显式开、且 `--project` 指向副本。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `useSceneLoad` | 挂载时自己 `readRoot()`，deps `[]` | 吃 `root` 参数，deps `[root]`；初始根由 `main.tsx` 在首帧前写进 store |
+| 探针 `driveEdit` | 只要点中 A 就跑 | 必须显式 `--edit`（它会写盘） |
+| `saveAs` | todo-4 列为独立模式 | 与出片同一路由的 `mode:'project'`，成功后把 root 切到新拷贝 |
+
+**下一步**：B3 阶段三（五问自评 + 四条验收）；`commitBehavior` 补 `base` 乐观锁（writer 已支持，前端还没把 `loadScene` 的哈希带回来）；之后 B4（取景多关键帧）。
+
+---
+
 ## #026 · 2026-12-11 · B3c：坞（属性 / 时间轴）+ 改一个数真落盘；探针点选坐标修脆
 
 **做了什么**

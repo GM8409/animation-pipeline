@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+// B3d · 从"没有工程"到"画面有段"：面板 → /fs → /init? 不，是 /scene → store
+//
+// 前面那份 `project-modal.test.tsx` 用假 fetch 验分支；这一份**真起 writer**，
+// 只为了验那唯一一处容易漏的接线：面板点"打开"之后，`sceneStore.root` 变 →
+// `useSceneLoad` 去拉 `/scene` → store 里真的有几段。
+//
+// 不渲染 `AppShell`：它要 2D context，happy-dom 没有。壳里除了这条接线，其余都被
+// 探针（真浏览器）覆盖，所以这里用最小 Harness 只拼这一段。
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startWriterServer } from '../../writer/server.mjs';
+import { ProjectModal } from '../../host/app/ProjectModal';
+import { useSceneLoad } from '../../host/app/hooks/useSceneLoad';
+import { useSnap } from '../../host/store/useSnap';
+import { sceneStore } from '../../host/app/state';
+import { saveWriter } from '../../host/app/openProject';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let work: string;
+let close: () => Promise<void>;
+let host: HTMLDivElement;
+let root: Root;
+
+/** 壳里那两句的等价物：root 变了就去拉 /scene。 */
+function Harness() {
+  const projectRoot = useSnap(sceneStore, (state) => state.root);
+  useSceneLoad(projectRoot);
+  return (
+    <ProjectModal
+      root={projectRoot}
+      onOpen={(next) => sceneStore.set((prev) => ({ ...prev, root: next }))}
+    />
+  );
+}
+
+const flush = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+};
+
+beforeAll(async () => {
+  work = mkdtempSync(path.join(tmpdir(), 'anim-open-'));
+  // happy-dom 里 `import.meta.url` 不是 file://（是 http://localhost/…），只能拼 cwd
+  cpSync(path.join(process.cwd(), 'projects', 'demo'), path.join(work, 'demo'), { recursive: true });
+  const started = await startWriterServer({ root: path.join(work, 'demo'), fsRoot: work });
+  saveWriter(started.url);
+  close = started.close;
+});
+
+afterAll(async () => {
+  await close?.();
+  rmSync(work, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  sceneStore.set({ scene: null, root: null, loading: false, error: null });
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  host.remove();
+});
+
+describe('没有工程 → 面板 → 打开 → store 有段', () => {
+  it('首屏就是面板，且列出 fsRoot 下的 demo（带 ▣）', async () => {
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    await flush();
+    expect(document.querySelector('[data-testid="project-modal"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="dir-demo"]')?.getAttribute('data-project')).toBe('1');
+  });
+
+  it('点 demo：/scene 真拉回来，store 里 1 段、无错误', async () => {
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    await flush();
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-testid="dir-demo"]')?.click();
+    });
+    await flush();
+    await flush();
+    const state = sceneStore.get();
+    expect(state.error).toBeNull();
+    expect(state.root).toBe(path.join(work, 'demo'));
+    expect(state.scene?.clips.map((clip) => clip.id)).toEqual(['intro']);
+    // 面板消失的前提是 root 已就位（壳据此切 ready）
+    expect(state.loading).toBe(false);
+  });
+});
