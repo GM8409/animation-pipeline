@@ -1,5 +1,5 @@
 // B0b2 · GET /fs 与 POST /export：只列目录、只写空目录、假绿不许过
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -91,24 +91,41 @@ describe('POST /export · 另存整份工程', () => {
   });
 });
 
-describe('POST /export · 编译（B5c 之前必须是红的）', () => {
-  it('compile.mjs 是占位：退出 0 但没产物 → 不许当成功', async () => {
+describe('POST /export · 编译（B5c 起真出产物）', () => {
+  it('正例：出 dist/index.html + film.js，内联数据、零 fetch', async () => {
     const proj = copyDemo();
     try {
-      await expect(
-        exportFilm(proj.root, { mode: 'film' }, { fsRoot: proj.base }),
-      ).rejects.toMatchObject({
-        status: 500,
-        issues: [expect.objectContaining({ path: '(export)', message: expect.stringContaining('index.html') })],
-      });
-      // 导出不进 op：工程里不会多出 .bak（段数是数据，只锁"没有多出来的文件"）
+      const result = await exportFilm(proj.root, { mode: 'film' }, { fsRoot: proj.base });
+      expect(result.ok).toBe(true);
+      const html = readFileSync(path.join(proj.root, 'dist', 'index.html'), 'utf8');
+      expect(html).toContain('window.__FILM__');
+      expect(html).toContain('<script src="./film.js"></script>');
+      expect(html.includes('fetch(')).toBe(false);
+      expect(existsSync(path.join(proj.root, 'dist', 'film.js'))).toBe(true);
+      expect(existsSync(path.join(proj.root, 'dist', 'media'))).toBe(true);
+      // 导出不进 op：工程里不会多出 .bak
       expect(
         readdirSync(path.join(proj.root, 'clips')).filter((name) => name.endsWith('.bak')),
       ).toEqual([]);
     } finally {
       proj.dispose();
     }
-  });
+  }, 120000);
+
+  it('负例：缺 code.js 时编译失败要 500，不许"退出 0 就算成功"', async () => {
+    const proj = copyDemo();
+    try {
+      rmSync(path.join(proj.root, 'prototypes', 'spark', 'code.js'));
+      await expect(
+        exportFilm(proj.root, { mode: 'film' }, { fsRoot: proj.base }),
+      ).rejects.toMatchObject({
+        status: 500,
+        issues: [expect.objectContaining({ path: '(export)', message: expect.stringContaining('code.js') })],
+      });
+    } finally {
+      proj.dispose();
+    }
+  }, 120000);
 
   it('mode 拼错 → 400，而不是默默按 film 跑', async () => {
     const proj = copyDemo();

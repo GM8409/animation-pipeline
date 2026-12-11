@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-11",
+  "note": "已知债的落数表。每条指向一处真实代码或口径，写清\"现在这样会怎样\"；不写\"以后再说\"类。改一条就删一条，不在这里留历史。",
+  "items": [
+    {
+      "id": "render-exports",
+      "where": "runtime/render.ts",
+      "count": 8,
+      "what": "值导出 8 个（buildStage/clipAt/ledgerOf/frameAt/camOf/layoutFor/render/screenBoxOf），正好顶到 check-size 的每文件 8 个上限",
+      "impact": "再加任何值导出就红；不许开豁免，只能先拆",
+      "plan": "B6：把 camOf/layoutFor/screenBoxOf 挪进 framing，或按 build/query 拆两文件"
+    },
+    {
+      "id": "output-reads",
+      "where": "runtime/render.ts:235,269,284 / host/film/main.ts:65,66,98,99 / host/app/CanvasArea.tsx:45,46 / host/cam/CamShell.tsx:84 / host/cam/WorldView.tsx:43",
+      "count": 11,
+      "what": "project.output 被 11 处各读一次（B4 复盘时是 5 处，B5b/B5c 新增 film 入口与画布挂载后变多）",
+      "impact": "改输出尺寸要改 11 处，漏一处就是两套尺寸",
+      "plan": "收敛成 runtime/framing.ts 的 layoutOfStage(project)，host 只读 layout"
+    },
+    {
+      "id": "keys0-nonframing",
+      "where": "host/cam/patchCam.ts:75 / host/cam/CamShell.tsx:84",
+      "count": 2,
+      "what": "keys[0] 还有 2 处非取景用途（cam.ts 里那 2 处是合法取景）",
+      "impact": "多关键帧取景上马时会读到\"第一帧\"而不是\"当前时刻\"",
+      "plan": "B6 换成 camAt(keys, local)；patchCam 改走 appendKey 的同一条路"
+    },
+    {
+      "id": "point-no-paint",
+      "where": "runtime/evaluate.ts applyPoint / contract/types.ts InstanceView.relation",
+      "count": 1,
+      "what": "point 只写 relation 进账本与 callHash，render 没有任何消费面（没有箭头、没有高亮）",
+      "impact": "作者写 point 看不到任何变化，只能靠 hash 判断它进了账本",
+      "plan": "要么给 draw args 加 relation 的消费（指针/连线），要么在文档里明确\"point 是语义标注，不画\""
+    },
+    {
+      "id": "carry-missing",
+      "where": "runtime/evaluate.ts 的 carried 实例路径",
+      "count": 1,
+      "what": "carried 实例（本段没 appear 也没 action 的 id）会抛；跨段延续实例（carry）未实现",
+      "impact": "三段之间只能各段自己 appear，缝靠手写同坐标 + 基线守",
+      "plan": "B8"
+    },
+    {
+      "id": "type-on-code",
+      "where": "runtime/interpreters/code.ts draw 签名",
+      "count": 1,
+      "what": "type 对 engine:'code' 的原型只进账本与 hash，画面不变（draw 拿不到 content）",
+      "impact": "code 原型上写 type 是\"看不见的\"，容易误以为坏了",
+      "plan": "扩 draw args 传 content（会动 Raster/素材契约，需单独一段）"
+    },
+    {
+      "id": "mask-second-proof",
+      "where": "runtime/mask.ts（MASK_COLOR 0.2 / worldOf ratio）",
+      "count": 1,
+      "what": "框外压暗只有\"框外是底色\"这一种实测图，没有第二张\"框外有白色卡片\"的对比",
+      "impact": "MASK_COLOR 若调错，框外的亮物体可能看起来\"没压暗\"而没人发现",
+      "plan": "B6 的 cam 页实测补一张框外有亮物体的截图"
+    }
+  ]
+}

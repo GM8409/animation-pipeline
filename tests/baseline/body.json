@@ -1,0 +1,41 @@
+{
+  "clip": "body",
+  "frames": [
+    {
+      "t": 0,
+      "callHash": "84a82d1890f4a982"
+    },
+    {
+      "t": 0.4,
+      "callHash": "5ce4472f94e46d03"
+    },
+    {
+      "t": 0.708,
+      "callHash": "c6f426837eec5f3d"
+    },
+    {
+      "t": 0.9,
+      "callHash": "16c58f11832e6285"
+    },
+    {
+      "t": 1.416,
+      "callHash": "de33c6b452a3009b"
+    },
+    {
+      "t": 1.5,
+      "callHash": "d90b6f57edb17e09"
+    },
+    {
+      "t": 1.854,
+      "callHash": "755616d92c6a20ae"
+    },
+    {
+      "t": 2.562,
+      "callHash": "792bcab801ecb2ee"
+    },
+    {
+      "t": 3,
+      "callHash": "1132c8d8d36d8e96"
+    }
+  ]
+}

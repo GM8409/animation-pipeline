@@ -19,6 +19,40 @@
 
 ---
 
+## #037 · 2026-12-11 · B5c：`dist` 产物 + 基线网 + `debt.json`（B5 只剩反思）
+
+**做了什么**
+- `tools/compile.mjs`（从占位改成实现）：只做四件事——读工程、过 schema、`vite.build({ build: { lib: { formats:['iife'], name:'Film' } } })`、写 `dist/index.html` + `dist/media/`。`code.js` 的源码读成字符串内联进 `window.__FILM__.codes`，产物里没有文件系统也没有网络。`--out` / 位置参数走 `tools/project.mjs` 的 `resolveProject`。
+- `host/film/main.ts`：产物唯一入口（不引 React）。`startFilm(data)` → schema → `buildStage`（`loadCode` 从内联源码起 blob `import()`）→ 直接挂 `<canvas id="stage">` → `createClock` 连播 / `?t=` 定格 → 暴露 `__perf`。与 dev 的 `host/play/main.ts` 只差"数据从哪来、code.js 从哪来"。
+- `package.json`：`build:film` = `node --experimental-strip-types tools/compile.mjs projects/demo --out dist`；新增 `check:baseline`、`baseline:write`；`verify` = `probe && check && check:baseline`。
+- `tools/check-baseline.mjs`：按 `project.clips` 逐段建**单段** stage，取帧点 = 首帧 + 末帧 + 每个 `appear` 的完成时刻 + 4 个黄金比例固定的伪随机点；`edit` 恒为 false（R6/D11）。`--write` 生成 `tests/baseline/<clip>.json`，默认逐帧比 `callHash`，红时打印 `t / 表 / 算 / 当前 calls`（前 6 条）。
+- `tests/baseline/{intro,body,outro}.json`：8 + 9 + 8 = **25 帧**（≥20 的判据）。
+- `tests/schema/baseline.test.ts`：表本身的结构门禁（clip 与文件名一致、t 严格递增、hash 16 位 hex、至少 3 张表）。
+- `debt.json`：7 条实数——`render.ts` 8 个值导出顶上限；`project.output` **11 处**（B4 复盘时是 5 处，film 入口与画布挂载各加了）；`keys[0]` 4 处其中 2 处合法（`cam.ts` 取景）；`point` 无渲染面；`carry` 未实现；`type` 对 code 原型画面不变；`MASK_COLOR` 无第二张"框外有亮物体"的压暗证据。
+- `tools/probe.mjs`：`--page` 为 `dist/...` 或绝对 URL 时**直接 `file://`**，不起 writer / vite（`DIRECT_URL`）。
+- `tests/projectops/fs-export.test.ts`：原来那条"compile 是占位、退出 0 没产物必须 500"前提消失，改成两条——正例（出 `index.html` + `film.js` + `media/`、内联 `__FILM__`、`fetch(` 0 处、无 `.bak`）与负例（删 `spark/code.js` 必须 500 且点名 code.js）。
+
+**为什么这么做**
+- 产物验收**不许 dev server 参与**：`node tools/probe.mjs --page dist/index.html` 经 vite 时报 `Cannot use import statement outside a module`（4 条 pageerror）。真因没继续追——dev server 把产物当源码再走一遍 transform，这条链本身就不该出现在"产物能不能双击打开"的验收里。改成 `file://` 后反而更接近用户场景（双击），且 25 帧基线 + 同 hash 已能证明"同 runtime"。
+- 基线按段存、不按连放累计 t：`BaselineSchema.clip` 是段名；按段存，改一段不会连带另一段的 t 偏移。
+- `debt.json` 只写"现在这样会怎样"，不写"以后再说"；数字全部当场 grep 复核（output 从 5→11、keys[0] 4 处、render 8 导出）。
+
+**怎么验的**
+- `pnpm check` → 37 文件 / **371 passed**（B5b 是 36/366：+`baseline.test` 4 条、fs-export 净 +1）。
+- `pnpm build:film` → `[compile] demo → dist：3 段 / 8s / 4 原型 / film.js 263.2 KB / index.html 5.8 KB`。
+- `fetch(` 在 `dist/film.js` + `dist/index.html` 里 **0 命中**。
+- `node tools/probe.mjs dist/index.html --at 5.9 --shot docs/shots/b5c-dist-t59.png` → `callHash=1132c8d8d36d8e96`，与 dev 同 t **逐位相同**（todo-6 假设 2 的判据：dev 与 dist 同一份 runtime → 同 hash）。截图 `b5c-dist-t59.png` 与 `b5b-body-t59.png` 画面一致。
+- `node tools/probe.mjs dist/index.html --duration 3000` → `frames=136 mounts=1`（连播真的在跑）。
+- 基线能绿：`pnpm check:baseline` → `intro 8 / body 9 / outro 8 帧一致`。
+- 基线能红（故意改坏，用副本 `projects/.probe-bl`，不脏 demo）：`morph.to.w` 280→300 → `5 处不一致`，第一处 `body t=1.416：表 de33c6b452a3009b / 算 e3c2bac50bf82d8b`，morph 之前的帧（t=0/0.4/0.9）不红。副本已删。
+- `fs-export` 负例实测：删 `spark/code.js` → `500` + message 含 `code.js`。
+
+**下一步**
+- B5 反思（阶段三五问逐条答 + 五条验收逐条给证据 + `docs/第一部片.md`），然后 B5 收工。
+- 已知：产物 263 KB 主要是 zod；要不要把"校验"拆出产物（产物只带 runtime）留到反思段决定——不拆也满足 E12.4 的"目录产物、零 fetch、不设阈值"。
+
+---
+
 ## #036 · 2026-12-11 · B5b：三段 clip + `cut`/`fade` 缝 + 连放断言
 
 **做了什么**

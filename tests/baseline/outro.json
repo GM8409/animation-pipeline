@@ -1,0 +1,37 @@
+{
+  "clip": "outro",
+  "frames": [
+    {
+      "t": 0,
+      "callHash": "84a82d1890f4a982"
+    },
+    {
+      "t": 0.4,
+      "callHash": "d7b84f41fa35820b"
+    },
+    {
+      "t": 0.472,
+      "callHash": "f485fda1e25352c0"
+    },
+    {
+      "t": 0.6,
+      "callHash": "ba868103cd9713bb"
+    },
+    {
+      "t": 0.944,
+      "callHash": "be589e8e4afdd202"
+    },
+    {
+      "t": 1.236,
+      "callHash": "be589e8e4afdd202"
+    },
+    {
+      "t": 1.708,
+      "callHash": "be589e8e4afdd202"
+    },
+    {
+      "t": 2,
+      "callHash": "be589e8e4afdd202"
+    }
+  ]
+}
