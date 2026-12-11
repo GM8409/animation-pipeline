@@ -22,6 +22,8 @@ export interface DragOptions {
   readonly scale: number;
   readonly canvasRef: RefObject<HTMLCanvasElement | null>;
   readonly screenBox: Box;
+  /** 工程锁了宽高比时给 `framing.aspect`，否则不给（自由缩放）。 */
+  readonly aspect?: number;
   readonly onPreview: (rect: Box | null) => void;
   readonly onCommit: (rect: Box) => void;
 }
@@ -34,7 +36,7 @@ export interface DragHandlers {
 
 export function useViewportDrag(options: DragOptions): DragHandlers {
   const dragRef = useRef<Drag | null>(null);
-  const { viewport, scale, canvasRef, screenBox, onPreview, onCommit } = options;
+  const { viewport, scale, canvasRef, screenBox, aspect, onPreview, onCommit } = options;
 
   const toCanvas = (event: ReactPointerEvent): { x: number; y: number; css: number } => {
     const canvas = canvasRef.current;
@@ -59,7 +61,7 @@ export function useViewportDrag(options: DragOptions): DragHandlers {
       const point = toCanvas(event);
       const dx = worldDelta(point.x - drag.start.x, scale);
       const dy = worldDelta(point.y - drag.start.y, scale);
-      const next = drag.handle === 'move' ? moveRect(drag.rect, dx, dy) : resizeRect(drag.rect, drag.handle, dx, dy);
+      const next = drag.handle === 'move' ? moveRect(drag.rect, dx, dy) : resizeRect(drag.rect, drag.handle, dx, dy, { aspect });
       drag.next = next;
       onPreview(next);
     },

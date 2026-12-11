@@ -25,6 +25,8 @@ export interface WorldViewProps {
   readonly viewport: Box;
   /** 看世界用的取景（世界单位）。**只在 stage 变时改**，拖动时不重算。 */
   readonly overview: Box;
+  /** 工程锁了宽高比时给 `framing.aspect`：拖角只等比（todo-5 验收 4）。 */
+  readonly aspect?: number;
   readonly onPreview: (rect: Box | null) => void;
   readonly onCommit: (rect: Box) => void;
 }
@@ -37,7 +39,7 @@ const HANDLES = [
 ] as const;
 
 export const WorldView = forwardRef<WorldViewHandle, WorldViewProps>(function WorldView(props, ref) {
-  const { stage, t, viewport, overview, onPreview, onCommit } = props;
+  const { stage, t, viewport, overview, aspect, onPreview, onCommit } = props;
   const size = { w: stage.project.output.w, h: stage.project.output.h };
   const { worldRef, maskRef, draw } = useWorldPaint(stage, t, viewport, overview);
 
@@ -45,7 +47,7 @@ export const WorldView = forwardRef<WorldViewHandle, WorldViewProps>(function Wo
 
   const layout = layoutOf(overview, size);
   const screenBox = toScreen(viewport, overview, layout);
-  const drag = useViewportDrag({ viewport, scale: layout.scale, canvasRef: worldRef, screenBox, onPreview, onCommit });
+  const drag = useViewportDrag({ viewport, scale: layout.scale, canvasRef: worldRef, screenBox, aspect, onPreview, onCommit });
 
   return (
     <div

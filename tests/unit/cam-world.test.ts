@@ -60,7 +60,7 @@ describe('resizeRect · 拖角时对角固定', () => {
   });
 
   it('nw 拖过头：钳到 min，右下角一点没动', () => {
-    const next = resizeRect(box, 'nw', 500, 500, 1);
+    const next = resizeRect(box, 'nw', 500, 500, { min: 1 });
     expect(next).toEqual({ x: 99, y: 99, w: 1, h: 1 });
     expect(next.x + next.w).toBe(100);
     expect(next.y + next.h).toBe(100);
@@ -69,6 +69,28 @@ describe('resizeRect · 拖角时对角固定', () => {
   it('ne / sw 的另一个轴保持不动', () => {
     expect(resizeRect(box, 'ne', 10, 10)).toEqual({ x: 0, y: 10, w: 110, h: 90 });
     expect(resizeRect(box, 'sw', 10, 10)).toEqual({ x: 10, y: 0, w: 90, h: 110 });
+  });
+});
+
+describe('resizeRect · 锁定宽高比（todo-5 验收 4）', () => {
+  const box = { x: 0, y: 0, w: 1600, h: 900 };
+
+  it('se 拖 (+400,+10)：宽为主，高由 16/9 推出来，误差 < 1e-6', () => {
+    const next = resizeRect(box, 'se', 400, 10, { aspect: 16 / 9 });
+    expect(next.w).toBe(2000);
+    expect(next.w / next.h).toBeCloseTo(16 / 9, 9);
+  });
+
+  it('nw 拖 : 对角 (1600,900) 不动，且比例保持', () => {
+    const next = resizeRect(box, 'nw', 200, 0, { aspect: 16 / 9 });
+    expect(next.x + next.w).toBeCloseTo(1600, 6);
+    expect(next.y + next.h).toBeCloseTo(900, 6);
+    expect(next.w / next.h).toBeCloseTo(16 / 9, 9);
+  });
+
+  it('给了 aspect 但一次都没拖：原样返回（锁定 ≠ 强制矫正）', () => {
+    const odd = { x: 0, y: 0, w: 1000, h: 1000 };
+    expect(resizeRect(odd, 'se', 0, 0, { aspect: 16 / 9 })).toEqual(odd);
   });
 });
 

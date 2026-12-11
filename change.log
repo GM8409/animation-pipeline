@@ -17,6 +17,41 @@
 
 ---
 
+## #032 · 2026-12-11 · B4c：锁定比例 + 越界露工程底色（`render` 从"不清屏"改成"先铺底"）
+
+**做了什么**
+- `runtime/render.ts`：`render` 在 translate 之前铺一层整块输出底色（`opts.fill ?? project.background`）。屏幕坐标、整块 `layout.out`，所以它永远是"整块画面"。
+- `host/cam/world.ts`：`resizeRect` 第四参从 `min: number` 换成 `ResizeOpts { min?, aspect? }`。给了 `aspect` 就**只等比**：先自由算 w/h，取相对变化更大的一边为准反推另一边，再按 handle 贴回对角；`dx=dy=0` 时原样返回（锁定 ≠ 强制矫正一个本来不是该比例的框）。
+- `host/cam/{useViewportDrag.ts,WorldView.tsx}` 透传 `aspect`；`CamShell.tsx` 从 `project.framing.lock` 决定给不给（demo 是 `lock: true, aspect: 16/9`，所以摄像页默认拖角等比）。
+- 测试：`frame` 21（新增"越界时底色照铺、世界原点被推到 −100000"）、`cam-world` 17（新增 3 条锁定）、`cam-drag` 5（新增一条"锁定 + 拖 se 角，左上角不动、比例 16/9"）。
+
+**为什么**
+- 验收 5 要的是"露工程底色而不是白"：以前 `render` 根本不清屏，成片底色 = 宿主背景（play 页是 body、app 页是 `.stage` 的 `#0b0b0f`）。底色是画面的一部分，归 runtime。
+- 验收 4 要的是"lock 时拖角只等比，误差 < 1e-6"：只有一次除法，`toBeCloseTo(16/9, 9)` 能过。
+- `resizeRect` 的 `min` 改成对象是因为第三个约束（aspect）迟早要来；先加参数再加第五个参数会让调用点读不懂。
+
+**怎么验的**
+
+```
+pnpm check                              → 322 passed / 33 文件，exit 0
+node tools/probe.mjs --at 1 --shot docs/shots/b4c-play-t1.png
+                                        → frames=1 t=1.000 callHash=873c9ef67672e6b4 · 跨页面同 t 同 hash ✓
+```
+
+撞红一次：`resizeRect` 里把 aspect 分支改成 `if (false)` → "锁了宽高比…左上角不动" 1 failed。
+
+图：`b4c-play-t1.png` 整屏 `#101014`（工程底色），卡片位置与 `b4-play-after.png` 一致——**铺底没改构图**。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `render` 是否清屏 | 不清，底色 = 宿主/浏览器背景（app 页 `.stage` 的 `#0b0b0f`） | **先铺 `project.background` 整块**；app 页画面底色因此从 `#0b0b0f` 变成 `#101014`（demo 的值） |
+| `resizeRect` 第 4 参 | `min = 1`（数字） | `ResizeOpts { min?, aspect? }`；`aspect` 是 `w/h` |
+
+**下一步**：`depth` 视差（R5，todo-5 段表没列，作为 B4c 之后的补段）→ 然后 B4 收工反思（五条验收 + 五问）。
+
+---
+
 ## #031 · 2026-12-11 · B4b：蒙版四块 + 摄像页能开能拖能落盘（`host/cam` 从占位变成一页）
 
 **做了什么**

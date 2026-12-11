@@ -122,6 +122,7 @@ function CamBody({ stage }: { stage: Stage }) {
           t={t}
           viewport={viewport}
           overview={overview}
+          aspect={stage.project.framing.lock ? stage.project.framing.aspect : undefined}
           onPreview={(rect) => dispatchCam({ k: 'drag', rect })}
           onCommit={patch}
         />

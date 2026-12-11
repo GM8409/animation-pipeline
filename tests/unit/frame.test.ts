@@ -126,13 +126,24 @@ describe('render · 世界 → 画布', () => {
     const stage = await stageOf();
     const { raster, ops } = recorder();
     render(stage, raster, 0);
-    // demo 的取景是 1920×1080、输出也是 1920×1080，所以 scale=1；
+    // 头三笔是铺底色（视口越界时露出的必须是工程底色，todo-5 验收 5）；
+    // 之后才是 letterbox 平移与缩放：demo 的取景 1920×1080、输出也是 1920×1080，scale=1；
     // 平移量来自取景原点 (-960,-540)，不是 0——这一条就是"取景不是身份变换"的证据。
-    expect(ops.slice(0, 3)).toEqual(['save', 'translate 960,540', 'scale 1']);
+    expect(ops.slice(0, 3)).toEqual(['save', 'rect 0,0,1920,1080 #101014', 'restore']);
+    expect(ops.slice(3, 6)).toEqual(['save', 'translate 960,540', 'scale 1']);
     expect(ops).toContain('alpha 0');
     expect(ops).toContain('rect 0,0,320,200 #e8e8ef r12');
     expect(ops[0]).toBe('save');
     expect(ops[ops.length - 1]).toBe('restore');
+  });
+
+  it('视口完全移出世界：底色照铺，实例被移出画面（不是白底）', async () => {
+    const stage = await stageOf();
+    const { raster, ops } = recorder();
+    render(stage, raster, 0, { cam: { x: 100000, y: 100000, w: 1920, h: 1080 } });
+    expect(ops[1]).toBe('rect 0,0,1920,1080 #101014');
+    // 世界原点被推到画布外：平移量 = −取景原点（scale=1），即 −100000
+    expect(ops).toContain('translate -100000,-100000');
   });
 
   it('type 的逐字揭示真的走到画布上（不是只改了 instances）', async () => {

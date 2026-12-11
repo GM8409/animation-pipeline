@@ -56,12 +56,23 @@ export function moveRect(rect: Box, dx: number, dy: number): Box {
   return snap({ x: rect.x + dx, y: rect.y + dy, w: rect.w, h: rect.h });
 }
 
+/** 拖角时的两条约束：最小尺寸（世界单位）、锁定宽高比。都不给就是自由缩放。 */
+export interface ResizeOpts {
+  readonly min?: number;
+  /** 取景宽高比 `w/h`。给了就**只等比**：先自由算，再按"相对变化更大"的那一边反推另一边。 */
+  readonly aspect?: number;
+}
+
 /**
  * 拖角：**对角固定**。`dx/dy` 是世界单位增量；钳到 `min` 时按下式反算被拖的那条边，
  * 保证"再怎么拖，对角那个点没动"。
+ *
+ * `aspect` 给了就等比：先按自由缩放算出 w/h，取相对变化更大的一边为准，另一边由 aspect 推，
+ * 再按 handle 重新贴回对角。误差只来自一次除法，`toBeCloseTo(aspect, 9)` 能过。
  */
-export function resizeRect(rect: Box, handle: Handle, dx: number, dy: number, min = 1): Box {
+export function resizeRect(rect: Box, handle: Handle, dx: number, dy: number, opts: ResizeOpts = {}): Box {
   if (handle === 'move') return moveRect(rect, dx, dy);
+  const min = opts.min ?? 1;
   const right = rect.x + rect.w;
   const bottom = rect.y + rect.h;
 
@@ -82,6 +93,20 @@ export function resizeRect(rect: Box, handle: Handle, dx: number, dy: number, mi
     h = bottom - y;
   } else {
     h = Math.max(min, rect.h + dy);
+  }
+
+  const aspect = opts.aspect;
+  if (aspect !== undefined && aspect > 0) {
+    const changeW = Math.abs(w - rect.w) / rect.w;
+    const changeH = Math.abs(h - rect.h) / rect.h;
+    // 一次都没拖：原样返回。否则"选一个比例不是目标值的框、点一下"会把矩形硬掰成目标比例。
+    if (changeW === 0 && changeH === 0) return snap(rect);
+    if (changeW >= changeH) h = w / aspect;
+    else w = h * aspect;
+    w = Math.max(min, w);
+    h = w / aspect;
+    if (handle === 'nw' || handle === 'sw') x = right - w;
+    if (handle === 'nw' || handle === 'ne') y = bottom - h;
   }
 
   return snap({ x, y, w, h });

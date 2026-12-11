@@ -197,11 +197,20 @@ export function render(
   stage: Stage,
   raster: Raster,
   t: number,
-  opts: { readonly edit?: boolean; readonly cam?: Box } = {},
+  opts: { readonly edit?: boolean; readonly cam?: Box; readonly fill?: string } = {},
 ): FrameInfo {
   const frame = frameAt(stage, t, opts);
   const layout = layoutFor(stage, t, opts.cam);
   const camRect = camOf(stage, t, opts.cam);
+
+  // 先铺底色：视口越出世界时露出的必须是**工程底色**，不是浏览器白（todo-5 验收 5）。
+  // 这一笔在 translate 之前、屏幕坐标上画，所以它永远是"整块输出"。
+  const fill = opts.fill ?? stage.project.background;
+  if (fill !== undefined) {
+    raster.save();
+    raster.rect(0, 0, layout.out.w, layout.out.h, fill);
+    raster.restore();
+  }
 
   raster.save();
   // 世界 → 画布：先平移到 letterbox 的偏移，再按取景原点平移，最后统一缩放。

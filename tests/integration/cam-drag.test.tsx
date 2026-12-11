@@ -118,4 +118,18 @@ describe('WorldView · 拖视口', () => {
     expect(onPreview).toHaveBeenLastCalledWith(null);
     expect(onCommit).not.toHaveBeenCalled();
   });
+
+  it('锁了宽高比（aspect=16/9）：拖右下角只等比，左上角 (−960,−540) 不动', async () => {
+    const { world, onPreview } = await mount({ aspect: 16 / 9 });
+
+    pointer(world, 'pointerdown', 1915, 1075);
+    pointer(world, 'pointermove', 2315, 1085);
+    const rect = onPreview.mock.lastCall?.[0] as { x: number; y: number; w: number; h: number };
+    expect(rect.w / rect.h).toBeCloseTo(16 / 9, 6);
+    // 拖的是 se 角：左上角是锚点，不能动
+    expect(rect.x).toBeCloseTo(-960, 3);
+    expect(rect.y).toBeCloseTo(-540, 3);
+    // 宽为主：+400 的横向拖动必须反映到宽度上，不能被"先钳高"吃掉
+    expect(rect.w).toBeGreaterThan(2000);
+  });
 });
