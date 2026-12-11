@@ -76,12 +76,19 @@ B8b 只做了"数据层能表达 binds"。**绑定交互的前置是"选中"这�
 3. **`Selection.bones` 只能放一根。** `select.bone` 直接 `bones: [{...}]`；draw 的 `bindPick.bones` 是数组（多骨一起绑）。`pointbind_core.py::multi_bone_selection_blocks_brush` 也说明多骨选择是常态。
 4. **命中不看作用域。** `island.hitAll` 只查 `alpha > 0.01`，不看 `visibleIn`/`only`。骨架态画面上只有有骨的实例，但**无骨实例仍在命中列表里**——点在空白处会选中一个你看不见的东西。
 5. **框选绕过了作用域。** 骨架态框选会选进无骨实例（同一条根因）。
-6. **没有"组"。** draw 的组绑依赖 `groupSelection()`；我们的实例彼此独立，这条只能降级成"框选多实例一起绑"，并在文档里写明这是差异，不是漏做。
+6. **没有"组"——这条是漏做，不是差异。** 已实地核对 draw，组是**持久数据 + 选择展开**，不是"框选一下"的临时概念：
+   - 数据：`layer.groups = [{ id:'g…', name:'组合 1', shapeIds:[…] }]`（`objects.js:241`）。成员保留各自渲染与导出，组只是成员集合。
+   - 选择：**对象态**下选中组内任一成员即展开为整组（`objsel.js:105 expandGroupRefs`，`if (state.mode !== 'object') return refs`）；**编辑态不展开**，仍按单实例进入。
+   - 建组前置：同图层、≥2 个、图层未锁定；建新组时先从旧组摘人，旧组不足 2 人自动解散（`objects.js:233-236`）；名字按"组合 N"取第一个空号。
+   - 变换与绑定都吃"已展开的选择集"，所以组移动保相对偏移、组绑全体是同一件事，不需要为组写特例。
+   - 验收原文：`test_shape_ops.py::test_group_selects_whole_group_and_ungroup`（选择 2 个 → 建组 → `groups[0].shapeIds` 排序等于两个 id、选择集仍 2 → 单独选成员 `sel().shapes` 仍为 2 → 解组后 `groups == []`）、`test_objsel.py::test_group_move_keeps_relative_offsets`、`test_skeleton.py::test_bind_pick_on_group_binds_all_members`。
+   - 我们的缺口：没有 `project.groups`、没有建/解组命令、`select()` 不展开、没有坞按钮。这四样都要补，绑定的"组绑全体"才有落点。
 
 ### B8c 重排（前置在前）
 
 | 段 | 交付 | 验收（抄哪条） |
 | --- | --- | --- |
+| **B8c0 组** | `project.groups: [{id,name,ids≥2}]`；对象态 `select` 展开整组、编辑/骨架态不展开；建组（≥2 选中、从旧组摘人、旧组不足 2 人解散）/ 解组；坞按钮"组合 / 解组"按选择集启停；组移动保相对偏移 | `test_group_selects_whole_group_and_ungroup`（四条断言逐条抄）、`test_group_move_keeps_relative_offsets` |
 | **B8c1 选中语义对齐** | 骨架态点实例不产生选中（点部件只清/不动选中）；`hitAll` 认 `only` 作用域（看不见就点不中）；`Selection.bones` 支持多根（Shift 累加、点空白清） | `test_instances_are_not_selectable_until_bind_pick` 的前半（`shapeId is None`）；`multi_bone_selection_blocks_brush` 的"多骨集"前提 |
 | **B8c2 bindPick 子状态** | 会话加 `bindPick: { bones: string[] } \| null`；对象态点实例时 pick 非空 → 写 `binds` 而不是选中；光标 crosshair / 悬停 pointer + `bindHot`；点完自动退出 | `test_bind_pick_shows_crosshair_and_hover`、`test_instances_are_not_selectable_until_bind_pick` 的后半 |
 | **B8c3 写盘** | 绑定/解绑落到 `appear.params.binds`（改的是"出生设定"，与 x/y/proto 同一条路）；一次 `/op`、可撤销；批量（框选多实例）一次写多条 | `test_bind_pick_on_group_binds_all_members`（降级为框选）、`test_pose_deforms_bound_instance_and_unbind_restores` 的语义面 |
@@ -90,6 +97,14 @@ B8b 只做了"数据层能表达 binds"。**绑定交互的前置是"选中"这�
 ### 要拍的一条
 
 **"骨架态点实例 = 选它的根骨"要不要废。** 它是 B7d 的手感（点一下就选中骨，不用先点骨链），但和 draw 相反，且会让"实例被选中"这件事在骨架态变得含糊。倾向：**废掉**，代价是 B7d 的测试要改成"点骨链"；好处是 B8c1 之后"骨架态不选实例"成为铁律，绑定入口只有一条路。
+
+### 对齐口径（用户 2026-12-11 第二次强调）
+
+> "只能比 draw 多，不能比 draw 少。多不是指代码多，是语义级、操作性、契约、分层逻辑。"
+
+- 接不过来的 draw 功能，先查它**在 draw 里怎么被调用**（有没有 UI 入口、有没有测试、是不是废弃分支），再决定吸纳还是提"这条多余"。
+- 组已经按这条查过：有 `#selGroupBtn` / `#selUngroupBtn` 两个按钮、4 条测试、绑定依赖它——**不是废弃分支，必须做**。
+- 验证一律从 draw 的 `def test_` 里扣断言，不自己发明"差不多"的用例。
 
 
 
