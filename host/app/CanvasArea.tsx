@@ -24,7 +24,7 @@ import type { Pt } from './canvas/interact.ts';
 import type { DragState } from './canvas/drag.ts';
 import { dragPx, isDrag } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
-import { drawAim, drawBones } from './canvas/bones.ts';
+import { drawAim, drawBones, focusOf } from './canvas/bones.ts';
 import { createPointer } from './canvas/pointer.ts';
 import type { PoseDrag } from './canvas/pointer.ts';
 import { usePoseEdit } from './hooks/usePoseEdit.ts';
@@ -88,7 +88,9 @@ export function CanvasArea({ stage }: { stage: Stage }) {
       overlay: (raster, painted) => {
         // 骨架态：画骨、不画实例框（draw 的骨架态里框是噪声，骨才是被选中的东西）。
         if (now.mode === 'skeleton') {
-          drawBones(raster, stage, painted, viewRef.current, now.selection.bones);
+          // 选中了有骨的实例就只画它的骨（B7i）；没选中 / 选中的没骨就画全部，先进来看全貌。
+          const focus = focusOf(stage, painted, now.selection.shapes);
+          drawBones(raster, stage, painted, viewRef.current, now.selection.bones, { focus });
           const aim = aimRef.current;
           if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);
         }

@@ -21,7 +21,7 @@ import { toCanvasPoint } from './interact.ts';
 import type { Pt } from './interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './drag.ts';
 import type { DragState } from './drag.ts';
-import { hitBone, jointOf } from './bones.ts';
+import { focusOf, hitBone, jointOf } from './bones.ts';
 import type { Viewport } from './view.ts';
 import { panBy } from './view.ts';
 import type { PoseSet } from '../patch.ts';
@@ -94,7 +94,11 @@ const release = (island: Island, event: PointerEvent): void => {
 /** 骨架态点骨：选中 + 起"拖骨"。返回 true 表示这件事已经处理完（B7d / B7e）。 */
 function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt): boolean {
   const { stage, view, pose } = deps;
-  const bone = hitBone(stage, frameAt(stage, island.t(), { edit: true }), view.current, point.x, point.y);
+  // 与 `drawBones` 同一个 focus：**看得见的骨才点得中**（B7i），否则画面上只有三根，
+  // 点在空白处却选中了另一只实例的骨，那就是最坏的一种"说不清改谁"。
+  const aiming = frameAt(stage, island.t(), { edit: true });
+  const focus = focusOf(stage, aiming, timelineStore.get().selection.shapes);
+  const bone = hitBone(stage, aiming, view.current, point.x, point.y, { focus });
   if (bone === null) return false;
 
   dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });

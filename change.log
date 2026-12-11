@@ -19,6 +19,31 @@
 
 ---
 
+## #055 · 2026-12-11 · B7i：骨架态只画/只点选中实例的骨（多实例不再互相抢）
+
+**做了什么**
+- `host/app/canvas/bones.ts`：新增 `focusOf(stage, frame, ids)` → 只返回"选中且有骨"的实例 id；`drawBones` 与 `hitBone` 各加一个可选 `opts.focus`，非空时只处理这些实例。`hitBone` 的第 6 参从 `tolerance` 收成 `opts{tolerance?, focus?}`（参数已经 5 个，再加一个位置参就没人记得住顺序）。
+- `host/app/CanvasArea.tsx`：骨架态浮层先 `focusOf(stage, painted, now.selection.shapes)` 再 `drawBones(..., { focus })`。
+- `host/app/canvas/pointer.ts`：`grabBone` 先算一次 frame 与同一个 `focus`，再 `hitBone(..., { focus })`——**看得见的骨才点得中**。原来 `frameAt` 被调了两次（一次内联给 `hitBone`、一次给 `jointOf`），顺手合成一次。
+- 测试 `tests/host/bones.test.ts` +3 条（新造两实例 stage）。
+
+**为什么这么做**
+- B7d 修过"两只实例都有 `root` 时一起高亮"，但那只修了**高亮**。骨仍然满屏都画、都能点：选中 A 之后去点它 40px 外的空白，可能就选中了 B 的同名骨，`deg` 改的是谁说不清。这是同一个病的另一半。
+- draw 的做法是"骨架态先选实例、再显示它的骨"（`110-bound-instance.png` + `111-skeleton-tree.png` 只列选中那只会话）。我们沿用：选中有骨的实例 → 只画它；什么都没选 → 画全部（先进来看全貌，不要一进骨架态就空白）。
+
+**怎么验的**
+- `npm run check`：**48 文件 / 468 passed**（465 + 3），tsc×2 / layers / size / migrate 全绿。基线 25 帧全绿（浮层不进 frame，这是应然结果）。
+- 单测三条：① 只给 B 时 `rect`/`text` 各 2、线 1；不给 focus 时各 4、线 2；② `focusOf` 对不存在的 id 返回空 → 退回画全部（这条防的是"选了一张图，骨架态全空"）；③ 同一坐标 `focus:['A']` 命中 `{A,upper}`、`focus:['B']` 返回 `null`。
+- 真机：临时双实例工程（`.probe-focus`，B 的 arm 在 x=200,y=200），骨架态 t=1.2：
+  - `docs/shots/b7i-unfocused.png`：空白处点一下（"点选（没中）"）→ **两只骨都在**，A 的前臂 -45、B 是直臂，侧栏两行实例、骨架区显示"先选一个有骨的实例"。
+  - `docs/shots/b7i-focused.png`：点 A 的前臂 (915,485) → **B 的骨从画面上消失**，A 的 `fore` 亮黄加粗，侧栏树高亮 fore、坞 `deg -45`。
+- 撞红 2 次：① 测试里用了 `focusOf` 但 import 只加了 `drawBones/hitBone`（ReferenceError，两条红）；② `hitBone` 第一版把 `focus` 加成第 7 个位置参——写测试时就发现"`hitBone(...,6,['A'])` 到底第 6 个是容差还是 focus"读不出来，改成 `opts` 对象才收住。
+
+**下一步**
+- 骨架编辑仍缺：新建骨 / 改父骨 / 改骨长 / 蒙皮权重 / 绑定统计（"已绑定 N 项"）。
+- 侧栏骨树不滚动到可见；深树只能靠手动滚。
+- `project.marks`（32 个落点）在 app 页仍没有"摆到落点"入口；删除实例也没校验 `derive.from` 依赖。
+
 ## #054 · 2026-12-11 · B7h：`base` 乐观锁接通（读版本 → 带版本写 → 别处改过就 409）
 
 **做了什么**

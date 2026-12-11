@@ -41,11 +41,25 @@ function pixelOf(
   return { x: shot.x, y: shot.y };
 }
 
+/** 只有"选中的那几个实例"有骨时才聚焦：选中的是一张图，就不该把别人的骨一起收走。 */
+export function focusOf(stage: Stage, frame: FrameInfo, ids: readonly string[]): readonly string[] {
+  if (ids.length === 0) return [];
+  return ids.filter((id) => {
+    const instance = frame.instances.find((item) => item.id === id);
+    if (instance === undefined) return false;
+    const proto = stage.prototypes.find((item) => item.kind === instance.proto);
+    return proto !== undefined && boneSticksOf(proto, instance.structure).length > 0;
+  });
+}
+
 /**
  * 画这一帧所有 fig 实例的骨链。
  *
  * `picked` 是当前选中的骨名：它们换成亮黄并加粗——骨是"一根一根"的，选中必须能落到单根上，
  * 而不是整只实例发亮。零长的骨（如 demo 的 `root`）不画线段、只留关节方块。
+ *
+ * `opts.focus` 非空时只画这几个实例的骨（B7i）：选中的是两个都有 `root` 的实例时，
+ * 满屏都画出来、还都能点，"这根再往下加长是谁的"就说不清了。
  */
 export function drawBones(
   raster: Raster,
@@ -53,9 +67,12 @@ export function drawBones(
   frame: FrameInfo,
   viewport: Viewport,
   picked: readonly BoneRef[],
+  opts?: { readonly focus?: readonly string[] },
 ): void {
+  const focus = opts?.focus ?? [];
   raster.save();
   for (const instance of frame.instances) {
+    if (focus.length > 0 && !focus.includes(instance.id)) continue;
     const proto = stage.prototypes.find((item) => item.kind === instance.proto);
     if (proto === undefined) continue;
 
@@ -111,13 +128,16 @@ export function hitBone(
   viewport: Viewport,
   x: number,
   y: number,
-  tolerance = BONE_HIT,
+  opts?: { readonly tolerance?: number; readonly focus?: readonly string[] },
 ): BoneRef | null {
+  const tolerance = opts?.tolerance ?? BONE_HIT;
+  const focus = opts?.focus ?? [];
   let best: { ref: BoneRef; distance: number } | null = null;
 
   for (let index = frame.instances.length - 1; index >= 0; index -= 1) {
     const instance = frame.instances[index];
     if (instance === undefined) continue;
+    if (focus.length > 0 && !focus.includes(instance.id)) continue;
     const proto = stage.prototypes.find((item) => item.kind === instance.proto);
     if (proto === undefined) continue;
 

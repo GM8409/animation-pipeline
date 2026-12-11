@@ -8,7 +8,7 @@ import type { Prototype } from '../../contract/schema/prototype';
 import type { Raster } from '../../contract/types';
 import { boneSticksOf, boneTreeOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
-import { drawBones, hitBone } from '../../host/app/canvas/bones';
+import { drawBones, focusOf, hitBone } from '../../host/app/canvas/bones';
 import { IDENTITY } from '../../host/app/canvas/view';
 
 const arm = (bones: unknown[], unit?: number): Prototype => {
@@ -146,6 +146,70 @@ describe('hitBone：点骨线选骨（容差内取最近，走同一条 view）'
     expect(hitBone(stage, frame, view, 2000, 1082)).toEqual({ instance: 'A', bone: 'upper' });
     // 未缩放的位置在 2 倍视图下已经不是骨的位置了
     expect(hitBone(stage, frame, view, 1020, 543)).toBeNull();
+  });
+});
+
+describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨（B7i）', () => {
+  const twoStage = async () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+    ]);
+    const project = ProjectSchema.parse({
+      version: 1,
+      id: 'p',
+      title: 't',
+      clips: [{ clip: 'c', file: 'clips/c.json' }],
+      output: { w: 1920, h: 1080 },
+      framing: { aspect: 1.7777777777777777, lock: true },
+      background: '#000000',
+      prototypes: ['prototypes/arm/proto.json'],
+    });
+    const clip = ClipSchema.parse({
+      id: 'c',
+      duration: 2,
+      entry: [],
+      exit: { kind: 'cut' },
+      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      behaviors: [
+        { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } },
+        { bid: 'b2', id: 'B', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 200 } },
+      ],
+    });
+    return await buildStage(project, [clip], [proto]);
+  };
+
+  it('选中一个有骨的实例 → 只画它的两根骨；没有任何选中 → 一只也不少', async () => {
+    const stage = await twoStage();
+    const frame = frameAt(stage, 1, { edit: true });
+    const one = recorder();
+    drawBones(one.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, ['B']) });
+    expect(one.ops.filter((op) => op === 'rect')).toHaveLength(2); // 只有 B 的 root + upper
+    expect(one.ops.filter((op) => op === 'text')).toHaveLength(2);
+    expect(one.lines).toHaveLength(1);
+
+    const all = recorder();
+    drawBones(all.raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, []) });
+    expect(all.ops.filter((op) => op === 'rect')).toHaveLength(4);
+    expect(all.lines).toHaveLength(2);
+  });
+
+  it('focus 指向一个没有骨的实例（如 code 引擎）→ 退回画全部，而不是一片空白', async () => {
+    const stage = await twoStage();
+    const frame = frameAt(stage, 1, { edit: true });
+    const { raster, ops } = recorder();
+    // 'T' 不存在于这一帧：等于"选中的东西没骨"，不该把所有骨都藏掉
+    expect(focusOf(stage, frame, ['T'])).toEqual([]);
+    drawBones(raster, stage, frame, IDENTITY, [], { focus: focusOf(stage, frame, ['T']) });
+    expect(ops.filter((op) => op === 'rect')).toHaveLength(4);
+  });
+
+  it('点在 A 的骨上但只聚焦 B → 不命中（看得见与点得中是同一条）', async () => {
+    const stage = await twoStage();
+    const frame = frameAt(stage, 1, { edit: true });
+    // A 的 upper：世界 (0,0)→(120,0) → 画布 (960,540)→(1080,540)
+    expect(hitBone(stage, frame, IDENTITY, 1020, 543, { focus: ['A'] })).toEqual({ instance: 'A', bone: 'upper' });
+    expect(hitBone(stage, frame, IDENTITY, 1020, 543, { focus: ['B'] })).toBeNull();
   });
 });
 
