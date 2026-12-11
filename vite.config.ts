@@ -30,6 +30,7 @@ export default defineConfig({
       input: {
         app: 'host/app/index.html',
         play: 'host/play/index.html',
+        cam: 'host/cam/index.html',
       },
     },
   },

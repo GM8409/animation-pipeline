@@ -130,14 +130,15 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
   return { ...provisional, box };
 }
 
-/** 这一帧的全部调用与实例快照。纯函数：同一 (stage, t, edit) 永远同一结果。 */
+/** 这一帧的全部调用与实例快照。纯函数：同一 (stage, t, edit, cam) 永远同一结果。 */
 export function frameAt(
   stage: Stage,
   t: number,
-  opts: { readonly edit?: boolean } = {},
+  opts: { readonly edit?: boolean; readonly cam?: Box } = {},
 ): FrameInfo {
   const { clip, local } = clipAt(stage, t);
-  const camRect = camAt(clip.cam.keys, local);
+  // `cam` 是**编辑态覆盖**（拖视口时的预览）：不写盘、不进 clip，只换这一帧从哪看。
+  const camRect = opts.cam ?? camAt(clip.cam.keys, local);
   const ledger = buildLedger(clip);
   const states = evaluateAt(ledger, local, { ...opts, slots: slotsOf(stage.project) });
 
@@ -173,15 +174,19 @@ export function frameAt(
   return { t, callHash: frameHashOf(camRect, calls), calls, instances };
 }
 
-/** 这一刻的取景矩形。**唯一的取景出口**：`layoutFor` / `render` / `screenBoxOf` 都从这里取。 */
-export function camOf(stage: Stage, t: number): Box {
+/**
+ * 这一刻的取景矩形。**唯一的取景出口**：`layoutFor` / `render` / `screenBoxOf` 都从这里取。
+ * `override` 只给编辑态预览用（拖视口），落盘前不进 clip。
+ */
+export function camOf(stage: Stage, t: number, override?: Box): Box {
+  if (override !== undefined) return override;
   const { clip, local } = clipAt(stage, t);
   return camAt(clip.cam.keys, local);
 }
 
 /** 一帧的取景：`camOf` 的矩形 + letterbox。多 key 由 `camAt` 插值，这一层只管输出比例。 */
-export function layoutFor(stage: Stage, t: number): Layout {
-  return layoutOf(camOf(stage, t), stage.project.output);
+export function layoutFor(stage: Stage, t: number, cam?: Box): Layout {
+  return layoutOf(camOf(stage, t, cam), stage.project.output);
 }
 
 /**
@@ -192,11 +197,11 @@ export function render(
   stage: Stage,
   raster: Raster,
   t: number,
-  opts: { readonly edit?: boolean } = {},
+  opts: { readonly edit?: boolean; readonly cam?: Box } = {},
 ): FrameInfo {
   const frame = frameAt(stage, t, opts);
-  const layout = layoutFor(stage, t);
-  const camRect = camOf(stage, t);
+  const layout = layoutFor(stage, t, opts.cam);
+  const camRect = camOf(stage, t, opts.cam);
 
   raster.save();
   // 世界 → 画布：先平移到 letterbox 的偏移，再按取景原点平移，最后统一缩放。
@@ -217,7 +222,7 @@ export function render(
 }
 
 /** 把一个世界盒换算到画布像素：命中测试与选中框用（B3）。取景走 `camOf`，与画面同一个数。 */
-export function screenBoxOf(stage: Stage, t: number, box: Box): Box {
-  const shot = toScreen(box, camOf(stage, t), layoutFor(stage, t));
+export function screenBoxOf(stage: Stage, t: number, box: Box, cam?: Box): Box {
+  const shot = toScreen(box, camOf(stage, t, cam), layoutFor(stage, t, cam));
   return { x: round4(shot.x), y: round4(shot.y), w: round4(shot.w), h: round4(shot.h) };
 }

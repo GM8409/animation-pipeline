@@ -34,6 +34,8 @@ const CDP_PORT = Number(argOf('cdp-port', 9333));
 // app 页没有画布：它验的是"壳能开、能读 /scene"，不是"帧在跑"。
 // 用页面自己判，不靠调用方记得加参数——忘了加就变成一条永远绿的假探针。
 const IS_APP = PAGE.includes('/app/');
+// 摄像页：有画布，但默认**暂停**（只画挂载那一帧），所以帧数门槛不能用放映页的 30。
+const IS_CAM = PAGE.includes('/cam/');
 // `--no-root`：不带 `?root=` 启动，验路径面板（面板 → /fs → 打开 → /scene 那条路）。
 const NO_ROOT = process.argv.includes('--no-root');
 // `--edit`：允许 `driveEdit` 真写盘。**默认关**——这一条会把 `projects/demo` 的
@@ -192,7 +194,7 @@ async function startServers(rig) {
 
 function pageUrlOf() {
   const base = `http://127.0.0.1:${VITE_PORT}/${PAGE}?writer=${encodeURIComponent(`http://127.0.0.1:${WRITER_PORT}`)}`;
-  const rooted = IS_APP && !NO_ROOT ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
+  const rooted = (IS_APP || IS_CAM) && !NO_ROOT ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
   return AT === null ? rooted : `${rooted}&t=${encodeURIComponent(AT)}`;
 }
 
@@ -268,7 +270,9 @@ function judge({ perf, crossHash, pageErrors, consoleErrors }) {
   if (perf.errors.length > 0) failures.push(`运行期报错：${perf.errors[0]}`);
 
   if ((perf.mounts ?? 0) < 1) failures.push('画布没挂载（__perf.mounts = 0）：CanvasHost 的 paint 没被调用');
-  if ((perf.frames ?? 0) < MIN_FRAMES) failures.push(`只画了 ${perf.frames} 帧（要求 ≥ ${MIN_FRAMES}）：时钟没跑或被节流`);
+  // 摄像页默认暂停：挂载时只画一帧，用 30 当门槛是必然假红。
+  const floor = IS_CAM ? 1 : MIN_FRAMES;
+  if ((perf.frames ?? 0) < floor) failures.push(`只画了 ${perf.frames} 帧（要求 ≥ ${floor}）：时钟没跑或被节流`);
   if (!perf.lastHash) failures.push('没有 callHash：这一帧没算出来');
   if (AT !== null && crossHash !== perf.lastHash) {
     failures.push(`跨页面 hash 不同：${perf.lastHash} vs ${crossHash}（同 t=${AT} 两份文档）`);

@@ -17,6 +17,52 @@
 
 ---
 
+## #031 · 2026-12-11 · B4b：蒙版四块 + 摄像页能开能拖能落盘（`host/cam` 从占位变成一页）
+
+**做了什么**
+- `runtime/mask.ts`：`maskRects(world, view)` —— 世界 − 视口 = 上/下/左/右四块，零尺寸丢、无交集返回 `[world]`、世界非正抛错。
+- `runtime/fit.ts`：`fit(boxes, pad)`（`pad` 是**世界单位**）+ `union` 别名；空输入与负 pad 都抛。
+- `runtime/render.ts`：`camOf / frameAt / layoutFor / render / screenBoxOf` 加可选 `cam` 覆盖——拖视口时的编辑预览，不写盘、不进 clip，hash 照样吃这个覆盖值。
+- `host/cam/patchCam.ts`：`patchCamKey / addCamKey / delCamKey / keyAtOf`。键用 `at`（下标加删会错位）；改矩形不动 `at`；至少留一个 key。
+- `host/cam/{commit.ts,hooks/useEditCam.ts}`：`applyCamEdit → postDoc → validate → 换 store`，与 B3c 同一条链，但**不复用 `host/app/commit.ts`**（可拆性）。
+- `host/cam/{state.ts,commands.ts}`：`camStore`（t / playing / keyAt / drag）+ 4 条会话命令；`CamEdit` 只立类型，写盘在 hook。
+- `host/cam/world.ts`：`worldOf`（实例 ∪ 视口 + 留白）、`handleAt`（角优先）、`resizeRect`（对角固定、钳 min）、`moveRect`、`worldDelta`（像素→世界只此一处）。
+- `host/cam/{mask.ts,useWorldPaint.ts,useViewportDrag.ts,WorldView.tsx}`：世界层走上屏同一条 `render`；蒙版层四块压暗 + 描边；4 个角手柄是 DOM（命中不自己实现）；拖动只预览、松手才提交。
+- `host/cam/{CamDock.tsx,CamShell.tsx,main.tsx,index.html}` + `host/components/widgets/KeyTrack.tsx`；`vite.config.ts` 的 build input 加 `cam`。
+- `tools/probe.mjs`：`IS_CAM`——cam 页也带 `?root=`，帧数地板从 30 降到 1（这一页默认暂停，只画挂载那一帧）。
+
+**为什么**
+- 蒙版不用 `destination-out`：世界与视口都是矩形，差集就是四块，四数 `fillRect` 且能单测（todo-5 假设 1）。
+- **`overview` 只在 stage 变时算**：拖动中重算会让画面"边拖边缩放"，拖 10 px 画面跳一段。
+- **编辑单位是 key**：暂停时视口框 = 选中关键帧的矩形（拖动所见即所得），播放时框随 `t` 插值只作预览。否则 `t` 落在两 key 之间时，拖完松手画面会跳到"新 key 的插值"，等于白拖。
+- 摄像页自己的 `camStore`，不 import `timelineStore`：arch-5 I2 第 5 条（删 cam 绘画区仍能跑）靠这条守住。
+
+**怎么验的**
+
+```
+pnpm check                          → 317 passed / 33 文件，exit 0
+node tools/probe.mjs --page host/cam/index.html --at 1 --shot docs/shots/b4b-cam-t1.png
+                                    → frames=1 mounts=1 t=1.000 callHash=1f4ee12ccc05a515 · 跨页面同 t 同 hash ✓
+```
+
+撞红两次（真红，改回即绿）：
+1. `patchCamKey` 忽略新 rect（`rect: key.rect`）→ `cam-to-file` 1 failed + `patch-cam` 1 failed。
+2. `useViewportDrag` 的 pointerup 去掉 `onPreview(null)` → `cam-drag` 2 failed（"松手不收预览"、"只按不拖"）。
+
+看图（`docs/shots/b4b-cam-t1.png`）：左侧世界视图里视口框是青色描边 + 四角手柄，框外压暗、框内正常，卡片在框内；右侧是关键帧列表 + x/y/w/h 四个数；底部关键帧轨 0s 一个块 + 播放头在 1s。
+单测：`mask` 6 / `fit` 8 / `cam-world` 14 / `patch-cam` 11 / `cam-drag` 4 / `cam-to-file` 5。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| 世界视图留白（`worldOf` 默认 ratio） | 0.05 | **0.2**。0.05 时视口框贴着画面边，"框外压暗"看着像一条描边，首张截图里蒙版等于没画 |
+| `MASK_COLOR` | `rgba(6,6,10,0.72)` | `rgba(0,0,0,0.78)`。同一条：成片底色 `#0b0b0f` 在 0.72 下只暗 8/255，肉眼分不出 |
+| 摄像页探针帧数地板 | 30（放映页口径） | **1**（cam 页默认暂停，只画挂载那一帧） |
+
+**下一步**：B4c——锁定比例（拖角只等比）、越界露 `project.background`、`depth` 视差（R5），然后反思五问。
+
+---
+
 ## #030 · 2026-12-11 · B4a：取景插值收成 `camAt` 一个出口，`callHash` 吃 cam（旧值 `c22e924f7fb19994` 作废）
 
 **做了什么**

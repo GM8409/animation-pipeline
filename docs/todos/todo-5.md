@@ -137,6 +137,8 @@ npm run probe
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
+| 12-11 | a 段：`camAt` 单出口、`CamTrackSchema` 加 `at` 严格递增、`frameHashOf(cam, calls)`、`render` 三处 `keys[0]` 收敛、`buildStage` 允许多 key；`probe --shot` | 两条断言我自己算错（t=1.5 的 scale 是 4/3 不是 1.5；屏幕盒 240/340 不是 −920/20） | 改断言，**不是改实现**；撞红两次（hash 不吃 cam / schema 不校验顺序）后提交 `e966ac9` |
+| 12-11 | b 段：`maskRects` 四块、`fit(boxes,pad)`、`render` 加 `cam` 覆盖、`host/cam` 整页（WorldView/CamDock/KeyTrack/commit/useEditCam）、`probe IS_CAM` | 首张截图里"框外压暗"看不出来（留白 5% + 蒙版 0.72 在深色底上只差 8/255）；`worldOf` 的 pad 与 world 互为输入 | 留白改 0.2、蒙版改 0.78（口径留旧值）；pad 按并集自身尺寸算，不做第二次 `worldOf`；撞红两次后提交 |
 | | | | |
 
 ---
