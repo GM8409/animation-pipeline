@@ -129,19 +129,26 @@ npx vitest run tests/integration
 
 ## 阶段一 · 前置分析（D1 上午 → D2）
 
+**结论（2026-12-11）**
+
+1. **runtime 是纯的**：`Select-String '^let |^const \w+ = new (Map|Set|WeakMap)' runtime/**` 只命中 `interpreters/code.ts` 的两个白名单 `Set`（`EXPORT_KEYS` / `ACTION_KEYS`，构造后只读），没有模块级可变状态、没有图元缓存。B3 的孤岛可以每帧 `frameAt(stage, t)`，不必担心"第二次渲染拿到上一次的残留"。
+2. **happy-dom 撑得起 store**：`createRoot` + `useSyncExternalStore` 可用，3 条（`tests/integration/store.test.tsx`）：渲染 → 外部 `set` → DOM 变；`unmount` 后订阅清空；同一快照 `set` 两次不重复渲染。**踩到一次坑：`// @vitest-environment happy-dom` 必须是文件第一行**，写在别的注释后面就等于没写（报 `document is not defined`）。
+3. **`ResizeObserver` 换验法**：happy-dom 没有布局引擎，`ResizeObserver` 不会"因为坞收起而触发"，风险 2 只能在 `probe` 的真浏览器里验（`tools/probe.mjs` 已有 CDP，可读 `cvBox` 的宽高前后变化）。这条不是"待办"，是"验法改了"。
+4. **draw 的坞不再重读源码**：R13–R17 的摘要（只管既有 DOM / 两路信号 / 非受控输入 / 720 行反例）已够定形状，撞到语义不明再回 `anim/apps/paint/web`。
+
 | 要确认的 | 去哪看 |
 |---|---|
-| B1/B2 交出的 runtime 是不是真的无状态 | `runtime/` 下有没有模块级变量、有没有缓存图元 |
+| B1/B2 交出的 runtime 是不是真的无状态 | 已查：见结论 1 |
 | 坞的最小形态是什么 | `refs/draw-facts.md` R13（dock 只接管既有 DOM）、R15（两路信号）、R16（非受控输入）、R17（720 行反例） |
 | 参照处照抄还是改进 | draw 的 `dockRegistry.js` / `dockOps.js` / `reactive.js` 原文；R14 说明它为什么停拆 |
 | 我们的 `components/` 与 draw 的 `apps/paint/web/index.html` 布局对应关系 | `#leftDock` / `.rail#rail` / `aside.side.left#sidePanel` / `main#cvBox` / `#docks` |
 
 **本批待验假设**
 
-1. [未验] happy-dom 能跑 `createRoot` + `useSyncExternalStore`（不必换 jsdom）；
-2. [未验] `dispatch → op → reload` 往返 < 100 ms，拖拽体感不出延迟；
-3. [未验] `ResizeObserver` 在坞收起时确实触发（不是只在 window resize 时）；
-4. [未验] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这一类多余渲染。
+1. [已验 2026-12-11] happy-dom 能跑 `createRoot` + `useSyncExternalStore`（不必换 jsdom）——`tests/integration/store.test.tsx` 3 条；
+2. [未验] `dispatch → op → reload` 往返 < 100 ms，拖拽体感不出延迟（a 段实测一次，记数不记感觉）；
+3. [验法已改] `ResizeObserver` 在坞收起时确实触发——happy-dom 无布局，只能在 `probe` 里验；
+4. [未验] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这一类多余渲染（c 段，断言列表 DOM 节点引用不变）。
 
 ---
 
@@ -149,7 +156,7 @@ npx vitest run tests/integration
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
-| | | | |
+| 12-11 | 前置：查 runtime 纯度；`tests/integration/store.test.tsx`（3 条，验 happy-dom + `useSyncExternalStore`） | `// @vitest-environment happy-dom` 写在第二行等于没写，报 `document is not defined` | 挪到第一行；记进阶段一结论 2 |
 
 ---
 

@@ -17,6 +17,36 @@
 
 ---
 
+## #023 · 2026-12-11 · B3 前置：runtime 纯度核查 + happy-dom 能否撑 store（假设 1 成立）
+
+**做了什么**
+- 查 runtime 纯度：`^let |^const … = new (Map|Set|WeakMap)` 全仓只命中 `interpreters/code.ts` 的两个只读白名单 `Set`，无模块级可变状态、无图元缓存。
+- `tests/integration/store.test.tsx`（新，3 条）：`createRoot` + `useSyncExternalStore`，渲染 → 外部 `set` → DOM 变；`unmount` 后订阅清空；同快照 `set` 两次不多渲染。
+- `todo-4.md` 阶段一写结论与假设表（1 已验、2 待 a 段、3 改验法、4 待 c 段）。
+
+**为什么**
+- 前置只该回答"这套工具成不成立"，不该顺手写产品代码。`useSnap` 要包的就是 `useSyncExternalStore`，成不成立决定 B3 是"用 React 自带"还是"自己写订阅器"——后者就是 R17 那个 720 行函数的起点。
+- 假设 3 从"待验"改成"验法已改"：happy-dom 没有布局引擎，`ResizeObserver` 永远不会因为坞收起而触发。不写清这一条，c 段会写一条永远绿的假测试。
+
+**怎么验的**
+
+```
+npx vitest run tests/integration/store  → 3 passed
+pnpm check                              → exit 0，211 passed
+```
+
+**踩的坑（写进 todo-4 阶段一）**：`// @vitest-environment happy-dom` 必须是文件第一行；放在别处等于没写，报 `document is not defined`，而错误信息完全不提环境。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| 假设 3 | "`ResizeObserver` 在坞收起时触发（happy-dom 可验）" | happy-dom 无布局；只能在 `probe` 真浏览器验 |
+| dom 测试环境声明 | "文件头写一行" | 必须**第一行** |
+
+**下一步**：a 段——`useSnap` + `dispatch` + `perf` + 空壳能开、能读 `/scene`；顺带实测 `dispatch → op → reload` 的耗时（假设 2）。
+
+---
+
 ## #022 · 2026-12-11 · B2 验收第 1 条落地：`POST /op` 改 `dur` → 重读 → 画面变
 
 **做了什么**
