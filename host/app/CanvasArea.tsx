@@ -24,7 +24,7 @@ import type { Pt } from './canvas/interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
 import type { DragState } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
-import { drawBones } from './canvas/bones.ts';
+import { drawBones, hitBone } from './canvas/bones.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, panBy, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
@@ -110,6 +110,15 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     }
     if (event.button !== 0) return;
     const point = toCanvasPoint(island.canvas, event);
+    // 骨架态先点骨：骨是这一态真正被操作的东西，点它的 6px 内就选它，
+    // 落在部件上才回落到"选这根实例的根骨"（B7d）。
+    if (timelineStore.get().mode === 'skeleton') {
+      const bone = hitBone(stage, frameAt(stage, island.t(), { edit: true }), viewRef.current, point.x, point.y);
+      if (bone !== null) {
+        dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });
+        return;
+      }
+    }
     const hit = island.hitAll(point.x, point.y)[0] ?? null;
     if (hit !== null) {
       if (event.shiftKey) {

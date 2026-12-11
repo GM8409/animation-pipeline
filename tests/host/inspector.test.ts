@@ -119,10 +119,10 @@ describe('会话 · 选块与选骨', () => {
     expect(timelineStore.get().bid).toBeNull();
   });
 
-  it('select.bone：选中实例 + 那根骨，块选中同时清掉', () => {
+  it('select.bone：选中实例 + 那根骨（骨带实例身份），块选中同时清掉', () => {
     dispatchSession({ k: 'select.bid', bid: 'b2' });
     dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
-    expect(timelineStore.get().selection).toEqual({ shapes: ['A'], bones: ['b23'] });
+    expect(timelineStore.get().selection).toEqual({ shapes: ['A'], bones: [{ instance: 'A', bone: 'b23' }] });
     expect(timelineStore.get().bid).toBeNull();
   });
 });
@@ -181,7 +181,7 @@ describe('Inspector · 三张表', () => {
   it('选中骨：换成骨面板，deg 从 pose:<骨> 读出来', async () => {
     mount();
     const edits: unknown[] = [];
-    await render(createElement(Inspector, { clip, instanceId: 'T:line1', bones: ['b23'], bid: null, onSelectBid: () => {}, onEdit: (...args: unknown[]) => edits.push(args) }));
+    await render(createElement(Inspector, { clip, instanceId: 'T:line1', bones: [{ instance: 'T:line1', bone: 'b23' }], bid: null, onSelectBid: () => {}, onEdit: (...args: unknown[]) => edits.push(args) }));
     expect(document.querySelector('[data-testid="bone-dock"]')?.getAttribute('data-bone')).toBe('b23');
     expect((document.querySelector('[data-testid="deg-b23"]') as HTMLInputElement).value).toBe('35');
     expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();

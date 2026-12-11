@@ -85,10 +85,11 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
       timelineStore.set((prev) => (prev.bid === cmd.bid ? prev : { ...prev, bid: cmd.bid }));
       return { redraw: false };
     case 'select.bone':
-      // 骨架态点实例 = 选它的骨。骨名来自素材的动作表（`pose:<骨>`），不在工程数据里。
+      // 骨架态点实例 = 选它的骨。骨名来自素材的动作表（`pose:<骨>`），不在工程数据里；
+      // 选中项带上实例 id，同名骨才不会互相点亮（B7d）。
       timelineStore.set((prev) => ({
         ...prev,
-        selection: { shapes: [cmd.id], bones: cmd.bone === null ? [] : [cmd.bone] },
+        selection: { shapes: [cmd.id], bones: cmd.bone === null ? [] : [{ instance: cmd.id, bone: cmd.bone }] },
         selectedId: cmd.id,
         bid: null,
       }));

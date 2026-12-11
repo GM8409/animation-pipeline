@@ -8,7 +8,7 @@ import type { Prototype } from '../../contract/schema/prototype';
 import type { Raster } from '../../contract/types';
 import { boneSticksOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
-import { drawBones } from '../../host/app/canvas/bones';
+import { drawBones, hitBone } from '../../host/app/canvas/bones';
 import { IDENTITY } from '../../host/app/canvas/view';
 
 const arm = (bones: unknown[], unit?: number): Prototype => {
@@ -84,6 +84,51 @@ describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
   });
 });
 
+describe('hitBone：点骨线选骨（容差内取最近，走同一条 view）', () => {
+  const stageOf = async () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+    ]);
+    const project = ProjectSchema.parse({
+      version: 1,
+      id: 'p',
+      title: 't',
+      clips: [{ clip: 'c', file: 'clips/c.json' }],
+      output: { w: 1920, h: 1080 },
+      framing: { aspect: 1.7777777777777777, lock: true },
+      background: '#000000',
+      prototypes: ['prototypes/arm/proto.json'],
+    });
+    const clip = ClipSchema.parse({
+      id: 'c',
+      duration: 2,
+      entry: [],
+      exit: { kind: 'cut' },
+      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } }],
+    });
+    return await buildStage(project, [clip], [proto]);
+  };
+
+  it('点在骨线 3px 内命中那根骨；30px 外不命中', async () => {
+    const stage = await stageOf();
+    const frame = frameAt(stage, 1, { edit: true });
+    // 世界原点 → 画布 (960,540)，upper 从 (960,540) 向右 120px
+    expect(hitBone(stage, frame, IDENTITY, 1020, 543)).toEqual({ instance: 'A', bone: 'upper' });
+    expect(hitBone(stage, frame, IDENTITY, 1020, 570)).toBeNull();
+  });
+
+  it('缩放后按同一 view 命中（骨与像素不脱节）', async () => {
+    const stage = await stageOf();
+    const frame = frameAt(stage, 1, { edit: true });
+    const view = { scale: 2, ox: 0, oy: 0 };
+    expect(hitBone(stage, frame, view, 2000, 1082)).toEqual({ instance: 'A', bone: 'upper' });
+    // 未缩放的位置在 2 倍视图下已经不是骨的位置了
+    expect(hitBone(stage, frame, view, 1020, 543)).toBeNull();
+  });
+});
+
 describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
   const stageOf = async () => {
     const proto = arm([
@@ -115,7 +160,7 @@ describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
     const { raster, ops, lines } = recorder();
     return stageOf().then((stage) => {
       const frame = frameAt(stage, 1, { edit: true });
-      drawBones(raster, stage, frame, IDENTITY, ['upper']);
+      drawBones(raster, stage, frame, IDENTITY, [{ instance: 'A', bone: 'upper' }]);
       // 两次 rect（两个关节）+ 两次 text（两个骨名）+ 一条 path（只有 upper 有长度）
       expect(ops.filter((op) => op === 'rect')).toHaveLength(2);
       expect(ops.filter((op) => op === 'text')).toHaveLength(2);

@@ -11,9 +11,18 @@ import type { Box, InstanceView, Material } from '../../contract/types.ts';
 
 export type Mode = 'object' | 'edit' | 'skeleton';
 
+/**
+ * 一根被选中的骨。**必须带实例**：骨名只在一份素材内部唯一，两只实例都有 `root` 时
+ * 光存字符串会让两边一起亮（B7d 之前的实际行为），`pose:root` 也就分不清改的是谁。
+ */
+export interface BoneRef {
+  readonly instance: string;
+  readonly bone: string;
+}
+
 export interface Selection {
   readonly shapes: readonly string[];
-  readonly bones: readonly string[];
+  readonly bones: readonly BoneRef[];
 }
 
 export const EMPTY: Selection = { shapes: [], bones: [] };

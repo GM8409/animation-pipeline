@@ -19,6 +19,30 @@
 
 ---
 
+## #050 · 2026-12-11 · B7d：点骨选骨（骨命中 + 骨带实例身份）
+
+**做了什么**
+- `host/app/canvas/bones.ts`：加 `hitBone(stage, frame, viewport, x, y, tolerance=6)` 与 `distToSegment`。倒序遍历实例（后画的在上，与 `hitAll` 同优先级），6px 内取**最近**的一根骨，换算用与 `drawBones` 同一个 `pixelOf`。
+- `host/app/session.ts`：`Selection.bones` 从 `readonly string[]` 改成 `readonly BoneRef[]`，`BoneRef = {instance, bone}`。理由写在类型注释里：骨名只在一份素材内唯一，两只实例都有 `root` 时字符串会让两边一起亮，`pose:root` 也分不清改谁。
+- `host/app/commands.ts`：`select.bone` 写 `[{instance: cmd.id, bone: cmd.bone}]`。
+- `host/app/docks/Inspector.tsx`：`bones: readonly BoneRef[]`，`BonePanel` 取 `bones[0].bone`。
+- `host/app/CanvasArea.tsx`：骨架态在 `hitAll` **之前**先 `hitBone`，命中就选那根骨；落在部件上才回落到"选这根实例的根骨"（B6d 的旧行为）。
+- 测试：`tests/host/bones.test.ts` +2 条（3px 内命中 / 30px 外不命中；2 倍视图下按新坐标命中、旧坐标不命中）；`inspector.test.ts` 两条改类型。
+
+**为什么这么做**
+- B7c 把骨画出来了，但点它没反应：人看得见却选不中，比看不见更难受——"画有手感"里最基础的一条是"看到什么就能点中什么"。
+- 用距离而不是盒子：骨是线段，盒子命中会让"点在骨旁边三十像素"也算选中，几只实例叠在一起时会分不清点的是哪根。
+- 骨选中必须带实例：这是**已经存在的 bug**，之前 `bones: ['root']` 在两只实例上都画出黄色高亮，坞里的 `deg` 也说不清在改谁。
+
+**怎么验的**
+- `npm run check`：**45 文件 / 445 passed**（443 + 2），tsc / layers / size / migrate 全绿。
+- 真机：`projects/bones` 骨架态 t=1.2，点前臂骨中点（画布 915,485）→ 截图 `docs/shots/b7d-fore.png`：前臂骨变亮黄加粗、上臂仍是橙、坞显示 `fore` / `deg -45` / `b2 · 0.6s → 1.4s`。对比 B7c 的 `b7c-bones.png`（点部件 → 只会落到 `root`）。
+- 撞红 2 次：① `Selection.bones` 改类型后 `drawBones` 的调用点仍传 `['upper']`（TS2322）与 `Inspector` 测试传 `['b23']`（TS2769）——两处都是"改了一处真相、忘了下游"，靠 tsc 拦住；② `hitBone` 若不 `reverse` 遍历，两只实例重叠时永远命中先画的那只，与实例命中的规矩相反。
+
+**下一步**
+- 骨的**拖动**：现在只能"选骨 + 在坞里改 `deg`"，draw 是拖末端自动写姿态。这需要骨末端命中 + 拖拽 → `pose:<骨>` 命令，属 B8。
+- 骨高亮目前画在所有可见实例上；真到了多实例同屏，还要考虑"只亮选中实例的骨"（暂按"能看见就能点"处理）。
+
 ## #049 · 2026-12-11 · B7c：骨架态画骨（骨链叠在压淡的实例上，`len` 第一次有消费者）
 
 **做了什么**

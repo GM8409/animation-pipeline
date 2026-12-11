@@ -16,12 +16,14 @@ import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ParamField } from '../params.ts';
+import type { BoneRef } from '../session.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
 
 export interface InspectorProps {
   readonly clip: Clip | null;
   readonly instanceId: string | null;
-  readonly bones: readonly string[];
+  /** 选中的骨（带实例，B7d）：`bones.length > 0` 就换骨表，骨名只在这张表里用。 */
+  readonly bones: readonly BoneRef[];
   /** 选中的行为块（检查器第三态）。 */
   readonly bid: string | null;
   readonly onSelectBid: (bid: string | null) => void;
@@ -32,7 +34,7 @@ export interface InspectorProps {
 
 export function Inspector(props: InspectorProps) {
   if (props.bones.length > 0) {
-    return <BonePanel clip={props.clip} bone={props.bones[0] as string} onEdit={props.onEdit} status={props.status} />;
+    return <BonePanel clip={props.clip} bone={props.bones[0]?.bone ?? ''} onEdit={props.onEdit} status={props.status} />;
   }
   if (props.clip === null || props.instanceId === null) {
     return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
