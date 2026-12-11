@@ -29,17 +29,27 @@ const appear = (params: Record<string, unknown>, at = 0, dur = 0.4, bid = 'b1') 
   action: 'appear',
   at,
   dur,
-  params,
+  // proto 是出生必填项（实例与原型的唯一绑定点），夹具统一给 card。
+  params: { proto: 'card', ...params },
 });
 
 describe('两种 appear · 即时入场与延迟入场', () => {
   it('即时入场：t=0 就在场上（alpha 0），到 dur 时 alpha 1', () => {
     const ledger = buildLedger(clipOf([appear({ x: 100, y: 50, opacity: [0, 1] })]));
-    expect(evaluateAt(ledger, 0)).toEqual([{ id: 'A', at: { x: 100, y: 50 }, alpha: 0, focus: 1 }]);
+    expect(evaluateAt(ledger, 0)).toEqual([
+      { id: 'A', proto: 'card', at: { x: 100, y: 50 }, size: { w: 0, h: 0 }, alpha: 0, focus: 1 },
+    ]);
     expect(evaluateAt(ledger, 0.2)[0]?.alpha).toBe(0.5);
     expect(evaluateAt(ledger, 0.4)[0]?.alpha).toBe(1);
     // 之后没有行为 → 静止（静态构图也是一条行为）
-    expect(evaluateAt(ledger, 2.9)[0]).toEqual({ id: 'A', at: { x: 100, y: 50 }, alpha: 1, focus: 1 });
+    expect(evaluateAt(ledger, 2.9)[0]).toEqual({
+      id: 'A',
+      proto: 'card',
+      at: { x: 100, y: 50 },
+      size: { w: 0, h: 0 },
+      alpha: 1,
+      focus: 1,
+    });
   });
 
   it('延迟入场：at 之前不在场上，at 那一刻 alpha 从 0 起', () => {
@@ -53,7 +63,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
   it('延迟入场 + edit:true：t=0 就看得见，且是完成态（D11）', () => {
     const ledger = buildLedger(clipOf([appear({ x: 0, y: 0, opacity: [0, 1] }, 0.5)]));
     expect(evaluateAt(ledger, 0, { edit: true })).toEqual([
-      { id: 'A', at: { x: 0, y: 0 }, alpha: 1, focus: 1 },
+      { id: 'A', proto: 'card', at: { x: 0, y: 0 }, size: { w: 0, h: 0 }, alpha: 1, focus: 1 },
     ]);
   });
 
@@ -102,8 +112,8 @@ describe('账本 · 只从 clip 重建', () => {
   it('轨道顺序 = 首次出现顺序，桶内按 at 排序（同刻保持文件顺序）', () => {
     const ledger = buildLedger(
       clipOf([
-        { bid: 'b1', id: 'B', action: 'appear', at: 0.5, dur: 0.1, params: {} },
-        { bid: 'b2', id: 'A', action: 'appear', at: 0.2, dur: 0.1, params: {} },
+        { bid: 'b1', id: 'B', action: 'appear', at: 0.5, dur: 0.1, params: { proto: 'card' } },
+        { bid: 'b2', id: 'A', action: 'appear', at: 0.2, dur: 0.1, params: { proto: 'card' } },
         { bid: 'b3', id: 'B', action: 'move', at: 0.1, dur: 0.1, params: { to: { x: 0, y: 0 } } },
       ]),
     );
@@ -120,11 +130,12 @@ describe('账本 · 只从 clip 重建', () => {
     expect(first.lanes[0]).not.toBe(second.lanes[0]);
   });
 
-  it('carry：entry 里的 id 没行为也在账本里，且 t=0 就在场上', () => {
+  it('carry：entry 里的 id 进账本；B1 里它没有原型来源，求值时点名 B8 而不是瞎猜', () => {
     const ledger = buildLedger(clipOf([appear({ x: 5, y: 5 })], ['Z']));
     expect(ledger.carried).toEqual(['Z']);
     expect(ledger.lanes.map((lane) => lane.id)).toEqual(['Z', 'A']);
-    expect(evaluateAt(ledger, 0).map((state) => state.id)).toEqual(['A', 'Z']);
+    // 上一段的 appear 才能定 proto（B8 的 carry 表）；本段自己生不出这个答案。
+    expect(() => evaluateAt(ledger, 0)).toThrow(/B8/);
   });
 
   it('未实现的动词记进 pending，不抛、不装作做过', () => {
@@ -141,11 +152,20 @@ describe('账本 · 只从 clip 重建', () => {
 });
 
 describe('加载期 · 参数不合法就停在建账本', () => {
+  // 默认带 proto：这一组验的是「别的键写错」，别被「缺 proto」抢先报。
   const rejects = (params: Record<string, unknown>, action = 'appear', extra = {}) =>
-    buildLedger(clipOf([{ bid: 'b1', id: 'A', action, at: 0, dur: 0.5, params, ...extra }]));
+    buildLedger(
+      clipOf([{ bid: 'b1', id: 'A', action, at: 0, dur: 0.5, params: { proto: 'card', ...params }, ...extra }]),
+    );
 
   it('appear 只给 x 不给 y 时拒，报在缺的那个键上', () => {
     expect(() => rejects({ x: 10 })).toThrow(/y: x 与 y 要么都给/);
+  });
+
+  it('appear 没写 proto 时拒（实例必须说清自己是谁生的）', () => {
+    expect(() =>
+      buildLedger(clipOf([{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.5, params: {} }])),
+    ).toThrow(/proto/);
   });
 
   it('appear 里写 dur 就拒（时长属于行为，不在参数里）', () => {

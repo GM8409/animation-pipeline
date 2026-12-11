@@ -45,6 +45,7 @@ function recorder(): { raster: Raster; ops: string[] } {
     translate: (dx, dy) => ops.push(`translate ${dx},${dy}`),
     rotate: (radians) => ops.push(`rotate ${radians.toFixed(4)}`),
     scale: (factor) => ops.push(`scale ${factor}`),
+    alpha: (value) => ops.push(`alpha ${value}`),
     rect: (x, y, w, h, color, radius) =>
       ops.push(`rect ${x},${y},${w},${h} ${color}${radius === undefined ? '' : ` r${radius}`}`),
     path: (d) => ops.push(`path ${d}`),
@@ -91,6 +92,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     box = { x: at.x, y: at.y, w: 0, h: 0 },
   ) => ({
     id: 'A:body',
+    proto: 'card',
     at: world(at.x, at.y),
     structure,
     box,

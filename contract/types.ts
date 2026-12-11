@@ -70,6 +70,8 @@ export const GENERAL_VERBS = [
  */
 export interface InstanceView {
   readonly id: InstanceId;
+  /** 由 `appear.params.proto` 给：这一帧该用哪份素材。数据里没有实例表（B8 推论 1）。 */
+  readonly proto: string;
   readonly at: World;
   readonly structure: Readonly<Record<string, number>>;
   readonly box: Box;
@@ -101,6 +103,8 @@ export interface Raster {
   /** 弧度（画布坐标系，顺时针为正）。 */
   rotate(radians: number): void;
   scale(factor: number): void;
+  /** 整层不透明度（0..1）。入场淡入靠它，不靠改每个 paint 的颜色。 */
+  alpha(value: number): void;
   /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角。 */
   rect(x: number, y: number, w: number, h: number, color: string, radius?: number): void;
   /** 填充/描一条 SVG path（当前坐标系）。 */

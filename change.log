@@ -16,6 +16,41 @@
 
 ---
 
+## #014 · 2026-12-11 · c 段（一）：`frameAt` / `render` / `callHash` / 取景 + 实例与原型终于绑上了
+
+**做了什么**
+- **`appear.params.proto`（必填）+ `w`/`h`（可选）**：实例与原型之间第一次有了绑定点。没有它，`id` 只是个字符串，渲染时无从知道调哪份素材——B0 的 demo 里 `A` 与 `T:line1` 谁也找不到自己的原型，这是**文档层的真缺口**（todo-2 的 `appear.params` 表与 E13 的 Clip 形状都没写这件事）。
+- `runtime/render.ts`：`buildStage`（原型 → 素材，加载期校验 `proto` 存在 / 多关键帧取景拒）、`clipAt`、`ledgerOf`、`frameAt`、`layoutFor`、`render`、`screenBoxOf`。顺序固定为 **measure → 换世界盒 → draw**。
+- `runtime/hash.ts`：`canonical`（键排序的序列化）+ `hash64`（FNV-1a 64）+ `callHashOf`。
+- `runtime/framing.ts`：`layoutOf`（letterbox，一条 `scale`）+ `toScreen`。
+- `contract/types.ts`：`InstanceView.proto`、`Raster.alpha(value)`。
+- demo 的 `clips/intro.json` 重写：两个实例都补 `appear`（card 从 -360 滑到 -160，text 在 1.0 入场），行为 4 → 5 条。
+- `tests/unit/frame.test.ts` 16 条（盒子 / 纯度 / 编辑态 / render 指令 / hash / letterbox）。
+
+**为什么**
+- **先量后画**：盒子是位置的派生量。反过来（先画再量）会出现"画在 A、盒子在 B"，而选中框只在特定缩放下偏 2 px（todo-2 风险 2）。
+- **`Raster` 加 `alpha`**：淡入靠整层不透明度，不靠改每个 paint 的颜色——否则每个画法都要自己实现一遍"半透明"。
+- **`proto` 只能由 `appear` 给**：E13 明确"没有 Instance 文档"（B8 推论 1），实例在文件里的全部痕迹是 `Behavior.id`。所以"这是谁生出来的"必须写在出生那一条上；另造一张实例表就等于给可丢弃缓存发权威证书。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `callHash` 算法 | sha256（D10 原文） | FNV-1a 64（16 位 hex）：`crypto.subtle` 是异步的，而 `frameAt` 必须同步；哈希输入按 UTF-16 码元，不走 UTF-8 字节（`TextEncoder` 在 `lib: ES2022` 里没有声明） |
+| `appear.params` | 无 `proto` | `proto` 必填；`w`/`h` 可选（fig 忽略，程序化原型当"给定的盒子") |
+| `Raster` | 无 alpha | 增 `alpha(value)` |
+| `InstanceView` | 无 proto | 增 `proto`（渲染时按它找素材） |
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/frame   → 16 passed
+pnpm check                        → exit 0，145 passed（13 文件），3.7 s
+```
+
+**下一步**：c 段（二）：`host/components/CanvasHost.tsx`（`Raster` → 2D context 适配）+ `host/play/clock.ts` + `play.html` + 真 `tools/probe.mjs`，验收 `node tools/probe.mjs play.html`。
+
+---
+
 ## #013 · 2026-12-11 · b 段：账本（只从 clip 重建）+ `appear` / `move` 求值 + `isolate:false`
 
 **做了什么**

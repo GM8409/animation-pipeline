@@ -15,16 +15,22 @@ import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
 import { eased, lerp, progressOf } from './time.ts';
 
-/** 一个实例在时刻 t 的样子。盒子与绘制在 c 段由 render 从它派生。 */
+/** 一个实例在时刻 t 的样子。盒子与绘制在 render 里由它派生。 */
 export interface InstanceState {
   readonly id: string;
+  /** 由 ppear.params.proto 给：实例与原型的唯一绑定点（数据里没有实例表）。 */
+  readonly proto: string;
   readonly at: World;
+  /** 出生尺寸（局部）。fig 会用自己的几何把它盖掉，程序化原型拿它当给定的盒子。 */
+  readonly size: { readonly w: number; readonly h: number };
   readonly alpha: number;
   readonly focus: number;
 }
 
 interface Acc {
+  proto: string;
   at: World;
+  size: { w: number; h: number };
   alpha: number;
   focus: number;
   exists: boolean;
@@ -48,7 +54,9 @@ function moveOf(behavior: Behavior): MoveParams {
  */
 function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
   const params = appearOf(behavior);
+  state.proto = params.proto;
   if (params.x !== undefined && params.y !== undefined) state.at = world(params.x, params.y);
+  if (params.w !== undefined && params.h !== undefined) state.size = { w: params.w, h: params.h };
 
   const [from, to] = params.opacity ?? [1, 1];
 
@@ -97,7 +105,15 @@ export function evaluateAt(
 
   for (const lane of ledger.lanes) {
     // carry 过来的实例：这一段可能一条行为都没有，但它已经在场上了。
-    const state: Acc = { at: world(0, 0), alpha: 1, focus: 1, exists: ledger.carried.includes(lane.id) };
+    // B1 里它停在原点、alpha 1：接续上一段的末态要 B8 的 carry 表，这里不假装知道。
+    const state: Acc = {
+      proto: '',
+      at: world(0, 0),
+      size: { w: 0, h: 0 },
+      alpha: 1,
+      focus: 1,
+      exists: ledger.carried.includes(lane.id),
+    };
 
     for (const behavior of lane.behaviors) {
       switch (behavior.action) {
@@ -114,10 +130,18 @@ export function evaluateAt(
     }
 
     if (!state.exists) continue;
+    if (state.proto === '') {
+      throw new Error(
+        `实例 "${lane.id}" 在场却没有原型：carry 进来的实例要靠上一段的 appear 定 proto（B8），` +
+          '本段自己生出来的实例必须在 appear.params.proto 里点名',
+      );
+    }
     // 出口处一律过 round4：`0.7 − 0.5` 是 0.19999999999999996，这个尾巴会进 `callHash`。
     states.push({
       id: lane.id,
+      proto: state.proto,
       at: world(round4(state.at.x), round4(state.at.y)),
+      size: { w: round4(state.size.w), h: round4(state.size.h) },
       alpha: round4(state.alpha),
       focus: round4(state.focus),
     });

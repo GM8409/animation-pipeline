@@ -7,11 +7,21 @@
 //      不许静默忽略：静默忽略的画面上"少一个动画"，而没人知道。
 import { z } from 'zod';
 
-/** 位置：world 坐标。`x` / `y` 要么都给、要么都不给——只给一个说明写错了。 */
+/**
+ * 位置：world 坐标。`x` / `y` 要么都给、要么都不给——只给一个说明写错了。
+ *
+ * `proto` 是**实例与原型的唯一绑定点**：数据里没有实例表（B8 推论 1），
+ * 所以"这是谁生出来的"只能写在出生那一条上。没有它，id 就只是个字符串，
+ * 渲染时无从知道该调哪份素材——这是 B0 的 demo 留下的真缺口（change.log #014）。
+ */
 export const AppearParamsSchema = z
   .object({
+    proto: z.string().min(1, 'proto 不能为空：实例必须说清楚自己由哪个原型生出来'),
     x: z.number().optional(),
     y: z.number().optional(),
+    /** 出生尺寸（局部）。fig 由几何决定、忽略它；程序化原型拿它当"给定的盒子"。 */
+    w: z.number().nonnegative().optional(),
+    h: z.number().nonnegative().optional(),
     /** 透明度从 → 到。不写就是"直接 1"，入场没有淡入。 */
     opacity: z.tuple([z.number(), z.number()]).optional(),
   })
@@ -22,6 +32,13 @@ export const AppearParamsSchema = z
         code: 'custom',
         path: [params.x === undefined ? 'x' : 'y'],
         message: 'x 与 y 要么都给、要么都不给：只给一个，另一个该落哪没人知道',
+      });
+    }
+    if ((params.w === undefined) !== (params.h === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [params.w === undefined ? 'w' : 'h'],
+        message: 'w 与 h 要么都给、要么都不给',
       });
     }
   });

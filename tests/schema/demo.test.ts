@@ -50,7 +50,7 @@ describe('正例 · projects/demo', () => {
     expect(clip.duration).toBe(3);
     expect(clip.exit).toEqual({ kind: 'fade', dur: 0.3 });
     expect(clip.cam.keys).toHaveLength(1);
-    expect(clip.behaviors).toHaveLength(4);
+    expect(clip.behaviors).toHaveLength(5);
     expect(new Set(clip.behaviors.map((behavior) => behavior.bid)).size).toBe(clip.behaviors.length);
   });
 
@@ -82,7 +82,7 @@ describe('正例 · projects/demo', () => {
     });
     expect(material.kind).toBe('spark');
     expect(material.actions.map((action) => action.name)).toEqual(['flare']);
-    expect(material.measure?.({ id: 'A', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, z: 0, spec: {} })).toEqual(
+    expect(material.measure?.({ id: 'A', proto: 'spark', at: world(0, 0), structure: {}, box: { x: 0, y: 0, w: 100, h: 40 }, alpha: 1, focus: 1, z: 0, spec: {} })).toEqual(
       { x: -28, y: -28, w: 156, h: 96 },
     );
   });
