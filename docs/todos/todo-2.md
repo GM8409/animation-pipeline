@@ -179,6 +179,9 @@ fig 形状 → rejected
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
+| 12-11 | 契约：`Prototype` 改按 `engine` 分联合；`Part.paint` 三型；H2.2 四条校验；`fixtures/docs` 四份样例 | zod v4 的 `discriminatedUnion` 要求每个分支**自带**判别键，靠外层联合会补不行 | `FigProtoShape` 里补 `engine: z.literal('fig')` |
+| 12-11 | a 段：`interpreters/fig.ts`（骨链 / measure / 绘制 / 能力派生）+ `registry.ts` | `cos(90°)` 的浮点尾数让盒子变成 `200.00000000000003`，`-0` 也会出现 | `round4` + 零归一，写进用例手算 |
+| 12-11 | `ShapePaint.rect:{w,h}` → `radius` + `part.box` 唯一尺寸 | 上一版自己埋了"尺寸两个来源" | 当场改掉，图省一次返工 |
 | | | | |
 
 ---

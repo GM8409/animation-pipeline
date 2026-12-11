@@ -16,6 +16,43 @@
 
 ---
 
+## #010 · 2026-12-11 · fig 解释器：骨链变换、measure、绘制指令、能力派生
+
+**做了什么**
+- `runtime/interpreters/fig.ts`（新，约 230 行）：`framesOf`（静息角 + 姿态增量，沿父链累积，`at` 乘 `unit`）、`cornersOf`、`measureFig`（全部部件变换后四角的外接盒）、`paintPart`（shape / text 分派）、`drawFig`、`createFig`。
+- `runtime/interpreters/registry.ts`：`createMaterial(proto)` 按 `engine` 分派；`code` / `host` 加载期抛错并点名批次（B2 / B6）。
+- `contract/types.ts`：新增 `Raster`（最小画布面：save/restore/translate/rotate/scale/rect/path/text）、`ActionSpec`、`Material`。不引用 `CanvasRenderingContext2D`——contract / runtime 的 tsconfig 是 `lib: ES2022`，没有 DOM，这一条顺手把"runtime 碰不到 document"挡在类型层。
+- `contract/schema/fig.ts`：新增 `FigSpecSchema`（`{ pose?: Record<骨id, 度> }`）与 `PoseActionParamsSchema`（`{ deg }`）。schema 必须住在 contract——`check-migrate` 不许 runtime 里出现 `z.object(`。
+- `tests/unit/fig.test.ts`（新，15 条）：几何 5 条（含 unit 缩放、子骨不在原点）、绘制指令 5 条（含"绘制与盒子共用同一份姿态"）、能力表 2 条、加载期拒绝 3 条。
+
+**为什么**
+- **姿态走 `spec.pose`**：arch-1.7 D3 的 `draw(ctx, view)` 只有 `view` 一条入参，`InstanceView` 里能带实例差异的只有 `spec`（原型默认 ⊕ 实例覆盖，D8）。所以 fig 的"参数面"就是姿态增量。位置仍然不在里面（H3），由 `appear` 给。
+- **`measure` 一定过 `round4`**：`cos(90°)` 给 6.12e-17，盒子变成 `w: 200.00000000000003`。这个数会进 B1c 的 `callHash`，于是同一帧在不同累加顺序下 hash 不同、人眼看不出——最难查的一类漂。`round4` 照抄 draw 的 `core.js`，同时把 `-0` 归一成 `0`。
+- **绘制偏移 = `view.box` − 本地 measure**：这样"画在哪里"与"盒子在哪里"是同一个姿态算出来的，不存在两个来源。副作用是 `view.box` 一变，绘制整体跟走，不需要第二套定位。
+- **media 在 `createFig` 就抛**：B1 没有素材加载器，画不出像素；按 D1 不许"画个占位框顶上"，否则片子看起来是好的。
+- **一骨一条 `pose:<id>`**：arch-1.6 H2 / arch-1.7 D5 的派生规则；作者手写不出别的能力。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `ShapePaint` 的尺寸 | `rect: { w, h, r? }`（与 `part.box` 重复） | 尺寸只认 `part.box`；`radius` 只表达圆角，与 `path` 互斥 |
+| `Material` 的 `spec` 类型 | 无此类型 | `ZodType<unknown>`（只要 `parse`），fig 传 `FigSpecSchema` |
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/fig.test.ts   → 15 passed
+pnpm check                              → exit 0，82 passed，15.9 s，三条门禁 ok
+```
+
+手算过的两个数（写进用例，不是抄输出）：
+- card 根骨转 90°：四角 `(0,0)(320,0)(320,200)(0,200)` → `(0,0)(0,320)(-200,320)(-200,0)`，盒子 `{x:-200,y:0,w:200,h:320}`；
+- 两骨样例，子骨在 `(100,0)` 转 90°：部件盒 `{x:0,y:-10,w:20,h:20}` → 盒子 `{x:90,y:0,w:20,h:20}`。
+
+**下一步**：a2 段（`engine:'code'`：加载 `code.js` → 校验导出形状与 `actions` → 调 `draw` / `measure`），验收 `npx vitest run tests/unit/code-engine`；坏 `actions` 必须在加载期被拒。
+
+---
+
 ## #009 · 2026-12-11 · 原型契约按 engine 分联合；⑨ 表达力门禁与引擎私有区上线
 
 **做了什么**

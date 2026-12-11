@@ -25,31 +25,32 @@ const BoneShape = z
   })
   .strict();
 
+/**
+ * 画法三型之一：几何形。
+ *
+ * 尺寸只认 `part.box`——不存在第二个 w/h。上一版这里是 `rect:{w,h,r}`，
+ * 于是"这张卡多宽"有了两处答案，两者不一致时谁也说不清谁是权威。
+ * `path` 是例外：它自带坐标，此时 box 是它的派生包围盒。
+ */
 const ShapePaintShape = z
   .object({
     type: z.literal('shape'),
-    /** SVG path d；坐标即骨局部。给了 path 时 box 是它的派生包围盒。 */
+    /** SVG path d；坐标即骨局部。给了 path 就不再画 box 那个矩形。 */
     path: z.string().min(1, 'path 不能为空串').optional(),
-    /** 不写 path 时的参数化矩形。 */
-    rect: z
-      .object({
-        w: Num.positive('rect.w 必须大于 0'),
-        h: Num.positive('rect.h 必须大于 0'),
-        r: Num.nonnegative().optional(),
-      })
-      .strict()
-      .optional(),
+    /** 圆角半径（骨局部单位）；只在没有 path 时有意义。 */
+    radius: Num.nonnegative('radius 不能为负').optional(),
     fill: z.string().min(1).optional(),
     stroke: z.string().min(1).optional(),
     lineWidth: Num.nonnegative().optional(),
   })
   .strict()
   .superRefine((paint, ctx) => {
-    if (paint.path === undefined && paint.rect === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['rect'], message: 'shape 画法必须给 path 或 rect' });
-    }
-    if (paint.path !== undefined && paint.rect !== undefined) {
-      ctx.addIssue({ code: 'custom', path: ['rect'], message: 'path 与 rect 二选一' });
+    if (paint.path !== undefined && paint.radius !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['radius'],
+        message: 'path 自带形状，radius 只对 box 矩形生效，两者不能同时出现',
+      });
     }
   });
 
@@ -136,6 +137,23 @@ export type Bone = FigProto['bones'][number];
 export type Part = FigProto['parts'][number];
 export type Socket = NonNullable<FigProto['sockets']>[number];
 export type Paint = Part['paint'];
+
+/**
+ * fig 实例的参数面：只有姿态。
+ *
+ * 位置不在这里（H3）：`x / y` 由 `appear` 的初值给，静态构图也是一条行为。
+ * 值是**角度增量**（度），相对静息角；与 draw 的 `pose(bone, deg)` 同一口径（R1/R3）。
+ */
+export const FigSpecSchema = z
+  .object({
+    pose: z.record(IdSchema, z.number().finite()).optional(),
+  })
+  .strict();
+
+export type FigSpec = z.infer<typeof FigSpecSchema>;
+
+/** `pose:<boneId>` 的参数。派生能力的参数表只有这一个键，手写不出来别的。 */
+export const PoseActionParamsSchema = z.object({ deg: z.number().finite() }).strict();
 
 /** 给 superRefine 用的最小上下文，不依赖 zod 的内部类型。 */
 interface RefineCtx {

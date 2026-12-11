@@ -3,6 +3,8 @@
 // 文档类型（Project / Clip / Behavior / Prototype / Baseline）一律由 schema 推断，
 // 这里只放不能从 JSON 推断的东西：brand 坐标、每帧中间产物、调试快照。
 
+import type { ZodType } from 'zod';
+
 /** 世界坐标（像素无关）。与 Screen 不同型：anim 里 camRect 手算、屏幕与实例盒子混用，是同一类 bug 的温床。 */
 export type World = Readonly<{ x: number; y: number }> & { readonly __world: unique symbol };
 
@@ -48,6 +50,50 @@ export interface DrawCall {
   readonly entry: 'draw' | 'measure';
   readonly id: InstanceId;
   readonly args: readonly unknown[];
+}
+
+/**
+ * 画布的最小能力面（arch-1.7 D3 的 `draw(ctx, view)`）。
+ *
+ * 不直接写 `CanvasRenderingContext2D`：contract / runtime 的 tsconfig 是 `lib: ES2022`，
+ * 没有 DOM。好处有两个：runtime 碰不到 `document`（环境纯度靠类型就挡住一半）；
+ * 测试可以喂一个记录器，断言"画到哪、画多大"，不需要 happy-dom 的 canvas。
+ */
+export interface Raster {
+  save(): void;
+  restore(): void;
+  translate(dx: number, dy: number): void;
+  /** 弧度（画布坐标系，顺时针为正）。 */
+  rotate(radians: number): void;
+  scale(factor: number): void;
+  /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角。 */
+  rect(x: number, y: number, w: number, h: number, color: string, radius?: number): void;
+  /** 填充/描一条 SVG path（当前坐标系）。 */
+  path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number }): void;
+  /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
+  text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
+}
+
+export type TextAlign = 'left' | 'center' | 'right';
+
+/** 能力声明：素材说"我能被怎么动"，不实现就进不了片子（arch-1.7 D1/D4）。 */
+export interface ActionSpec<P = unknown> {
+  readonly name: string;
+  readonly writes: readonly AttrGroup[];
+  readonly params: ZodType<P>;
+}
+
+/**
+ * 素材（原型）的运行时形态：只交四件（arch-1.7 D3）。
+ * 文档层叫 `Prototype`（proto.json），运行时叫 `Material`——两个名字分开，
+ * 免得"文档里的字段"和"运行时的方法"在一个类型里搅在一起。
+ */
+export interface Material {
+  readonly kind: string;
+  readonly spec: ZodType<Record<string, unknown>>;
+  readonly actions: readonly ActionSpec[];
+  draw(raster: Raster, view: InstanceView): void;
+  measure?(view: InstanceView): Box;
 }
 
 /** `frameAt(t)` 的返回：基线网只存 callHash，失败时靠 calls 与 instances 能 diff 出"哪一条多了"。 */

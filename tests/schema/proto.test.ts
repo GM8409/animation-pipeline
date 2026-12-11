@@ -128,11 +128,11 @@ describe('画法三型', () => {
     expect(paths(bad)).toEqual(['parts[1].paint.src']);
   });
 
-  it('shape 既没 path 也没 rect', () => {
+  it('shape 给了 path 又给 radius（同一形状两个来源）', () => {
     const bad = figWith((d) => {
-      d.parts[0].paint = { type: 'shape', fill: '#000' };
+      d.parts[1].paint = { type: 'shape', path: 'M0 0 L1 1', radius: 4 };
     });
-    expect(paths(bad)).toEqual(['parts[0].paint.rect']);
+    expect(paths(bad)).toEqual(['parts[1].paint.radius']);
   });
 
   it('media 的 frames 里出现未声明的键', () => {

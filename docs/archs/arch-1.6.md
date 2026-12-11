@@ -75,7 +75,7 @@ type Paint = ShapePaint | TextPaint | MediaPaint;
 interface ShapePaint {
   type: 'shape';
   path?: string;                // SVG path d，坐标即骨局部；给了 path 时 box 是它的派生包围盒
-  rect?: { w: number; h: number; r?: number };   // 不写 path 时的参数化矩形
+  radius?: number;              // 圆角；只对 box 那个矩形生效，与 path 互斥
   fill?: string; stroke?: string; lineWidth?: number;
 }
 
@@ -154,7 +154,9 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 | 原来的 CardSpec | 现在落点 |
 |---|---|
-| `w / h / r / fill / stroke / lineWidth` | `paint: { type:'shape', rect:{ w, h, r }, fill, stroke, lineWidth }` |
+| `w / h` | `part.box`（**尺寸只有这一处**，paint 里不再重复写宽高） |
+| `r` | `paint: { type:'shape', radius }` |
+| `fill / stroke / lineWidth` | `paint` 的同名键 |
 | `text / fontSize / align` | `paint: { type:'text', text, fontSize, align }` |
 
 **注意：位置不在 paint 里。** `x / y` 属于 `position` 属性组，由 `appear` 的初值给出（B8 推论 4：静态构图也是一条行为）。
