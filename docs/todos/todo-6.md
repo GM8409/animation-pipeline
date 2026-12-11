@@ -115,18 +115,31 @@ node tools/probe.mjs dist/index.html
 
 ## 阶段一 · 前置分析（D1 半天）
 
+**结论（2026-12-11，B4 收工后做）**
+
+1. **`runtime/` 能在无 DOM 的进程里跑全**。`grep 'window\.|document\.|navigator\.|devicePixelRatio|CanvasRenderingContext2D|requestAnimationFrame'` 在 `runtime/**` **零命中**；跨目录 import 只有 `../contract/*` 与 `./round.ts`。所以基线脚本可以直接用 runtime，不需要浏览器，也不需要再写一份"服务器侧渲染"。
+2. **Node 22.23 能直接 import `.ts`，不必引 tsx/ts-node、也不必先 tsc 出 js**。实测 `node --experimental-strip-types` 下：`import('./runtime/render.ts')` 拿到 8 个导出（`buildStage,camOf,clipAt,frameAt,layoutFor,ledgerOf,render,screenBoxOf`），`import('./contract/schema/index.ts')` 的 `ProjectSchema.safeParse` 可用，`layoutOf` 直接算出 `scale: 2`。**约束**：脚本要带 `--experimental-strip-types`（写进 npm script）；不能用 enum / namespace / 参数属性（项目现在没有）；这是 experimental API，Node 大版本升级要复测。
+3. **假设 3 当场推翻：`file://` 下外部 `type="module"` 被 CORS 拦，不执行。** 实测三态（Edge headless，`--virtual-time-budget=3000 --dump-dom`，同一 HTML）：
+   - 内联 `<script type="module">` → **执行**（`inline-ok`）
+   - 外部 `<script type="module" src="./mod.js">` → **不执行**（`ext-no`）
+   - 外部 classic `<script src="./classic.js">` → **执行**（`classic-ok`）
+
+   所以 todo-6 待确定点里"ESM + `<script type="module">`，被拦退 IIFE"的默认建议**不成立**，直接定：`dist/film.js` 是 **classic IIFE**（无 `import`/`export`），`index.html` 用 `<script src="./film.js">` 加载。产物形态仍是 E12.4 的目录（`index.html` + `film.js` + `media/`），只换加载方式，不引入"单文件模式"。
+4. **打包器不新增依赖**：仓库没有 esbuild/rollup 的直接依赖，但 `vite` 是直依赖 → `tools/compile.mjs` 用 `vite.build({ build: { lib: { entry, formats: ['iife'], name }, outDir } })` 出 `film.js`。**`compile.mjs` 只做四件事（读、校验、打包、写）**，任何"顺手算点东西"都会变成第二个渲染器（风险 3）。
+5. **素材现状与一条语义修正**：demo 现在只有 `intro` 一个 clip、四个动词（`appear/move/type/emphasize`）。要补的是 `morph/derive/point` + `body/outro` 两段。但 **`derive` 写 `structure`、`point` 写 `relation`，当前没有任何渲染面读 `relation`**（`fig` 只读 `structure` 里的骨 id）。因此本批"七动词覆盖"只能定成：**七个 `action` 都过求值、都进账本（不进 `pending`）、都进 `callHash`**；`derive` 的可见效果是"后续姿态可引用该骨"，`point` 的可见效果是**没有**。验收 5 若只 `grep` 到动词就算过，是假绿——必须同时断言"该动词不出现在 `ledger.pending`"。
+
 | 要确认的 | 去哪看 |
 |---|---|
-| `framing` 能不能在无 DOM 的进程里跑 | `runtime/framing.ts` 有没有读 `window` / `devicePixelRatio` |
-| 前五批实际交了什么 | `todo-1.md` … `todo-5.md` 的阶段二记录 |
-| 参照处照抄还是改进 | `refs/draw-facts.md` R6（基线必须在 `edit:false` 下生成）、R12（落点）、`E:\github\anim\docs\骨架与图形.md` §2.2（构建期生成、零 fetch） |
-| 编译入口与产物形态 | `arch-2.md` E12.4（不设内联阈值）、E13、E15 |
+| `framing` 能不能在无 DOM 的进程里跑 | 已查：`runtime/framing.ts` 无 `window`/`devicePixelRatio`，纯函数（结论 1） |
+| 前五批实际交了什么 | 已查：contract 五份 schema + `runtime`（求值/取景/渲染/蒙版/fit）+ `writer` + `host`（app/play/cam）+ 34 文件 333 测试 |
+| 参照处照抄还是改进 | `refs/draw-facts.md` R6（基线必须 `edit:false`，已由 D11 实现）、R12（命名落点，已在 `project.slots`）、`arch-2` E12.4（目录产物、零 fetch、不设阈值） |
+| 编译入口与产物形态 | `arch-2` E15 第 4 条（生成 `dist/index.html`：零 fetch、媒体相对路径）；形态见结论 3 |
 
 **本批待验假设**
 
-1. [未验] 3 段 clip 能在本批写完（D1 结束只有 1 段 → 立刻切 2 段方案）；
-2. [未验] `callHash` 在 dev 与 dist 下一致（没有 dev-only 的浮点或字体差异）；
-3. [未验] `file://` + `<script type="module">` 不被 CORS 拦。
+1. [改判 · 可写但要改验收口径] 3 段 clip 能在本批写完——可行：三段共用 `card` / `text` 两个原型，只换落点与文案，不新增素材格式。但"七动词各用一次"里 `derive`/`point` 没有视觉消费方（结论 5），所以三段能写 ≠ 七个动词都有画面。D1 结束若只写完 1 段，按风险 1 切 2 段。
+2. [未验] `callHash` 在 dev 与 dist 下一致——结构上成立（同一份 runtime、IIFE 不改数值、无 dev-only 分支），但**没有证据**。c 段判据：同一份 `tests/baseline/demo.json` 分别对 dev stage 与 `dist/index.html` 的首帧跑，两边的 hash 必须逐帧相等。
+3. [已推翻 · 2026-12-11] `file://` + `<script type="module">` 不被 CORS 拦——**被拦**，见结论 3 的三态实测。产物改 classic IIFE。
 
 ---
 
