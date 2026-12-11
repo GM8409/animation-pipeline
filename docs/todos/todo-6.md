@@ -57,11 +57,13 @@ Baseline = { clip: ClipId, frames: [{ t: Secs, callHash: string }] }
 ## 验收怎么跑
 
 ```bash
-npm run build:film
-npx vitest run tests/unit
-node tools/check-baseline.mjs tests/baseline/demo.json
+pnpm build:film
+npx vitest run tests/unit tests/integration/seam
+pnpm check:baseline            # 生成：pnpm baseline:write
 node tools/probe.mjs dist/index.html
 ```
+
+（`check-baseline` 要 `--experimental-strip-types` 才能直接 import contract 的 `.ts`，命令已收进 `package.json`；它按工程目录读 `tests/baseline/<clip>.json`，不再手工传表路径。）
 
 1. **连放无跳变**：上一段末帧与下一段首帧，在缝为 `cut` 时实例盒子逐个 deep equal（`fade` 时比 alpha 端点）；
 2. **基线全绿**：≥20 帧 `callHash` 与表一致，且表是在 `edit:false` 下生成的；
@@ -155,8 +157,31 @@ node tools/probe.mjs dist/index.html
 
 ## 阶段三 · 收工反思（D3-D4，五问逐条答）
 
-1. **夹具冒充逻辑**：基线表是不是"跑一遍存下来"当下限用的？`check-baseline` 做过一次"故意改坏 → 必须红"的验证吗？
-2. **兼容层在长**（应为 0；`compile.mjs` 里若出现"开发态走 A、产物走 B"的分支，就是第二条渲染路径）：
-3. **散弹式修改**：加一个新动词要动几处？（>4 处说明动词表不是单一真源）
-4. **超 500 行还在加**：`evaluate.ts` 全量多长？要不要按动能拆成 `evaluate/{shape,time,text}.ts`。
+### 五条验收的证据
+
+| 验收 | 证据 |
+|---|---|
+| 1 连放无跳变 | `tests/integration/seam.test.ts` 9 条全绿；`cut` 两端 A 的盒子都是 `{-160,-100,320,200}`（deep equal）；`fade` 两端 alpha `1 → 0 → 1`（t=2.999999 / 3 / 3.4）；outro 首帧实例只有 `A`（body 的 S/B 没跟过来）；七动词集合与每段 bid 唯一两条也在同一个文件 |
+| 2 基线全绿 | `pnpm check:baseline` → intro 8 / body 9 / outro 8 帧一致（共 25）。**红测**：副本改 `morph.to.w` 280→300 → `5 处不一致`，第一处 `body t=1.416：表 de33c6b452a3009b / 算 e3c2bac50bf82d8b`；morph 之前的 `t=0/0.4/0.9` 不红（只红该红的地方） |
+| 3 双击能开 | `node tools/probe.mjs dist/index.html --at 5.9` → 无 pageerror、`frames=1 mounts=1`、`callHash=1132c8d8d36d8e96`；与 dev 同 t 逐位相同。Edge headless `--dump-dom` 也确认 canvas 挂上（1920×1080）且无"放映失败" |
+| 4 零 fetch | `dist/film.js` + `dist/index.html` 里 `fetch(` **0 命中** |
+| 5 七动词 | appear / move / morph / type / emphasize / derive / point 各 ≥1；`pose:flag`、`pose:root` 另算能力（`buildStage` 的骨名校验在加载期就查） |
+
+### 五问
+
+1. **夹具冒充逻辑**：基线表确实是"跑一遍存下来"，它的作用是**回归网**（抓意外变化），不是正确性下限——期望值也是 runtime 自己算的，抓不到"一开始就错"。为了不让它沦为摆设：① 做了"故意改坏 → 必须红"的验证，且确认只红受影响的那段/那几个时刻；② 画面的正确性不交给 hash——先截图看图，hash 只证明"两次算的一样"（用户口径，见 `tools/probe.mjs` 注释）。**这一条仍是弱项**：基线的帧点里"随机 4 点"是固定伪随机，若某类 bug 只在帧点之外出现，基线看不见。
+2. **兼容层**：渲染路径 0 处——`compile.mjs` 里没有"dev 走 A、产物走 B"，`dist` 与 `host/play` 都走 `buildStage → render(t)`，差异只有"数据从哪来"（`/scene` vs 内联 `__FILM__`）与"code.js 从哪来"（`/@fs` fetch vs 内联源码 blob）。要承认一处**验收路径**分叉：probe 对 `dist/` 走 `file://`、对 dev 页走 writer+vite。它不是渲染分叉，但意味着"dist 页在 http 下"这件事没验过（`fs-export` 的正例只查产物内容，不跑页面）。
+3. **散弹式修改**：加一个动词的实测触点是 **5 处代码 + 测试**——`contract/schema/verbs.ts`（schema + `IMPLEMENTED_VERBS`）→ `contract/types.ts`（`VERB_WRITES`）→ `runtime/evaluate.ts`（apply + `Acc` 字段）→ `runtime/conflict.ts`（`writesOf` 是否要细到子键）→ `runtime/render.ts`（只有新状态要进 measure/draw args 时才动）。结论：**动词表不是单一真源**（`IMPLEMENTED_VERBS` 与 `VERB_WRITES` 两处，`verbs.ts` 的值导出还顶到 8 个上限）。已记 `debt.json`，不在这段改。
+4. **超 500 行**：`evaluate.ts` 362 行、`render.ts` 286、`verbs.ts` 239。**不拆**：362 行里 8 个 `apply*` 是平铺同构的（都是读 `Acc` → 写 `Acc`），拆成 `evaluate/{shape,time,text}.ts` 只会把同一个 `Acc` 的更新摊到三个文件、多三处 import，状态反而更难判断（"拆分必须先让代码更简单"）。触发条件写死：`>450 行` 或 `apply*` 超过 12 个再拆。
 5. **作废的假设**：
+   - B5 前置的假设 3（`file://` 下 `<script type="module">` 可用）→ 推翻：外部 module 被 CORS 拦、不执行；内联 module 与外部 classic 都能跑。产物因此定 classic IIFE。
+   - "`spark` 的 `measure(box)` 吃 size，所以 `morph` 在它身上看得见" → 假：`draw` 也只读盒子中心、尖刺长写死。修法是改素材（`measure` 恒等、尖刺由短边推导），不是改测试。
+   - "probe 可以经 vite 验 `dist`" → 假：vite 会把产物再当源码处理（`Cannot use import statement outside a module`）。产物验收改 `file://`，反而更贴"双击可开"。
+
+### 自评（要数字，不要形容词）
+
+- **撞红**：B5 全程 11 次——B5a 3 次（`source=0` 连带两处、edit 完成态、盒子变化）、B5b 7 次（6 处"段数=1"的旧断言 + `server.test` 的第 4 个原型）、B5c 1 次（`fs-export` 的"占位必须红"）。
+- **看图改实现**：2 处（`spark` 的 size 语义、outro 文字位置）。**两处都是数据层断言全绿、图上看不见**——这是本轮最贵的一课：hash 与 `frameAt` 都正确，仍然可以是"白字白底"。
+- **改测试迁就实现**：0 次。但 `spark.measure` 那条断言从"外扩 28"改成"恒等"，是**实现语义先改、断言跟着改**，要在提交正文里写清（已写在 `83c8929`）。
+- **自己算错期望值**：0 次能确认；`seam.test` 9 条首次全绿——没有撞红经历，说明这批断言"没被证明过会红"。唯一被证明会红的是基线（红测）与导出（删 code.js 的负例）。下次写缝类断言时，先故意写错一个坐标看它红一次，再改回来。
+- **最差的一处**：`todo-6` 阶段二加 c 行时，`Edit` 的 `old_string` 只截了 b 行开头，把 b 行前半吃掉了；当场发现并整行重写修复。教训与台账规则 5 同源：**向表格插行时 `old_string` 必须带回整行**，否则相邻行被劈开。
