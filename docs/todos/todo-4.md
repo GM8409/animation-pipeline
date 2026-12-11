@@ -146,7 +146,7 @@ npx vitest run tests/integration
 **本批待验假设**
 
 1. [已验 2026-12-11] happy-dom 能跑 `createRoot` + `useSyncExternalStore`（不必换 jsdom）——`tests/integration/store.test.tsx` 3 条；
-2. [未验] `dispatch → op → reload` 往返 < 100 ms，拖拽体感不出延迟（a 段实测一次，记数不记感觉）；
+2. [已验 2026-12-11] `dispatch → op → reload` 往返 < 100 ms：热连接 `GET /scene` 5 次中位数 **28.5 ms**（25.7–30.2），`POST /op` **24.6 ms**；首次含建连 71 ms。测法在 `tests/integration/dispatch.test.ts`；
 3. [验法已改] `ResizeObserver` 在坞收起时确实触发——happy-dom 无布局，只能在 `probe` 里验；
 4. [未验] `useSnap` 的 selector 比较能挡住"列表重建但选中没变"这一类多余渲染（c 段，断言列表 DOM 节点引用不变）。
 
@@ -157,6 +157,7 @@ npx vitest run tests/integration
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
 | 12-11 | 前置：查 runtime 纯度；`tests/integration/store.test.tsx`（3 条，验 happy-dom + `useSyncExternalStore`） | `// @vitest-environment happy-dom` 写在第二行等于没写，报 `document is not defined` | 挪到第一行；记进阶段一结论 2 |
+| 12-11 | a 段：`store/createStore.ts`、`store/useSnap.ts`、`store/dispatch.ts`（`loadScene`/`postDoc`）、`perf.ts`、`app/openProject.ts`、`app/state.ts`（四棵树）、`AppShell`/`main` 空壳；`probe` 加 app 判据 | ① `useSnap` 不传比较器 + 返回对象 → `Maximum update depth exceeded`（白屏）；② app 页 favicon 404 被探针记成 console.error；③ `perf` 常量与 `perf()` 同名，tsc 报重声明 | ① 加浅比较兜底 + 一次 `console.warn`（撞红验过）；② `index.html` 加 `href="data:,"`；③ 常量改名 `state` |
 
 ---
 

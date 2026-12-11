@@ -1,4 +1,48 @@
-// B3a · draw/rig/timeline 三棵树（会话态，不落盘）
-// 占位：形状先立住，实现按 docs/todos/todo-*.md 的段推进。
-export {};
+// B3a · 会话态（arch-4 G11「会话档」）：选中谁、播放头在哪、坞开没开
+//
+// **四棵树分开放**（G10 第 1 条 + 待确定点 2）：`draw` / `rig` / `timeline` 各一个 store。
+// 堆成一个 `AppState` 时，"改选中"会把"改绘制层"的订阅者一起叫醒，性能账先不说，
+// 可拆性测试也会变成"结构编过了但语义错了"。
+//
+// 这里不许出现工程数据：工程只有一份权威（文件），内存里那份是 `sceneStore` 的只读快照，
+// 由 `dispatch.ts` 写、由 `loadScene` 换。
+import type { Scene } from '../store/dispatch.ts';
+import { createStore } from '../store/createStore.ts';
 
+/** 工程快照。只允许 loadScene / postDoc 两处调用 set；坞里只读。 */
+export interface SceneState {
+  readonly scene: Scene | null;
+  readonly root: string | null;
+  readonly loading: boolean;
+  readonly error: string | null;
+}
+
+export const sceneStore = createStore<SceneState>({
+  scene: null,
+  root: null,
+  loading: false,
+  error: null,
+});
+
+/** 绘画区：当前图层（B6 才填内容；现在只占住"哪棵树"这件事）。 */
+export interface DrawState {
+  readonly layer: string | null;
+}
+
+export const drawStore = createStore<DrawState>({ layer: null });
+
+/** 骨架区：当前选中的骨。改骨 = 选中，不是改工程。 */
+export interface RigState {
+  readonly bone: string | null;
+}
+
+export const rigStore = createStore<RigState>({ bone: null });
+
+/** 编排区：选中哪一条实例轨、播放头、是否在播。 */
+export interface TimelineState {
+  readonly selectedId: string | null;
+  readonly t: number;
+  readonly playing: boolean;
+}
+
+export const timelineStore = createStore<TimelineState>({ selectedId: null, t: 0, playing: false });

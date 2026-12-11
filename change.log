@@ -17,6 +17,53 @@
 
 ---
 
+## #024 · 2026-12-11 · B3a：数据通道（store / useSnap / loadScene+postDoc / perf）+ 空壳能读 `/scene`
+
+**做了什么**
+- `host/store/createStore.ts`：`get/set/subscribe` 三个方法；同引用不通知。
+- `host/store/useSnap.ts`：`useSyncExternalStore` + 选中值缓存；`shallowEqual` 另导出；**默认比较器下对对象做一次浅比较兜底**并 `console.warn` 一次。
+- `host/store/dispatch.ts`：`Scene`/`WriterTarget`/`SceneError`、`loadScene`（返回 `{scene, ms}`）、`postDoc`（带 `base` 乐观锁，返回 `{doc, ms}`）。所有请求带 `X-Project-Root`。
+- `host/perf.ts`：`installPerf()`/`perf()`/`noteError()`，字段只五个 + `errors`。
+- `host/app/openProject.ts`：`?root=` / `sessionStorage` / `?writer=` 三级来源；不碰任何目录选择框。
+- `host/app/state.ts`：`sceneStore` + `drawStore`/`rigStore`/`timelineStore` 四棵分开。
+- `host/app/AppShell.tsx` + `main.tsx`：壳最小形态（no-root / loading / error / ready 四态），`data-state`/`data-clips` 供探针读。
+- `tools/probe.mjs`：`--page .../app/index.html` 时自动走 app 判据（读 `data-state` 与 `data-clips`，不要求 frames/mounts），URL 自动带 `root`。
+- 测试：`tests/integration/store.test.tsx` 扩到 6 条（createStore 2 + useSnap 4）；`tests/integration/dispatch.test.ts` 5 条（真 writer）。
+
+**为什么**
+- **四棵树不堆一起**（arch-4 G10 / 待确定点 2）：堆成一个 `AppState`，"改选中"会把"改绘制层"的订阅者一起叫醒，可拆性测试也会变成"编译过但语义错"。
+- **`loadScene` 把耗时带回来**：假设 2 要的是数不是感觉，顺手测，不用另造一个计时器。
+- **探针判据按页面分**：app 页没有画布，用 `frames/mounts` 判它就是一条永远红的假探针；反过来 play 页不读 `data-state`。判据跟着页面走，不靠调用方记得加参数。
+
+**怎么验的**
+
+```
+npx vitest run tests/integration/store      → 6 passed
+npx vitest run tests/integration/dispatch   → 5 passed
+  热往返 GET /scene 5 次：28.5 / 30.2 / 27.3 / 29.6 / 25.7 ms（中位数 28.5）
+  POST /op 往返 24.6 ms；首次含建连 71.3 ms
+node tools/probe.mjs --page host/app/index.html --duration 3000
+  → ok：7 s，壳 state=ready clips=1 renders=3 · 无 pageerror
+pnpm check                                  → exit 0，219 passed
+（撞红：把 useSnap 的兜底关掉 → "不传比较器…"那条红：Maximum update depth exceeded；改回即绿）
+```
+
+**踩的坑**
+- `useSnap` 不传比较器又返回对象字面量会**白屏**（`Maximum update depth exceeded`）。缓存只挡"相等"，`Object.is` 对新对象永远不等。兜底 + 警告，撞红验过。
+- app 页 favicon 404 被探针记成 `console.error`；`<link rel="icon" href="data:,">`。
+- `const perf` 与 `function perf()` 同名，tsc 报重声明；常量改名 `state`。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `useSnap` 默认比较 | "只认 `Object.is`，返回对象自己传比较器" | 仍默认 `Object.is`，但**多一层浅比较兜底 + 一次 warn**（代价：嵌套对象仍要自己传） |
+| 探针判据 | play 页一套（frames/mounts/hash） | 按 `--page` 分：app 页读 `[data-testid=shell]` 的 `data-state`/`data-clips` |
+| 入口 StrictMode | 未定 | 不用（会让 A7 的 `renders===0` 永远要减 2，见 `main.tsx` 头注释） |
+
+**下一步**：b 段——`AppShell` 真壳（rail/sidePanel/CanvasHost/docks 骨架）+ 画布孤岛 + 命中，能播、能点选。
+
+---
+
 ## #023 · 2026-12-11 · B3 前置：runtime 纯度核查 + happy-dom 能否撑 store（假设 1 成立）
 
 **做了什么**

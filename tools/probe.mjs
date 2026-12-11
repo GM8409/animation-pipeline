@@ -30,6 +30,10 @@ const MIN_FRAMES = Number(argOf('min-frames', AT === null ? 30 : 1));
 const VITE_PORT = Number(argOf('vite-port', 5188));
 const WRITER_PORT = Number(argOf('writer-port', 5189));
 const CDP_PORT = Number(argOf('cdp-port', 9333));
+// app 页没有画布：它验的是"壳能开、能读 /scene"，不是"帧在跑"。
+// 用页面自己判，不靠调用方记得加参数——忘了加就变成一条永远绿的假探针。
+const IS_APP = PAGE.includes('/app/');
+const PROJECT_ROOT = path.resolve(ROOT, argOf('project', 'projects/demo'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -175,7 +179,24 @@ async function startServers(rig) {
 
 function pageUrlOf() {
   const base = `http://127.0.0.1:${VITE_PORT}/${PAGE}?writer=${encodeURIComponent(`http://127.0.0.1:${WRITER_PORT}`)}`;
-  return AT === null ? base : `${base}&t=${encodeURIComponent(AT)}`;
+  const rooted = IS_APP ? `${base}&root=${encodeURIComponent(PROJECT_ROOT)}` : base;
+  return AT === null ? rooted : `${rooted}&t=${encodeURIComponent(AT)}`;
+}
+
+/**
+ * app 页的"读到了没有"只能问 DOM：壳把状态写在 `data-state` 上，
+ * 读 `__perf` 只能证明"入口跑起来了"，证明不了"工程读进来了"。
+ */
+async function readShell(cdp) {
+  const result = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const el = document.querySelector('[data-testid="shell"]');
+      if (el === null) return null;
+      return { state: el.dataset.state ?? '', clips: Number(el.dataset.clips ?? -1), text: (el.textContent ?? '').slice(0, 200) };
+    })()`,
+    returnByValue: true,
+  });
+  return result?.result?.value ?? null;
 }
 
 async function launchBrowser(rig, browser, pageUrl) {
@@ -242,12 +263,22 @@ const errorOf = (events) => ({
 });
 
 /** 断言集中在这里：每条都给"怎么修"，不是只说"错了"（arch-6 J1 第 3 条）。 */
-function judge({ perf, crossHash, pageErrors, consoleErrors }) {
+function judge({ perf, crossHash, pageErrors, consoleErrors, shell }) {
   const failures = [];
   if (pageErrors.length > 0) failures.push(`pageerror ${pageErrors.length} 条：${pageErrors[0]}`);
   if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors[0]}`);
-  if (perf === null) return [...failures, '页面没有暴露 __perf：play 入口没跑起来（看 main.ts 的 main() 有没有抛）'];
-  if (perf.errors.length > 0) failures.push(`渲染期报错：${perf.errors[0]}`);
+  if (perf === null) return [...failures, '页面没有暴露 __perf：入口没跑起来（看 main 有没有抛）'];
+  if (perf.errors.length > 0) failures.push(`运行期报错：${perf.errors[0]}`);
+
+  if (IS_APP) {
+    if (shell === null) return [...failures, '页面上没有 [data-testid="shell"]：壳没挂上'];
+    if (shell.state !== 'ready') {
+      return [...failures, `壳的状态是 "${shell.state}"，不是 ready：${shell.text}`];
+    }
+    if (shell.clips < 1) failures.push(`壳读到的 clips=${shell.clips}（要求 ≥ 1）：/scene 没喂进来`);
+    return failures;
+  }
+
   if ((perf.mounts ?? 0) < 1) failures.push('画布没挂载（__perf.mounts = 0）：CanvasHost 的 paint 没被调用');
   if ((perf.frames ?? 0) < MIN_FRAMES) failures.push(`只画了 ${perf.frames} 帧（要求 ≥ ${MIN_FRAMES}）：时钟没跑或被节流`);
   if (!perf.lastHash) failures.push('没有 callHash：这一帧没算出来');
@@ -280,6 +311,7 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: true });
     await sleep(DURATION);
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
+    const shell = IS_APP ? await readShell(cdp) : null;
 
     // 跨页面：同一个 t 在**两份独立的文档**里各算一次，hash 必须相同。
     // 同一进程内连调三次证明不了它——那证明的是"函数没读全局状态"。
@@ -291,7 +323,7 @@ async function main() {
     const { pageErrors, consoleErrors } = errorOf(cdp.events);
     cdp.close();
 
-    const failures = judge({ perf, crossHash, pageErrors, consoleErrors });
+    const failures = judge({ perf, crossHash, pageErrors, consoleErrors, shell });
     if (failures.length > 0) {
       console.error(`[probe] 失败 ${failures.length} 条：`);
       for (const failure of failures) console.error(`  · ${failure}`);
@@ -300,10 +332,13 @@ async function main() {
     }
 
     console.log(
-      `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-        `frames=${perf.frames} mounts=${perf.mounts} ` +
-        `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +
-        (AT === null ? '' : ' · 跨页面同 t 同 hash ✓'),
+      IS_APP
+        ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
+            `壳 state=${shell.state} clips=${shell.clips} renders=${perf.renders} · 无 pageerror`
+        : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
+            `frames=${perf.frames} mounts=${perf.mounts} ` +
+            `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +
+            (AT === null ? '' : ' · 跨页面同 t 同 hash ✓'),
     );
   } finally {
     await rig.cleanup();
