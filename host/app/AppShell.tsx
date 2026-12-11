@@ -8,7 +8,7 @@ import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
-import type { Mode, Selection } from './session.ts';
+import type { BoneRef, Mode, Selection } from './session.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
@@ -17,6 +17,7 @@ import { CanvasArea } from './CanvasArea.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
+import { BoneTree } from './docks/BoneTree.tsx';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
@@ -71,6 +72,8 @@ export function AppShell() {
         playing={playing}
         selectedId={selectedId}
         selectedIds={selection.shapes}
+        mode={mode}
+        bones={selection.bones}
         onCreate={instances.create}
         status={instances.status}
       />
@@ -219,6 +222,8 @@ function SidePanel({
   playing,
   selectedId,
   selectedIds,
+  mode,
+  bones,
   onCreate,
   status,
 }: {
@@ -228,6 +233,8 @@ function SidePanel({
   playing: boolean;
   selectedId: string | null;
   selectedIds: readonly string[];
+  mode: Mode;
+  bones: readonly BoneRef[];
   onCreate: (proto: string) => void;
   status: string | undefined;
 }) {
@@ -235,6 +242,10 @@ function SidePanel({
   const total = totalDuration();
   // 后画的在上层：列表倒序，与画布的点选优先级一致。
   const views = stage === null ? [] : [...frameAt(stage, t).instances].reverse();
+  // 骨架树要的原型：选中实例 → 它的 `proto` 名 → 工程里的那份原文。
+  const pickedView = views.find((view) => view.id === selectedId);
+  const pickedProto =
+    pickedView === undefined ? null : ((scene?.prototypes ?? []).find((item) => item.kind === pickedView.proto) ?? null);
   return (
     <aside className="side" aria-label="属性">
       <h2>工程</h2>
@@ -309,6 +320,17 @@ function SidePanel({
           </li>
         ))}
       </ul>
+
+      {/* 骨架树（B7f，draw 的 "骨架·树" tab）：只在骨架态出现，列出当前选中实例的骨。
+          点的是一根骨而不是一个实例——这一态被操作的是骨。 */}
+      {mode === 'skeleton' ? (
+        <BoneTree
+          prototype={pickedProto}
+          instanceId={selectedId}
+          picked={bones}
+          onPick={(instance, bone) => dispatchSession({ k: 'select.bone', id: instance, bone })}
+        />
+      ) : null}
 
       <h2>选中</h2>
       <div data-testid="selected">{selectedId === null ? '（点画布上的实例）' : selectedId}</div>

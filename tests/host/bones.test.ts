@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PrototypeSchema, ClipSchema, ProjectSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import type { Raster } from '../../contract/types';
-import { boneSticksOf } from '../../runtime/bones';
+import { boneSticksOf, boneTreeOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
 import { drawBones, hitBone } from '../../host/app/canvas/bones';
 import { IDENTITY } from '../../host/app/canvas/view';
@@ -81,6 +81,26 @@ describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
   it('code / host 引擎没有骨：返回空数组而不是抛', () => {
     const code = PrototypeSchema.parse({ kind: 'spark', engine: 'code', file: 'prototypes/spark/x.js' });
     expect(boneSticksOf(code, {})).toEqual([]);
+  });
+});
+
+describe('boneTreeOf：侧栏骨架树只要名字与层级', () => {
+  it('根 depth 0、子按父链递增，顺序沿用书写顺序', () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+      { id: 'fore', parent: 'upper', at: [120, 0], angle: 0, len: 100 },
+    ]);
+    expect(boneTreeOf(proto).map((node) => [node.id, node.depth])).toEqual([
+      ['root', 0],
+      ['upper', 1],
+      ['fore', 2],
+    ]);
+  });
+
+  it('code 引擎没有树', () => {
+    const code = PrototypeSchema.parse({ kind: 'spark', engine: 'code', file: 'prototypes/spark/x.js' });
+    expect(boneTreeOf(code)).toEqual([]);
   });
 });
 

@@ -19,6 +19,29 @@
 
 ---
 
+## #052 · 2026-12-11 · B7f：侧栏骨架树（从画布选骨到"树上也能选骨"）
+
+**做了什么**
+- `runtime/interpreters/fig.ts`：加 `figTree(proto)` → `{id, parent, depth}[]`，只给名字与层级。
+- `runtime/bones.ts`：加 `BoneNode` / `boneTreeOf(proto)`（code/host 引擎返回空）。
+- 新增 `host/app/docks/BoneTree.tsx`：只在骨架态挂载；根骨前缀 `◇`、子骨 `·`；按 `depth` 缩进 12px；选中骨换黄底黄字；空态分两句（"先选一个有骨的实例" / "xx 没有骨"）。
+- `host/app/AppShell.tsx`：`SidePanel` 多收 `mode` 与 `bones`，由"选中实例 → 它的 proto → 工程里的原型原文"算出 `pickedProto`；点树上的骨走 `select.bone`（与画布点骨同一条命令）。
+- 测试：`tests/host/bones.test.ts` +2 条（三骨链的 depth 是 0/1/2；code 引擎没有树）。
+
+**为什么这么做**
+- 画布上的骨只有 2px 宽、6px 容差，糊在一起时只能靠树来选；draw 的 `030/111-skeleton-tree.png` 也是这一套。
+- 树只吃 `{id,parent,depth}`：`Bone` 的 `len/limit/angle` 是引擎私有，侧栏不该拿到——**能拿到就会有人开始在树上改骨长**，那是另一件事（B8 的骨架编辑）。
+
+**怎么验的**
+- `npm run check`：**47 文件 / 459 passed**（457 + 2）；layers / size / migrate 全绿。
+- 基线 25 帧全绿（这一批只加了一个侧栏组件与两个纯函数）。
+- 真机：骨架态 t=1.2 点 `upper` 骨中点 (880,520) → `docs/shots/b7f-tree.png`：侧栏出现 `骨架 / ◇ root / · upper（黄底）/ · fore`，坞显示 `upper`。
+- 撞红 2 次：① `BoneTree` 第一版签名收 `scene` 而 `AppShell` 传了 `session` 形状的东西，编译期就缺 `mode`/`bones` 两个参数——SidePanel 一直是"只收 selectedId"，这次要显式把模式与骨传下来；② `AppShell` 里 `mode`/`selection` 不在 `SidePanel` 作用域（TS2552），补 props 才好。
+
+**下一步**
+- 树的节点上没有"已绑定 N 项"（draw 的权重统计）：我们没有蒙皮权重，硬加一个假数比不写更糟。
+- 骨的选择在树上与画布上都不会"滚动到可见"（树很深时点不中远端），暂留。
+
 ## #051 · 2026-12-11 · B7e：拖骨写姿态（`pose:<骨>` 按时序生效，这是本轮唯一改到求值的一处）
 
 **做了什么**

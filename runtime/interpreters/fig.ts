@@ -137,6 +137,21 @@ export function figSticks(
   });
 }
 
+/**
+ * 骨架树：按根到叶返回 `{id, parent, depth}`。
+ *
+ * 只给字符串与层级，不给 `Bone`：侧栏要画的是"谁是谁的子"，不是骨的长度与限制。
+ * 顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
+ */
+export function figTree(proto: FigProto): readonly { readonly id: string; readonly parent: string | null; readonly depth: number }[] {
+  const depth = new Map<string, number>();
+  return proto.bones.map((bone) => {
+    const level = bone.parent === null ? 0 : (depth.get(bone.parent) ?? 0) + 1;
+    depth.set(bone.id, level);
+    return { id: bone.id, parent: bone.parent, depth: level };
+  });
+}
+
 /** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。`label` 是实例级文案（content 组）。 */
 function paintPart(part: Part, raster: Raster, label: string | undefined): void {
   const paint = part.paint;
