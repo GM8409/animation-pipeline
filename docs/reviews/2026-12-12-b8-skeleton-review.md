@@ -275,8 +275,8 @@ console.log(fig.measureFig(del, {})); // { x:0, y:-14, w:170, h:75 }，实际竖
 | F1 骨坐标回到父局部偏移 | **已修** | `64273e9`（`framesOf` / `figEdit` / `fig-struct` + arch-1.6 / todo-8 + 三条"父骨带角"用例，基线 25 帧不变） |
 | F3 `measure` 认 `part.rot` | **已修** | `d31a3b7`（`cornersOf` + "画出去的范围 == measure"用例） |
 | F2 删骨扫全段 + 整组撤销 | **已修** | `0b1ce0c`（`commitDropBone` 吃全部 clip、`markWrittenGroup`、`undoLast` 反序回；新增两段工程用例） |
-| F4 绑定粒度（单骨绑定冻其余部件） | 待定 | 两条路：绑"该实例全部部件用到的骨"，或等 B8c1 多骨选择 |
-| F5 骨架态可见面 / 框选作用域 | 待修 | `visibleIn` 用"有骨"而非"binds 非空"；`select.box` 未过滤 |
+| F4 绑定粒度（"两部件实例"） | **撤销：原判断有误** | 程序化实例是无点刚体，`binds` 写在实例上、受几根骨就是几根骨的刚体变换（draw 的 `rigidWeights`），只绑一根其余停静息帧是语义不是缺陷；`fig-frames.ts` 里那句"要覆盖全部部件用到的骨"已删 |
+| F5 骨架态可见面 / 框选作用域 | 待定 | draw 的 `modePolicy.js:32` 写死 `bind: object`（绑定只在实例态），`:98-115` 骨架态可见面 = `bound`（有骨关系才算），`:153-169` 命中同域；`render.js:714-719` 骨在对象态也画。照抄要先定"实例态点骨绑到哪根"——我们的骨在原型里，不是 draw 的全局骨 |
 | F6 `bones:[]` 时加根骨 | 待修 | `figEdit` 缺 `root`，`BonePanel` 缺入口 |
 | F7 骨角数字 / 名称·角色·limit / 姿态归零 / 批量换父 | 待补 | draw 有入口，见上表 |
 | F8 文档余项 | 部分 | `arch-1.6` / `todo-8` 已随 F1 更正；`arch-1` B10、`arch-2` E13、三处过期注释未动 |
