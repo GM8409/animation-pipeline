@@ -34,7 +34,9 @@
 
 同一张人物做三种配色、三种体型默认值——高频需求，且它们必然是同一副骨架。反之"不同骨架"就是不同工程。
 
-于是 `prototypes/<name>/proto.json` 里的 `spec` 是**这一份原型的默认值**，骨架数据在工程里只存一份。
+于是 `prototypes/<name>/proto.json` 里那份默认值是**这一份原型自己的**，骨架数据在工程里只存一份。
+
+口径补丁（2026-12-11）：`spec` 这个字段只对**参数化原型**（`card` / `code`）有意义——那是"构造参数 + 默认值"。`fig` 没有 `spec`，它的参数面就是骨与 part 的静息数据（`bones` / `parts`）。这两句原先混在一起，会让人以为 fig 也要写 `spec`。
 
 ---
 
@@ -47,7 +49,7 @@ interface FigProto {
   unit?: number;                // 基本单位（draw 的 unit: 头高），缺省 1
   bones: Bone[];                // 根在前，父必须已出现
   parts: Part[];                // 绘制顺序 = 数组顺序
-  sockets?: Socket[];           // 命名挂点：道具 / 特效 / 其它实例挂上来
+  sockets?: Socket[];           // 命名挂点：别的实例的根挂上来（变换父级，见 H2.1）
 }
 
 interface Bone {
@@ -61,9 +63,34 @@ interface Bone {
 
 interface Part {
   id: string;
-  bone: string;                 // 挂在哪根骨上
-  box: Box;                     // 骨局部坐标
-  shape: ShapeSpec;             // 矩形 / 圆 / 折线 / 文本（arch-0 A11 的 shape 型）
+  bone: string;                 // 挂在哪根骨上（必须是本原型 bones 里存在的 id）
+  box: Box;                     // 骨局部坐标：画法放在哪、多大（按 paint.type 分权威，见 H2.2）
+  paint: Paint;                 // 画法：三种型，对应 arch-0 A11 的 shape / text / media
+}
+
+// 画法三型：共同点只有一件事——能在骨局部给出一块几何。
+// 旧的 Part.shape 只能装第一型，第二、三型无处可落，骨绑不上任何真素材。
+type Paint = ShapePaint | TextPaint | MediaPaint;
+
+interface ShapePaint {
+  type: 'shape';
+  path?: string;                // SVG path d，坐标即骨局部；给了 path 时 box 是它的派生包围盒
+  rect?: { w: number; h: number; r?: number };   // 不写 path 时的参数化矩形
+  fill?: string; stroke?: string; lineWidth?: number;
+}
+
+interface TextPaint {
+  type: 'text';
+  text: string; fontSize: number; align?: 'left' | 'center' | 'right';
+  fill?: string;
+}
+
+interface MediaPaint {
+  type: 'media';
+  src: string;                  // media/…，相对工程根（E12.4 的产物规则同一套）
+  anchor?: [number, number];    // 骨局部锚点，缺省取 box 左上
+  fit?: 'box' | 'intrinsic';    // 'box'（缺省）按 box 拉伸；'intrinsic' 保持原比例内切
+  frames?: { count: number; cols: number; from?: number };  // 帧序列；静帧不写
 }
 
 interface Socket {
@@ -80,6 +107,44 @@ interface Socket {
 **派生能力**（C4）：每根骨长出一条 `pose(<boneId>, deg)`，`writes = ['structure']`。作者不许手写这张表，手写就漂。
 
 **盒子**：所有 part 经骨链变换后的包围盒并集。骨链变换在这里是纯数学（A5 允许），不读环境。
+
+### H2.1 绑定与挂接（两件事，不共用一个词）
+
+draw 的实现在 `apps/paint/src` 里是三层（`rig/pose.js` §"点权重"注释原文）：
+
+```
+shape.binds     关系：这个实例能受哪几根骨影响（空 = 不受任何骨影响）
+bone.wtR        范围：范围归点用的半径（0 = 不参与范围归点）
+shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静止）
+```
+
+关系是**对称多对多**（`binding.js` 头两行："不引入谁绑谁的从属语义"），权重是**点级**的（`doc/normalize.js:200` 归一化到 1），变形是**每点加权**（`pose.js:101`：`p' = Σ wᵢ · rigidAt(p, restᵢ, nowᵢ)`）。所以 draw 里**没有 skin 这个对象**——那是旧 `kind:'skin'` 实例类型的名字，已在 `doc/normalize.js:15` 降级成 `geo`。
+
+我们只取其中一层，并把两件事分开命名：
+
+| 关系 | 形状 | 作用范围 | 会不会改像素 |
+|---|---|---|---|
+| **形变** | `Part.bone` → `Bone.id` | 同一实例内部，多对一 | 会，唯一的入口 |
+| **挂接** | 实例根 → 另一个实例的 `Socket` | 跨实例，1 : N | 不会，只给坐标系 |
+
+**骨永远只作用于自己那个实例的几何。** 骨在原型、姿态在个体，所以每根骨的变换只对本实例的 parts 生效；"一根骨绑两个实例"这件事不存在，也不需要存在。
+
+**挂接不是"骨绑实例"。** 一张卡拿在手上 = 卡实例的根变换 = 手骨的世界变换 × 常量偏移。手骨没有子节点被写进卡的数据里，它只是提供了一个被读取的坐标系。这条关系不属于 `proto.json`（它随实例走，不随原型走），落在 `relation` 属性组，B8 实现；B1 只需要 socket 这个字段存在。
+
+一条可比的事实：draw 自己没做这件事。它的用法是 `R.draw(ctx, env, 'human', { props:[{ socket:'handR', draw:fn }] })`——**挂在 socket 上的是绘制回调，不是实例**，没有 id、没有盒子、不进账本、不可选中。我们要求道具能被指、能被编排（arch-1 A2 的四条门槛），所以它必须是实例，于是多出"实例根挂 socket"这条能力。这是**我们比参照多走的一步**，不是抄它的。
+
+**权重：不进 schema，但要在导入期可判定。** 维持 H1-3 的取舍（刚体挂骨，不做蒙皮），但补充一条硬规则：draw 的 `wts[i]` 只有满足"每点单骨且 w = 1"才能无损折成 Part；出现 `multi` 状态的点（`weights.js:436` 的 `pointStateOf`）就在导入期拒收，报 `shapeId:点索引`。这样"主动不做蒙皮"是可执行的判定，不是一句注释。
+
+### H2.2 四条校验（不是约定，是 superRefine）
+
+以下四条在 B0 只是注释或没写，B1 落进 schema。理由统一：这些数据一旦合法，B4 的骨链变换与 B5 的编译会拿到无法解释的输入。
+
+1. **单根**：`bones` 里有且只有一根 `parent: null`，且必须是 `bones[0]`。"一个实例一根主骨"是校验，不是口头约定。
+2. **父先出现**：`parent` 指向的骨必须排在它前面（H2 注释里写了顺序，但没落到校验）。
+3. **`part.bone` 必须存在**：指向本原型 `bones` 里的 id。
+4. **`socket.bone` 必须存在**，且 `bone`/`part`/`socket` 的 id 各自唯一。
+
+**`box` 与固有尺寸谁说了算，按画法分支**：`shape` 带 `path` 时坐标即骨局部，`box` 是派生包围盒；`media` 由 `box` 定位与缩放（`fit` 决定是否保持比例）；`text` 由 `box` 定排版区。一刀切会错在 `path` 上——它没有"固有像素"这回事。
 
 ---
 

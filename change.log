@@ -16,6 +16,41 @@
 
 ---
 
+## #008 · 2026-12-11 · 绑定不是 skin 对象；`Part.paint` 三型；补第 ⑨ 条门禁
+
+**做了什么**
+- `docs/archs/arch-1.6.md` H2：`Part.shape: ShapeSpec` → `Part.paint: ShapePaint | TextPaint | MediaPaint`；新增 **H2.1 绑定与挂接**（两条关系分开命名 + draw 三层实测 + 导入期拒收规则）、**H2.2 四条校验**；H1-4 补一句 `spec` 只对参数化原型有意义（fig 没有 `spec`）。
+- `docs/refs/draw-facts.md`：R2 加"skin 未落地"，新增 R2.1 / R2.2 / R2.3（代码行号），末尾汇总同步。
+- `docs/archs/arch-6.md` J2：新增 **⑨ 表达力**（`tests/fixtures/docs/` 每个 engine 一份形状样例必须过 `validate`）。
+- `docs/todos/todo-2.md`：新增"前置发现 2"，把 a 段的 schema 改动从一处扩成三处。
+
+**为什么**
+- 全 `apps/` 树搜 `.skins|skins:|skins[` **只有 1 处命中**，是 `lib/rig.js:16` 的注释；`R.draw` 只遍历 `sockets`；旧 `kind:'skin'` 已在 `doc/normalize.js:15` 降级成 `geo`。所以"骨绑素材"在参照物里**只有意图、没有实现**，我们这层形状只能自己定。
+- draw 的真实绑定是三层：`shape.binds`（对称多对多，`binding.js:1-3` 明说无主从）+ `bone.wtR`（范围半径）+ `shape.wts[i]`（点级权重，`normalize.js:200` 归一化）；变形是 `p' = Σ wᵢ·rigidAt(...)`（`pose.js:101`）。它不是"一个 skin 对象"能表达的。
+- 口径裁决：我们只取 `binds` 的单边 → `Part.bone`（实例内、多对一）；`multi` 状态的点在导入期拒收（把 H1-3 的"不做蒙皮"变成可判定规则）；跨实例只有**变换父级**（实例根 → 另一实例的 `Socket`），不产生形变，B8 实现。**"一根骨绑两个实例"不成立**。
+- 第 ⑨ 条门禁是这次事件的永久补丁：它把"我记不记得回头核对另一份文档"换成"样例文档会不会红"。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `Part` 的画法字段 | `shape: ShapeSpec`（注释写"矩形/圆/折线/文本，A11 的 shape 型"） | `paint: ShapePaint \| TextPaint \| MediaPaint` |
+| `box` 与固有尺寸 | 未写 | 按 `paint.type` 分支：`path` 自带坐标、`media` 由 `box` 缩放、`text` 由 `box` 定排版区 |
+| 骨的作用范围 | 未写 | 只作用于本实例的 parts |
+| 单根 / 父先出现 | 只在 H2 注释里 | H2.2 的四条 superRefine |
+| `spec` | "`proto.json` 里的 `spec` 是这一份原型的默认值"（对所有原型） | 只对 `card` / `code`；`fig` 没有 `spec` |
+
+**怎么验的**
+
+```
+npx vitest run tests/schema   → 16 passed（本次只改文档，未动契约）
+```
+
+> 这次没有改代码：schema 的联合类型与四条校验留到 a 段，与 `fig.ts` 同一次提交，避免"文档一份、实现一份"两处口径。
+
+**下一步**：a 段 = `Prototype` 按 engine 分联合 + `Part.paint` 三型 + 四条校验 + `tests/fixtures/docs/{fig,code,host}.json`（第 ⑨ 条门禁）+ demo 两份 `proto.json` 补 `engine`，验收 `npx vitest run tests/schema`；然后才是 `fig.ts`。
+
+---
+
 ## #007 · 2026-12-11 · B0 收尾：五问答完，`check` 进 20 s
 
 **做了什么**

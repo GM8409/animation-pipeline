@@ -11,7 +11,10 @@
 | # | 实测事实 | 出处 | 钉住 |
 |---|---|---|---|
 | **R1** | 骨的可变参数是**角度**（`ang`，单位度）+ 可选 `limit:[min,max]`，另有 `x/y` 局部位置与 `len`；三者的语义都是"人能说出口的量" | `docs/骨架与图形.md` §1.1 的 `RIG.define` 样例 | arch-1.6 H1-1（角度不是矩阵）**已对** |
-| **R2** | 骨 / skin / socket 是**三样东西**：骨只管运动，skin 挂骨上且可换，socket 独立于两者（道具、特效、相机都挂 socket） | 同上 §1 开头四条约定 | arch-1.6 **漏了 socket**，已补 H2 |
+| **R2** | 骨 / skin / socket 是**三样东西**：骨只管运动，skin 挂骨上且可换，socket 独立于两者（道具、特效、相机都挂 socket） | 同上 §1 开头四条约定 | arch-1.6 已补 socket（H2）；但 **skin 在代码里没有落地**，见 R2.1 |
+| **R2.1** | **draw 里没有 skin 这个数据对象。** 全 `apps/` 树搜 `.skins\|skins:\|skins[` 只有 1 处命中，是 `lib/rig.js:16` 的注释；`R.draw` 只遍历 `sockets`。旧 `kind:'skin'` 实例类型已在 `doc/normalize.js:15` 降级成 `geo`。**这一处只有意图，没有实现可抄** | `apps/paint/src/lib/rig.js:16`、`doc/normalize.js:15` | 别再以为有现成的骨绑素材代码；我们这边的形状是自己定的（arch-1.6 H2.1） |
+| **R2.2** | 真正的绑定是**三层 + 对称多对多 + 点级权重**：`shape.binds`（受哪几根骨影响，顺序无关、无主从）、`bone.wtR`（范围半径）、`shape.wts[i]: [{bone,w}]`（归一化，`null` = 点静止）；变形是 `p' = Σ wᵢ·rigidAt(p, restᵢ, nowᵢ)` | `rig/pose.js:86-120`、`binding.js:1-3`、`doc/normalize.js:185-223`、`rig/weights.js:436` | arch-1.6 H2.1：我们只取 `binds` 的单边（`Part.bone`），`multi` 状态的点在导入期拒收 |
+| **R2.3** | draw 的"道具挂手上"是**把一段绘制回调挂在 socket 上**（`props:[{socket:'handR', draw:fn}]`），不是把实例挂上去——回调没有 id、没有盒子、不进账本、不可选中 | `docs/骨架与图形.md` §1.1 用法示例 | 我们的道具必须是实例（arch-1 A2），所以多一条"实例根挂 socket"的变换父级能力；B8 实现 |
 | **R3** | 两骨 IK 是**编辑期解算**：`R.aim(rig, pose, 'armR', tx, ty)` 返回新的 pose，落盘的是角度 | 同上 §1.1 运行时要补的函数 | arch-1.6 只写 `pose(bone,deg)` 是对的；IK 不进运行期动作表 |
 | **R4** | draw 里**有蒙皮与权重**（`skeletonDrag.js` 285 行含权重笔刷与两键），是已实现能力 | `legacy/docs/组件化拆分TODO.md` §6.8 表 | 我们主动不做（arch-1.6 H1-3）。这是**取舍**，不是"draw 也没有" |
 | **R5** | 相机换算含视差层：`screen = 中心 + z*(world - 中心 - cam*depth)`，`z = 1 + (zoom-1)*depth`；`depth` 是每实例/每层的属性 | `docs/骨架与图形.md` §5、§6.1 | arch-3 **原来没有 depth**，已补 F2 第 4 条 |
@@ -70,6 +73,6 @@
 
 ## 六、这套事实改变了什么（一句话汇总）
 
-- 架构侧：arch-1.6 补 socket（R2）、arch-3 补 depth 视差（R5）、arch-1.7 补编辑态渲染（R6）、arch-5 补两路信号与输入防打断（R15/R16）、arch-6 补门禁自检与页面探针（R22/R24/R26）。
+- 架构侧：arch-1.6 补 socket（R2）、补"绑定与挂接"两分（R2.1-R2.3，`Part.paint` 三型 + 单根/父先出现校验）、arch-3 补 depth 视差（R5）、arch-1.7 补编辑态渲染（R6）、arch-5 补两路信号与输入防打断（R15/R16）、arch-6 补门禁自检与页面探针（R22/R24/R26）。
 - 排期侧：`todo-0` G12 那条"编排改位置只能手打数值"有了更好答案——**命名落点 + 一行指令**（R12）。
 - 认知侧：draw 的"停拆"不是失败，是"搬迁成本 > 收益"的定量判断（R14）。新项目从第一天组件化，正好绕开那个前提。
