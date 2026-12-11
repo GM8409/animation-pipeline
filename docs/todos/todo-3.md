@@ -65,6 +65,7 @@ node --input-type=module -e "…"   # 或 curl：POST /op 写一份 clip
 ```
 
 1. **落盘生效**：`POST /op` 改一条行为的 `dur` → `GET /scene` → `render(t)` 的 `callHash` 与改前不同，且差异出现在预期的那一帧；
+   **已验**（`tests/integration/op-dur.test.ts`，4 条，真起 writer + 真复制 demo 到临时目录）：`b2` 的 `dur` 0.8 → 1.5，t=1.0 的 x 从 −191 变 −290、`callHash` 变；`base` 错给 409 且文件不动。撞红：删掉写盘后的 `readScene()` → 2 条红。
 2. **冲突可读**：同刻两条 `move` → 报错含两条 `bid` 与 `position`；
 3. **组件纯**：`BehaviorTrack` 给一组块能渲染出对应数量的块，拖右端派发 `drag.edge` 命令（不落盘、不改数据）；
 4. **落点可用**：`move.params.to = {slot:'C4'}` 求值结果等于落点坐标，换 `project.slots` 坐标后同一份 clip 跟着变。
@@ -191,7 +192,7 @@ B1 收尾留的口子：`structure` 组整组判，会把"两只手同刻各转�
 设一条触发线：**动词到 8 个、或文件过 350 行**，再按"求值函数 + 共享 `Acc` 原地不动、动词搬进 `evaluate/verbs/`"来切。现在切是提前抽象。
 
 **5. 作废的假设**
-- "B2 内能验落盘生效（改 dur → 画面变）"——作废，要 `POST /op`，那是 B3a。B2 的验收里这一条只能靠"命令发对了 + 契约收得下"间接成立，不能声称验过。
+- ~~"B2 内能验落盘生效（改 dur → 画面变）"~~ **这条假设本身错了**：我判成"要等 B3a 的 op"，其实 `POST /op` 在 B0b 就交付了，缺的只是一条把链路走完的用例。当天补了 `tests/integration/op-dur.test.ts`，4 条绿、撞红 2 条。教训：把"没做"当成"做不了"之前，先查一遍已有路由/工具，别凭印象推排期。
 - "`type` 对 `code` 原型也能出字"——作废（`draw(ctx,box,spec)` 没有 content 参数），只进账本与 hash，扩签名推 B5。
 - "冲突检测可以放进每帧求值"——作废，加载期算一次（`conflict.ts` 文件头第 1 条）。
 - "两条并列判据更保险"——作废，宽的会挡住窄的（#019 已记，arch-6 ⑩）。
