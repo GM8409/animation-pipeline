@@ -163,6 +163,46 @@ describe('render · 世界 → 画布', () => {
   });
 });
 
+describe('多关键帧 · 世界不动、输出会变（todo-5 验收 1+2）', () => {
+  const wide = { x: -960, y: -540, w: 1920, h: 1080 };
+  const tight = { x: -480, y: -270, w: 960, h: 540 };
+
+  const withCam = (base: Clip, keys: { at: number; rect: typeof wide }[]): Clip => {
+    const result = validate(ClipSchema, { ...base, cam: { keys } }, 'clips/c1.json');
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    return result.data;
+  };
+
+  it('两个 key 能建台（B1 的"多 key 直接拒"已拆），layout 按 t 插值', async () => {
+    const base = demo<Clip>('clips/intro.json', ClipSchema, 'clips/intro.json');
+    const stage = await stageOf(withCam(base, [{ at: 0, rect: wide }, { at: 3, rect: tight }]));
+    expect(layoutFor(stage, 0).scale).toBe(1);
+    // 960 宽铺进 1920：scale 2
+    expect(layoutFor(stage, 3).scale).toBe(2);
+    // 半路：宽 (1920+960)/2 = 1440 → scale = 1920/1440 = 4/3（线性，不是"到点才变"）
+    expect(layoutFor(stage, 1.5).scale).toBeCloseTo(4 / 3, 9);
+  });
+
+  it('同一刻推镜：实例盒子逐个不变，callHash 必须变', async () => {
+    const base = demo<Clip>('clips/intro.json', ClipSchema, 'clips/intro.json');
+    const pushed = withCam(base, [{ at: 0, rect: wide }, { at: 0.5, rect: tight }]);
+    const before = frameAt(await stageOf(base), 1.2);
+    const after = frameAt(await stageOf(pushed), 1.2);
+    // 世界不动：view.box 是世界盒，跟取景无关
+    expect(after.instances.map((view) => view.box)).toEqual(before.instances.map((view) => view.box));
+    // 输出会变：hash 吃 cam（B4a 改的口径），否则这条验收永远假绿
+    expect(after.callHash).not.toBe(before.callHash);
+  });
+
+  it('屏幕盒跟着取景走：推近 2 倍，同一个世界盒变成 2 倍大', async () => {
+    const base = demo<Clip>('clips/intro.json', ClipSchema, 'clips/intro.json');
+    const stage = await stageOf(withCam(base, [{ at: 0, rect: wide }, { at: 0.5, rect: tight }]));
+    const shot = screenBoxOf(stage, 1.2, { x: -360, y: -100, w: 320, h: 200 });
+    // 取景 = (-480,-270,960,540)，scale 2、无 letterbox 偏移：x=(-360+480)*2=240，y=(-100+270)*2=340
+    expect(shot).toEqual({ x: 240, y: 340, w: 640, h: 400 });
+  });
+});
+
 describe('hash · 规范化与稳定性', () => {
   it('键顺序不影响 hash（写法不同、内容相同）', () => {
     expect(canonical({ a: 1, b: 2 })).toBe(canonical({ b: 2, a: 1 }));

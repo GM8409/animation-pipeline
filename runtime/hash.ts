@@ -6,7 +6,7 @@
 //
 // 它比 sha256 弱（无抗碰撞保证），但基线网的用途是"同一份数据两次算出来一样"，
 // 不是防篡改。要更强的哈希，等有真正需要时再换，换的时候必须整批重算基线。
-import type { DrawCall } from '../contract/types.ts';
+import type { Box, DrawCall } from '../contract/types.ts';
 
 /**
  * 规范化序列化：对象的键排序、数字已经是 `round4` 过的。
@@ -58,5 +58,29 @@ export function callHashOf(calls: readonly DrawCall[]): string {
         args: call.args,
       })),
     ),
+  );
+}
+
+/**
+ * 一帧的 hash = **取景 + 调用序列**（B4a 改口径）。
+ *
+ * 旧口径只哈希调用序列，于是"推镜"在 hash 上是隐形的：同一 t、同一批实例盒，
+ * 取景换了 4 个数，`callHash` 一个字符都不变。todo-5 的验收第 2 条（"拖视口 → hash 不同"）
+ * 因此永远不成立——它是判"输出会变"的唯一自动手段。
+ *
+ * 取景放最外层（而不是塞进每个 call 的 args）：一份 clip 在同一刻只有一个取景，
+ * 塞进 args 等于把同一个数复制 N 份，多改一处就漂。
+ */
+export function frameHashOf(cam: Box, calls: readonly DrawCall[]): string {
+  return hash64(
+    canonical({
+      cam,
+      calls: calls.map((call) => ({
+        proto: call.proto,
+        entry: call.entry,
+        id: call.id,
+        args: call.args,
+      })),
+    }),
   );
 }

@@ -12,11 +12,29 @@ export const SeamSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fade'), dur: DurationSchema }),
 ]);
 
-/** 取景轨：一个 key 就是硬切，多个就是推拉摇（arch-3 F4）。 */
+/**
+ * 取景轨：一个 key 就是硬切，多个就是推拉摇（arch-3 F4）。
+ *
+ * **`at` 必须严格递增**：插值只扫一遍区间，遇到乱序会静默取到"看起来还行"的一帧。
+ * 静默排序更糟——文件里的书写顺序与求值顺序不一致，改一个数就跳帧（B4 前置结论 4）。
+ */
 export const CamTrackSchema = z.object({
   keys: z
     .array(z.object({ at: SecsSchema, rect: BoxSchema }))
-    .min(1, 'cam.keys 至少要有一个关键帧：没有取景就没有画面'),
+    .min(1, 'cam.keys 至少要有一个关键帧：没有取景就没有画面')
+    .superRefine((keys, ctx) => {
+      keys.forEach((key, i) => {
+        const prev = keys[i - 1];
+        if (prev === undefined) return;
+        if (!(key.at > prev.at)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [i, 'at'],
+            message: `取景关键帧的 at 必须严格递增：keys[${i - 1}]=${prev.at} → keys[${i}]=${key.at}`,
+          });
+        }
+      });
+    }),
 });
 
 export const ClipSchema = z

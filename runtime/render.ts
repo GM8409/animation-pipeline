@@ -13,7 +13,8 @@ import { buildLedger } from './ledger.ts';
 import type { Ledger } from './ledger.ts';
 import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
-import { callHashOf } from './hash.ts';
+import { frameHashOf } from './hash.ts';
+import { camAt } from './cam.ts';
 import { layoutOf, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
@@ -49,11 +50,6 @@ export async function buildStage(
   }
 
   for (const clip of clips) {
-    if (clip.cam.keys.length > 1) {
-      throw new Error(
-        `clip "${clip.id}" 有 ${clip.cam.keys.length} 个取景关键帧：推拉摇在 B4（arch-3 F4）`,
-      );
-    }
     // 冲突与落点都在加载期查一次：它们只跟 clip + project 有关，与 t 无关（B2）。
     assertNoConflicts(clip);
     assertSlots(clip, slotsOf(project));
@@ -141,6 +137,7 @@ export function frameAt(
   opts: { readonly edit?: boolean } = {},
 ): FrameInfo {
   const { clip, local } = clipAt(stage, t);
+  const camRect = camAt(clip.cam.keys, local);
   const ledger = buildLedger(clip);
   const states = evaluateAt(ledger, local, { ...opts, slots: slotsOf(stage.project) });
 
@@ -173,15 +170,18 @@ export function frameAt(
     });
   }
 
-  return { t, callHash: callHashOf(calls), calls, instances };
+  return { t, callHash: frameHashOf(camRect, calls), calls, instances };
 }
 
-/** 一帧的取景：B1 只有单关键帧，多 key 在 buildStage 就被拒了。 */
+/** 这一刻的取景矩形。**唯一的取景出口**：`layoutFor` / `render` / `screenBoxOf` 都从这里取。 */
+export function camOf(stage: Stage, t: number): Box {
+  const { clip, local } = clipAt(stage, t);
+  return camAt(clip.cam.keys, local);
+}
+
+/** 一帧的取景：`camOf` 的矩形 + letterbox。多 key 由 `camAt` 插值，这一层只管输出比例。 */
 export function layoutFor(stage: Stage, t: number): Layout {
-  const { clip } = clipAt(stage, t);
-  const key = clip.cam.keys[0];
-  if (key === undefined) throw new Error(`clip "${clip.id}" 没有取景关键帧`);
-  return layoutOf(key.rect, stage.project.output);
+  return layoutOf(camOf(stage, t), stage.project.output);
 }
 
 /**
@@ -195,10 +195,8 @@ export function render(
   opts: { readonly edit?: boolean } = {},
 ): FrameInfo {
   const frame = frameAt(stage, t, opts);
-  const { clip } = clipAt(stage, t);
   const layout = layoutFor(stage, t);
-  const camRect = clip.cam.keys[0]?.rect;
-  if (camRect === undefined) throw new Error(`clip "${clip.id}" 没有取景关键帧`);
+  const camRect = camOf(stage, t);
 
   raster.save();
   // 世界 → 画布：先平移到 letterbox 的偏移，再按取景原点平移，最后统一缩放。
@@ -218,11 +216,8 @@ export function render(
   return frame;
 }
 
-/** 把一个世界盒换算到画布像素：命中测试与选中框用（B3），B1 只把它一起交给调用方。 */
+/** 把一个世界盒换算到画布像素：命中测试与选中框用（B3）。取景走 `camOf`，与画面同一个数。 */
 export function screenBoxOf(stage: Stage, t: number, box: Box): Box {
-  const { clip } = clipAt(stage, t);
-  const camRect = clip.cam.keys[0]?.rect;
-  if (camRect === undefined) throw new Error(`clip "${clip.id}" 没有取景关键帧`);
-  const shot = toScreen(box, camRect, layoutFor(stage, t));
+  const shot = toScreen(box, camOf(stage, t), layoutFor(stage, t));
   return { x: round4(shot.x), y: round4(shot.y), w: round4(shot.w), h: round4(shot.h) };
 }

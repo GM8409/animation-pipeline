@@ -17,6 +17,48 @@
 
 ---
 
+## #030 · 2026-12-11 · B4a：取景插值收成 `camAt` 一个出口，`callHash` 吃 cam（旧值 `c22e924f7fb19994` 作废）
+
+**做了什么**
+- `runtime/cam.ts`（原为 `export {}` 占位）：`camAt(keys, local)`。单 key 直接返回**同一个 rect 引用**、`local` 落首/末 key 外**夹取不外推**、区间内**逐分量线性**（走 `round4`）、**不排序**。三条纪律写在文件头。
+- `contract/schema/clip.ts`：`CamTrackSchema` 加 `superRefine`——`at` 必须**严格递增**，降序和同值都拒，报错带两个下标与实际值。
+- `runtime/hash.ts`：新增 `frameHashOf(cam: Box, calls)`，cam 放在**最外层**（不塞进每个 call 的 args）。
+- `runtime/render.ts`：新增 `camOf(stage, t)` 作唯一取景出口；`layoutFor` / `render` 的 `camRect` / `screenBoxOf` 三处 `keys[0]` 全改走它；`frameAt` 的 `callHash` 改 `frameHashOf(camRect, calls)`；`buildStage` 删掉"多 key 直接拒"。
+- `tools/probe.mjs`：加 `--shot <png>`（`Page.captureScreenshot` + 自动建目录，输出行末尾带相对路径）。
+- 测试：`tests/unit/cam.test.ts` 新增 10 条；`tests/unit/frame.test.ts` 20 条（新增 3 条多关键帧）。
+
+**为什么**
+- #029 查出的两个真问题都在这里堵上：三处各读 `keys[0]` 必然漂；hash 不含取景让"输出会变"这条验收永远假绿。
+- 不排序、不外推都是为了"文件写了什么就渲染什么"：静默排序/外推出问题时，改的人不知道自己改了什么。
+- 用户本轮加的纪律是 **hash 只能当"两次算的一样"的证据，第一判据是看图**，所以先把 `--shot` 做出来、先出图再谈 hash。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit          → 144 passed / 10 文件
+pnpm check                         → 269 passed / 27 文件，exit 0
+```
+
+撞红三次（都是真红，改回即绿）：
+1. `frameAt` 把 cam 换成固定 `{x:0,y:0,w:1,h:1}` → "同一刻推镜：实例盒子逐个不变，callHash 必须变" **1 failed**。
+2. `CamTrackSchema` 去掉 `addIssue` → "降序被拒" **2 failed**。
+3. （这条不算撞红）`cam.test.ts` 两条断言是我自己算错：t=1.5 时宽为 (1920+960)/2=1440 → scale 4/3（我写了 1.5）；屏幕盒算成 −920/20（实为 240/340）。改断言后绿——**期望值错了，实现是对的**，记下来免得下次当成实现 bug 排查。
+
+看图（`docs/shots/`，探针 `--shot`）：
+- 单 key before/after：`b4-play-before.png`(t=1.787) vs `b4-play-after.png`(t=1.963)，**同一构图、同一张 320×200 卡片、文字压在同一处**——单 key 画面没被改动。
+- 多 key 推镜（`projects/.probe-cam`，demo 副本，cam `at0` 1920×1080 → `at2` 960×540）：卡片屏幕宽 t=0.5 **364 px** → t=1 **427 px** → t=2 **640 px**，单调放大、位置连续。t=0 全黑是 `appear` 的 opacity 从 0 起，**不是取景 bug**。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `callHash` | FNV-1a 64 over canonical JSON of calls；demo intro t≈1.79 时 `c22e924f7fb19994` | `frameHashOf(cam, calls)`，cam 在最外层；改后探针 t≈1.96 出 `b826b9e5b18f0d41`。**两个 t 不同，数值不可比，只作留档**；"同刻不同 cam → hash 不同"由单测证明（t=1.2） |
+| `cam.keys` 多关键帧 | 加载期直接拒 | 允许，`at` 严格递增（降序/同值拒） |
+| 取景读取 | `layoutFor`/`render`/`screenBoxOf` 三处 `keys[0]` | `camOf(stage,t)` 一处 |
+
+**下一步**：B4b——`maskRects`（世界−视口=四矩形，纯函数）+ `CamShell` 复用 `island.ts` + `cam.*` 命令落盘。
+
+---
+
 ## #029 · 2026-12-11 · B4 前置：`callHash` 不含视口——"拖视口 → hash 变"这条验收按现状永远不成立
 
 **做了什么**

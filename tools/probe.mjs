@@ -10,7 +10,7 @@
 //   node tools/probe.mjs                     连播：看 frames / mounts / 有没有报错
 //   node tools/probe.mjs --at 1.2            定格：同一 t 在两份独立文档里各算一次，hash 必须相同
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,10 @@ const NO_ROOT = process.argv.includes('--no-root');
 const ALLOW_EDIT = process.argv.includes('--edit');
 // A7 的验收要"播 10 秒壳渲染 0 次"：时长可调，默认 1.2 s 是给每次改动的粗检。
 const PLAY_MS = Number(argOf('play-ms', 1200));
+// `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
+// 证明不了"算对了"；见过"画面看着没问题、hash 每次不同"（播放中的 t 是连续浮点），
+// 也见过反过来。所以先看图，确认 hash 与画面同进同退，再拿 hash 快跑。
+const SHOT = argOf('shot', '');
 const PROJECT_ROOT = path.resolve(ROOT, argOf('project', 'projects/demo'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -272,6 +276,15 @@ function judge({ perf, crossHash, pageErrors, consoleErrors }) {
   return failures;
 }
 
+/** 存一张 PNG。路径相对仓库根；目录不存在就建。 */
+async function shoot(cdp, file) {
+  const target = path.resolve(ROOT, file);
+  mkdirSync(path.dirname(target), { recursive: true });
+  const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(target, Buffer.from(shot.data ?? shot, 'base64'));
+  return target;
+}
+
 async function main() {
   const started = Date.now();
   const browser = findBrowser();
@@ -302,6 +315,8 @@ async function main() {
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
+    // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
+    const shotPath = SHOT === '' ? null : await shoot(cdp, SHOT);
 
     // 跨页面：同一个 t 在**两份独立的文档**里各算一次，hash 必须相同。
     // 同一进程内连调三次证明不了它——那证明的是"函数没读全局状态"。
@@ -326,14 +341,15 @@ async function main() {
     const played = play === null ? '' : ` · 播 ${(play.ms ?? 1200) / 1000} s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
     const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
     const openedLine = opened === null ? '' : ` · 面板打开 ${opened.ok === true ? '✓' : `✗ ${opened.reason}`}`;
+    const shotLine = shotPath === null ? '' : ` · 图 ${path.relative(ROOT, shotPath)}`;
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${openedLine} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${openedLine}${shotLine} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +
-            (AT === null ? '' : ' · 跨页面同 t 同 hash ✓'),
+            (AT === null ? '' : ' · 跨页面同 t 同 hash ✓') + shotLine,
     );
   } finally {
     await rig.cleanup();
