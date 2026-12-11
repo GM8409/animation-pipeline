@@ -5,11 +5,14 @@
 // 只值得改这一个文件加一份样例，而不是重写变换链。
 //
 // 纯函数：不读时钟、不读随机、不碰 DOM（Raster 是 contract 里的最小画布面）。
-import type { Box, Material, Raster } from '../../contract/types.ts';
-import type { FigProto, FigSpec, Part } from '../../contract/schema/fig.ts';
+import type { Box, Material, Raster, World } from '../../contract/types.ts';
+import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema, PoseActionParamsSchema } from '../../contract/schema/fig.ts';
 
 const DEG = Math.PI / 180;
+
+/** 姿态：`{ 骨id: 增量度 }`；没给就是静息姿态。与 draw 的 `state.pose` 同形（增量、度、不改骨的结构）。 */
+type Pose = Readonly<Record<string, number>> | undefined;
 
 /**
  * 四位小数——照抄 draw 的 `round4`（anim `core.js`）。
@@ -37,7 +40,7 @@ interface Frame {
  * `bone.at` 是**父骨局部坐标**、单位是 `unit` 的倍数（R1），所以先乘 unit 再旋转。
  * 父不在表里说明 schema 的"父先出现"被绕过了；这里直接抛，不静默当根骨。
  */
-function framesOf(proto: FigProto, pose: FigSpec['pose']): Map<string, Frame> {
+function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
   const unit = proto.unit ?? 1;
   const frames = new Map<string, Frame>();
 
@@ -85,7 +88,7 @@ function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
  * 盒子 = 所有部件经骨链变换后的包围盒并集（H1-3 的 measure：刚体挂骨，不做蒙皮）。
  * 旋转后的部件取四角的外接轴对齐盒，不是原来的宽高。
  */
-export function measureFig(proto: FigProto, pose: FigSpec['pose']): Box {
+export function measureFig(proto: FigProto, pose: Pose): Box {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
 
@@ -151,18 +154,18 @@ function paintPart(part: Part, raster: Raster): void {
   }
 }
 
-/** 在给定的世界偏移上画出整只原型。偏移由调用方按 `view.box` 与 measure 的差算出。 */
+/** 在实例原点 `at` 上画出整只原型。原点只由 position 组决定，与姿态无关（H3 / D6）。 */
 export function drawFig(
   proto: FigProto,
-  pose: FigSpec['pose'],
+  pose: Pose,
   raster: Raster,
-  offset: { readonly dx: number; readonly dy: number },
+  at: World,
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
 
   raster.save();
-  raster.translate(offset.dx, offset.dy);
+  raster.translate(at.x, at.y);
 
   for (const part of proto.parts) {
     const frame = frames.get(part.bone);
@@ -177,10 +180,6 @@ export function drawFig(
   }
 
   raster.restore();
-}
-
-function readSpec(spec: Readonly<Record<string, unknown>>): FigSpec {
-  return FigSpecSchema.parse(spec);
 }
 
 /**
@@ -206,15 +205,10 @@ export function createFig(proto: FigProto): Material {
       params: PoseActionParamsSchema,
     })),
     measure(view) {
-      return measureFig(proto, readSpec(view.spec).pose);
+      return measureFig(proto, view.structure);
     },
     draw(raster, view) {
-      const pose = readSpec(view.spec).pose;
-      const local = measureFig(proto, pose);
-      drawFig(proto, pose, raster, {
-        dx: view.box.x - local.x,
-        dy: view.box.y - local.y,
-      });
+      drawFig(proto, view.structure, raster, view.at);
     },
   };
 }

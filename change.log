@@ -16,6 +16,37 @@
 
 ---
 
+## #011 · 2026-12-11 · 姿态从 `spec` 挪进 `structure`；位置只认 `at`
+
+**做了什么**
+- `contract/types.ts`：`InstanceView` 增加 `at: World` 与 `structure: Readonly<Record<string, number>>`；`box` 注释改成"派生快照，只给命中与选中框"；新增 `world(x, y)` 构造器（省掉各处的 `as World`）。
+- `contract/schema/fig.ts`：`FigSpecSchema` 从 `{pose?}` 改成 `z.object({}).strict()`（fig 没有构造参数）；新增 `PoseSchema`（`Record<骨id, 度>`）。
+- `runtime/interpreters/fig.ts`：姿态读 `view.structure`；`drawFig` 的入参从"偏移"改成 `at: World`，绘制直接在原点，不再用 `view.box − measure` 反推。
+- `tests/unit/fig.test.ts`：新增三条隔离断言——① 姿态变、原点不动（`translate 0,0` 不变、`rotate` 变）；② 位置变、姿态不变（两次 `translate` 不同、`rotate` 相同）；③ **给一个错位的 `box`，画出来的位置不变**（证明 `box` 不是位置真源）。
+
+**为什么**
+- draw 的做法：姿态是 `state.pose`（增量、度、`round4`、**不落盘**），且 `poseActive()` 只在 `mode==='skeleton' && subMode==='pose'` 时成立（`rig/pose.js:15`）——退出姿态模式骨回静息。实例位置是 `R.draw` 的 `env.x/y`，与姿态无关。三样各自独立。
+- 我们上一版有两个耦合：① 姿态塞在 `spec` 里，与"构造参数/实例覆盖"共用一个通道，D8 的浅合并与 D7 的 `writes` 冲突检测都咬不上；② 定位写成 `view.box − 本地 measure`，而 `box` 由姿态派生——**转一下骨，实例就挪走了**。
+- 隔离不是靠自觉，现在有三条可测的线：类型只读（`InstanceView`）、位置只认 `at`、姿态只认 `structure`；`box` 只是快照，用例里专门给了一个错位 `box` 来钉死这一点。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| fig 实例姿态 | `spec: { pose: {骨id: 度} }` | `InstanceView.structure`（`structure` 属性组） |
+| 实例定位 | `view.box − 本地 measure` | `view.at`（原点，position 组） |
+| fig 的 `spec` | 承载姿态 | 空对象（fig 没有构造参数） |
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/fig.test.ts   → 16 passed
+pnpm check                              → exit 0，83 passed，16.3 s
+```
+
+**下一步**：a2 段（`engine:'code'` 加载器 + 导出形状/actions 校验），验收 `npx vitest run tests/unit/code-engine`。
+
+---
+
 ## #010 · 2026-12-11 · fig 解释器：骨链变换、measure、绘制指令、能力派生
 
 **做了什么**

@@ -139,18 +139,18 @@ export type Socket = NonNullable<FigProto['sockets']>[number];
 export type Paint = Part['paint'];
 
 /**
- * fig 实例的参数面：只有姿态。
+ * fig 的构造参数：**没有**。
  *
- * 位置不在这里（H3）：`x / y` 由 `appear` 的初值给，静态构图也是一条行为。
- * 值是**角度增量**（度），相对静息角；与 draw 的 `pose(bone, deg)` 同一口径（R1/R3）。
+ * 姿态曾经想放这里（`spec.pose`），那是错的：`spec` 是"它是什么"，
+ * 姿态是"它现在什么样"，两者生命周期不同——一个随实例固化，一个被 `pose:<骨>` 逐帧改。
+ * 姿态走 `InstanceView.structure`（structure 属性组），与位置、透明度各走各的组。
  */
-export const FigSpecSchema = z
-  .object({
-    pose: z.record(IdSchema, z.number().finite()).optional(),
-  })
-  .strict();
+export const FigSpecSchema = z.object({}).strict();
 
 export type FigSpec = z.infer<typeof FigSpecSchema>;
+
+/** 姿态：`{ 骨id: 增量度 }`。与 draw 的 `state.pose` 同形（增量、度、不落盘到原型）。 */
+export const PoseSchema = z.record(IdSchema, z.number().finite());
 
 /** `pose:<boneId>` 的参数。派生能力的参数表只有这一个键，手写不出来别的。 */
 export const PoseActionParamsSchema = z.object({ deg: z.number().finite() }).strict();

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Raster } from '../../contract/types';
+import { world } from '../../contract/types';
 import type { FigProto } from '../../contract/schema/fig';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
@@ -83,9 +84,15 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
   });
 });
 
-describe('绘制 · 指令落在 view.box 上', () => {
-  const view = (box: { x: number; y: number; w: number; h: number }) => ({
+describe('绘制 · 位置只认 at，盒子是派生快照', () => {
+  const view = (
+    at: { x: number; y: number },
+    structure: Record<string, number> = {},
+    box = { x: at.x, y: at.y, w: 0, h: 0 },
+  ) => ({
     id: 'A:body',
+    at: world(at.x, at.y),
+    structure,
     box,
     alpha: 1,
     focus: 1,
@@ -93,9 +100,9 @@ describe('绘制 · 指令落在 view.box 上', () => {
     spec: {},
   });
 
-  it('card 平移到位后画一个 320×200 的圆角矩形', () => {
+  it('card 平移到 at 后画一个 320×200 的圆角矩形', () => {
     const { raster, ops } = recorder();
-    createFig(card()).draw(raster, view({ x: 10, y: 20, w: 320, h: 200 }));
+    createFig(card()).draw(raster, view({ x: 10, y: 20 }));
     expect(ops).toEqual([
       'save',
       'translate 10,20',
@@ -109,26 +116,36 @@ describe('绘制 · 指令落在 view.box 上', () => {
     ]);
   });
 
-  it('缩放过的实例：偏移按 view.box 与本地盒子的差算，不按原点', () => {
-    const { raster, ops } = recorder();
-    createFig(card()).draw(raster, view({ x: 100, y: 50, w: 640, h: 400 }));
-    expect(ops[1]).toBe('translate 100,50');
-  });
-
   it('text 画法：center 对齐时锚点在盒子中线，垂直居中', () => {
     const { raster, ops } = recorder();
-    createFig(text()).draw(raster, view({ x: 0, y: 0, w: 480, h: 64 }));
+    createFig(text()).draw(raster, view({ x: 0, y: 0 }));
     expect(ops.at(-3)).toBe('text 示例文字 240,32 center 48px sans-serif #e8e8ef');
   });
 
-  it('画法里给定姿态时，绘制与盒子用同一份姿态', () => {
+  it('姿态变了，原点不动：只影响旋转，不影响 translate', () => {
     const { raster, ops } = recorder();
     const material = createFig(card());
-    const posed = { ...view({ x: 0, y: 0, w: 200, h: 320 }), spec: { pose: { root: 90 } } };
-    material.draw(raster, posed);
-    // measure 在 90° 时是 x=-200，view.box 从 0 起，所以整体右移 200。
-    expect(ops[1]).toBe('translate 200,0');
+    material.draw(raster, view({ x: 0, y: 0 }, { root: 90 }));
+    expect(ops[1]).toBe('translate 0,0');
     expect(ops).toContain('rotate 1.5708');
+  });
+
+  it('box 只是快照：给一个错位的 box，画出来的位置不变', () => {
+    const { raster, ops } = recorder();
+    createFig(card()).draw(raster, view({ x: 7, y: 9 }, {}, { x: -999, y: -999, w: 1, h: 1 }));
+    expect(ops[1]).toBe('translate 7,9');
+  });
+
+  it('位置变了，姿态不变：structure 原样，translate 跟走', () => {
+    const { raster, ops } = recorder();
+    const material = createFig(card());
+    material.draw(raster, view({ x: 100, y: 50 }, { root: 30 }));
+    material.draw(raster, view({ x: 200, y: 80 }, { root: 30 }));
+    expect(ops.filter((op) => op.startsWith('translate ') && !op.includes('0,0'))).toEqual([
+      'translate 100,50',
+      'translate 200,80',
+    ]);
+    expect(ops.filter((op) => op.startsWith('rotate '))).toEqual(['rotate 0.5236', 'rotate 0.5236']);
   });
 
   it('绘制不改原型：两次画完，proto 与初值 deep equal', () => {
@@ -136,8 +153,8 @@ describe('绘制 · 指令落在 view.box 上', () => {
     const before = structuredClone(proto);
     const { raster } = recorder();
     const material = createFig(proto);
-    material.draw(raster, view({ x: 0, y: 0, w: 320, h: 200 }));
-    material.draw(raster, view({ x: 5, y: 5, w: 320, h: 200 }));
+    material.draw(raster, view({ x: 0, y: 0 }));
+    material.draw(raster, view({ x: 5, y: 5 }, { root: 12 }));
     expect(proto).toEqual(before);
   });
 });
@@ -184,17 +201,10 @@ describe('加载期 · 画不出来的东西不许进', () => {
     expect(() => measureFig(broken, undefined)).toThrow(/父/);
   });
 
-  it('spec 里出现未声明的键，加载期解析就抛', () => {
-    const { raster } = recorder();
-    expect(() =>
-      createFig(card()).draw(raster, {
-        id: 'A',
-        box: { x: 0, y: 0, w: 10, h: 10 },
-        alpha: 1,
-        focus: 1,
-        z: 0,
-        spec: { position: { x: 1 } },
-      }),
-    ).toThrow();
+  it('fig 没有构造参数：spec 只收空对象，写进宽高也拒', () => {
+    // 宽高归 part.box，构造参数通道为空。这条挡的是"顺手把尺寸塞回 spec"。
+    const { spec } = createFig(card());
+    expect(spec.safeParse({}).success).toBe(true);
+    expect(spec.safeParse({ w: 320 }).success).toBe(false);
   });
 });

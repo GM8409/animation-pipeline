@@ -8,6 +8,9 @@ import type { ZodType } from 'zod';
 /** 世界坐标（像素无关）。与 Screen 不同型：anim 里 camRect 手算、屏幕与实例盒子混用，是同一类 bug 的温床。 */
 export type World = Readonly<{ x: number; y: number }> & { readonly __world: unique symbol };
 
+/** 世界坐标只有一个造法，省得每处 `as World`（B4 的换算会用别的入口）。 */
+export const world = (x: number, y: number): World => ({ x, y }) as World;
+
 /** 屏幕坐标（画布像素）。 */
 export type Screen = Readonly<{ x: number; y: number }> & { readonly __screen: unique symbol };
 
@@ -34,9 +37,20 @@ export type AttrGroup =
   | 'structure'
   | 'relation';
 
-/** 素材（原型）拿到的快照：只读，改它不生效——想改就发动作（arch-1.7 D6）。 */
+/**
+ * 素材（原型）拿到的快照：只读，改它不生效——想改就发动作（arch-1.7 D6）。
+ *
+ * 三个量各自只有一条来源，不许互相推：
+ *   `at`        位置（position 组）。`appear` 的初值；`move` 改的是它。
+ *   `structure` 结构量（structure 组）：现在只有"这根骨转多少度"。`pose:<骨>` 改的是它。
+ *   `spec`      构造参数（"它是什么"）。换它就是换一个实例。
+ * `box` 是**派生快照**（`at` + 本地 measure 的偏移），只给命中与选中框用；
+ * 它不是位置的真源——拿它反推位置会让"转一下骨"把实例挪走。
+ */
 export interface InstanceView {
   readonly id: InstanceId;
+  readonly at: World;
+  readonly structure: Readonly<Record<string, number>>;
   readonly box: Box;
   readonly alpha: number;
   readonly focus: number;
