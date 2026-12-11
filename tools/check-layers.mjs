@@ -1,13 +1,181 @@
 #!/usr/bin/env node
-// B0c · 结构门禁 —— 目前是**故意红**的占位。
+// B0c · 结构门禁（arch-5 I2 / arch-0 A10 / arch-6 ①）
 //
-// 为什么不留一个 exit 0 的空壳：占位门禁报绿比不写门禁更贵（R22：draw 的门禁
-// 因为退出码被 if 块吃掉，几个月"绿"全部不可信）。所以在实现之前，它必须红。
+// B0 只查"四层单向"与 ".tsx 白名单"（arch-6 J5：跨模块那条等 cam/ 真存在再上）。
+// 做法是读 `from '...'` 与 `import('...')` 的字符串，不解析 TS 类型——够用且快。
+//
+// 四层的方向（单向，不许回指）：
+//   contract ← runtime ← host
+//   contract ← writer
+// 所以 contract 谁都看不见；runtime 只看得见 contract；host 看得见 contract 与 runtime；
+// writer 看得见 contract 与 tools/project.mjs（I9 点名它是 resolveProject 的消费者）。
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const SELF = process.argv.includes('--self-test');
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const LAYERS = ['contract', 'runtime', 'writer', 'host'];
+const EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
+const SKIP = new Set(['node_modules', 'dist', '.git', 'projects', 'tests', 'docs']);
 
-console.error('[check-layers] 未实现（B0c 段）。这是故意的红，不是坏了。');
-console.error('  要做：扫 import 图 → contract/runtime/host/writer 单向 + host/app 与 host/cam 互不 import');
-console.error('        + .tsx 只许出现在 host/components|app|cam|play');
-console.error(`  --self-test 分支：尚未实现（本次调用${SELF ? '带' : '未带'}该参数）`);
-process.exit(1);
+const ALLOWED_LAYERS = {
+  contract: ['contract'],
+  runtime: ['contract', 'runtime'],
+  writer: ['contract', 'writer', 'tools'],
+  host: ['contract', 'runtime', 'host'],
+};
+const ALLOWED_PACKAGES = {
+  contract: ['zod'],
+  runtime: ['zod'],
+  writer: [],
+  host: ['react', 'react-dom', 'zod'],
+};
+const TSX_ROOTS = ['host/components', 'host/app', 'host/cam', 'host/play'];
+
+function walk(dir, out = []) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIP.has(entry.name)) walk(abs, out);
+      continue;
+    }
+    if (EXTENSIONS.has(path.extname(entry.name))) out.push(abs);
+  }
+  return out;
+}
+
+function specifiers(src) {
+  const found = new Set();
+  for (const match of src.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) found.add(match[1]);
+  for (const match of src.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(match[1]);
+  for (const match of src.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(match[1]);
+  return [...found];
+}
+
+const layerOf = (abs, root) => {
+  const rel = path.relative(root, abs);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  return rel.split(path.sep)[0];
+};
+
+/** 一条 import → { kind, value }：'layer' | 'package' | 'builtin' | 'outside' */
+function classify(spec, importerAbs, root) {
+  if (spec.startsWith('.')) {
+    const target = path.resolve(path.dirname(importerAbs), spec);
+    const layer = layerOf(target, root);
+    return layer === null ? { kind: 'outside', value: spec } : { kind: 'layer', value: layer };
+  }
+  if (spec.startsWith('node:')) return { kind: 'builtin', value: spec.slice(5) };
+  if (/^[a-zA-Z]:[\\/]/.test(spec) || spec.startsWith('/')) return { kind: 'outside', value: spec };
+  if (/^(fs|path|url|os|crypto|http|https|child_process|process|util|stream|events|assert)$/.test(spec)) {
+    return { kind: 'builtin', value: spec };
+  }
+  return { kind: 'package', value: spec };
+}
+
+const packageName = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
+
+export function checkLayers(rootDir = ROOT) {
+  const violations = [];
+  for (const layer of LAYERS) {
+    for (const file of walk(path.join(rootDir, layer))) {
+      const rel = path.relative(rootDir, file).split(path.sep).join('/');
+      const src = readFileSync(file, 'utf8');
+
+      if (file.endsWith('.tsx') && !TSX_ROOTS.some((allowed) => rel.startsWith(`${allowed}/`))) {
+        violations.push({
+          file: rel,
+          message: '.tsx 只许出现在 host/components · host/app · host/cam · host/play',
+          fix: '把组件移到 host/components/ 下；contract / runtime / writer 里出现 JSX 说明表现层漏进了核心层',
+        });
+      }
+
+      for (const spec of specifiers(src)) {
+        const target = classify(spec, file, rootDir);
+        if (target.kind === 'layer' && !ALLOWED_LAYERS[layer].includes(target.value)) {
+          violations.push({
+            file: rel,
+            message: `import '${spec}'：${layer} 层不许依赖 ${target.value} 层`,
+            fix: `方向是 contract ← runtime/writer ← host。把 ${target.value} 需要的东西下沉到 contract（只放类型与 schema），或把调用方搬到 ${target.value} 那一侧`,
+          });
+          continue;
+        }
+        if (target.kind === 'builtin' && layer !== 'writer') {
+          violations.push({
+            file: rel,
+            message: `import '${spec}'：${layer} 层不许碰 Node 内置模块`,
+            fix: '文件系统只归 writer；contract / runtime / host 要数据就让 writer 读好再传进来',
+          });
+          continue;
+        }
+        if (target.kind === 'package' && !ALLOWED_PACKAGES[layer].includes(packageName(target.value))) {
+          violations.push({
+            file: rel,
+            message: `import '${spec}'：${layer} 层不许直接依赖 ${packageName(target.value)}`,
+            fix:
+              layer === 'contract'
+                ? 'contract 只许 import zod（A9：一份 schema 出三样，多一个依赖就多一个漂移点）'
+                : '换成契约里的类型；真的需要这个包，先想清楚它属于哪一层，再把它放进那一层的白名单',
+          });
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+function selfTest() {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'anim-layers-'));
+  try {
+    const write = (rel, content) => {
+      const abs = path.join(tmp, rel);
+      mkdirSync(path.dirname(abs), { recursive: true });
+      writeFileSync(abs, content, 'utf8');
+    };
+    write('host/b.ts', 'export const b = 1;\n');
+    write('contract/a.ts', "import { b } from '../host/b.ts';\nexport const a = b;\n");
+    write('runtime/c.ts', "import fs from 'node:fs';\nexport const c = fs;\n");
+    write('host/widget.tsx', 'export const W = () => null;\n');
+
+    const found = checkLayers(tmp);
+    const kinds = {
+      upward: found.some((v) => v.file === 'contract/a.ts'),
+      builtin: found.some((v) => v.file === 'runtime/c.ts'),
+      tsx: found.some((v) => v.file === 'host/widget.tsx'),
+    };
+    if (kinds.upward && kinds.builtin && kinds.tsx) {
+      console.log('[check-layers] self-test ok：contract→host / runtime→node:fs / 越界 .tsx，三条都被抓到');
+      return;
+    }
+    console.error('[check-layers] self-test 失败：门禁没抓到已知违规', kinds);
+    process.exitCode = 1;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  if (process.argv.includes('--self-test')) {
+    selfTest();
+  } else {
+    const violations = checkLayers();
+    for (const v of violations) {
+      console.error(`${v.file}  ${v.message}`);
+      console.error(`  修法：${v.fix}`);
+    }
+    if (violations.length > 0) {
+      console.error(`[check-layers] ${violations.length} 条越界`);
+      process.exitCode = 1;
+    } else {
+      console.log('[check-layers] ok：contract ← runtime/writer ← host 单向，.tsx 只在允许的四处');
+    }
+  }
+}
