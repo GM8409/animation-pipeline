@@ -18,7 +18,7 @@ import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
 import { createIsland } from './canvas/island.ts';
 import type { Island, RenderOpts } from './canvas/island.ts';
-import { visibleIn } from './session.ts';
+import { boneFocus, visibleIn } from './session.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
 import type { DragState } from './canvas/drag.ts';
@@ -89,7 +89,9 @@ export function CanvasArea({ stage }: { stage: Stage }) {
         // 骨架态：画骨、不画实例框（draw 的骨架态里框是噪声，骨才是被选中的东西）。
         if (now.mode === 'skeleton') {
           // 选中了有骨的实例就只画它的骨（B7i）；没选中 / 选中的没骨就画全部，先进来看全貌。
-          const focus = focusOf(stage, painted, now.selection.shapes);
+          // 骨架态 `shapes` 可能是空的（B8c1：选骨不动对象态选中），聚焦要回退到"骨属于谁"，
+          // 与 `hitBone` 用同一份 focus（`boneFocus`）。
+          const focus = focusOf(stage, painted, boneFocus(now.selection));
           drawBones(raster, stage, painted, viewRef.current, now.selection.bones, { focus });
           const aim = aimRef.current;
           if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);

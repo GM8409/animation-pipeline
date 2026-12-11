@@ -125,12 +125,15 @@ export function createIsland(options: IslandOptions): Island {
   // 命中要用"上一次画的那一帧"的 t；不从 `__perf` 里反读，那是给探针看的出口。
   let currentT = 0;
   let currentView: Viewport = IDENTITY;
+  // 命中还要认"上一次画的那一帧的作用域"（B8c1）：画面上没画出来的实例不该被点中。
+  let currentOnly: ReadonlySet<string> | null = null;
 
   const island: Island = {
     canvas,
     render(t, opts) {
       const view = opts?.view ?? currentView;
       currentView = view;
+      currentOnly = opts?.only ?? null;
       const frame = paintFrame(stage, raster as Raster, canvas.width, canvas.height, t, opts, view);
       lastFrame = frame;
       currentT = t;
@@ -158,6 +161,9 @@ export function createIsland(options: IslandOptions): Island {
         // 透明的不抢点击，与 `pickAt` 同一条判据（R9 / B6a 撞红补上）：
         // 第一版只查盒子，t=0 时那张 alpha≈0 的卡片会被点中，而 pickAt 说点不中。
         if (view.alpha <= 0.01) continue;
+        // 作用域外的不抢点击（B8c1）：骨架态只亮"有骨的实例"，`only` 之外的在画面上
+        // 根本没画出来——点中一个看不见的东西，是最坏的一种"说不清改谁"。
+        if (currentOnly !== null && !currentOnly.has(view.id)) continue;
         const box = screenBoxOf(stage, currentT, view.box, undefined, view.depth);
         if (local.x >= box.x && local.x <= box.x + box.w && local.y >= box.y && local.y <= box.y + box.h) out.push(view.id);
       }

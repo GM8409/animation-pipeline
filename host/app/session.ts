@@ -106,6 +106,17 @@ export function selectGrouped(
 }
 
 /**
+ * 骨架态聚焦谁：优先对象态选中集，空了就用"这根骨属于谁"（B8c1）。
+ *
+ * 选骨不改 `shapes`（draw 的 `selectBone` 也不改 `shapeId`），所以骨架态里 `shapes` 常常是空的；
+ * 画骨与命中骨必须用同一份 focus，否则会出现"看得见 A 的骨、点到 B 的骨"。
+ */
+export function boneFocus(selection: Selection): readonly string[] {
+  if (selection.shapes.length > 0) return selection.shapes;
+  return [...new Set(selection.bones.map((bone) => bone.instance))];
+}
+
+/**
  * 点选。`id` 为 null = 点空白 → 清空。
  * `additive`（Shift）：已在集合里就移除，不在就加入——与 draw 的 Shift 多选同义。
  * 不加选时只留一个：draw 的"选中是语义"要求单选永远是长度 1 或 0。

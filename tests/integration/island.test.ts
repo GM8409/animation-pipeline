@@ -137,8 +137,32 @@ describe('三态的像素面（B6a）', () => {
     islandPart.destroy();
   });
 
-  it('overlay 在帧之后画；hitAll 从上层到下层全给（hit 只取第一个）', async () => {
+  it('作用域外的不抢点击（B8c1）：only 只剩 A 时，点 T:line1 的盒子里侧点不到它', async () => {
     const stage = await stageOf();
+    const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: recorder().raster });
+    const frame = island.render(2.6, { only: new Set(['A']) });
+
+    const text = frame.instances.find((view) => view.id === 'T:line1');
+    expect(text).toBeDefined();
+    const box = screenBoxOf(stage, 2.6, text!.box);
+    const hits = island.hitAll(box.x + box.w / 2, box.y + box.h / 2);
+    // 这一帧里 T:line1 一个像素都没画（only 之外），点得到它就是"点中了看不见的东西"。
+    expect(hits).not.toContain('T:line1');
+    island.destroy();
+  });
+
+  it('作用域内的仍然点得中（B8c1）：same only，A 的盒子里侧照样是 A', async () => {
+    const stage = await stageOf();
+    const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: recorder().raster });
+    const frame = island.render(2.6, { only: new Set(['A']) });
+    const a = frame.instances.find((view) => view.id === 'A');
+    const box = screenBoxOf(stage, 2.6, a!.box);
+    // 命中必须跟着**同一个作用域**走：过滤成"谁都不中"是把 bug 换成另一个 bug。
+    expect(island.hitAll(box.x + 2, box.y + 2)).toContain('A');
+    island.destroy();
+  });
+
+  it('overlay 在帧之后画；hitAll 从上层到下层全给（hit 只取第一个）', async () => {    const stage = await stageOf();
     const { raster, ops } = recorder();
     const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster });
     const frame = island.render(1, {

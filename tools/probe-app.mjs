@@ -23,7 +23,15 @@ export async function readShell(cdp) {
     `(() => {
       const el = document.querySelector('[data-testid="shell"]');
       if (el === null) return null;
-      return { state: el.dataset.state ?? '', clips: Number(el.dataset.clips ?? -1), text: (el.textContent ?? '').slice(0, 200) };
+      // selShapes / selBones 是 B8c1 加的两个计数：骨架态"点实例不选中"只能从这里读，
+      // data-selected 是检查器焦点（选骨时也有值），证明不了对象态选中集是空的。
+      return {
+        state: el.dataset.state ?? '',
+        clips: Number(el.dataset.clips ?? -1),
+        shapes: Number(el.dataset.selShapes ?? -1),
+        bones: Number(el.dataset.selBones ?? -1),
+        text: (el.textContent ?? '').slice(0, 200),
+      };
     })()`,
   );
 }

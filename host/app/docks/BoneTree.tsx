@@ -21,7 +21,7 @@ export function BoneTree({ prototype, instanceId, picked, onPick }: BoneTreeProp
       <h2>骨架</h2>
       {nodes.length === 0 ? (
         <p className="muted" data-testid="bone-tree-empty">
-          {prototype === null ? '先选一个有骨的实例' : `${prototype.kind} 没有骨`}
+          {prototype === null ? '点画布上的骨，或先在对象态选中一个有骨的实例' : `${prototype.kind} 没有骨`}
         </p>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} data-testid="bone-tree">

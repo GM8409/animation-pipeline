@@ -19,6 +19,34 @@
 
 ---
 
+## #060 · 2026-12-11 · B8c1：骨架态点实例不选中（`select.bone` 只写骨）、命中认作用域
+
+**做了什么**
+- `host/app/commands.ts`：`select.bone` 改成**只写 `bones`，不动 `shapes`**；`withSelection` 的 `selectedId` 回退链变成 `shapes[0] ?? bones[0].instance`（骨架态对象态选中集常常是空的，检查器还得知道这根骨属于哪个原型）。
+- `host/app/canvas/pointer.ts`：`grabInstance` 在骨架态**直接返回**——点部件既不选中、也不清空、也不起拖。删掉 B7d 的"点实例 = 选它第一根 `pose:` 骨"（替用户猜骨，draw 没有这条）。
+- `host/app/canvas/island.ts`：`hitAll` 记下上一次 render 的 `only`，作用域外的实例不再抢点击（此前只看 `alpha`，骨架态能点中画面上根本没画出来的实例）。
+- `host/app/session.ts`：新增 `boneFocus(selection)`——聚焦谁 = 对象态选中，空了回退"骨属于谁"；画骨（`CanvasArea`）与命中骨（`pointer`）用同一份，避免"看得见 A 的骨、点到 B 的骨"。
+- `host/app/docks/BoneTree.tsx`：空态文案改"点画布上的骨，或先在对象态选中一个有骨的实例"（原话"先选一个有骨的实例"在骨架态已无路可走）。
+- `host/app/AppShell.tsx`：右侧"选中"栏在选骨时显示 `骨 fore @ A`，不再是实例名。
+- `tools/probe-app.mjs` + `tools/probe.mjs`：`readShell` 多读 `data-sel-shapes` / `data-sel-bones`；点选后**重读**壳（此前读的是点之前的快照）。
+
+**为什么这么做（与 draw 的对账）**
+- 抄 `test_skeleton.py:354 test_instances_are_not_selectable_until_bind_pick`：普通骨架态点几何之后 `state().shapeId is None`。`shapeId` 在我们的对应物是 `selection.shapes`，所以 `select.bone` 不许写它。
+- 之前"点实例选根骨"是 B7d 为手感加的旁路，等于让骨架态偷做一次对象态选中；draw 的入口是"骨架树点骨"或"选骨 → 进绑定拾取"，两条都不改选中集。
+- `hitAll` 认 `only` 是同一条纪律的另一半：`visibleIn` 在骨架态把无骨实例排除掉了（`only`），命中却还按 `alpha` 全量判——"点中看不见的东西"和"选中看不见的东西"是同一种说不清。
+
+**怎么验的**
+- `tests/host/inspector.test.ts` 改 1 条 + 加 1 条：`select.bone` 后 `selection = {shapes: [], bones:[{instance:'A',bone:'b23'}]}` 且 `selectedId === 'A'`；已有对象态选中（`T:line1`）时选骨不改写 `shapes`。
+- `tests/host/session.test.ts` 加 4 条 `boneFocus`：有 shapes 用 shapes / 无 shapes 回退骨所属实例 / 同实例多骨去重 / 全空返回空。
+- `tests/integration/island.test.ts` 加 2 条：`only={A}` 时点 `T:line1` 盒子中心 `not.toContain('T:line1')`；同一帧点 A 盒子仍 `toContain('A')`（"过滤成谁都不中"是另一个 bug）。
+- probe 两次实测（`projects/bones`，t=1.2 骨架态）：点骨 → `选中 0 个 / 骨 1 根`、骨架树 `fore` 高亮、坞显示 `deg=-45`（`docs/shots/b8c1-skel-bone.png`）；点臂上的肉 → `选中 0 个 / 骨 0 根`、空态文案（`docs/shots/b8c1-skel-pick.png`）。demo（card/text 都无骨）骨架态点任何位置都不中——`only` 是空集。
+- `npm run check`：**520 passed**（514 + 6），tsc×2 / layers / size / migrate 全绿；`node tools/check-baseline.mjs` 25 帧全绿（骨与浮层不进 frame）。
+- 撞红 4 类：① `select.bone` 里写 `prev.shapes` 报 TS2339（`TimelineState` 上只有 `selection.shapes`）；② `inspector.test.ts` 新用例被前一条用例留下的 `T:line1` 选中带脏，缺 `select.clear`；③ probe 输出"选中 0 个"其实是**旧快照**（`readShell` 在 pick 之前调用），点骨明明成功也报 0——工具先骗了自己一次；④ `probe-app.mjs` 的模板字符串里写了反引号注释，字符串提前闭合，`SyntaxError: missing ) after argument list`。
+
+**下一步**
+- B8c2 `bindPick`：会话加 `{ bones: string[] } | null`；对象态点实例时 pick 非空 → 写 `binds` 而非选中；光标 `crosshair`、悬停 `bindHot`（抄 `test_bind_pick_shows_crosshair_and_hover`）、点组成员整组绑定（抄 `test_bind_pick_on_group_binds_all_members`）。
+- B8c3 绑定落盘 `appear.params.binds`；B8c4 检查器"已绑定 N" + 逐行解绑 + 删骨自动解绑（抄 `test_skeleton.py:448`）。
+
 ## #059 · 2026-12-11 · B8c0：组（`clip.groups`，对象态点一员选整组；删成员自动解散）
 
 **做了什么**

@@ -350,6 +350,8 @@ async function main() {
     const [pickA, pickB] = PICK.split('>'), point = PICK === '' ? null : pickA.split(',').map(Number);
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;    // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
     const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
+    // 点选之后的壳要**重读**：`shell` 是点之前那次快照，拿它报"选中 N 个"永远是旧值。
+    const after = IS_APP && picked !== null ? await readShell(cdp) : shell;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
@@ -382,7 +384,7 @@ async function main() {
     console.log(
       IS_APP
         ? `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
-            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'}`}${editedLine}${clickLine}${openedLine}${shotLine} · 无 pageerror`
+            `壳 state=${shell.state} clips=${shell.clips}${played}${picked === null ? '' : ` · 点选 ${picked.selected || '（没中）'} · 选中 ${after?.shapes ?? -1} 个 / 骨 ${after?.bones ?? -1} 根`}${editedLine}${clickLine}${openedLine}${shotLine} · 无 pageerror`
         : `[probe] ok：${Math.round((Date.now() - started) / 1000)} s，` +
             `frames=${perf.frames} mounts=${perf.mounts} ` +
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +

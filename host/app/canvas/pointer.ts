@@ -14,7 +14,7 @@ import type { Stage } from '../../../runtime/render.ts';
 import { clipAt, frameAt, screenBoxOf } from '../../../runtime/render.ts';
 import { dispatchSession } from '../commands.ts';
 import { timelineStore } from '../state.ts';
-import { boxSelect } from '../session.ts';
+import { boxSelect, boneFocus } from '../session.ts';
 import type { BoneRef } from '../session.ts';
 import type { Island, RenderOpts } from './island.ts';
 import { toCanvasPoint } from './interact.ts';
@@ -97,7 +97,7 @@ function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point:
   // 与 `drawBones` 同一个 focus：**看得见的骨才点得中**（B7i），否则画面上只有三根，
   // 点在空白处却选中了另一只实例的骨，那就是最坏的一种"说不清改谁"。
   const aiming = frameAt(stage, island.t(), { edit: true });
-  const focus = focusOf(stage, aiming, timelineStore.get().selection.shapes);
+  const focus = focusOf(stage, aiming, boneFocus(timelineStore.get().selection));
   const bone = hitBone(stage, aiming, view.current, point.x, point.y, { focus });
   if (bone === null) return false;
 
@@ -113,23 +113,20 @@ function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point:
   return true;
 }
 
-/** 点中一个实例时的分派：Shift 只加选、骨架态选根骨、其余进拖动。 */
+/** 点中一个实例时的分派：Shift 只加选、骨架态不选中、其余进拖动。 */
 function grabInstance(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt, hit: string): void {
-  const { stage, drag } = deps;
+  const { drag } = deps;
+  // 骨架态点部件 = 什么都不做（B8c1）。抄 draw 的 `test_instances_are_not_selectable_until_bind_pick`：
+  // 普通骨架态点实例之后 `shapeId` 仍是 `None`。骨架态里唯一允许改选中集的点击是"点骨"，
+  // 唯一允许碰实例的点击是"绑定拾取"（bindPick，B8c2）——两者都不是"选中这个实例"。
+  // B7d 曾在这里"点实例 = 选它第一根 `pose:` 骨"，那是替用户猜他要哪根骨，draw 没有这条。
+  if (timelineStore.get().mode === 'skeleton') return;
   if (event.shiftKey) {
     // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
     dispatchSession({ k: 'select', id: hit, additive: true });
     return;
   }
   const before = timelineStore.get().selection;
-  // 骨架态点实例 = 选它的一根骨（骨名只能从素材的动作表读，工程数据里没有骨）。
-  if (timelineStore.get().mode === 'skeleton') {
-    const item = frameAt(stage, timelineStore.get().t).instances.find((view) => view.id === hit);
-    const material = item === undefined ? undefined : stage.materials.get(item.proto);
-    const entry = material?.actions.find((action) => action.name.startsWith('pose:'))?.name;
-    dispatchSession({ k: 'select.bone', id: hit, bone: entry === undefined ? null : entry.slice('pose:'.length) });
-    return;
-  }
   if (!before.shapes.includes(hit)) dispatchSession({ k: 'select', id: hit });
   // 起拖快照取"点完之后"的选中：按住一个没选中的实例，先选中它、再拖它。
   drag.current = dragStart(timelineStore.get().selection.shapes, point);

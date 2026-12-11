@@ -38,14 +38,20 @@ const clampT = (t: number): number => {
   return Math.min(Math.max(t, 0), total);
 };
 
-/** 写选中：`selection` 与 `selectedId` 必须同一处更新，否则两处会漂。 */
+/**
+ * 写选中：`selection` 与 `selectedId` 必须同一处更新，否则两处会漂。
+ *
+ * `selectedId` 是"检查器盯谁"的派生快照，回退到 `bones[0].instance`：骨架态选中的是骨，
+ * 对象态选中集可以一直是空的（draw 的 `shapeId` 在骨架态也不变），但坞要知道
+ * "这根骨属于哪个实例的原型"——那只能从 bones 里拿。
+ */
 const withSelection = (
   prev: ReturnType<typeof timelineStore.get>,
   next: Selection,
 ): ReturnType<typeof timelineStore.get> => ({
   ...prev,
   selection: next,
-  selectedId: next.shapes[0] ?? null,
+  selectedId: next.shapes[0] ?? next.bones[0]?.instance ?? null,
   bid: keepBid(prev, next),
 });
 
@@ -91,14 +97,17 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
       timelineStore.set((prev) => (prev.bid === cmd.bid ? prev : { ...prev, bid: cmd.bid }));
       return { redraw: false };
     case 'select.bone':
-      // 骨架态点实例 = 选它的骨。骨名来自素材的动作表（`pose:<骨>`），不在工程数据里；
-      // 选中项带上实例 id，同名骨才不会互相点亮（B7d）。
-      timelineStore.set((prev) => ({
-        ...prev,
-        selection: { shapes: [cmd.id], bones: cmd.bone === null ? [] : [{ instance: cmd.id, bone: cmd.bone }] },
-        selectedId: cmd.id,
-        bid: null,
-      }));
+      // 骨架态选骨（B8c1）：**只动 `bones`，不动 `shapes`**。draw 的 `selectBone` 也不改
+      // `shapeId`（`test_instances_are_not_selectable_until_bind_pick` 断言骨架态点实例后
+      // `shapeId is None`）；把实例塞进对象态选中集，就等于骨架态偷偷做了一次对象态选中。
+      // 检查器要拿"这根骨属于哪个原型"，走 `selectedId` 的回退（见 `withSelection`）。
+      timelineStore.set((prev) => {
+        const next: Selection = {
+          shapes: prev.selection.shapes,
+          bones: cmd.bone === null ? [] : [{ instance: cmd.id, bone: cmd.bone }],
+        };
+        return { ...withSelection(prev, next), bid: null };
+      });
       return { redraw: true };
     case 'mode':
       timelineStore.set((prev) => (prev.mode === cmd.mode ? prev : { ...prev, mode: cmd.mode }));

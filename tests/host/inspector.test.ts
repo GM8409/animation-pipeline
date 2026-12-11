@@ -119,11 +119,21 @@ describe('会话 · 选块与选骨', () => {
     expect(timelineStore.get().bid).toBeNull();
   });
 
-  it('select.bone：选中实例 + 那根骨（骨带实例身份），块选中同时清掉', () => {
+  it('select.bone：只写骨、不动对象态选中（draw 的 selectBone 不改 shapeId），块选中同时清掉', () => {
+    dispatchSession({ k: 'select.clear' });
     dispatchSession({ k: 'select.bid', bid: 'b2' });
     dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
-    expect(timelineStore.get().selection).toEqual({ shapes: ['A'], bones: [{ instance: 'A', bone: 'b23' }] });
+    expect(timelineStore.get().selection).toEqual({ shapes: [], bones: [{ instance: 'A', bone: 'b23' }] });
+    // 检查器盯谁：对象态选中集是空的，只能从骨回退到它的实例。
+    expect(timelineStore.get().selectedId).toBe('A');
     expect(timelineStore.get().bid).toBeNull();
+  });
+
+  it('select.bone：已有对象态选中时不被骨改写', () => {
+    dispatchSession({ k: 'select', id: 'T:line1' });
+    dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
+    expect(timelineStore.get().selection.shapes).toEqual(['T:line1']);
+    expect(timelineStore.get().selectedId).toBe('T:line1');
   });
 });
 

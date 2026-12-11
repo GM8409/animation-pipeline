@@ -364,13 +364,16 @@ function SidePanel({
       ) : null}
 
       <h2>选中</h2>
-      {/* 组是"选中整组"（B8c0）：只显示第一个会让人以为单选，得把个数报出来。 */}
+      {/* 骨架态被选中的是骨，不是实例（B8c1）：显示骨名 + 它属于谁。组是"选中整组"（B8c0），
+          只显示第一个会让人以为单选，得把个数报出来。 */}
       <div data-testid="selected">
-        {selectedId === null
-          ? '（点画布上的实例）'
-          : selectedIds.length > 1
-            ? `${selectedId} 等 ${selectedIds.length} 个`
-            : selectedId}
+        {bones.length > 0
+          ? `骨 ${bones.map((bone) => bone.bone).join('、')} @ ${bones[0]?.instance ?? ''}`
+          : selectedId === null
+            ? '（点画布上的实例）'
+            : selectedIds.length > 1
+              ? `${selectedId} 等 ${selectedIds.length} 个`
+              : selectedId}
       </div>
     </aside>
   );
