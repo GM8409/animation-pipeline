@@ -156,8 +156,31 @@ describe('三态的像素面（B6a）', () => {
     expect(island.hit(box.x + 2, box.y + 2)).toBe(hits[0]);
     island.destroy();
   });
-});
 
+  it('edit 口径（D11）：同 t 下编辑态是完成值，且能选中"还没入场"的实例', async () => {
+    const stage = await stageOf();
+    const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: recorder().raster });
+
+    // t=0：A 的 appear 才刚开始，播放口径下几乎全透明
+    const played = island.render(0);
+    const aPlaying = played.instances.find((view) => view.id === 'A');
+    expect(aPlaying).toBeDefined();
+    expect(aPlaying!.alpha).toBeLessThanOrEqual(0.01);
+    const box = screenBoxOf(stage, 0, aPlaying!.box);
+    expect(island.hit(box.x + 2, box.y + 2)).toBe(null);
+
+    // 同一 t 换成编辑口径：入场视为已完成，看得见也点得中
+    const edited = island.render(0, { edit: true });
+    const aEdited = edited.instances.find((view) => view.id === 'A');
+    expect(aEdited!.alpha).toBe(1);
+    expect(island.hit(box.x + 2, box.y + 2)).toBe('A');
+
+    // 口径只属于编辑器这一帧：再按播放口径画回去，值要退回中间态（不许被上一次污染）
+    const again = island.render(0);
+    expect(again.instances.find((view) => view.id === 'A')!.alpha).toBe(aPlaying!.alpha);
+    island.destroy();
+  });
+});
 describe('pickAt / toCanvasPoint', () => {
   it('pickAt 与 island.hit 同一答案（两份实现会漂，所以只留一份判据）', async () => {
     const stage = await stageOf();

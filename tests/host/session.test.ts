@@ -31,10 +31,10 @@ describe('visibleIn', () => {
     expect(visibleIn('object', EMPTY, views, materials)).toBe(null);
   });
 
-  it('编辑态：没选中就全部（否则刚切过去一片黑），选中后只亮那个', () => {
+  it('编辑态也是全部：挡中间帧靠 D11，不靠"把邻居藏起来"', () => {
     expect(visibleIn('edit', EMPTY, views, materials)).toBe(null);
-    const only = visibleIn('edit', { shapes: ['B'], bones: [] }, views, materials);
-    expect([...(only ?? [])]).toEqual(['B']);
+    // 选中谁不影响可见面——摆位时要看得见旁边的文案与邻居
+    expect(visibleIn('edit', { shapes: ['B'], bones: [] }, views, materials)).toBe(null);
   });
 
   it('骨架态：只显示有骨的实例，非 fig 的不进集合', () => {

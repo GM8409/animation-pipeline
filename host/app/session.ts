@@ -2,7 +2,7 @@
 //
 // 三条来自 draw 的实测（docs/refs/draw-interact.md §2、§4）：
 //   1. 选中是语义：`{ shapes, bones }` 两个集合，指针只负责产生"要点谁"（R10）；
-//   2. 三态是能力矩阵 + 作用域：对象=全部、编辑=当前实例、骨架=有骨的实例；
+//   2. 三态是能力矩阵 + 作用域：对象=全部、编辑=全部（靠 D11 按完成态画）、骨架=有骨的实例；
 //   3. 作用域只影响**画什么**，不影响 `frame`——否则基线 hash 会随"当时选中谁"漂。
 //
 // 这里没有"骨选中"的实现：我们的骨来自素材（fig 的 `bones`），不是工程数据，
@@ -30,7 +30,10 @@ export function hasBones(material: Material): boolean {
  * 当前模式下"能看见的实例"。返回 `null` 表示不限制（省掉调用方一次 Set 构造）。
  *
  * - 对象：全部；
- * - 编辑：只亮选中的那个（draw 的 `active` 作用域），没选中就全部（否则刚切过去一片黑）；
+ * - 编辑：**也是全部**。隔离靠"只有选中的能改"，不靠"把别的藏起来"——摆位要看得到
+ *   周围的构图（文案在哪、邻居在哪）。D11 的 `edit:true` 已经保证它们都是完成态，
+ *   不需要再用作用域挡中间帧。第一版收窄成"只亮选中"，摆一张卡片时看不见旁边的文字，
+ *   那是把 draw 的 `active` 作用域读成了"隐藏其余"；
  * - 骨架：只显示有骨的实例（draw 的 `bound`；needs `hasBones`）。
  */
 export function visibleIn(
@@ -39,11 +42,7 @@ export function visibleIn(
   views: readonly InstanceView[],
   materials: ReadonlyMap<string, Material>,
 ): ReadonlySet<string> | null {
-  if (mode === 'object') return null;
-  if (mode === 'edit') {
-    if (selection.shapes.length === 0) return null;
-    return new Set(selection.shapes);
-  }
+  if (mode !== 'skeleton') return null;
   const out = new Set<string>();
   for (const view of views) {
     const material = materials.get(view.proto);

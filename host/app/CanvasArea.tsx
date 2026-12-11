@@ -55,8 +55,12 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     const island = islandRef.current;
     const now = timelineStore.get();
     const at = island?.t() ?? 0;
-    const frame = frameAt(stage, at);
+    // D11：编辑 / 骨架态按"入场已完成"求值。摆位与命中都要看见完整构图——
+    // t=0.2 时那张 0.4 秒才入场的卡片必须是白色可见的，不是半透明的中间帧。
+    const edit = now.mode !== 'object';
+    const frame = frameAt(stage, at, { edit });
     return {
+      edit,
       only: visibleIn(now.mode, now.selection, frame.instances, stage.materials),
       overlay: (raster, painted) => drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current),
     };

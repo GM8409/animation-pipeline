@@ -43,6 +43,12 @@ export interface Island {
 }
 
 export interface RenderOpts {
+  /**
+   * 编辑口径（D11）：`appear` / `type` / `morph` 等视为已完成——摆位时看见的是完整构图，
+   * 不是"半透明、半句话、半尺寸"的中间帧。**只改这一帧的求值，不改基线**：
+   * 基线永远 `edit: false`（R6）。
+   */
+  readonly edit?: boolean;
   readonly only?: ReadonlySet<string> | null;
   readonly overlay?: ((raster: Raster, frame: FrameInfo) => void) | null;
 }
@@ -70,7 +76,10 @@ export function createIsland(options: IslandOptions): Island {
     canvas,
     render(t, opts) {
       const only = opts?.only ?? null;
-      const frame = renderFrame(stage, raster as Raster, t, only === null ? {} : { only });
+      const frame = renderFrame(stage, raster as Raster, t, {
+        edit: opts?.edit ?? false,
+        ...(only === null ? {} : { only }),
+      });
       lastFrame = frame;
       currentT = t;
       perf().frames += 1;
@@ -92,6 +101,9 @@ export function createIsland(options: IslandOptions): Island {
       for (let index = frame.instances.length - 1; index >= 0; index -= 1) {
         const view = frame.instances[index];
         if (view === undefined) continue;
+        // 透明的不抢点击，与 `pickAt` 同一条判据（R9 / B6a 撞红补上）：
+        // 第一版只查盒子，t=0 时那张 alpha≈0 的卡片会被点中，而 pickAt 说点不中。
+        if (view.alpha <= 0.01) continue;
         const box = screenBoxOf(stage, currentT, view.box, undefined, view.depth);
         if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) out.push(view.id);
       }

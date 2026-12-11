@@ -19,6 +19,29 @@
 
 ---
 
+## #042 · 2026-12-11 · B6a 补：把 D11（编辑态按完成态画）接到 app 页
+
+**做了什么**
+- `host/app/canvas/island.ts`：`RenderOpts` 加 `edit?: boolean`，原样转给 `renderFrame`；同日补 `hitAll` 的 alpha 过滤（`alpha ≤ 0.01` 不参与命中，与 `pickAt` 同一条判据）。
+- `host/app/CanvasArea.tsx`：`chrome()` 里定 `edit = mode !== 'object'`，既传给 `render` 也传给框选用的 `frameAt`——可见面与命中用同一份口径。
+- `host/app/session.ts`：`visibleIn` 的**编辑分支从"只亮选中"改为不限制（全部可见）**；注释同步改。骨架分支不动（仍只显有骨实例）。
+- 测试：`tests/integration/island.test.ts` 加 1 条（同 t=0 下播放态 alpha≈0、点不中，编辑态 alpha=1、点得中，再切回播放态不残留）；`tests/host/session.test.ts` 的编辑态那条改成"选中谁都不影响可见面"。
+- 截图：重拍 `docs/shots/b6a-edit.png`（t=2.60）与 `b6a-d11-edit-t02.png`（t=0.20），新增对照 `b6a-d11-object-t02.png`。
+
+**为什么这么做**
+- D11 是第一次调查（`docs/refs/draw-facts.md` R6）直接给出的设计：编辑/暂停时 `appear` 视为已完成、`type` 视为整句、`morph/pose` 视为终值。runtime 从 B1 起就支持 `edit:true`（`evaluate.ts` 每个动词都有 edit 分支），但 app 页**从来没传过**——B6b 的拖动会先把半透明的实例拖起来，手感从第一步就是错的。
+- 编辑态收窄成"只亮选中"是把 draw 的 `active` 作用域读成了"隐藏其余"。实测证据：t=0.20 收窄后画面上只有一张灰卡、文案一个字都没有，摆位时看不见邻居与文字——这不是隔离，是盲操作。
+- `hitAll` 漏 alpha 是同一次撞红抓到的：`pickAt` 在 t=0 返回 null，`island.hit` 却返回 `'A'`。两份判据不一致，说明"透明的不抢点击"只写在了一处。
+
+**怎么验的**
+- `npm run check`：**38 文件 / 385 passed**（#041 的 384 + 新增 1）。
+- 同 t=0.20 的两张对比：`b6a-d11-object-t02.png` 卡片灰色半透明、无字；`b6a-d11-edit-t02.png` 卡片纯白不透明、文案整句在位（`type` at=1.0 还没到也照样整句——D11 的直接证据）。
+- `b6a-edit.png`（t=2.60）重拍后是"白卡片 + 完整文案 + 选中框"，不再是"只剩卡片"。
+- 撞红 1 次：新用例第一版断言"t=0 播放态点不中"，红了——`hitAll` 当时只查盒子没查 alpha，补上过滤才绿。
+
+**下一步**
+- B6b：拖动的落点要带 `edit` 口径（浮层坐标取 `frameAt(..., {edit:true})` 的盒子，与画面一致），其余按 `todo-7.md` 走。
+
 ## #041 · 2026-12-11 · B6a：三态 + 选中（点选 / Shift 加选 / 框选）
 
 **做了什么**
