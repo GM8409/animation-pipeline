@@ -1,0 +1,6 @@
+{
+  "kind": "globe",
+  "engine": "host",
+  "file": "prototypes/globe/host.js",
+  "spec": {}
+}

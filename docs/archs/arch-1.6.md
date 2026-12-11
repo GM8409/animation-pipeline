@@ -148,20 +148,18 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 ---
 
-## H3 · `card` 的 spec 键表（B1 直接要用）
+## H3 · `card` 是 fig 的最简形态（B1 直接要用）
 
-```ts
-interface CardSpec {
-  w: number; h: number;
-  r?: number;                     // 圆角
-  fill?: string; stroke?: string; lineWidth?: number;
-  text?: string; fontSize?: number; align?: 'left' | 'center' | 'right';
-}
-```
+`card` 没有自己的 spec 表。它的字段落在 `paint` 里：
 
-**注意：位置不在 spec 里。** `x / y` 属于 `position` 属性组，由 `appear` 的初值给出（B8 推论 4：静态构图也是一条行为）。
+| 原来的 CardSpec | 现在落点 |
+|---|---|
+| `w / h / r / fill / stroke / lineWidth` | `paint: { type:'shape', rect:{ w, h, r }, fill, stroke, lineWidth }` |
+| `text / fontSize / align` | `paint: { type:'text', text, fontSize, align }` |
 
-这条不是洁癖，它挡住一种常见的脏：如果 `spec` 里有 `x`，那么"挪一下这张卡"就有了两条路——改 spec、或加一条 `move`，两条路会打架，而且 undo 只认得其中一条。
+**注意：位置不在 paint 里。** `x / y` 属于 `position` 属性组，由 `appear` 的初值给出（B8 推论 4：静态构图也是一条行为）。
+
+这条不是洁癖，它挡住一种常见的脏：如果 `paint` 或 `box` 里能写世界坐标 `x / y`，那么"挪一下这张卡"就有了两条路——改原型、或加一条 `move`，两条路会打架，而且 undo 只认得其中一条。**位置只有一条来源：`appear`。**
 
 `card` 是 `engine: 'fig'`，骨架只有一根 `root`，无角度——所以它的能力表里不该出现任何 `pose`。这是 C7 判据（结构固定靠姿态 → 绘画台；固定且只有一根骨 → 其实就是 fig 的最简形态）的一个自然结果。
 

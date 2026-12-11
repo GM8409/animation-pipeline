@@ -16,6 +16,45 @@
 
 ---
 
+## #009 · 2026-12-11 · 原型契约按 engine 分联合；⑨ 表达力门禁与引擎私有区上线
+
+**做了什么**
+- `contract/schema/fig.ts`（新，214 行）：`Bone` / `Part` / `Paint`（shape·text·media 三型）/ `Socket` / `FigProtoShape` + `assertFig`（H2.2 四条：单根、父先出现、`part.bone`/`socket.bone` 存在、三类 id 各自唯一）。
+- `contract/schema/prototype.ts`（重写）：`z.discriminatedUnion('engine', [fig, code, host])`，跨字段一致性集中在联合外层的 `superRefine`。
+- `index.ts` 增 `FigProto / Bone / Part / Socket / Paint` 类型出口；`prototype.ts` 不再有扁平 `spec`。
+- `projects/demo/prototypes/{card,text}/proto.json`：改成真 fig（一根 `root` 骨 + 一个部件），card 的 `w/h/r/fill` 落进 `paint.rect`，text 落进 `paint.type:'text'`。
+- `tests/fixtures/docs/{fig,card,code,host}.json`（新）：每个 engine 一份**从 arch 手抄**的形状样例，即 J2 ⑨。
+- `tests/schema/proto.test.ts`（新，18 条）：⑨ 四份样例全过 + 分联合不串支 + 四条校验 + 画法三型。
+- `tools/check-layers.mjs`：新增**引擎私有区**规则——`contract/schema/fig.ts` 只许被 `contract/` 与 `runtime/interpreters/` 读；`--self-test` 加了"账本偷读 fig 被抓、解释器读 fig 放行"两条断言。
+
+**为什么**
+- 旧 `PrototypeSchema` 是单一体 `{kind, engine, spec, file?}`，装不下 H2 的 `FigProto`（见 #008 与 `todo-2` 前置发现 1）。改联合而不是"加可选字段"，是因为可选字段会让"engine 说 fig、字段却是 code 的"静默通过。
+- ⑨ 是这次事件（schema 全绿但装不下骨架）的永久补丁。它把"我记不记得回头核对 arch"换成"样例会不会红"；样例从 arch 手抄、不从实现反导，于是它证的是"契约装得下 arch 的形状"，不是"实现能读自己写的文件"。
+- 引擎私有区把"骨架语义错了"的代价钉在三个文件上（`fig.ts` / `interpreters/fig.ts` / 样例）。它用门禁写死，因为这类边界靠评审记不住。
+
+**改掉的旧口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `Prototype` 文档 | `{ kind, engine, spec, file? }`，`spec` 是 record | 按 `engine` 的三支联合；`spec` 只在 `code` / `host` 分支 |
+| fig 原型 | 不存在（没有 bones/parts 的位置） | `{ kind, engine:'fig', unit?, bones[], parts[], sockets? }` |
+| `card` 的参数 | 顶层 `spec: { w, h, r, fill }` | `parts[].paint`（`shape.rect` / `text`） |
+| `engine` 字段 | 有，但没有判别作用 | 是判别键，必须写在文件里（zod 按分支字面量选路） |
+
+**怎么验的**
+
+```
+npx vitest run tests/schema   → 34 passed（proto 18 + negative 11 + demo 5）
+pnpm check                    → exit 0，67 passed，三条门禁 ok，14.6 s
+node tools/check-layers.mjs --self-test
+  → ok：contract→host / runtime→node:fs / 越界 .tsx / 账本偷读 fig，四条都被抓到；解释器读 fig 放行
+```
+
+踩到的坑：zod v4 的 `discriminatedUnion` 要求每个分支**自带判别键**的字面量，光靠"外层联合会补"不行（报 `Invalid discriminated union option at index 0`）。所以 `FigProtoShape` 里有 `engine: z.literal('fig')`——顺带也让文件里的人一眼看出引擎。
+
+**下一步**：a 段剩下的就是 `runtime/interpreters/fig.ts`（读 `proto.json` → 骨链变换 → part 绘制 → `measure` → `pose` 派生），验收 `npx vitest run tests/unit/fig`。
+
+---
+
 ## #008 · 2026-12-11 · 绑定不是 skin 对象；`Part.paint` 三型；补第 ⑨ 条门禁
 
 **做了什么**

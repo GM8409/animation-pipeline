@@ -1,5 +1,20 @@
 {
   "kind": "text",
   "engine": "fig",
-  "spec": { "size": 48, "fill": "#e8e8ef", "align": "center" }
+  "unit": 1,
+  "bones": [{ "id": "root", "parent": null, "at": [0, 0], "angle": 0, "len": 0 }],
+  "parts": [
+    {
+      "id": "body",
+      "bone": "root",
+      "box": { "x": 0, "y": 0, "w": 480, "h": 64 },
+      "paint": {
+        "type": "text",
+        "text": "示例文字",
+        "fontSize": 48,
+        "align": "center",
+        "fill": "#e8e8ef"
+      }
+    }
+  ]
 }

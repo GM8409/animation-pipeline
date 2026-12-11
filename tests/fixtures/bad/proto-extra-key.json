@@ -1,6 +1,7 @@
 {
-  "id": "card",
   "kind": "card",
-  "engine": "fig",
-  "spec": {}
+  "engine": "code",
+  "file": "prototypes/card/code.js",
+  "spec": {},
+  "id": "card"
 }

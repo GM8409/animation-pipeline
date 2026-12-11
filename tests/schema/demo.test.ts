@@ -52,11 +52,14 @@ describe('正例 · projects/demo', () => {
     expect(new Set(clip.behaviors.map((behavior) => behavior.bid)).size).toBe(clip.behaviors.length);
   });
 
-  it('每个 proto.json 过 Prototype（engine=fig 不需要 file）', () => {
+  it('每个 proto.json 过 Prototype：engine=fig，且带骨与部件', () => {
     for (const relative of ['prototypes/card/proto.json', 'prototypes/text/proto.json']) {
       const proto = ok(PrototypeSchema, readJson(relative), relative);
       expect(proto.engine).toBe('fig');
-      expect(proto.file).toBeUndefined();
+      if (proto.engine !== 'fig') throw new Error('上面一行窄化失败，夹具坏了');
+      expect(proto.bones).toHaveLength(1);
+      expect(proto.parts.length).toBeGreaterThan(0);
+      expect('file' in proto).toBe(false);
     }
   });
 

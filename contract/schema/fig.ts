@@ -1,0 +1,214 @@
+// B1 · fig 引擎的形状（arch-1.6 H2 / H2.1 / H2.2）
+//
+// 这一份是**引擎私有区**：只有 runtime/interpreters/fig.ts 与契约夹具读它。
+// InstanceView / DrawCall / 账本 / 相机里不许出现 Bone / Part / Paint——
+// 只要它们不越过那条边界，"骨架语义错了"的代价就是改这一个文件加一份样例，
+// 而不是重写变换链。隔离靠这条边界，不靠自觉。
+import { z } from 'zod';
+import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
+
+const Num = z.number().finite();
+const Vec2 = z.tuple([Num, Num]);
+
+const BoneShape = z
+  .object({
+    id: IdSchema,
+    /** 父骨 id；根骨为 null。唯一性与"父必须已出现"由 assertFig 判，不在这里。 */
+    parent: IdSchema.nullable(),
+    /** 静息位置（父骨局部坐标）。 */
+    at: Vec2,
+    /** 静息角度，单位：度（R1：人能说出口的量，不是矩阵）。 */
+    angle: Num,
+    len: Num.nonnegative('骨长不能为负'),
+    /** 角度限制（度），相对静息角的增量区间。 */
+    limit: Vec2.optional(),
+  })
+  .strict();
+
+const ShapePaintShape = z
+  .object({
+    type: z.literal('shape'),
+    /** SVG path d；坐标即骨局部。给了 path 时 box 是它的派生包围盒。 */
+    path: z.string().min(1, 'path 不能为空串').optional(),
+    /** 不写 path 时的参数化矩形。 */
+    rect: z
+      .object({
+        w: Num.positive('rect.w 必须大于 0'),
+        h: Num.positive('rect.h 必须大于 0'),
+        r: Num.nonnegative().optional(),
+      })
+      .strict()
+      .optional(),
+    fill: z.string().min(1).optional(),
+    stroke: z.string().min(1).optional(),
+    lineWidth: Num.nonnegative().optional(),
+  })
+  .strict()
+  .superRefine((paint, ctx) => {
+    if (paint.path === undefined && paint.rect === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['rect'], message: 'shape 画法必须给 path 或 rect' });
+    }
+    if (paint.path !== undefined && paint.rect !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['rect'], message: 'path 与 rect 二选一' });
+    }
+  });
+
+const TextPaintShape = z
+  .object({
+    type: z.literal('text'),
+    text: z.string(),
+    fontSize: Num.positive('fontSize 必须大于 0'),
+    align: z.enum(['left', 'center', 'right']).optional(),
+    fill: z.string().min(1).optional(),
+  })
+  .strict();
+
+const MediaPaintShape = z
+  .object({
+    type: z.literal('media'),
+    /** media/…，相对工程根（与 E12.4 产物里的相对路径同一套）。 */
+    src: RelPathSchema,
+    /** 骨局部锚点，缺省取 box 左上。 */
+    anchor: Vec2.optional(),
+    /** 'box'（缺省）按 box 拉伸；'intrinsic' 保持原比例内切。 */
+    fit: z.enum(['box', 'intrinsic']).optional(),
+    /** 帧序列；静帧不写。 */
+    frames: z
+      .object({
+        count: z.number().int().positive('帧数必须为正整数'),
+        cols: z.number().int().positive('列数必须为正整数'),
+        from: z.number().int().nonnegative().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const PaintShape = z.discriminatedUnion('type', [
+  ShapePaintShape,
+  TextPaintShape,
+  MediaPaintShape,
+]);
+
+const PartShape = z
+  .object({
+    id: IdSchema,
+    /** 挂在哪根骨上；必须是本原型 bones 里的 id（assertFig 判）。 */
+    bone: IdSchema,
+    /** 骨局部矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
+    box: BoxSchema,
+    paint: PaintShape,
+  })
+  .strict();
+
+const SocketShape = z
+  .object({
+    id: IdSchema,
+    bone: IdSchema,
+    at: Vec2,
+    rot: Num.optional(),
+    /** true = 只跟位置不跟旋转（杯子保持竖直，照抄 draw 的 socket.world）。 */
+    world: z.boolean().optional(),
+  })
+  .strict();
+
+/**
+ * fig 原型：一套骨 + 一组部件 + 可选挂点。
+ * `engine` 写在这里而不是"由外层联合隐含"：文件里的人必须能一眼看出这是哪种引擎，
+ * 联合的判别键也要求每个分支自带它（zod 的 discriminatedUnion 按分支上的字面量选路）。
+ */
+export const FigProtoShape = z
+  .object({
+    kind: z.string().min(1, 'kind 不能为空'),
+    engine: z.literal('fig'),
+    /** 基本单位（draw 的 unit：头高），缺省 1。 */
+    unit: Num.positive('unit 必须大于 0').optional(),
+    /** 根在前，父必须已出现。 */
+    bones: z.array(BoneShape).min(1, 'fig 至少要有一根根骨'),
+    /** 绘制顺序 = 数组顺序。没有部件就没有盒子，进不了片子（arch-1 A2）。 */
+    parts: z.array(PartShape).min(1, 'fig 至少要有一个部件，否则量不出盒子'),
+    sockets: z.array(SocketShape).optional(),
+  })
+  .strict();
+
+export type FigProto = z.infer<typeof FigProtoShape>;
+export type Bone = FigProto['bones'][number];
+export type Part = FigProto['parts'][number];
+export type Socket = NonNullable<FigProto['sockets']>[number];
+export type Paint = Part['paint'];
+
+/** 给 superRefine 用的最小上下文，不依赖 zod 的内部类型。 */
+interface RefineCtx {
+  addIssue(issue: { code: 'custom'; path: (string | number)[]; message: string }): void;
+}
+
+/**
+ * H2.2 的四条校验。它们不是约定：这些数据一旦合法，B4 的骨链变换与 B5 的编译
+ * 就会拿到无法解释的输入（两个根、父骨在后、part 指向不存在的骨）。
+ */
+export function assertFig(proto: FigProto, ctx: RefineCtx): void {
+  const boneIds = new Set<string>();
+
+  proto.bones.forEach((bone, i) => {
+    if (i === 0) {
+      if (bone.parent !== null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bones', 0, 'parent'],
+          message: '第一根骨必须是根骨（parent 为 null）',
+        });
+      }
+    } else if (bone.parent === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bones', i, 'parent'],
+        message: '根骨只能有一根，且必须是 bones[0]',
+      });
+    } else if (!boneIds.has(bone.parent)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bones', i, 'parent'],
+        message: `父骨 "${bone.parent}" 必须排在它前面（骨按根到叶的顺序写）`,
+      });
+    }
+
+    if (boneIds.has(bone.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bones', i, 'id'],
+        message: `骨 id "${bone.id}" 重复`,
+      });
+    }
+    boneIds.add(bone.id);
+  });
+
+  const partIds = new Set<string>();
+  proto.parts.forEach((part, i) => {
+    if (!boneIds.has(part.bone)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['parts', i, 'bone'],
+        message: `部件挂的骨 "${part.bone}" 不存在`,
+      });
+    }
+    if (partIds.has(part.id)) {
+      ctx.addIssue({ code: 'custom', path: ['parts', i, 'id'], message: `部件 id "${part.id}" 重复` });
+    }
+    partIds.add(part.id);
+  });
+
+  const socketIds = new Set<string>();
+  for (const [i, socket] of (proto.sockets ?? []).entries()) {
+    if (!boneIds.has(socket.bone)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sockets', i, 'bone'],
+        message: `挂点所在的骨 "${socket.bone}" 不存在`,
+      });
+    }
+    if (socketIds.has(socket.id)) {
+      ctx.addIssue({ code: 'custom', path: ['sockets', i, 'id'], message: `挂点 id "${socket.id}" 重复` });
+    }
+    socketIds.add(socket.id);
+  }
+}

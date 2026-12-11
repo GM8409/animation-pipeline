@@ -33,6 +33,15 @@ const ALLOWED_PACKAGES = {
 };
 const TSX_ROOTS = ['host/components', 'host/app', 'host/cam', 'host/play'];
 
+/**
+ * 引擎私有区（arch-1.6 H2.1）：fig 的骨 / 部件 / 画法只许被解释器读。
+ *
+ * 为什么是门禁而不是约定：这套形状是"最可能被判定为语义错"的一块。它只要不越过
+ * InstanceView / DrawCall / 账本，改它就只有一处；一旦有人图省事从账本里读 Bone，
+ * 骨架语义一错，代价就从"改一个文件"变成"重写变换链"。
+ */
+const ENGINE_PRIVATE = [{ file: 'contract/schema/fig.ts', owners: ['contract/', 'runtime/interpreters/'] }];
+
 function walk(dir, out = []) {
   let entries;
   try {
@@ -99,6 +108,20 @@ export function checkLayers(rootDir = ROOT) {
 
       for (const spec of specifiers(src)) {
         const target = classify(spec, file, rootDir);
+
+        if (spec.startsWith('.')) {
+          const abs = path.resolve(path.dirname(file), spec).split(path.sep).join('/');
+          const owned = ENGINE_PRIVATE.find((rule) => abs.endsWith(`/${rule.file}`));
+          if (owned && !owned.owners.some((prefix) => rel.startsWith(prefix))) {
+            violations.push({
+              file: rel,
+              message: `import '${spec}'：${owned.file} 是引擎私有区，只有 ${owned.owners.join(' / ')} 能读`,
+              fix: '骨 / 部件 / 画法不许出解释器。渲染器要的是盒子与 alpha（InstanceView），不是 Bone；把需要的东西放进 view 或账本，别把原型形状漏出来',
+            });
+            continue;
+          }
+        }
+
         if (target.kind === 'layer' && !ALLOWED_LAYERS[layer].includes(target.value)) {
           violations.push({
             file: rel,
@@ -143,18 +166,23 @@ function selfTest() {
     write('contract/a.ts', "import { b } from '../host/b.ts';\nexport const a = b;\n");
     write('runtime/c.ts', "import fs from 'node:fs';\nexport const c = fs;\n");
     write('host/widget.tsx', 'export const W = () => null;\n');
+    write('contract/schema/fig.ts', 'export const FigProtoShape = 1;\n');
+    write('runtime/interpreters/fig.ts', "import { FigProtoShape } from '../../contract/schema/fig.ts';\nexport const f = FigProtoShape;\n");
+    write('runtime/ledger.ts', "import { FigProtoShape } from '../contract/schema/fig.ts';\nexport const l = FigProtoShape;\n");
 
     const found = checkLayers(tmp);
     const kinds = {
       upward: found.some((v) => v.file === 'contract/a.ts'),
       builtin: found.some((v) => v.file === 'runtime/c.ts'),
       tsx: found.some((v) => v.file === 'host/widget.tsx'),
+      engineLeak: found.some((v) => v.file === 'runtime/ledger.ts'),
+      engineOwner: found.some((v) => v.file === 'runtime/interpreters/fig.ts'),
     };
-    if (kinds.upward && kinds.builtin && kinds.tsx) {
-      console.log('[check-layers] self-test ok：contract→host / runtime→node:fs / 越界 .tsx，三条都被抓到');
+    if (kinds.upward && kinds.builtin && kinds.tsx && kinds.engineLeak && !kinds.engineOwner) {
+      console.log('[check-layers] self-test ok：contract→host / runtime→node:fs / 越界 .tsx / 账本偷读 fig，四条都被抓到；解释器读 fig 放行');
       return;
     }
-    console.error('[check-layers] self-test 失败：门禁没抓到已知违规', kinds);
+    console.error('[check-layers] self-test 失败：门禁没抓到已知违规，或误报了解释器', kinds);
     process.exitCode = 1;
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -175,7 +203,7 @@ if (isMain) {
       console.error(`[check-layers] ${violations.length} 条越界`);
       process.exitCode = 1;
     } else {
-      console.log('[check-layers] ok：contract ← runtime/writer ← host 单向，.tsx 只在允许的四处');
+      console.log('[check-layers] ok：contract ← runtime/writer ← host 单向，.tsx 只在允许的四处，fig 形状不出解释器');
     }
   }
 }

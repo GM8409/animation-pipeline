@@ -13,6 +13,7 @@ export { CamTrackSchema, ClipSchema, SeamSchema } from './clip.ts';
 export type { Clip } from './clip.ts';
 export { PrototypeSchema } from './prototype.ts';
 export type { Prototype } from './prototype.ts';
+export type { Bone, FigProto, Paint, Part, Socket } from './fig.ts';
 export { schemaForFile } from './for-file.ts';
 export {
   BoxSchema,
