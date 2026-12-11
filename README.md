@@ -1,4 +1,4 @@
-# anmation-pipeline
+# animation-pipeline
 
 动画视频制作管线。一句话定义见 `docs/archs/arch-0.md` A2/A3：**状态是 t 的纯函数，视频是有序 clip 序列 + 缝。**
 

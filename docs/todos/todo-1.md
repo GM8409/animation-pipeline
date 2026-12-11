@@ -136,7 +136,7 @@ npm run verify       # check + op 往返 + undo（会写盘，顺序跑）
 
 | 要确认的 | 去哪看 |
 |---|---|
-| 前置条件是否真成立 | `E:\github\anmation-pipeline` 有没有 `.git` / `package.json`；Node 与 `E:\miniconda3\python.exe` 在不在 |
+| 前置条件是否真成立 | `E:\github\animation-pipeline` 有没有 `.git` / `package.json`；Node 与 `E:\miniconda3\python.exe` 在不在 |
 | 参照处是照抄还是改进 | `refs/draw-facts.md` 的 R18（脚本退出码怎么坏的）、R22（门禁假绿）；`E:\github\anim\tools\py.cmd` 原文 |
 | 契约条文有没有内部矛盾 | `arch-1.7.md` D9（op 信封）、`arch-2.md` E13（工程文件全字段）、`arch-0.md` §七（五份 schema） |
 

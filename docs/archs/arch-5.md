@@ -8,7 +8,7 @@
 ## I1 · 一棵树
 
 ```
-anmation-pipeline/
+animation-pipeline/
 ├─ package.json
 ├─ tsconfig.json                 strict + noUncheckedIndexedAccess
 ├─ tsconfig.host.json            jsx, DOM lib
