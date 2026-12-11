@@ -19,6 +19,35 @@
 
 ---
 
+## #049 · 2026-12-11 · B7c：骨架态画骨（骨链叠在压淡的实例上，`len` 第一次有消费者）
+
+**做了什么**
+- `runtime/interpreters/fig.ts` 加 `figSticks(proto, pose)`：每根骨从关节（父链变换后的 `at`）沿自身朝向画 `len * unit`，返回 `{id,x1,y1,x2,y2}`。坐标相对实例原点。
+- 新增 `runtime/bones.ts`：`Stick` + `boneSticksOf(proto, pose)`。**为什么单开**：`Bone`/`Part` 是引擎私有类型，host 只该拿到四个数字；`code`/`host` 引擎没有骨，返回空数组而不是抛。
+- `runtime/render.ts`：`Stage` 加 `prototypes`（素材只给"量与画"，骨链几何要原型原文）；`render` 加 `dim`（透明度乘数，缺省 1）。
+- 新增 `host/app/canvas/bones.ts`：`drawBones(raster, stage, frame, viewport, picked)`——每根骨画线 + 关节方块 + 骨名，选中的骨换黄、加粗到 3px；零长骨只留关节，名字再抬一行（否则与首个子骨的名字叠成一坨）。
+- `host/app/canvas/island.ts`：`RenderOpts.dim` 透传（与 `only`/`view` 同级，只改像素）。
+- `host/app/CanvasArea.tsx`：骨架态 `dim: 0.35`；浮层按模式分派——**骨架态画骨、不画实例选中框**（draw 的骨架态里框是噪声），框选带照旧。
+- 新增手测工程 `projects/bones/`（三骨 `root→upper→fore` + `pose:fore -45°`）：demo 的 `card` 只有一根零长 `root`，压根画不出骨链；不动 demo 是为了让 25 帧基线零风险。
+- 测试 `tests/host/bones.test.ts` 5 条：零长根骨、`unit=2` 与 90°、姿态沿父链累积、code 引擎返回空、`drawBones` 的调用计数（2 关节 + 2 骨名 + 1 条线）。
+
+**为什么这么做**
+- 骨架态之前只换坞、画布一个像素都不变——人点进骨架态等于"界面变了但画面没变"，这是"画起来没手感"最硬的一条。
+- `len` 从 B1 就在 schema 里，直到这一版才第一次被读：**允许写而没人读的字段等于没有字段**，骨"多长"在画布上一直是不可见的。
+- 骨头不自己算：host 一律经 `screenBoxOf`（含 depth 视差）+ 同一个 `view`，否则缩放一格骨链就与实例分家。
+- 压淡实例而不是隐藏：骨要能对着部件判"这根骨管哪块肉"，全隐藏就只剩线架子。
+
+**怎么验的**
+- `npm run check`：**45 文件 / 443 passed**（438 + 5），tsc×2 / layers / size / migrate 全绿。
+- `node tools/check-baseline.mjs`：**intro 8 / body 9 / outro 8 帧全一致**——`dim` 与 `Stage.prototypes` 都没碰基线。
+- 三张三态截图（同一工程、t=1.2）：`docs/shots/b7c-bones.png`（骨架态：实例压淡、`root`/`upper`/`fore` 三段骨、前臂 -45° 抬起、无实例框、坞显示 `root`）、`b7c-object.png`（实心 + 蓝框 + 四角手柄、无骨）、`b7c-edit.png`（同对象态、无骨）。
+- 撞红 4 次：① `raster.text` 的 `align` 在类型上是必填，只写 `font/color` 直接 TS2741；② 第一版骨名 11px 贴着骨线，截图上 `upper` 被线穿过去读不出来 → 抬 11px；③ 零长 `root` 与首个子骨共用一个关节、两行字叠成一坨 → 零长骨的标签再抬 13px；④ 骨架态部件不透明、橙色骨线被深蓝块压住 → 加 `dim` 压到 35%，同 draw 的骨架态观感。
+
+**下一步**
+- 骨的**拖动**还没做（现在只能选根骨、改 `pose` 的 `deg`）：draw 是"拖末端、自动写姿态"，这需要骨末端命中 + `pose:<骨>` 的拖拽命令，属于 B8 的"骨架编辑"。
+- `selection.bones` 目前只存骨名、不存所属实例：两个实例都有同名 `root` 时会同时高亮。要修得把骨的选择键改成 `实例/骨`。
+- 手测工程 `projects/bones` 只有 1 段、1 原型，够验骨链但不够验"多实例叠骨"。
+
 ## #048 · 2026-12-11 · B7b：画布视图（滚轮缩放 / 中键平移 / 双击适配）
 
 **做了什么**

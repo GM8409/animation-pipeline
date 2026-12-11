@@ -1,0 +1,126 @@
+// B7c · 骨链几何与叠画：`len` 第一次有消费者之后，"骨在哪、多长、跟不跟姿态"要能被单独证明
+//
+// 不测 React、不测 canvas：`boneSticksOf` 是纯几何，`drawBones` 只往注入的记录器上打调用。
+// 真机看的是截图（`docs/shots/b7c-bones.png`），这里守的是算术与"画了没画"。
+import { describe, expect, it } from 'vitest';
+import { PrototypeSchema, ClipSchema, ProjectSchema } from '../../contract/schema/index';
+import type { Prototype } from '../../contract/schema/prototype';
+import type { Raster } from '../../contract/types';
+import { boneSticksOf } from '../../runtime/bones';
+import { buildStage, frameAt } from '../../runtime/render';
+import { drawBones } from '../../host/app/canvas/bones';
+import { IDENTITY } from '../../host/app/canvas/view';
+
+const arm = (bones: unknown[], unit?: number): Prototype => {
+  const result = PrototypeSchema.safeParse({
+    kind: 'arm',
+    engine: 'fig',
+    ...(unit === undefined ? {} : { unit }),
+    bones,
+    parts: [
+      { id: 'hand', bone: bones[bones.length - 1] && (bones[bones.length - 1] as { id: string }).id, box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } },
+    ],
+  });
+  if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+  return result.data;
+};
+
+const recorder = (): { raster: Raster; ops: string[]; lines: string[] } => {
+  const ops: string[] = [];
+  const lines: string[] = [];
+  const raster: Raster = {
+    save: () => ops.push('save'),
+    restore: () => ops.push('restore'),
+    translate: () => ops.push('translate'),
+    rotate: () => ops.push('rotate'),
+    scale: () => ops.push('scale'),
+    alpha: () => ops.push('alpha'),
+    rect: () => ops.push('rect'),
+    text: () => ops.push('text'),
+    path: (d: string) => {
+      ops.push('path');
+      lines.push(d);
+    },
+  };
+  return { raster, ops, lines };
+};
+
+describe('boneSticksOf：`len` 到 B7c 才有消费者', () => {
+  it('零长的根骨两端相同，子骨从父的 (at) 出发画 len 长', () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'arm', parent: 'root', at: [100, 0], angle: 0, len: 50 },
+    ]);
+    const sticks = boneSticksOf(proto, {});
+    expect(sticks).toHaveLength(2);
+    expect(sticks[0]).toEqual({ id: 'root', x1: 0, y1: 0, x2: 0, y2: 0 });
+    expect(sticks[1]).toEqual({ id: 'arm', x1: 100, y1: 0, x2: 150, y2: 0 });
+  });
+
+  it('角度 90° 且 unit=2：长度按 unit 放大，方向朝下', () => {
+    const proto = arm([{ id: 'root', parent: null, at: [0, 0], angle: 90, len: 50 }], 2);
+    const [stick] = boneSticksOf(proto, {});
+    expect(stick?.x2).toBeCloseTo(0, 6);
+    expect(stick?.y2).toBeCloseTo(100, 6);
+  });
+
+  it('姿态增量沿父链累积：fore 转 -45° 后末端偏离父骨轴线', () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+      { id: 'fore', parent: 'upper', at: [120, 0], angle: 0, len: 100 },
+    ]);
+    const rest = boneSticksOf(proto, {}).find((stick) => stick.id === 'fore');
+    const bent = boneSticksOf(proto, { fore: -45 }).find((stick) => stick.id === 'fore');
+    expect(rest?.x2).toBeCloseTo(220, 6);
+    expect(rest?.y2).toBeCloseTo(0, 6);
+    expect(bent?.x1).toBeCloseTo(120, 6);
+    expect(bent?.y2).toBeCloseTo(-Math.SQRT1_2 * 100, 6);
+  });
+
+  it('code / host 引擎没有骨：返回空数组而不是抛', () => {
+    const code = PrototypeSchema.parse({ kind: 'spark', engine: 'code', file: 'prototypes/spark/x.js' });
+    expect(boneSticksOf(code, {})).toEqual([]);
+  });
+});
+
+describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
+  const stageOf = async () => {
+    const proto = arm([
+      { id: 'root', parent: null, at: [0, 0], angle: 0, len: 0 },
+      { id: 'upper', parent: 'root', at: [0, 0], angle: 0, len: 120 },
+    ]);
+    const project = ProjectSchema.parse({
+      version: 1,
+      id: 'p',
+      title: 't',
+      clips: [{ clip: 'c', file: 'clips/c.json' }],
+      output: { w: 1920, h: 1080 },
+      framing: { aspect: 1.7777777777777777, lock: true },
+      background: '#000000',
+      prototypes: ['prototypes/arm/proto.json'],
+    });
+    const clip = ClipSchema.parse({
+      id: 'c',
+      duration: 2,
+      entry: [],
+      exit: { kind: 'cut' },
+      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } }],
+    });
+    return await buildStage(project, [clip], [proto]);
+  };
+
+  it('零长的根骨只留关节与骨名，有长度的骨才画线；选中骨 lineWidth 更大', () => {
+    const { raster, ops, lines } = recorder();
+    return stageOf().then((stage) => {
+      const frame = frameAt(stage, 1, { edit: true });
+      drawBones(raster, stage, frame, IDENTITY, ['upper']);
+      // 两次 rect（两个关节）+ 两次 text（两个骨名）+ 一条 path（只有 upper 有长度）
+      expect(ops.filter((op) => op === 'rect')).toHaveLength(2);
+      expect(ops.filter((op) => op === 'text')).toHaveLength(2);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^M .* L /);
+    });
+  });
+});

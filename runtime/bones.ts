@@ -1,0 +1,28 @@
+// B7c · 骨链的可见几何：给画布叠骨用的中立出口
+//
+// 为什么不在 fig.ts 直接给 host 用：`Bone` / `Part` 是引擎私有类型（fig.ts 头注释与
+// check-layers 都守着这条线）。host 要的只是"几段线 + 名字"，所以这里把 `Prototype`
+// 收进、把四个数字递出去——边界不靠自觉，靠类型上根本拿不到骨结构。
+import type { Prototype } from '../contract/schema/prototype.ts';
+import { figSticks } from './interpreters/fig.ts';
+
+/** 一段骨：关节 → 末端，坐标相对实例原点（世界量）。零长的骨两端相同，画布层画成圆点。 */
+export interface Stick {
+  readonly id: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+const NONE: readonly Stick[] = [];
+
+/**
+ * 原型在某姿态下的骨链几何。
+ *
+ * code / host 引擎没有骨（脚本里想画什么自己决定），返回空数组而不是抛：
+ * 骨架态对它们要的是"没有骨可画"，不是"这个工程坏了"。
+ */
+export function boneSticksOf(proto: Prototype, pose: Readonly<Record<string, number>>): readonly Stick[] {
+  return proto.engine === 'fig' ? figSticks(proto, pose) : NONE;
+}

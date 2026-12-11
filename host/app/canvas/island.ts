@@ -58,6 +58,11 @@ export interface RenderOpts {
    * 所以命中与浮层只要用同一个 view 就能对齐（见 `view.ts`）。
    */
   readonly view?: Viewport;
+  /**
+   * 实例整体压淡（骨架态用，B7c）：骨链要能压在半透明的部件上读出来。
+   * 与 `only` / `view` 同级——**只改像素**，`frame.alpha` 与基线 hash 都不动。
+   */
+  readonly dim?: number;
 }
 
 /**
@@ -76,10 +81,12 @@ function paintFrame(
   view: Viewport,
 ): FrameInfo {
   const only = opts?.only ?? null;
+  const dim = opts?.dim;
   const draw = (fill: string | undefined): FrameInfo =>
     renderFrame(stage, raster, t, {
       edit: opts?.edit ?? false,
       ...(only === null ? {} : { only }),
+      ...(dim === undefined ? {} : { dim }),
       ...(fill === undefined ? {} : { fill }),
     });
   if (view.scale === 1 && view.ox === 0 && view.oy === 0) return draw(undefined);

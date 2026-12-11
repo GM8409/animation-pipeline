@@ -30,6 +30,11 @@ export interface Stage {
   readonly clips: readonly Clip[];
   /** 原型名（`kind`）→ 素材。名字是实例与原型之间唯一的键。 */
   readonly materials: ReadonlyMap<string, Material>;
+  /**
+   * 原型原文。素材只要"量与画"，但骨架态要把骨链叠在画布上——那是引擎几何，
+   * 不是 `Material` 的面（B7c），所以原样留一份给编辑器层按 `kind` 查。
+   */
+  readonly prototypes: readonly Prototype[];
 }
 
 /**
@@ -106,7 +111,7 @@ export async function buildStage(
     }
   }
 
-  return { project, clips, materials };
+  return { project, clips, materials, prototypes };
 }
 
 /** 时间 t 落在哪一段的哪一刻。超出末尾就停在最后一帧——播放器不该因为多按一次而炸。 */
@@ -252,6 +257,11 @@ export function render(
      * `frameAt` 与 `callHash` 仍按全部实例算，否则基线帧会因为"当时谁被选中"而漂。
      */
     readonly only?: ReadonlySet<string>;
+    /**
+     * 整体透明度乘数（编辑器用，B7c）：骨架态把实例压淡，骨链才看得见（同 draw 的惯例）。
+     * 缺省 1 = 原样；同 `only` 一样**只影响像素**，不进 `frame.alpha`、不进 `callHash`。
+     */
+    readonly dim?: number;
   } = {},
 ): FrameInfo {
   const frame = frameAt(stage, t, opts);
@@ -280,7 +290,7 @@ export function render(
     raster.save();
     raster.translate(lay.x - pCam.x * lay.scale, lay.y - pCam.y * lay.scale);
     raster.scale(lay.scale);
-    raster.alpha(view.alpha);
+    raster.alpha(view.alpha * (opts.dim ?? 1));
     material.draw(raster, view);
     raster.restore();
   }

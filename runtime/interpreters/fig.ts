@@ -106,6 +106,37 @@ export function measureFig(proto: FigProto, pose: Pose): Box {
   };
 }
 
+/**
+ * 骨链的可见几何：每根骨从关节（父链变换后的 `at`）沿自身朝向画 `len` 长。
+ *
+ * 坐标是**相对实例原点**的世界量（不含实例的 `at`），取景与缩放交给画布层。
+ * `len` 到这一版才第一次有消费者——在那之前 schema 允许写、没有任何人读，
+ * 于是"骨有多长"在画布上是不可见的（B7c 之前骨架态画布全空就是这个原因）。
+ *
+ * 零长的骨返回两端相同的线段：画布层据此画成关节圆点，不当作"没这根骨"。
+ */
+export function figSticks(
+  proto: FigProto,
+  pose: Pose,
+): readonly { readonly id: string; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }[] {
+  const unit = proto.unit ?? 1;
+  const frames = framesOf(proto, pose);
+
+  return proto.bones.map((bone) => {
+    const frame = frames.get(bone.id);
+    if (frame === undefined) throw new Error(`骨 "${bone.id}" 没有变换：framesOf 应该覆盖全部骨`);
+    const rad = frame.ang * DEG;
+    const reach = bone.len * unit;
+    return {
+      id: bone.id,
+      x1: frame.x,
+      y1: frame.y,
+      x2: frame.x + reach * Math.cos(rad),
+      y2: frame.y + reach * Math.sin(rad),
+    };
+  });
+}
+
 /** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。`label` 是实例级文案（content 组）。 */
 function paintPart(part: Part, raster: Raster, label: string | undefined): void {
   const paint = part.paint;

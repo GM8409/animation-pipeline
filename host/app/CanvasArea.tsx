@@ -24,6 +24,7 @@ import type { Pt } from './canvas/interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
 import type { DragState } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
+import { drawBones } from './canvas/bones.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, panBy, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
@@ -73,12 +74,28 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     const frame = frameAt(stage, at, { edit });
     const drag = dragRef.current;
     const shift = drag !== null && isDrag(drag) ? dragPx(drag) : null;
+    // 骨架态把实例压到 35%：骨链要能压在半透明部件上读出来（同 draw 的骨架态观感）。
+    const skeleton = now.mode === 'skeleton';
     return {
       edit,
       only: visibleIn(now.mode, now.selection, frame.instances, stage.materials),
       view: viewRef.current,
-      overlay: (raster, painted) =>
-        drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current, shift, viewRef.current),
+      ...(skeleton ? { dim: 0.35 } : {}),
+      overlay: (raster, painted) => {
+        // 骨架态：画骨、不画实例框（draw 的骨架态里框是噪声，骨才是被选中的东西）。
+        if (now.mode === 'skeleton') {
+          drawBones(raster, stage, painted, viewRef.current, now.selection.bones);
+        }
+        drawOverlay(
+          raster,
+          stage,
+          now.mode === 'skeleton' ? [] : now.selection.shapes,
+          painted,
+          bandRef.current,
+          shift,
+          viewRef.current,
+        );
+      },
     };
   };
 
