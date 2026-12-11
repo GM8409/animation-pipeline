@@ -311,3 +311,5 @@ TypeScript **7.0.2 移除了 `baseUrl`**，`paths` 必须写成 `./contract/*` �
 2. `change.log` 275 行，超 400 行按批拆（规则留主文件，B0 搬进 `docs/logs/change-log-b0.md`）。
 
 **验收**：以 `todo-2.md` 段表为准；B1 的门槛是"新开页面跑到同一 t 逐像素相同"之前先用 `callHash` 顶住。
+
+**开工前已经挡下一次返工**：`todo-2` 原写"B1 只补 `appear` / `move` 两个 schema"，实测现有 `PrototypeSchema`（`{kind,engine,spec,file?}` + 顶层 strict）会把 arch-1.6 H2 的 `FigProto` 整份拒掉（`spec` 缺失、`bones/parts/unit` 全被判多余键）。a 段第一步改成"`Prototype` 按 `engine` 做 discriminatedUnion"，细节记在 `todo-2.md` 前置发现 1。

@@ -140,6 +140,24 @@ node tools/probe.mjs host/play.html      # 能开、无 pageerror
 3. [未验] `frameAt` 每帧全量重算（不缓存）在 60 fps 下够用；
 4. [未验] `frameAt` 的 `pixelHash` 在 dev 与测试环境（happy-dom）下一致。
 
+### 前置发现 1（已实测，2026-12-11）：`Prototype` 装不下 `FigProto`
+
+上面第 40 行写的"这一批 `contract` 只补 `appear` / `move` 两个 schema"是错的。拿 arch-1.6 H2 的形状跑现有 `PrototypeSchema`：
+
+```
+fig 形状 → rejected
+  prototypes/card/proto.json → spec | Invalid input: expected record, received undefined
+  prototypes/card/proto.json → unit | 多余的键 "unit"
+  prototypes/card/proto.json → bones | 多余的键 "bones"
+  prototypes/card/proto.json → parts | 多余的键 "parts"
+```
+
+原因是 B0 把 `PrototypeSchema` 定成了 `{ kind, engine, spec, file? }` 且**顶层 strict**——当时只有 `card` 一种原型，`bones/parts` 没处落。而 arch-1.6 H2 的 `FigProto` 是 `{ kind, unit?, bones[], parts[], sockets? }`，**没有 `engine`、没有 `spec`**；`code` 引擎才是 `{ kind, engine:'code', file, spec }`。
+
+所以 a 段开工第一步不是写 `fig.ts`，是先改契约：`PrototypeSchema` 改成按 `engine` 的 `z.discriminatedUnion`——`fig` 分支 = FigProto（`spec` 不许有），`code` 分支 = `{ kind, engine:'code', file, spec }`，`card` 分支维持现状。这是**加法**（A14），`SCHEMA_VERSION` 不动；但 `projects/demo/prototypes/card/proto.json` 与 `text/proto.json` 要各补一个 `engine`，`published` 的两份 demo 文档同步改。
+
+> 这条记在这里的原因：它的失败形状是"能跑通、但 `proto.json` 永远只有一个扁平的 `spec`"，于是 `fig` 解释器只能读 `spec.w/h` 画一个盒——`measure` 与绘制都对，`bones` 却从第一天就没了。跟 R5 的 `depth` 是同一种错。
+
 ---
 
 ## 阶段二 · 施工记录
