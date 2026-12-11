@@ -120,8 +120,9 @@ export interface Renderer {
 ## D6 · 三条类型纪律
 
 1. **brand 坐标。** `World` 与 `Screen` 不同型。anim 里 `camRect` 手算、屏幕空间与实例盒子混用，是同一类 bug 的温床，靠命名约定挡不住，只能靠类型。
-2. **`InstanceView` 只读，且里面每个量各只有一条来源。** `at`（位置，`position` 组）、`structure`（结构量，现在只有"这根骨转多少度"）、`spec`（构造参数，"它是什么"）。`box` 是**派生快照**（`at` + 本地 measure 的偏移），只给命中与选中框用——拿它反推位置，会让"转一下骨"把实例挪走。
+2. **`InstanceView` 只读，且里面每个量各只有一条来源。** `at`（位置，`position` 组）、`structure`（结构量，现在只有"这根骨转多少度"）、`content`（内容量，现在只有文字，`type` 改它）、`focus`（注意力，`emphasize` 改它）、`spec`（构造参数，"它是什么"）。`box` 是**派生快照**（`at` + 本地 measure 的偏移），只给命中与选中框用——拿它反推位置，会让"转一下骨"把实例挪走。
    **姿态不进 `spec`**：`spec` 随实例固化，姿态被 `pose:<骨>` 逐帧改，两者生命周期不同；混一个通道，D8 的浅合并与 D7 的 `writes` 冲突检测都会失效。draw 的 `state.pose` 也是独立的编辑状态（`rig/pose.js:15` 的 `poseActive()` 只在姿态模式下成立），不是实例数据。
+   **文字也不进 `spec`**（B2 补）：逐字揭示是同一实例的时间过程，而 `spec` 换一次就等于换一个实例；两者混一起，"改一句话"与"换一份素材"在撤销栈里会变成同一件事。`content` 是第四条通道，与 D7 的 `content` 组一一对应。
 3. **素材不读环境。** 不得读 `Date.now / performance.now / Math.random`（未播种）。这一条 type 挡不住，只能靠评审与测试，但它属于**契约**而不是风格，所以写在这里。
 
 ---

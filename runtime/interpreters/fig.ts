@@ -105,8 +105,8 @@ export function measureFig(proto: FigProto, pose: Pose): Box {
   };
 }
 
-/** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。 */
-function paintPart(part: Part, raster: Raster): void {
+/** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。`label` 是实例级文案（content 组）。 */
+function paintPart(part: Part, raster: Raster, label: string | undefined): void {
   const paint = part.paint;
   const box = part.box;
 
@@ -123,13 +123,17 @@ function paintPart(part: Part, raster: Raster): void {
       raster.rect(box.x, box.y, box.w, box.h, paint.fill ?? '#000000', paint.radius);
       return;
     case 'text': {
+      // 实例级文案（`type` 写的 content）优先；没写就用原型自己的（静态文案）。
+      // `undefined` 与 `''` 是两件事：前者"没覆盖"，后者"明确画空"。
+      const text = label ?? paint.text;
+      if (text === '') return;
       const anchorX =
         paint.align === 'center'
           ? box.x + box.w / 2
           : paint.align === 'right'
             ? box.x + box.w
             : box.x;
-      raster.text(paint.text, anchorX, box.y + box.h / 2, {
+      raster.text(text, anchorX, box.y + box.h / 2, {
         align: paint.align ?? 'left',
         font: `${paint.fontSize}px sans-serif`,
         color: paint.fill ?? '#000000',
@@ -148,6 +152,7 @@ export function drawFig(
   pose: Pose,
   raster: Raster,
   at: World,
+  label?: string,
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
@@ -163,7 +168,7 @@ export function drawFig(
     raster.translate(frame.x, frame.y);
     raster.rotate(frame.ang * DEG);
     raster.scale(unit);
-    paintPart(part, raster);
+    paintPart(part, raster, label);
     raster.restore();
   }
 
@@ -196,7 +201,7 @@ export function createFig(proto: FigProto): Material {
       return measureFig(proto, view.structure);
     },
     draw(raster, view) {
-      drawFig(proto, view.structure, raster, view.at);
+      drawFig(proto, view.structure, raster, view.at, view.content.text);
     },
   };
 }

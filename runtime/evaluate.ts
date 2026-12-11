@@ -9,7 +9,7 @@
 import type { Secs, World } from '../contract/types.ts';
 import { world } from '../contract/types.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
-import type { AppearParams, MoveParams } from '../contract/schema/verbs.ts';
+import type { AppearParams, EmphasizeParams, MoveParams, TypeParams } from '../contract/schema/verbs.ts';
 import { IMPLEMENTED_VERBS, SEED_PAIRS } from '../contract/schema/verbs.ts';
 import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
@@ -23,6 +23,8 @@ export interface InstanceState {
   readonly at: World;
   /** 出生尺寸（局部）。fig 会用自己的几何把它盖掉，程序化原型拿它当给定的盒子。 */
   readonly size: { readonly w: number; readonly h: number };
+  /** 内容（content 组）。空对象 = 用原型自己的文案；`{text:''}` = 明确画空。 */
+  readonly content: Readonly<{ readonly text?: string }>;
   readonly alpha: number;
   readonly focus: number;
 }
@@ -31,6 +33,7 @@ interface Acc {
   proto: string;
   at: World;
   size: { w: number; h: number };
+  content: { text?: string };
   alpha: number;
   focus: number;
   exists: boolean;
@@ -44,6 +47,14 @@ function appearOf(behavior: Behavior): AppearParams {
 
 function moveOf(behavior: Behavior): MoveParams {
   return IMPLEMENTED_VERBS.move.parse(paramsOf(behavior));
+}
+
+function typeOf(behavior: Behavior): TypeParams {
+  return IMPLEMENTED_VERBS.type.parse(paramsOf(behavior));
+}
+
+function emphasizeOf(behavior: Behavior): EmphasizeParams {
+  return IMPLEMENTED_VERBS.emphasize.parse(paramsOf(behavior));
 }
 
 /**
@@ -98,6 +109,49 @@ function applyMove(state: Acc, behavior: Behavior, t: Secs): void {
 }
 
 /**
+ * `type`：逐字揭示（content 组）。
+ *
+ * 按**码点**切，不按 UTF-16 码元：`[...text]` 把 emoji 与增补平面字符各算一个，
+ * 否则一个 emoji 会先露出半个代理对。进度只用 `dur`（速度是派生量，见 `TypeParamsSchema`）。
+ *
+ * `edit: true` 视为已完成（D11 同一条）：编辑时不该看到半句话。
+ */
+function applyType(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = typeOf(behavior);
+  const chars = [...params.text];
+
+  if (edit) {
+    state.content = { text: params.text };
+    return;
+  }
+  if (t < behavior.at) return;
+
+  const p = progressOf(behavior.at, behavior.dur, t);
+  const shown = chars.slice(0, Math.ceil(p * chars.length)).join('');
+  state.content = { text: shown };
+}
+
+/**
+ * `emphasize`：把 `focus` 从当前值插到 `level`（attention 组）。
+ *
+ * 起点是"这一刻的 `focus`"，所以连续的强调能累进；不存在两个起点（见 `EmphasizeParamsSchema`）。
+ * **画面上暂时看不出差别**：`focus` 的视觉由 B6 定，B2 只保证它进了账本与 `callHash`。
+ */
+function applyEmphasize(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = emphasizeOf(behavior);
+  const level = params.level ?? 1;
+
+  if (edit) {
+    state.focus = level;
+    return;
+  }
+  if (t < behavior.at) return;
+
+  const p = progressOf(behavior.at, behavior.dur, t);
+  state.focus = lerp(state.focus, level, p);
+}
+
+/**
  * 求这一帧的实例状态。
  *
  * 返回按 `id` 排序：绘制顺序与 z 次序是两件事（B8 的 depth 还没进来），
@@ -118,6 +172,7 @@ export function evaluateAt(
       proto: '',
       at: world(0, 0),
       size: { w: 0, h: 0 },
+      content: {},
       alpha: 1,
       focus: 1,
       exists: ledger.carried.includes(lane.id),
@@ -130,6 +185,12 @@ export function evaluateAt(
           break;
         case 'move':
           applyMove(state, behavior, t);
+          break;
+        case 'type':
+          applyType(state, behavior, t, edit);
+          break;
+        case 'emphasize':
+          applyEmphasize(state, behavior, t, edit);
           break;
         default:
           // 未实现的动词：账本的 `pending` 里已经列出来了，这里不装作做过。
@@ -150,6 +211,7 @@ export function evaluateAt(
       proto: state.proto,
       at: world(round4(state.at.x), round4(state.at.y)),
       size: { w: round4(state.size.w), h: round4(state.size.h) },
+      content: state.content,
       alpha: round4(state.alpha),
       focus: round4(state.focus),
     });

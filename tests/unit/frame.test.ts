@@ -135,6 +135,22 @@ describe('render · 世界 → 画布', () => {
     expect(ops[ops.length - 1]).toBe('restore');
   });
 
+  it('type 的逐字揭示真的走到画布上（不是只改了 instances）', async () => {
+    const stage = await stageOf();
+    const at = (t: number): string[] => {
+      const { raster, ops } = recorder();
+      render(stage, raster, t);
+      return ops.filter((op) => op.startsWith('text '));
+    };
+    const early = at(1.2);
+    const late = at(2.6);
+    expect(early).toHaveLength(1);
+    expect(late).toHaveLength(1);
+    // t=1.2：进度 1/3，7 个字露出 3 个；t=2.6：整句
+    expect(early[0]).toContain('一条可');
+    expect(late[0]).toContain('一条可确定性重放的片子');
+  });
+
   it('屏幕盒 = 世界盒按取景折算（同尺寸输出时只是平移）', async () => {
     const stage = await stageOf();
     expect(layoutFor(stage, 0)).toMatchObject({ scale: 1, x: 0, y: 0 });

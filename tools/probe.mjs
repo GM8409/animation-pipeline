@@ -24,11 +24,12 @@ const argOf = (name, fallback) => {
 
 const PAGE = argOf('page', 'host/play/index.html');
 const DURATION = Number(argOf('duration', 2500));
-const MIN_FRAMES = Number(argOf('min-frames', 30));
+const AT = argOf('at', null);
+// 定格模式只算一帧，默认要求 30 帧就是必然假红——默认值要跟着模式走。
+const MIN_FRAMES = Number(argOf('min-frames', AT === null ? 30 : 1));
 const VITE_PORT = Number(argOf('vite-port', 5188));
 const WRITER_PORT = Number(argOf('writer-port', 5189));
 const CDP_PORT = Number(argOf('cdp-port', 9333));
-const AT = argOf('at', null);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

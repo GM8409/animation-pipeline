@@ -127,6 +127,7 @@ describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子'
     box: { x: at.x, y: at.y, w: 0, h: 0 },
     alpha: 1,
     focus: 1,
+    content: {},
     z: 0,
     spec: {},
   });
@@ -194,6 +195,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     at: { x: number; y: number },
     structure: Record<string, number> = {},
     box = { x: at.x, y: at.y, w: 0, h: 0 },
+    content: { text?: string } = {},
   ) => ({
     id: 'A:body',
     proto: 'card',
@@ -202,6 +204,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     box,
     alpha: 1,
     focus: 1,
+    content,
     z: 0,
     spec: {},
   });
@@ -226,6 +229,20 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     const { raster, ops } = recorder();
     createFig(text()).draw(raster, view({ x: 0, y: 0 }));
     expect(ops.at(-3)).toBe('text 示例文字 240,32 center 48px sans-serif #e8e8ef');
+  });
+
+  it('content.text 覆盖原型文案（type 的逐字揭示靠这条通道）', () => {
+    const { raster, ops } = recorder();
+    const box = { x: 0, y: 0, w: 480, h: 64 };
+    createFig(text()).draw(raster, view({ x: 0, y: 0 }, {}, box, { text: '一条' }));
+    expect(ops.at(-3)).toBe('text 一条 240,32 center 48px sans-serif #e8e8ef');
+  });
+
+  it('content.text 为空串 = 明确画空，不是退回原型文案', () => {
+    const { raster, ops } = recorder();
+    const box = { x: 0, y: 0, w: 480, h: 64 };
+    createFig(text()).draw(raster, view({ x: 0, y: 0 }, {}, box, { text: '' }));
+    expect(ops.some((op) => op.startsWith('text '))).toBe(false);
   });
 
   it('姿态变了，原点不动：只影响旋转，不影响 translate', () => {

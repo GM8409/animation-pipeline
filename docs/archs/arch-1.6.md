@@ -205,6 +205,7 @@ export default {
 
 - **参数默认值只有一处：`code.js` 里的 `spec`。** `proto.json` 的 `spec` 对 `engine:'code'` 必须是空对象（schema 层 strict 拒）。理由和"尺寸只认 `part.box`"一样：同一个量两个来源，分不清谁赢的时候两份一定漂。（口径变更见 change.log #012）
 - **`draw` 不收 `t`。** 给了 `t`，素材就能自己随时间变形，而那条通道不对应任何属性组——`writes` 判不到、`measure` 与 `box` 也对不上。随时间变的东西一律走行为：`pose:<骨>` 写 `structure`、`move` 写 `position`。（口径变更见 change.log #012）
+- **`content` 通道目前只有 `fig` 解释器读**（B2 记录）。`type` 写 `content`、`fig` 的 text 部件用 `view.content.text` 覆盖原型文案；`code` 的 `draw(ctx, box, spec)` 还拿不到 `content`，所以对程序化原型发 `type` 只会进账本与 `callHash`，画面上不变。这不是漏，是签名还没扩：等 B5 真出现"代码组件要显示文字"，再把第四参加上，那时一并改 H5 的导出形状与 `code.ts` 的调用点。
 - `actions` 是能力表，**加载时全量校验**（B11）：名字不重复、不许占用通用动词名、`writes` 必须是已知属性组、`params` 只能是纯数据。校验不过的原型不许进工程，不许"先跑起来再说"。
 - `draw` 里不许出现 `Date.now` / `Math.random` / `document`——用与 `runtime/` 同一套环境门禁规则**扫工程代码**（arch-6 ④ 的规则表照搬）。
 - 两句都是硬要求，因为它们是 `callHash` 成立的前提（D10）。

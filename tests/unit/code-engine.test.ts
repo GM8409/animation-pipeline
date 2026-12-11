@@ -64,6 +64,7 @@ const instantiated = (id: string, spec: Record<string, unknown>, box = { x: 0, y
   box,
   alpha: 1,
   focus: 1,
+  content: {},
   z: 0,
   spec,
 });

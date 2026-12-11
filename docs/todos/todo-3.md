@@ -163,6 +163,8 @@ B1 收尾留的口子：`structure` 组整组判，会把"两只手同刻各转�
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
+| 12-11 | 前置：`SEED_PAIRS` 收起出生初值；账本加 `VERB_RANK`（`appear` 先）；冲突粒度定 `structure:<骨id>`；`assertFig` 禁骨 id 含 `:` | 同刻 `move` 写在 `appear` 前会**被整条跳过**（`exists` 还没设），而半开区间相邻又不算冲突，冲突检测兜不住 | 排序加二级键，不靠文件顺序；`change.log` #017 |
+| 12-11 | a 段：`type` / `emphasize` 两个 schema；`InstanceView` 加 `content`；`evaluate` 扩到四个动词；`fig` 的 text 部件读 `content.text`；`VERB_WRITES` 表进契约 | ① demo 的 `type` 在 1.2 才开始，而 `appear` 在 1.0——中间 0.2 s 会露出原型文案「示例文字」，然后突然变成 1 个字；② `emphasize` 的 `focus` 没有任何视觉消费 | ① demo 的 `type` 改到 1.0；② 写明"B2 只保证数值进账本与 hash，视觉归 B6"，不假装看得见 |
 | | | | |
 
 ---

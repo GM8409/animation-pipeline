@@ -35,7 +35,7 @@
       "bid": "b4",
       "id": "T:line1",
       "action": "type",
-      "at": 1.2,
+      "at": 1.0,
       "dur": 0.6,
       "params": { "text": "一条可确定性重放的片子" }
     },

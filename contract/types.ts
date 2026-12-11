@@ -59,11 +59,30 @@ export const GENERAL_VERBS = [
 ] as const;
 
 /**
+ * D7 的表：动词 → 它写哪几个属性组。冲突检测（同轨同刻，交集非空即冲突）照这张表判。
+ *
+ * 与 `GENERAL_VERBS` 是两个问题：那张管"这些名字不许出现在素材的能力表里"，
+ * 这张管"这条行为动了什么"。已实现的动词必须在两张表里都有——由测试守，不靠人记。
+ */
+export const VERB_WRITES: Readonly<Record<string, readonly AttrGroup[]>> = {
+  appear: ['position', 'opacity'],
+  vanish: ['position', 'opacity'],
+  move: ['position'],
+  morph: ['shape'],
+  type: ['content'],
+  emphasize: ['attention'],
+  derive: ['structure'],
+  point: ['relation'],
+};
+
+/**
  * 素材（原型）拿到的快照：只读，改它不生效——想改就发动作（arch-1.7 D6）。
  *
- * 三个量各自只有一条来源，不许互相推：
+ * 四个量各自只有一条来源，不许互相推：
  *   `at`        位置（position 组）。`appear` 的初值；`move` 改的是它。
  *   `structure` 结构量（structure 组）：现在只有"这根骨转多少度"。`pose:<骨>` 改的是它。
+ *   `content`   内容量（content 组）：现在只有文字。`type` 改的是它——**不进 `spec`**，
+ *               因为 `spec` 是"它是什么"（换它等于换实例），而逐字揭示是同一实例的时间过程。
  *   `spec`      构造参数（"它是什么"）。换它就是换一个实例。
  * `box` 是**派生快照**（`at` + 本地 measure 的偏移），只给命中与选中框用；
  * 它不是位置的真源——拿它反推位置会让"转一下骨"把实例挪走。
@@ -74,8 +93,11 @@ export interface InstanceView {
   readonly proto: string;
   readonly at: World;
   readonly structure: Readonly<Record<string, number>>;
+  /** 内容：空对象 = 用原型自己的文案。`{ text: '' }` = 明确画空（`type` 的第 0 帧）。 */
+  readonly content: Readonly<{ readonly text?: string }>;
   readonly box: Box;
   readonly alpha: number;
+  /** 注意力强度（attention 组）。`emphasize` 改的是它；视觉表现归 B6，B2 只保证数值进账本与 hash。 */
   readonly focus: number;
   readonly z: number;
   readonly spec: Readonly<Record<string, unknown>>;

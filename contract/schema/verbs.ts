@@ -98,15 +98,48 @@ export type AppearParams = z.infer<typeof AppearParamsSchema>;
 export type MoveParams = z.infer<typeof MoveParamsSchema>;
 
 /**
- * B1 已实现的通用动词 → 参数 schema。表外动词（`type` / `emphasize` / …）不在这里，
- * 所以它们不被求值，也不算"坏文档"（见 runtime/evaluate.ts 的 pending）。
+ * `type`：逐字揭示。**只收 `text`，不收 `speed`。**
+ *
+ * `speed`（每秒几个字）与 `dur` 是同一个事实的两种写法：给了 `dur`，速度就是
+ * `length / dur`，是派生量。参数里再收一份，就是两个时间来源（与 `dur` 不进
+ * `appear.params` 同一条理由，#013）。
+ */
+export const TypeParamsSchema = z
+  .object({
+    text: z.string(),
+  })
+  .strict();
+
+/**
+ * `emphasize`：注意力强度。**只收目标值 `level`，不收 `from`。**
+ *
+ * 起点就是"这一刻实例的 `focus`"，那是求值器已有的量；再收一个 `from` 就有两个起点。
+ * （todo-3 原写 `{ level?, from?, to? }`，`to` 与 `level` 重复、`from` 与现状重复，已收成一个。）
+ */
+export const EmphasizeParamsSchema = z
+  .object({
+    /** 0..1；不写就是 1（强调到底）。 */
+    level: z.number().min(0).max(1).optional(),
+  })
+  .strict();
+
+export type TypeParams = z.infer<typeof TypeParamsSchema>;
+export type EmphasizeParams = z.infer<typeof EmphasizeParamsSchema>;
+
+/**
+ * 已实现的通用动词 → 参数 schema。
+ *
+ * 表外动词（`vanish` / `morph` / `derive` / `point`）不在这里，所以它们不被求值，
+ * 也不算"坏文档"（见 `runtime/evaluate.ts` 的 pending）。
  */
 export const IMPLEMENTED_VERBS = {
   appear: AppearParamsSchema,
   move: MoveParamsSchema,
+  type: TypeParamsSchema,
+  emphasize: EmphasizeParamsSchema,
 } as const;
 
 export type ImplementedVerb = keyof typeof IMPLEMENTED_VERBS;
 
 export const isImplementedVerb = (action: string): action is ImplementedVerb =>
-  action === 'appear' || action === 'move';
+  Object.hasOwn(IMPLEMENTED_VERBS, action);
