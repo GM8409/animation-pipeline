@@ -17,6 +17,37 @@
 
 ---
 
+## #029 · 2026-12-11 · B4 前置：`callHash` 不含视口——"拖视口 → hash 变"这条验收按现状永远不成立
+
+**做了什么**
+- 只读核查，写进 `docs/todos/todo-5.md` 阶段一：四条结论 + 四条假设（一条当场推翻）+ 三个核查项。
+- 没改生产代码。
+
+**为什么（发现的真问题）**
+- `runtime/render.ts` 的 `frameAt` 只把实例 args 送进 `callHash`，`layoutFor` 的结果**完全不进 hash**。于是验收第 2 条"拖视口前后 `callHash` 不同"在 B4a 之前永远不成立——而它正是"输出会变"的唯一自动判据。**B4a 第一件事是把这个红点立起来**（hash 扩成 cam + instances，或单加 `camHash`，两种都要让重放能用到）。
+- `render.ts` 有**三处**直接读 `clip.cam.keys[0]`（`layoutFor` / `render` 的 `camRect` / `screenBoxOf`）。插值一进来，三处各算一次必然漂，收敛成 `camAt(clip, local)` 一个出口。
+- `island.ts` 只吃 `{container,width,height,stage,raster?}`、不读 store → **`CamShell` 直接复用，不用改**；要加的是视口手柄（倾向 DOM 四个 div，不画在 canvas 上，免得自己再实现一遍命中）。
+
+**怎么验的**
+
+```
+Read runtime/render.ts（frameAt 的 callHash 只吃 calls；layoutFor/screenBoxOf/render 三处 keys[0]）
+Read runtime/framing.ts（layoutOf + toScreen，无 depth、无 fit）
+Read contract/schema/clip.ts（CamTrackSchema: keys.min(1)，无 at 升序校验）
+Read host/app/canvas/island.ts（只吃 stage + 尺寸 + 可选 raster）
+```
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| 蒙版做法（todo-5 待确定点） | `destination-out` 挖洞 | **四个矩形**（世界 − 视口 = 4 块），纯函数 `maskRects` 可单测 |
+| `callHash` 口径 | 实例 args | **必须含 cam**（B4a 改；现在不含是已知缺口，先记成红点） |
+| `cam.keys` 顺序 | 未校验 | 加载期拒绝降序（不静默排序：文件顺序与求值顺序必须一致） |
+
+**下一步**：B4a——`camAt(clip, local)` 一处出口 + `toScreen` 加 `depth` + `frameAt` 的 hash 吃 cam；段末 `npx vitest run tests/unit/framing`（并新增 `tests/unit/cam.test.ts`）。
+
+---
+
 ## #028 · 2026-12-11 · B3 收工反思：五问自评，三条验收真验、三条没验（写明风险）
 
 **做了什么**

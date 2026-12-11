@@ -111,18 +111,25 @@ npm run probe
 
 ## 阶段一 · 前置分析（D1 半天）
 
+**结论（2026-12-11，B3 收工后立刻做）**
+
+1. **`island.ts` 可以直接复用，不用改**。它只吃 `{container, width, height, stage, raster?}`，不读 store、不碰 React（b 段定的纪律），`CamShell` 挂它一块就够。但**视口手柄需要第二块 canvas 或 DOM 层**：island 只画帧，不画"可以拖的框"。倾向 DOM 四个手柄（`div`），因为手柄要 pointer 事件、要好命中，画在 canvas 上等于自己再实现一遍命中。
+2. **换算链已经有一半，缺三样**。`runtime/framing.ts` 的 `layoutOf`（letterbox，一个 `scale`）+ `toScreen`（世界盒 → 画布盒）就是"单 key 的完整换算"；缺 **`depth`**（R5 的视差）与 **`fit(boxes, pad)`**（还没写）。另一处要收：`render.ts` 有 **三处**直接读 `clip.cam.keys[0]`（`layoutFor`、`render` 里取 `camRect`、`screenBoxOf`），B4a 必须收敛成 `camAt(clip, local)` 一个出口——三处各读一次，插值一进来就会漂。
+3. **`callHash` 现在**不**含视口（这是本批最要紧的发现）**。`frameAt` 的 hash 只覆盖实例 args（世界盒、alpha、z……），`layoutFor` 的结果完全不进 hash。于是 todo-5 验收第 2 条"拖视口 → `callHash` 不同"按现状**永远不成立**，而它恰恰是"输出会变"的唯一自动判据。B4a 必须先把这个红点立起来：hash 要么扩成 `cam + instances` 的联合，要么再加一个 `camHash`，两条都要能被"确定性重放"用上（现在的重放只比 `callHash`）。
+4. **schema 只差顺序**。`CamTrackSchema` 已有 `keys.min(1)`，`BoxSchema` 管住了 `w/h > 0`；**没有校验 `at` 升序**。插值必须先排序，但"静默排序"会让文件里的书写顺序与求值顺序不一致（改一个字就跳帧）。加载期拒绝降序、比排序更省事。
+
 | 要确认的 | 去哪看 |
 |---|---|
-| B3 的 `CanvasHost` 能不能被摄像区复用而不带绘画区状态 | `host/components/canvas/CanvasHost.tsx`、`island.ts` 的实际入参 |
+| B3 的 `CanvasHost` 能不能被摄像区复用而不带绘画区状态 | 已查：`host/app/canvas/island.ts` 只要 stage + 尺寸，不 import store |
 | 参照处照抄还是改进 | `refs/draw-facts.md` R5（`z = 1 + (zoom−1)*depth`，照抄）、R9（屏幕包围盒命中，只用于拖视口手柄）、R6（`edit:false` 才出片） |
-| 换算链有没有第三处 | `arch-3.md` F2 四条、`arch-1.7.md` D11 |
+| 换算链有没有第三处 | 已查：`render.ts` 三处读 `keys[0]`（结论 2）；`framing.ts` 一处 |
 
 **本批待验假设**
 
-1. [未验] 蒙版用 `globalCompositeOperation='destination-out'` 比四个 div 省，且不引入坐标同步；
-2. [未验] letterbox 后 `callHash` 仍跨机可比（不含屏幕尺寸）；
-3. [未验] `depth` 只在视图变换最后一步乘，与 z 序不冲突；
-4. [未验] 单 key 就返回该 rect（不进插值代码）能覆盖"硬切"的全部需求。
+1. [已推翻 2026-12-11] 蒙版用 `globalCompositeOperation='destination-out'` 比四个 div 省——**不用合成模式**：世界与视口都是矩形，差集就是**四个矩形**，`raster.fillRect` 四次即可；`destination-out` 要多一层 canvas + 绘制顺序纪律，happy-dom 还测不了。改成纯函数 `maskRects(world, view): Box[4]`，单测直接比四个数。
+2. [验法已改] letterbox 后 `callHash` 仍跨机可比——**前半对、后半错**：hash 本来就不含 `output`（所以跨机可比），但它也**不含 cam**，推镜在 hash 上是隐形的。验法：①同 t 同片两份 stage → hash 相等；②改 `project.output` → hash 不变（证明与屏幕无关）；③改 `cam.keys` → **B4a 之后必须变**（现在是"不变"，正是那个红点）。
+3. [未验] `depth` 只在最后一步乘、与 z 序不冲突——验法：`toScreen` 单测 `depth=0`（不随视口动）与 `depth=1`（完全跟随）两端；`frameAt` 的 `instances` 顺序在 `depth` 变化时不变（z 序只看 `z`）。
+4. [未验] 单 key 直接返回、不进插值——验法：`camAt` 单 key 时返回同一个 rect 引用（`toBe`）；多 key 在相邻 `at` 之间线性插值 + 端点严格等于 key（`at` 落在 key 上时 `toEqual`）。
 
 ---
 
