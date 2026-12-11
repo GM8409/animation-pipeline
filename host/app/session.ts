@@ -61,9 +61,56 @@ export function visibleIn(
 }
 
 /**
+ * 组展开（draw 的 `objsel.js:105 expandGroupRefs`）：对象态下，点中组里任一成员 = 选中整组；
+ * **编辑态与骨架态不展开**——draw 的原话是"编辑态仍按单个实例进入"，进了单实例编辑还连带
+ * 选中整组，改的就不是你点的那一个了。
+ *
+ * `groups` 是摊平表（成员 id → 整组成员），来自 `Scene.groups`；没有组就原样返回（不 new Set）。
+ */
+export function expandGroups(
+  mode: Mode,
+  ids: readonly string[],
+  groups: ReadonlyMap<string, readonly string[]>,
+): readonly string[] {
+  if (mode !== 'object' || groups.size === 0) return ids;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    const members = groups.get(id) ?? [id];
+    for (const member of members) {
+      if (seen.has(member)) continue;
+      seen.add(member);
+      out.push(member);
+    }
+  }
+  return out;
+}
+
+/** 对象态点选：命中一个成员就按整组算（draw 的 `expandGroupRefs` 在 `replaceSelection` 里做同一件事）。 */
+export function selectGrouped(
+  id: string | null,
+  prev: Selection,
+  additive: boolean,
+  mode: Mode,
+  groups: ReadonlyMap<string, readonly string[]>,
+): Selection {
+  if (id === null) return additive ? prev : EMPTY;
+  const hit = expandGroups(mode, [id], groups);
+  if (!additive) return { shapes: [...hit], bones: [] };
+  // 整组都在集合里 → 这一次是"取消整组"；否则补进缺的那些。
+  const allIn = hit.every((item) => prev.shapes.includes(item));
+  const shapes = allIn
+    ? prev.shapes.filter((item) => !hit.includes(item))
+    : [...prev.shapes, ...hit.filter((item) => !prev.shapes.includes(item))];
+  return { shapes, bones: prev.bones };
+}
+
+/**
  * 点选。`id` 为 null = 点空白 → 清空。
  * `additive`（Shift）：已在集合里就移除，不在就加入——与 draw 的 Shift 多选同义。
  * 不加选时只留一个：draw 的"选中是语义"要求单选永远是长度 1 或 0。
+ *
+ * 组展开在**调用方**做（`expandGroups` / `selectGrouped`）：`select` 只管集合运算，不知道什么是组。
  */
 export function select(id: string | null, prev: Selection, additive = false): Selection {
   if (id === null) return additive ? prev : EMPTY;

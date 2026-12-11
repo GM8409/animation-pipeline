@@ -19,6 +19,34 @@
 
 ---
 
+## #059 · 2026-12-11 · B8c0：组（`clip.groups`，对象态点一员选整组；删成员自动解散）
+
+**做了什么**
+- `contract/schema/clip.ts`：`GroupSchema { id, name, ids: string[] (min 2) }` + `ClipSchema.groups?: Group[]`；`superRefine` 判三条——组 id 段内唯一、成员都在本段（`behaviors.id ∪ entry`）、组内成员不重复。
+- 组挂在 **clip** 上，不挂 project。draw 的 `layer.groups` 也是挂在图层数据里（`objects.js:241`），一条组天然属于一个段；挂 clip 让"删实例"与"解散组"落在同一个文件、同一次写盘。
+- `host/store/dispatch.ts`：`Scene.groups: ReadonlyMap<string, readonly string[]>`（成员 id → 整组成员），`toScene` 由各 clip 摊平。
+- `host/app/session.ts`：`expandGroups(mode, ids, groups)`（只在 `object` 态展开，对应 `objsel.js:105` 的 `if (state.mode !== 'object') return refs`）、`selectGrouped(id, prev, additive, mode, groups)`（Shift 对整组是"加整组/减整组"，draw 的 `toggle` 同一条）。
+- `host/app/patch-groups.ts`（新）：`GroupError` / `groupSelection` / `ungroupSelection` / `pruneGroups`。建组前置换算成 `GroupError`：<2 个、"已在组里"、"跨段"。名字取"组合 N"的第一个空号（draw `objects.js:230` 同一条），id 用 `g${n}` 跟名字序号走——**不用随机 uid**，重放与基线才确定。
+- `host/app/commit.ts`：`commitGroup(target, file, clip, ids, mode, base)`；`commitRemove` 改走 `pruneGroups(removeInstance(...))`（draw 的 `pruneLayerGroups`：成员被过滤后 `ids.length > 1` 才留，全空删整条）。为腾出 8 个导出上限，`findClip` / `findProto` 切到新 `host/app/lookup.ts`。
+- `host/app/commands.ts`：`select` 走 `selectGrouped`；`select.box` 走 `expandGroups`（`scene.groups` 为空时早退，不多算）。
+- UI：实例检查器加"组合"/"解组"两按钮（`data-testid="group-selection"` / `"ungroup-selection"`），按 `shapes.length >= 2` 与"选中集有人已在组里"启停；`AppShell` 右侧"选中"栏多选时显示 `A 等 2 个`（只显示首个会让人以为单选）。
+
+**为什么这么做（与 draw 的对账）**
+- 这条是**补齐漏做**，不是差异。此前 `todo-8.md` 把"没有组"写成差异降级成框选多实例，用户驳回原话："我们没有'组'就是漏做"。复核 draw 源码确认组不是废弃分支：`layer.groups` 是持久数据、有 `#selGroupBtn`/`#selUngroupBtn` 两个按钮、4 条测试、还被绑定依赖（`test_bind_pick_on_group_binds_all_members` 点组一员整组绑）。
+- 前置：同段（draw 是"同图层"）、≥2 个、未锁定；建新组从旧组摘人、旧组不足 2 人解散——都在 `patch-groups.ts` 里照搬。
+- 编辑态/骨架态**不展开**：draw 里对象态展开是为了"整组一起搬"，编辑态要改的是那一张图本身，展开会把"改一个"变成"改一片"。
+
+**怎么验的**
+- `tests/unit/groups.test.ts` 17 条：建组（名字/id/成员）、`<2` 抛 `GroupError`、已在组里抛错、跨段抛错、对象态展开 / 编辑态与骨架态不展开、Shift 加整组减整组、解组、旧组摘人与保留、`pruneGroups` 三种边界、组移动保相对偏移（`test_group_move_keeps_relative_offsets`）、schema 三条负例（id 重复 / 成员缺席 / 成员重复）。
+- `tests/integration/group-to-file.test.ts` 4 条（真 writer 起在临时目录）：建组落 `intro.json` 且 `name === '组合 1'`；重载后 `scene.groups.get('A')` 能查到两个；解组后文件里 `groups` 整个消失；删掉一个成员 → 组在同一次写盘里解散。
+- 手测两张图：`docs/shots/b8c0-group.png`（框选两个 → 点"组合" → 状态栏"已组合 2 个实例（38.8 ms）"）、`docs/shots/b8c0-pick-one.png`（组已存在时**只点 A**，画布上 card 与 text 各自出选中框，"选中"栏 `A 等 2 个`）。
+- `npm run check`：**513 passed**（492 + 21），tsc×2 / layers / size / migrate 全绿；`node tools/check-baseline.mjs` 25 帧全绿（组不进渲染，画面不动）。
+- 撞红 3 类：① `groups.test.ts` 里 `after[1]-after[0]` 报 TS2532（`noUncheckedIndexedAccess`），改成 `?? NaN`；② `group-to-file.test.ts` 第一版拿 `scene.hashes` 当乐观锁基线——`Scene` 根本没这字段，`?.[]` 静默成 `undefined` 等于无锁（测试照过，等于没验），改用 `loadScene().hashes[file]`；③ `AppShell` 的"选中"栏我写成 `selection.shapes`，那段在右侧栏组件里作用域只有 `selectedIds`，TS2552 两次。
+
+**下一步**
+- B8c1 选中语义：骨架态点实例**不产生选中**（`test_instances_are_not_selectable_until_bind_pick`，现在是选它的根骨）；`hitAll` 认 `only` 作用域（现在只看 `alpha`，骨架态能点中看不见的实例）；`Selection.bones` 支持多根。
+- B8c2 `bindPick`；B8c3 绑定落盘 `appear.params.binds`；B8c4 检查器"已绑定 N" + 删骨自动解绑。
+
 ## #058 · 2026-12-11 · B8b：绑定作用域（`appear.params.binds`，缺省不绑；解绑回静息不甩飞）
 
 **做了什么**

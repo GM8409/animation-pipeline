@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
-import { commitProto, findProto } from '../../host/app/commit';
+import { commitProto } from '../../host/app/commit';
+import { findProto } from '../../host/app/lookup';
 import { boneSticksOf, boneTreeOf, editBoneOf } from '../../runtime/bones';
 
 const bonesRoot = new URL('../../projects/bones/', import.meta.url);

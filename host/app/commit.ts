@@ -11,6 +11,7 @@ import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
+import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -61,7 +62,7 @@ export async function commitCreate(
   return await commitClip(target, file, addInstance(clip, instance), base);
 }
 
-/** 删一个实例（B6c）：它的全部行为一起删，落一条 `/op`。 */
+/** 删一个实例（B6c）：它的全部行为一起删；组里剩不到两个人就自动解散（draw 的 prune）。 */
 export async function commitRemove(
   target: WriterTarget,
   file: string,
@@ -69,7 +70,7 @@ export async function commitRemove(
   id: string,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, removeInstance(clip, id), base);
+  return await commitClip(target, file, pruneGroups(removeInstance(clip, id)), base);
 }
 
 /** 拖骨写姿态（B7e）：改块或加块都在 `setPose` 里判，这里只负责写盘。 */
@@ -113,32 +114,19 @@ export async function commitProto(
 }
 
 /**
- * 按原型 kind 找它的文件与原文（B7j）。
+ * 建组 / 解组（B8c0）：两条都只改 clip 的 `groups` 表，落一条 `/op`。
  *
- * `Scene.prototypes` 只有内容、没有路径（`dispatch` 把 `{path,proto}` 摊平了）。路径在
- * `project.prototypes` 里，**两者同序**（`writer/read.mjs` 按那张表逐份读、逐一 push）。
- * 这条不变量只写在这里：多一处"顺序应该一样"的假设，就多一处错位的机会。
+ * 为什么合在一个函数里：它们对写盘的要求一模一样（整份 clip 过 schema、带回 hash），
+ * 分成两个只会让"哪个才是写盘出口"多一处。语义差别在 `patch-groups.ts` 里。
  */
-export function findProto(
-  scene: { clips: readonly Clip[]; prototypes: readonly Prototype[]; project: { prototypes: string[] } },
-  kind: string,
-): { proto: Prototype; path: string } | null {
-  const index = scene.prototypes.findIndex((proto) => proto.kind === kind);
-  const path = scene.project.prototypes[index];
-  const proto = scene.prototypes[index];
-  if (index < 0 || path === undefined || proto === undefined) return null;
-  return { proto, path };
-}
-
-/** 场景里找 clip 的文件名与内容；找不到就说清楚是哪一个。 */
-export function findClip(
-  scene: { clips: readonly Clip[]; project: { clips: { clip: string; file: string }[] } },
-  clipId: string,
-): { clip: Clip; file: string } {
-  const clip = scene.clips.find((item) => item.id === clipId);
-  const slot = scene.project.clips.find((item) => item.clip === clipId);
-  if (clip === undefined || slot === undefined) {
-    throw new Error(`工程里没有 clip "${clipId}"：它可能已被删掉，或 project.json 的表与磁盘不同步`);
-  }
-  return { clip, file: slot.file };
+export async function commitGroup(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  ids: readonly string[],
+  mode: 'group' | 'ungroup',
+  base?: string,
+): Promise<CommitResult> {
+  const next = mode === 'group' ? groupSelection(clip, ids) : ungroupSelection(clip, ids);
+  return await commitClip(target, file, next, base);
 }

@@ -6,7 +6,8 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
-import { commitProto, findProto } from '../commit.ts';
+import { commitProto } from '../commit.ts';
+import { findProto } from '../lookup.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 

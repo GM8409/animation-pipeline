@@ -5,7 +5,8 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
-import { commitPose, findClip } from '../commit.ts';
+import { commitPose } from '../commit.ts';
+import { findClip } from '../lookup.ts';
 import type { PoseSet } from '../patch.ts';
 
 export interface PoseHandle {

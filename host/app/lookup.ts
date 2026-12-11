@@ -1,0 +1,36 @@
+// B8c0 · 场景查找（从 `commit.ts` 切出来：那里 8 个值导出顶格，组要腾位置）
+//
+// 两条不变量只在这里写一次：
+//   · `Scene.prototypes` 只有内容、没有路径；路径在 `project.prototypes` 里，**两者同序**
+//     （`writer/read.mjs` 按那张表逐份读、逐一 push）；
+//   · `Scene.clips` 与 `project.clips` 也同序，clip 的文件名只能从 project 那张表查。
+import type { Clip } from '../../contract/schema/clip.ts';
+import type { Prototype } from '../../contract/schema/prototype.ts';
+
+/**
+ * 按原型 kind 找它的文件与原文。
+ * 这条不变量只写在这里：多一处"顺序应该一样"的假设，就多一处错位的机会。
+ */
+export function findProto(
+  scene: { clips: readonly Clip[]; prototypes: readonly Prototype[]; project: { prototypes: string[] } },
+  kind: string,
+): { proto: Prototype; path: string } | null {
+  const index = scene.prototypes.findIndex((proto) => proto.kind === kind);
+  const path = scene.project.prototypes[index];
+  const proto = scene.prototypes[index];
+  if (index < 0 || path === undefined || proto === undefined) return null;
+  return { proto, path };
+}
+
+/** 场景里找 clip 的文件名与内容；找不到就说清楚是哪一个。 */
+export function findClip(
+  scene: { clips: readonly Clip[]; project: { clips: { clip: string; file: string }[] } },
+  clipId: string,
+): { clip: Clip; file: string } {
+  const clip = scene.clips.find((item) => item.id === clipId);
+  const slot = scene.project.clips.find((item) => item.clip === clipId);
+  if (clip === undefined || slot === undefined) {
+    throw new Error(`工程里没有 clip "${clipId}"：它可能已被删掉，或 project.json 的表与磁盘不同步`);
+  }
+  return { clip, file: slot.file };
+}

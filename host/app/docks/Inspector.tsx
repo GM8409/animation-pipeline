@@ -36,6 +36,11 @@ export interface InspectorProps {
   readonly onSelectBid: (bid: string | null) => void;
   readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
   readonly onDelete?: (id: string) => void;
+  /** 当前选中集（B8c0）：组合要 ≥2 个，解组要求选中集里有成员属于某个组。 */
+  readonly shapes?: readonly string[];
+  /** 选中集是否已有成员在组里：决定"解组"能不能点。 */
+  readonly grouped?: boolean;
+  readonly onGroup?: (mode: 'group' | 'ungroup') => void;
   readonly status?: string;
 }
 
@@ -161,7 +166,7 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
 }
 
 /** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -179,6 +184,28 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, s
           </button>
         )}
       </div>
+      {onGroup === undefined ? null : (
+        <div style={{ display: 'flex', gap: 4, paddingBottom: 4 }}>
+          <button
+            type="button"
+            data-testid="group-selection"
+            disabled={(shapes?.length ?? 0) < 2}
+            title={(shapes?.length ?? 0) < 2 ? '组合需要至少两个实例（draw 同一条）' : '把选中的实例合成一个组'}
+            onClick={() => onGroup('group')}
+          >
+            组合
+          </button>
+          <button
+            type="button"
+            data-testid="ungroup-selection"
+            disabled={grouped !== true}
+            title={grouped === true ? '拆开选中实例所属的组合' : '选中的实例不在任何组里'}
+            onClick={() => onGroup('ungroup')}
+          >
+            解组
+          </button>
+        </div>
+      )}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
           <button

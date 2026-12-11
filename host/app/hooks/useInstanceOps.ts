@@ -7,6 +7,7 @@ import type { Stage } from '../../../runtime/render.ts';
 import type { NewInstance } from '../patch.ts';
 import type { Scene } from '../../store/dispatch.ts';
 import { dispatchSession } from '../commands.ts';
+import { timelineStore } from '../state.ts';
 import { useInstanceEdit } from './useInstanceEdit.ts';
 import { protoCenter } from '../proto-box.ts';
 
@@ -45,5 +46,16 @@ export function useInstanceOps(stage: Stage | null, scene: Scene | null, t: numb
     void edit.remove(clipAt(stage, t).clip.id, id);
   };
 
-  return { create, remove, status: edit.status, busy: edit.busy };
+  /**
+   * 建组 / 解组（B8c0）：吃当前选中集，段就是"此刻播放头所在的段"。
+   * 不解散选中——draw 建完组仍选着整组（`objects.js:244 replaceSelection`），
+   * 这里同一条：写回后 scene 重算，`expandGroups` 会把选中集继续锁在组上。
+   */
+  const group = (mode: 'group' | 'ungroup'): void => {
+    if (stage === null) return;
+    const ids = timelineStore.get().selection.shapes;
+    void edit.group(clipAt(stage, t).clip.id, ids, mode);
+  };
+
+  return { create, remove, group, status: edit.status, busy: edit.busy };
 }

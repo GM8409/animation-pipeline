@@ -15,6 +15,14 @@ export interface Scene {
   readonly project: Project;
   readonly clips: Clip[];
   readonly prototypes: Prototype[];
+  /**
+   * 组表：成员 id → 整组成员（含自己）。由各 clip 的 `groups` 摊平而来。
+   *
+   * 为什么摊平而不是让调用方去翻 clip：`session.select` 是纯函数、只该认"这一堆 id 属于谁"，
+   * 让指针层每点一下都去找"当前是哪一段、那段有没有组"会把段的归属漏进交互层。
+   * 组不跨段（schema 已保证），所以摊平不会撞车。
+   */
+  readonly groups: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface WriterTarget {
@@ -45,11 +53,21 @@ const toScene = (raw: {
   project: unknown;
   clips: unknown[];
   prototypes: { path: string; proto: unknown }[];
-}): Scene => ({
-  project: checked<Project>(ProjectSchema, raw.project, 'project.json'),
-  clips: raw.clips.map((clip, index) => checked<Clip>(ClipSchema, clip, `clips[${index}]`)),
-  prototypes: raw.prototypes.map((entry) => checked<Prototype>(PrototypeSchema, entry.proto, entry.path)),
-});
+}): Scene => {
+  const clips = raw.clips.map((clip, index) => checked<Clip>(ClipSchema, clip, `clips[${index}]`));
+  const groups = new Map<string, readonly string[]>();
+  for (const clip of clips) {
+    for (const group of clip.groups ?? []) {
+      for (const id of group.ids) groups.set(id, group.ids);
+    }
+  }
+  return {
+    project: checked<Project>(ProjectSchema, raw.project, 'project.json'),
+    clips,
+    prototypes: raw.prototypes.map((entry) => checked<Prototype>(PrototypeSchema, entry.proto, entry.path)),
+    groups,
+  };
+};
 
 const headersOf = (target: WriterTarget): Record<string, string> => ({ 'x-project-root': target.root });
 

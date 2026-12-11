@@ -19,7 +19,7 @@ import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
-import { findProto } from './commit.ts';
+import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
@@ -94,6 +94,7 @@ export function AppShell() {
         boneStatus={bones.status}
         onBone={bones.edit}
         onDelete={instances.remove}
+        onGroup={instances.group}
       />
     </div>
   );
@@ -146,6 +147,7 @@ function Docks({
   boneStatus,
   onBone,
   onDelete,
+  onGroup,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
@@ -159,6 +161,7 @@ function Docks({
   boneStatus: string | undefined;
   onBone: ReturnType<typeof useBoneEdit>['edit'];
   onDelete: (id: string) => void;
+  onGroup: (mode: 'group' | 'ungroup') => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
@@ -189,6 +192,9 @@ function Docks({
           onEdit={edit}
           status={selection.bones.length > 0 ? (boneStatus ?? status) : status}
           onDelete={onDelete}
+          shapes={selection.shapes}
+          grouped={selection.shapes.some((id) => scene?.groups.has(id) === true)}
+          onGroup={onGroup}
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
@@ -358,7 +364,14 @@ function SidePanel({
       ) : null}
 
       <h2>选中</h2>
-      <div data-testid="selected">{selectedId === null ? '（点画布上的实例）' : selectedId}</div>
+      {/* 组是"选中整组"（B8c0）：只显示第一个会让人以为单选，得把个数报出来。 */}
+      <div data-testid="selected">
+        {selectedId === null
+          ? '（点画布上的实例）'
+          : selectedIds.length > 1
+            ? `${selectedId} 等 ${selectedIds.length} 个`
+            : selectedId}
+      </div>
     </aside>
   );
 }

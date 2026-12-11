@@ -13,7 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
-import { commitInstance, findClip } from '../../host/app/commit';
+import { commitInstance } from '../../host/app/commit';
+import { findClip } from '../../host/app/lookup';
 
 const demoRoot = new URL('../../projects/demo/', import.meta.url);
 const CLIP = 'clips/intro.json';

@@ -7,7 +7,8 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
-import { commitBehavior, findClip } from '../commit.ts';
+import { commitBehavior } from '../commit.ts';
+import { findClip } from '../lookup.ts';
 import type { BehaviorPatch } from '../patch.ts';
 
 export interface EditHandle {

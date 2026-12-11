@@ -6,7 +6,8 @@ import { useCallback, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
-import { commitCreate, commitRemove, findClip } from '../commit.ts';
+import { commitCreate, commitGroup, commitRemove } from '../commit.ts';
+import { findClip } from '../lookup.ts';
 import type { CommitResult } from '../commit.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import type { NewInstance } from '../patch.ts';
@@ -15,6 +16,8 @@ export interface InstanceHandle {
   /** 造一个实例；`id` 不给就用 `proto` 名（重名会被 `freshId` 顺延成 `A-2`）。 */
   readonly create: (clipId: string, instance: Omit<NewInstance, 'id'> & { id?: string }) => Promise<boolean>;
   readonly remove: (clipId: string, id: string) => Promise<boolean>;
+  /** 建组 / 解组（B8c0）：一次选中集 → 一条 `/op`。 */
+  readonly group: (clipId: string, ids: readonly string[], mode: 'group' | 'ungroup') => Promise<boolean>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -84,5 +87,15 @@ export function useInstanceEdit(): InstanceHandle {
     [apply],
   );
 
-  return { create, remove, status, busy };
+  const group = useCallback(
+    async (clipId: string, ids: readonly string[], mode: 'group' | 'ungroup') =>
+      await apply(
+        clipId,
+        (target, clip, file, base) => commitGroup(target, file, clip, ids, mode, base),
+        mode === 'group' ? `已组合 ${ids.length} 个实例` : '已解组',
+      ),
+    [apply],
+  );
+
+  return { create, remove, group, status, busy };
 }

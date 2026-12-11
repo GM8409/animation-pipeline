@@ -8,7 +8,10 @@
 // 选中只有一个真源 `selection`；`selectedId` 是给旧坞的派生快照，同一处写。
 import { sceneStore, timelineStore } from './state.ts';
 import type { Mode, Selection } from './session.ts';
-import { EMPTY, nextMode, select as pick } from './session.ts';
+import { EMPTY, expandGroups, nextMode, selectGrouped } from './session.ts';
+
+/** 组表为空时的常量：`expandGroups` 见到空表原样返回，省掉每次点选一个 Map。 */
+const NO_GROUPS: ReadonlyMap<string, readonly string[]> = new Map();
 
 export type SessionCmd =
   | { readonly k: 'select'; readonly id: string | null; readonly additive?: boolean }
@@ -63,8 +66,10 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
   switch (cmd.k) {
     case 'select': {
       // 选中是语义、指针是交互（R10）：这里只认 id 与"加不加选"。
+      // 组展开放在这一层：`select` 是纯集合运算，不知道"组"是什么（draw 的 `replaceSelection` 同构）。
       timelineStore.set((prev) => {
-        const next = pick(cmd.id, prev.selection, cmd.additive ?? false);
+        const groups = sceneStore.get().scene?.groups ?? NO_GROUPS;
+        const next = selectGrouped(cmd.id, prev.selection, cmd.additive ?? false, prev.mode, groups);
         return sameSelection(prev.selection, next) ? prev : withSelection(prev, next);
       });
       // 编辑态的作用域就是"选中的那个"：选中变了，可见面跟着变。
@@ -72,7 +77,8 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
     }
     case 'select.box': {
       timelineStore.set((prev) => {
-        const next: Selection = { shapes: [...cmd.ids], bones: [] };
+        const groups = sceneStore.get().scene?.groups ?? NO_GROUPS;
+        const next: Selection = { shapes: [...expandGroups(prev.mode, cmd.ids, groups)], bones: [] };
         return sameSelection(prev.selection, next) ? prev : withSelection(prev, next);
       });
       return { redraw: timelineStore.get().mode !== 'object' };
