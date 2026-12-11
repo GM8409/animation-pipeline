@@ -63,9 +63,10 @@ export async function drivePlay(cdp, ms = 1200) {
  * 倒序命中会先碰到它。也不能贴左/上边界——第一版点 (769, 440)，浮点反算差 0.05 px
  * 就落到盒外，报成"点了没选中"，查了半天才发现是探针自己的坐标太脆。
  */
-export async function drivePick(cdp, playFirst = true, pick = null) {
+export async function drivePick(cdp, playFirst = true, pick = null, end = null) {
   const px = pick === null ? 800 : pick[0];
   const py = pick === null ? 470 : pick[1];
+  const to = end === null ? null : { x: end[0], y: end[1] };
   return await evalIn(
     cdp,
     `(async () => {
@@ -99,6 +100,21 @@ export async function drivePick(cdp, playFirst = true, pick = null) {
       geometry.docks = docksRect === undefined ? 'none' : [Math.round(docksRect.top), Math.round(docksRect.height)];
       canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 100));
+      // 拖一段：down 之后连续 move 再 up。指针必须派发到同一张画布上——
+      // 真实指针有 capture，合成事件没有，所以 move/up 也直接打在 canvas 上。
+      const to = ${JSON.stringify(to)};
+      if (to !== null) {
+        for (let i = 1; i <= 4; i += 1) {
+          const mx = rect.left + ((${px} + (to.x - ${px}) * i / 4) * sx);
+          const my = rect.top + ((${py} + (to.y - ${py}) * i / 4) * sy);
+          canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: mx, clientY: my, bubbles: true }));
+        }
+        const ex = rect.left + to.x * sx;
+        const ey = rect.top + to.y * sy;
+        canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: ex, clientY: ey, bubbles: true }));
+        // 写盘是一次 fetch：等它回来再读壳（800 ms 是本地 writer 的两倍余量）
+        await new Promise((resolve) => setTimeout(resolve, 800));
+      }
       return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', reason: '', geometry };
     })()`,
   );

@@ -19,6 +19,32 @@
 
 ---
 
+## #044 · 2026-12-11 · B6b：拖实例 = 平移整条轨迹，一次拖动一次写盘
+
+**做了什么**
+- 新增 `host/app/canvas/drag.ts`：`DragState{kind:'move',ids,from,to}`、`dragStart` / `dragTo` / `dragPx` / `isDrag`（2px 以内算点击）/ `worldDeltaOf`（像素 → 世界增量，返回 `{dx,dy}`）。
+- `host/app/patch.ts` 加 `shiftInstances(clip, ids, delta)`：`appear` 的 `x/y` 与所有 `move.to` 一起加位移；`{mark}` 形式的落脚点叠在它的 `dx/dy` 上（不把落点语义改成绝对坐标）；0 位移 / 空选中 / 找不到实例都抛 `EditError`。
+- `host/app/commit.ts`：抽出唯一出口 `commitClip`，`commitBehavior` 与新的 `commitInstance` 都走它（写盘后用后端写回的那份替换内存）。
+- 新增 `host/app/hooks/useMoveInstance.ts`：与 `useEditClip` 同构（写盘成功才更新 `sceneStore`）。
+- `host/app/CanvasArea.tsx`：pointerdown 命中即起拖（未选中的先选中再拖；Shift 只加选不起拖）、pointermove 只更新 `dragRef` 并重画、pointerup 先撤拖影再 `commitInstance`；框选流程不变。
+- `host/app/canvas/overlay.ts`：`drawOverlay` 加第 6 参 `shift`，拖动中选中框与四角手柄跟着指针走。
+- `tools/probe.mjs` / `probe-app.mjs`：`--pick` 支持 `x1,y1>x2,y2`（down → 4 次 move → up → 等 800ms 写盘）。
+- 测试：`tests/host/drag.test.ts` 10 条（状态机、2px 阈值、像素→世界、`shiftInstances` 四种情形）；`tests/integration/drag-to-file.test.ts` 5 条（真 writer：两处一起改、时间轴不长块、重读后画面位移、0 位移与错 id 不写盘）。
+
+**为什么这么做**
+- 拖实例不能只改 `appear`：那只是出生点，`move` 会把它拉回去。整条轨迹一起平移才是"拖这个实例"；这不新增行为块，时间轴不多一条，撤销一次就回到拖之前（todo-7 风险 1）。
+- 落点不转成绝对坐标：`{mark:'C4'}` 的 `dx/dy` 本来就是偏移槽，叠进去以后"改工程落点、构图跟着走"这条还成立。
+- 像素必须在进 patch 之前换成世界单位：像素随窗口大小变，写进文件就漂。
+
+**怎么验的**
+- `npm run check`：**40 文件 / 400 passed**（#042 的 385 + 新增 15），check-layers / check-size 全绿。
+- 真机手测（副本 `projects/.probe-tmp`，用后删除）：`--pick "900,500>1000,560"` → 文件里 `b1` 的 `x -360→-260 / y -100→-40`、`b2` 的 `to -160→-60 / y -100→-40`、`b3` 的 `-240/40` 未动；截图 `docs/shots/b6b-drag.png` 与 `b6a-object.png` 对比可见 A 右下移约 100/60，选中框跟随。
+- 撞红 4 次：① `worldDeltaOf` 第一版返回 `{x,y}`，`shiftInstances` 读 `dx/dy` 得到 `undefined` → `NaN` → 副本被写成 `"x": null` 还重排了格式；**探针当场抓到，demo 未被污染**（副本放在被 gitignore 的 `projects/.probe-tmp`）。② `appear.x/y` 在 schema 里是可选的，`undefined + 10 = NaN`，`tsc` 用 TS18048 拦下，缺省按 0 处理。③ 探针副本放 `%TEMP%` 时 vite 的 `/@fs` 白名单不给读外部目录，`spark` 的 `code.js` 直接 404、stage 建不起来；副本必须放 `projects/` 下。④ probe.mjs 只剩 1 行余量，`--pick` 的拖动语法压在原两行里实现，没有新增 `--drag` 参数。
+
+**下一步**
+- B6c：生成 / 删除实例。仍待定的一条：新增实例写"一条 `appear` 行为"还是"工程级实例表"（arch-1 B8 推论 1 说数据里没有实例表，倾向前者）。
+- 已知未接：`postDoc` 支持 `base` 乐观锁，但 `useEditClip` / `useMoveInstance` 都没传——并发写会互相覆盖，与 B3c 同一个洞，等接 base 时一起改。
+
 ## #043 · 2026-12-11 · 改名：落点 `slot` → `mark`（与 paint 的废弃 slot 脱钩）
 
 **做了什么**

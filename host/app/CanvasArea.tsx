@@ -1,16 +1,16 @@
-// B3b / B6a · 画布区：挂一次孤岛，之后播放/命中都不经过 React 的渲染
+// B3b / B6a / B6b · 画布区：挂一次孤岛，之后播放/命中都不经过 React 的渲染
 //
 // 这一块是 A7 的现场。三条纪律破了任何一条，`__perf.renders === 0` 就再也测不出来：
 //   1. 播放时**不写 store**（`t` 写进去 = 每个订阅者都重渲染）；
 //   2. 命中用 `island.t()` 而不是 store 里的 `t`（播放中两者不同）；
 //   3. 画布内部分辨率固定为工程输出尺寸，坞开合只改 CSS 显示尺寸。
 //
-// B6a 在这里加的是"允许人做的三个动作"（G12 新口径）：点选、Shift 加选、空白拖框选。
-// 三者都只发**会话命令**，一个字节都不写文件。
+// B6a 加的是"允许人做的三个动作"（G12 新口径）：点选、Shift 加选、空白拖框选。
+// B6b 加第四个：拖实例——**过程只动浮层**，松手才发一条 `ins.move` 落盘（一次拖动 = 一次 `/op`）。
 import { useEffect, useRef } from 'react';
 import type { Box } from '../../contract/types.ts';
 import type { Stage } from '../../runtime/render.ts';
-import { frameAt, screenBoxOf } from '../../runtime/render.ts';
+import { clipAt, frameAt, screenBoxOf } from '../../runtime/render.ts';
 import { createClock } from '../components/clock/clock.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
@@ -21,7 +21,10 @@ import type { Island, RenderOpts } from './canvas/island.ts';
 import { boxSelect, visibleIn } from './session.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
+import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
+import type { DragState } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
+import { useMoveInstance } from './hooks/useMoveInstance.ts';
 
 const normRect = (a: Pt, b: Pt): Box => ({
   x: Math.min(a.x, b.x),
@@ -33,12 +36,16 @@ const normRect = (a: Pt, b: Pt): Box => ({
 export function CanvasArea({ stage }: { stage: Stage }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const islandRef = useRef<Island | null>(null);
-  const dragRef = useRef<Pt | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const bandStartRef = useRef<Pt | null>(null);
   const bandRef = useRef<Box | null>(null);
   // 监听器只挂一次；回调每次渲染都会变，所以从 ref 里读。
   const downRef = useRef<(event: PointerEvent) => void>(() => {});
   const moveRef = useRef<(event: PointerEvent) => void>(() => {});
   const upRef = useRef<(event: PointerEvent) => void>(() => {});
+  const moves = useMoveInstance();
+  const commitMoveRef = useRef(moves.move);
+  commitMoveRef.current = moves.move;
   const t = useSnap(timelineStore, (state) => state.t);
   const playing = useSnap(timelineStore, (state) => state.playing);
   const mode = useSnap(timelineStore, (state) => state.mode);
@@ -59,10 +66,13 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     // t=0.2 时那张 0.4 秒才入场的卡片必须是白色可见的，不是半透明的中间帧。
     const edit = now.mode !== 'object';
     const frame = frameAt(stage, at, { edit });
+    const drag = dragRef.current;
+    const shift = drag !== null && isDrag(drag) ? dragPx(drag) : null;
     return {
       edit,
       only: visibleIn(now.mode, now.selection, frame.instances, stage.materials),
-      overlay: (raster, painted) => drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current),
+      overlay: (raster, painted) =>
+        drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current, shift),
     };
   };
 
@@ -72,11 +82,24 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     const point = toCanvasPoint(island.canvas, event);
     const hit = island.hitAll(point.x, point.y)[0] ?? null;
     if (hit !== null) {
-      dispatchSession({ k: 'select', id: hit, additive: event.shiftKey });
+      if (event.shiftKey) {
+        // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
+        dispatchSession({ k: 'select', id: hit, additive: true });
+        return;
+      }
+      const before = timelineStore.get().selection;
+      if (!before.shapes.includes(hit)) dispatchSession({ k: 'select', id: hit });
+      // 起拖快照取"点完之后"的选中：按住一个没选中的实例，先选中它、再拖它。
+      dragRef.current = dragStart(timelineStore.get().selection.shapes, point);
+      try {
+        island.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        /* 合成事件（探针）没有真实 pointerId，捕获会抛：抓不到也照样收 move/up */
+      }
       return;
     }
     // 空白：开框选。Shift 在空白上不清空已选（加选的下一次点击才是意图）。
-    dragRef.current = point;
+    bandStartRef.current = point;
     bandRef.current = { x: point.x, y: point.y, w: 0, h: 0 };
     // 合成事件（探针）没有真实 pointerId，捕获会抛 InvalidPointerId：抓不抓得到都不影响框选。
     try {
@@ -88,21 +111,52 @@ export function CanvasArea({ stage }: { stage: Stage }) {
 
   moveRef.current = (event) => {
     const island = islandRef.current;
-    if (island === null || dragRef.current === null) return;
-    bandRef.current = normRect(dragRef.current, toCanvasPoint(island.canvas, event));
+    if (island === null) return;
+    const point = toCanvasPoint(island.canvas, event);
+    const drag = dragRef.current;
+    if (drag !== null) {
+      dragRef.current = dragTo(drag, point);
+      island.render(island.t(), chrome());
+      return;
+    }
+    const from = bandStartRef.current;
+    if (from === null) return;
+    bandRef.current = normRect(from, point);
     island.render(island.t(), chrome());
   };
 
   upRef.current = (event) => {
     const island = islandRef.current;
-    if (island === null || dragRef.current === null) return;
-    const from = dragRef.current;
-    dragRef.current = null;
+    if (island === null) return;
+
+    const drag = dragRef.current;
+    if (drag !== null) {
+      dragRef.current = null;
+      try {
+        island.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        /* 同上：没捕获过就没有可释放的 */
+      }
+      // 先把拖影撤掉，再决定要不要落盘：写盘失败时画面不能停在"看起来已经挪了"。
+      island.render(island.t(), chrome());
+      if (isDrag(drag)) {
+        const at = island.t();
+        const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
+        const depth = frame.instances.find((view) => view.id === drag.ids[0])?.depth ?? 1;
+        const delta = worldDeltaOf(stage, at, dragPx(drag), depth);
+        void commitMoveRef.current(clipAt(stage, at).clip.id, drag.ids, delta);
+      }
+      return;
+    }
+
+    const from = bandStartRef.current;
+    if (from === null) return;
+    bandStartRef.current = null;
     const band = bandRef.current;
     bandRef.current = null;
-    if (band !== null && band.w > 2 && band.h > 2) {
+    if (band !== null && band.w > DRAG_MIN_PX && band.h > DRAG_MIN_PX) {
       const at = island.t();
-      const frame = frameAt(stage, at);
+      const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
       const boxes = frame.instances.map((view) => ({
         id: view.id,
         box: screenBoxOf(stage, at, view.box, undefined, view.depth),

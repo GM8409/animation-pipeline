@@ -15,25 +15,33 @@ const BAND_FILL = 'rgba(121,184,255,0.10)';
 const outline = (x: number, y: number, w: number, h: number): string =>
   `M ${x} ${y} H ${x + w} V ${y + h} H ${x} Z`;
 
-/** 选中框 + 四角手柄。多个选中时每个都画，手柄只画 6px 方块的实心，不做可拖判定（B6b）。 */
+/** 选中框 + 四角手柄。多个选中时每个都画，手柄只画 6px 方块的实心（缩放留给 B6d）。
+ *
+ * `shift` 是拖动中的像素位移：框跟着指针走，但**数据没动**——松手才落命令（B6b）。
+ */
 export function drawOverlay(
   raster: Raster,
   stage: Stage,
   selected: readonly string[],
   frame: FrameInfo,
   band: Box | null,
+  shift: { readonly x: number; readonly y: number } | null = null,
 ): void {
+  const ox = shift?.x ?? 0;
+  const oy = shift?.y ?? 0;
   raster.save();
   for (const view of frame.instances) {
     if (!selected.includes(view.id)) continue;
     const box = screenBoxOf(stage, frame.t, view.box, undefined, view.depth);
-    raster.path(outline(box.x, box.y, box.w, box.h), { stroke: SELECT, lineWidth: 2 });
+    const x = box.x + ox;
+    const y = box.y + oy;
+    raster.path(outline(x, y, box.w, box.h), { stroke: SELECT, lineWidth: 2 });
     const s = 6;
     const corners: readonly (readonly [number, number])[] = [
-      [box.x, box.y],
-      [box.x + box.w, box.y],
-      [box.x, box.y + box.h],
-      [box.x + box.w, box.y + box.h],
+      [x, y],
+      [x + box.w, y],
+      [x, y + box.h],
+      [x + box.w, y + box.h],
     ];
     for (const [hx, hy] of corners) {
       raster.rect(hx - s / 2, hy - s / 2, s, s, HANDLE);

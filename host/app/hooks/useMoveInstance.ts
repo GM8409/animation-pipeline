@@ -1,0 +1,49 @@
+// B6b · 拖完之后的那一次写盘（与 `useEditClip` 同构，只是"改什么"从时间参数换成位移）
+//
+// 顺序照抄 B3c 的三条（写盘成功才更新 store、用后端写回的那份替换内存）：
+// 反过来做会留下一份"看起来刚拖过"的假文档。
+import { useCallback, useState } from 'react';
+import { sceneStore } from '../state.ts';
+import { targetOf } from '../openProject.ts';
+import { commitInstance, findClip } from '../commit.ts';
+import type { MoveDelta } from '../patch.ts';
+
+export interface MoveHandle {
+  /** 一次拖动 = 一次写盘。失败不抛，写进 `status`（壳只显示）。 */
+  readonly move: (clipId: string, ids: readonly string[], delta: MoveDelta) => Promise<boolean>;
+  readonly status: string | undefined;
+  readonly busy: boolean;
+}
+
+export function useMoveInstance(): MoveHandle {
+  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+
+  const move = useCallback(async (clipId: string, ids: readonly string[], delta: MoveDelta) => {
+    const state = sceneStore.get();
+    if (state.scene === null || state.root === null) return false;
+    const target = targetOf(state.root);
+    if (target === null) return false;
+
+    // 用 store 里的最新 scene 找文件：拖的过程中可能有别的写盘刚回来。
+    const { clip, file } = findClip(state.scene, clipId);
+    setBusy(true);
+    try {
+      const result = await commitInstance(target, file, clip, ids, delta);
+      sceneStore.set((prev) => {
+        if (prev.scene === null) return prev;
+        const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
+        return { ...prev, scene: { ...prev.scene, clips } };
+      });
+      setStatus(`已平移 ${ids.length} 个 · 写入 ${file}（${result.ms} ms）`);
+      return true;
+    } catch (error) {
+      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { move, status, busy };
+}

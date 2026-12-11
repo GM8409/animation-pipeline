@@ -347,8 +347,9 @@ async function main() {
     const shell = IS_APP ? await readShell(cdp) : null;
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
-    const point = PICK === '' ? null : PICK.split(',').map(Number);
-    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point) : null;
+    const [pickA, pickB] = PICK.split('>');
+    const point = PICK === '' ? null : pickA.split(',').map(Number);
+    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
     await switchMode(cdp);

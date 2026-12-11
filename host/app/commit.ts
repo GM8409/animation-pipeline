@@ -8,8 +8,8 @@ import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
-import { patchBehavior } from './patch.ts';
-import type { TimePatch } from './patch.ts';
+import { patchBehavior, shiftInstances } from './patch.ts';
+import type { MoveDelta, TimePatch } from './patch.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -24,7 +24,25 @@ export async function commitBehavior(
   bid: string,
   patch: TimePatch,
 ): Promise<CommitResult> {
-  const next = patchBehavior(clip, bid, patch);
+  return await commitClip(target, file, patchBehavior(clip, bid, patch));
+}
+
+/**
+ * 平移实例并落盘（B6b）。`ids` 一次给全：拖动一次 = 一条 `/op`，
+ * 撤销一次就回到拖动前，不会出现"退了一半"。
+ */
+export async function commitInstance(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  ids: readonly string[],
+  delta: MoveDelta,
+): Promise<CommitResult> {
+  return await commitClip(target, file, shiftInstances(clip, ids, delta));
+}
+
+/** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */
+async function commitClip(target: WriterTarget, file: string, next: Clip): Promise<CommitResult> {
   const posted = await postDoc(target, file, next);
   // 写回的是后端校验过的那份；不用本地 `next`——两者一旦不同（比如后端按 schema 做了归一），
   // 内存里就会留一份"看起来刚写过"的假文档。
