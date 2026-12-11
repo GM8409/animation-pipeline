@@ -211,3 +211,66 @@ export function removeInstance(clip: Clip, id: string): Clip {
   }
   return { ...clip, behaviors: kept };
 }
+
+/** 一次拖骨：`deg` 是相对静息角的增量（度），`at` 是拖动发生的本段时刻。 */
+export interface PoseSet {
+  readonly instance: string;
+  readonly bone: string;
+  readonly deg: number;
+  readonly at: number;
+  /** 只在"新建一块"时用；改已有块时长度不动——人拖的是角度，不是时长。 */
+  readonly dur?: number;
+}
+
+/**
+ * 规范化到 (-180, 180] 并只留 0.1°：人拖骨不需要 0.0001 度，
+ * 而像素级小数会让"同一个手势两次拖出不同文件"，撤销也失去意义。
+ */
+const wrapDeg = (deg: number): number => {
+  const out = (((deg + 180) % 360) + 360) % 360 - 180;
+  return Math.round((out === -180 ? 180 : out) * 10) / 10;
+};
+
+/**
+ * 拖骨写姿态（B7e）：覆盖当前时刻就改那块，没有就新建一块。
+ *
+ * 为什么不做"永远新建"：在一个已经有 `pose:fore` 的段里每拖一次都加一条，
+ * 几下手势之后文件里就有七八块同骨行为，同刻冲突与"哪块才算数"立刻变成谜。
+ * 为什么不做"永远改最近一块"：上一块在 0-0.8、人现在在 t=2 拖，改那段等于
+ * 偷偷改了前半段的画面——必须落在人此刻看的时刻上。
+ */
+export function setPose(clip: Clip, pose: PoseSet): Clip {
+  if (!Number.isFinite(pose.deg)) throw new EditError(`姿态角不是有限数（${pose.deg}）`);
+  const action = `pose:${pose.bone}`;
+  const covering = clip.behaviors.filter(
+    (behavior) =>
+      behavior.id === pose.instance && behavior.action === action && behavior.at <= pose.at && pose.at <= behavior.at + behavior.dur,
+  );
+
+  if (covering.length > 1) {
+    throw new EditError(
+      `实例 "${pose.instance}" 的 ${action} 在 ${pose.at}s 有 ${covering.length} 块（${covering
+        .map((item) => item.bid)
+        .join(' / ')}）同时生效：先删掉一块再拖`,
+    );
+  }
+  if (covering.length === 1) {
+    const only = covering[0] as Behavior;
+    return patchBehavior(clip, only.bid, { params: { deg: wrapDeg(pose.deg) } });
+  }
+
+  const dur = pose.dur ?? 0.3;
+  if (!(dur > 0)) throw new EditError(`新建姿态块的长度必须大于 0（${dur}）`);
+  const behavior: Behavior = {
+    bid: nextBid(clip),
+    id: pose.instance,
+    action,
+    at: round4(pose.at),
+    dur,
+    params: { deg: wrapDeg(pose.deg) },
+  } as Behavior;
+  const result: Clip = { ...clip, behaviors: [...clip.behaviors, behavior] };
+  // 新建块最容易撞上"下一块的起点在前一块末尾之前"，同刻冲突在这里就断。
+  assertNoConflicts(result);
+  return result;
+}

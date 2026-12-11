@@ -133,3 +133,59 @@ export function hitBone(
   }
   return best === null ? null : best.ref;
 }
+
+/**
+ * 一根骨的关节（起点）在画布上的位置——拖骨时绕它转（B7e）。
+ * 找不到那个实例或那根骨返回 null：拖动请求来自旧一帧时会发生，不当作错误。
+ */
+export function jointOf(
+  stage: Stage,
+  frame: FrameInfo,
+  viewport: Viewport,
+  ref: BoneRef,
+): { readonly x: number; readonly y: number } | null {
+  const instance = frame.instances.find((item) => item.id === ref.instance);
+  if (instance === undefined) return null;
+  const proto = stage.prototypes.find((item) => item.kind === instance.proto);
+  if (proto === undefined) return null;
+  const stick = boneSticksOf(proto, instance.structure).find((item) => item.id === ref.bone);
+  if (stick === undefined) return null;
+  return pixelOf(stage, frame, instance, stick.x1, stick.y1, viewport);
+}
+
+/**
+ * 拖动中的"松手会转到这里"：从关节到指针一条虚线 + 角度读数。
+ *
+ * 部件不跟着预览：姿态还没落盘，画布上先转部件就是在**显示一份不存在的画面**。
+ * 骨与肉要一起动，只有等写盘回来那一下——这也是 draw 的口径（松手才提交）。
+ */
+export function drawAim(
+  raster: Raster,
+  joint: { readonly x: number; readonly y: number },
+  pointer: { readonly x: number; readonly y: number },
+  deg: number,
+): void {
+  raster.save();
+  // 虚线：每段 6px、隔 5px（raster 只有 path，没有 setLineDash）
+  const dx = pointer.x - joint.x;
+  const dy = pointer.y - joint.y;
+  const len = Math.hypot(dx, dy);
+  if (len > 1) {
+    const ux = dx / len;
+    const uy = dy / len;
+    for (let at = 0; at < len; at += 11) {
+      const end = Math.min(len, at + 6);
+      raster.path(`M ${joint.x + ux * at} ${joint.y + uy * at} L ${joint.x + ux * end} ${joint.y + uy * end}`, {
+        stroke: BONE_ON,
+        lineWidth: 1,
+      });
+    }
+  }
+  raster.rect(joint.x - JOINT, joint.y - JOINT, JOINT * 2, JOINT * 2, BONE_ON);
+  raster.text(`${Math.round(deg)}°`, pointer.x + 10, pointer.y - 10, {
+    align: 'left',
+    font: '12px sans-serif',
+    color: BONE_ON,
+  });
+  raster.restore();
+}

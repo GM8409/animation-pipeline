@@ -8,8 +8,8 @@ import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
-import { addInstance, patchBehavior, removeInstance, shiftInstances } from './patch.ts';
-import type { MoveDelta, NewInstance, BehaviorPatch } from './patch.ts';
+import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
+import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -59,6 +59,16 @@ export async function commitRemove(
   id: string,
 ): Promise<CommitResult> {
   return await commitClip(target, file, removeInstance(clip, id));
+}
+
+/** 拖骨写姿态（B7e）：改块或加块都在 `setPose` 里判，这里只负责写盘。 */
+export async function commitPose(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  pose: PoseSet,
+): Promise<CommitResult> {
+  return await commitClip(target, file, setPose(clip, pose));
 }
 
 /** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */

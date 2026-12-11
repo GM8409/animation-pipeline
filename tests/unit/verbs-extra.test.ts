@@ -166,9 +166,16 @@ describe('derive · 把来源骨的当前角度派给目标骨', () => {
     expect(evaluateAt(ledger, 2.5)[0]?.structure).toEqual({ root: 90, arm: 90 });
   });
 
-  it('edit 视为已完成：t=0 就已经派完', () => {
+  it('edit 视为已完成：到点之后直接到位，不再渐变', () => {
     const ledger = buildLedger(clip());
-    expect(evaluateAt(ledger, 0, { edit: true })[0]?.structure).toEqual({ root: 90, arm: 90 });
+    // t=1 是 derive 起点、pose 已在 0.5-1.0 内做完：两项都"完成"
+    expect(evaluateAt(ledger, 1, { edit: true })[0]?.structure).toEqual({ root: 90, arm: 90 });
+    expect(evaluateAt(ledger, 2, { edit: true })[0]?.structure).toEqual({ root: 90, arm: 90 });
+  });
+
+  it('edit 不把未来的姿态提前：t=0 时 0.5 才开始的那块还没生效（B7e 的口径）', () => {
+    const ledger = buildLedger(clip());
+    expect(evaluateAt(ledger, 0, { edit: true })[0]?.structure).toEqual({});
   });
 });
 

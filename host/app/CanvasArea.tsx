@@ -24,7 +24,9 @@ import type { Pt } from './canvas/interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
 import type { DragState } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
-import { drawBones, hitBone } from './canvas/bones.ts';
+import { drawBones, drawAim, hitBone, jointOf } from './canvas/bones.ts';
+import type { BoneRef } from './session.ts';
+import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, panBy, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
@@ -36,6 +38,19 @@ const normRect = (a: Pt, b: Pt): Box => ({
   h: Math.abs(b.y - a.y),
 });
 
+/** 关节 → 指针的角度（度）。世界与屏幕只差等比缩放与平移，角度可以照抄。 */
+const angleOf = (a: { readonly x: number; readonly y: number }, b: Pt): number =>
+  (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+
+/** 一次拖骨：按下时的角度与姿态增量，松手时用"起点 + 角度差"算最终 deg。 */
+interface PoseDrag {
+  readonly ref: BoneRef;
+  readonly joint: { readonly x: number; readonly y: number };
+  readonly ang0: number;
+  readonly deg0: number;
+  deg: number;
+}
+
 export function CanvasArea({ stage }: { stage: Stage }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const islandRef = useRef<Island | null>(null);
@@ -45,6 +60,14 @@ export function CanvasArea({ stage }: { stage: Stage }) {
   // 视图只活在会话里（不落盘、不进货 frame）：缩放/平移是"人怎么看"，不是"片子怎么拍"。
   const viewRef = useRef<Viewport>(IDENTITY);
   const panRef = useRef<Pt | null>(null);
+  // 拖骨（B7e）：只记起点角度与当前姿态增量，松手才落一条 `/op`。
+  const poseRef = useRef<PoseDrag | null>(null);
+  const aimRef = useRef<
+    { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
+  >(null);
+  const poses = usePoseEdit();
+  const commitPoseRef = useRef(poses.pose);
+  commitPoseRef.current = poses.pose;
   // 监听器只挂一次；回调每次渲染都会变，所以从 ref 里读。
   const downRef = useRef<(event: PointerEvent) => void>(() => {});
   const moveRef = useRef<(event: PointerEvent) => void>(() => {});
@@ -85,6 +108,8 @@ export function CanvasArea({ stage }: { stage: Stage }) {
         // 骨架态：画骨、不画实例框（draw 的骨架态里框是噪声，骨才是被选中的东西）。
         if (now.mode === 'skeleton') {
           drawBones(raster, stage, painted, viewRef.current, now.selection.bones);
+          const aim = aimRef.current;
+          if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);
         }
         drawOverlay(
           raster,
@@ -116,6 +141,18 @@ export function CanvasArea({ stage }: { stage: Stage }) {
       const bone = hitBone(stage, frameAt(stage, island.t(), { edit: true }), viewRef.current, point.x, point.y);
       if (bone !== null) {
         dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });
+        // 选中的同时起"拖骨"：按下不动 = 只选中；挪超过 1° 才算在转（B7e）。
+        const frame = frameAt(stage, island.t(), { edit: true });
+        const joint = jointOf(stage, frame, viewRef.current, bone);
+        const deg0 = frame.instances.find((view) => view.id === bone.instance)?.structure[bone.bone] ?? 0;
+        if (joint !== null) {
+          poseRef.current = { ref: bone, joint, ang0: angleOf(joint, point), deg0, deg: deg0 };
+          try {
+            island.canvas.setPointerCapture(event.pointerId);
+          } catch {
+            /* 合成事件没有真实 pointerId：抓不到也照样收 move/up */
+          }
+        }
         return;
       }
     }
@@ -174,6 +211,13 @@ export function CanvasArea({ stage }: { stage: Stage }) {
       island.render(island.t(), chrome());
       return;
     }
+    const bone = poseRef.current;
+    if (bone !== null) {
+      bone.deg = bone.deg0 + angleOf(bone.joint, point) - bone.ang0;
+      aimRef.current = { joint: bone.joint, pointer: point, deg: bone.deg };
+      island.render(island.t(), chrome());
+      return;
+    }
     const from = bandStartRef.current;
     if (from === null) return;
     bandRef.current = normRect(from, point);
@@ -206,6 +250,28 @@ export function CanvasArea({ stage }: { stage: Stage }) {
         const depth = frame.instances.find((view) => view.id === drag.ids[0])?.depth ?? 1;
         const delta = worldDeltaOf(stage, at, dragPx(drag), depth);
         void commitMoveRef.current(clipAt(stage, at).clip.id, drag.ids, delta);
+      }
+      return;
+    }
+
+    const bone = poseRef.current;
+    if (bone !== null) {
+      poseRef.current = null;
+      aimRef.current = null;
+      try {
+        island.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        /* 同上：没捕获过就没有可释放的 */
+      }
+      island.render(island.t(), chrome());
+      if (Math.abs(bone.deg - bone.deg0) > 1) {
+        const at = island.t();
+        void commitPoseRef.current(clipAt(stage, at).clip.id, {
+          instance: bone.ref.instance,
+          bone: bone.ref.bone,
+          deg: bone.deg,
+          at: clipAt(stage, at).local,
+        });
       }
       return;
     }

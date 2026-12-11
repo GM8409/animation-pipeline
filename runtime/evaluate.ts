@@ -220,11 +220,13 @@ function applyDerive(state: Acc, behavior: Behavior, t: Secs, edit: boolean): vo
   const source = state.structure[params.from] ?? 0;
   const current = state.structure[params.to] ?? 0;
 
+  // 与 `pose` 同一条时序（B7e）：到点了就"完成"，没到点一律不算——
+  // 否则在 1.0 之前调姿态，会被远期的 derive 抢走结果。
+  if (t < behavior.at) return;
   if (edit) {
     state.structure = { ...state.structure, [params.to]: source };
     return;
   }
-  if (t < behavior.at) return;
 
   const p = progressOf(behavior.at, behavior.dur, t);
   state.structure = { ...state.structure, [params.to]: lerp(current, source, p) };
@@ -261,11 +263,14 @@ function applyPose(state: Acc, bone: string, behavior: Behavior, t: Secs, edit: 
   const params = PoseParamsSchema.parse(paramsOf(behavior));
   const current = state.structure[bone] ?? 0;
 
+  // 编辑态的"完成"指**已经到点的块**，不是"全段最后一块"（B7e 撞出来的）：
+  // 在 2.0 加一块姿态，若它连 1.0 也生效，人在 1.0 拖骨就永远被远期的块盖住，
+  // 预览与落盘结果对不上。appear 相反——它提前生效是为了看见完整构图（D11）。
+  if (t < behavior.at) return;
   if (edit) {
     state.structure = { ...state.structure, [bone]: params.deg };
     return;
   }
-  if (t < behavior.at) return;
 
   const p = progressOf(behavior.at, behavior.dur, t);
   state.structure = { ...state.structure, [bone]: lerp(current, params.deg, p) };

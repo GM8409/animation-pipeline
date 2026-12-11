@@ -19,6 +19,33 @@
 
 ---
 
+## #051 · 2026-12-11 · B7e：拖骨写姿态（`pose:<骨>` 按时序生效，这是本轮唯一改到求值的一处）
+
+**做了什么**
+- `host/app/patch.ts`：加 `setPose(clip, {instance,bone,deg,at,dur})` + `wrapDeg`（规范化到 (-180,180]、**只留 0.1°**）。规则：当前时刻有块覆盖就改那块的 `deg`；没有就新建一块（`bid` 顺延，`dur` 缺省 0.3）。同刻多块覆盖 → 直接拒并列出 `bid`。
+- `host/app/commit.ts`：`commitPose` 走唯一出口 `commitClip`。
+- `host/app/hooks/usePoseEdit.ts`：与 `useEditClip`/`useInstanceEdit` 同构的写盘链路（先写盘、用写回文档替换内存）。
+- `host/app/canvas/bones.ts`：`jointOf`（骨的关节像素）、`drawAim`（关节到指针的虚线 + 角度读数）。**部件不跟预览**：姿态还没落盘，先转肉就是在显示一份不存在的画面。
+- `host/app/CanvasArea.tsx`：骨架态点骨 → 选中 + 起拖；拖动只更新浮层 aim；松手角度变化 >1° 才发一条 `/op`。
+- **`runtime/evaluate.ts`（唯一碰到求值的改动）**：`applyPose` / `applyDerive` 的 `edit` 分支前置了 `if (t < behavior.at) return`。编辑态的"完成"= 已经到点的块，不是"全段最后一块"。
+- 测试：`tests/host/pose.test.ts` 6 条（新建块 bid 顺延与 `270 → -90`；覆盖时刻改块不增条；重叠被拒；首尾相接不算冲突；NaN 拒；别的实例同名骨不受影响）；`tests/integration/pose-to-file.test.ts` 5 条（真 writer、真磁盘、真重读：新建 b3、重读后 `fore` 端点按 20° 算得出、覆盖时刻只改 b2、重读后按 -60° 画）；`verbs-extra.test.ts` 两条 derive 用例按新时序改写。
+
+**为什么这么改**
+- 先前的 `applyPose` 在编辑态**无条件**把 `structure[骨]` 设成该块的 `deg`，于是"数组里最后一块赢"。我第一版集成测就撞上了：在 t=1.0 拖 `fore` 改 b2 为 -60°，重读后画出来还是 20°（b3 的值）——**人在早期调姿态，被远期关键帧盖住**，预览和结果永远对不上。appear 提前生效（D11）是为了看见完整构图；姿态提前生效只会让人失准，两者不是同一件事。
+- 拖骨不新建"越拖越多"的块：一个段里连拖五次就多五块同骨行为，冲突判定与"哪块算数"立刻变成谜。
+- 0.1° 而不是 4 位小数：像素级小数会让"同一个手势两次拖出不同文件"，撤销也失去意义。
+
+**怎么验的**
+- `npm run check`：**47 文件 / 457 passed**（445 + 6 + 5 + 2 改写），tsc / layers / size / migrate 全绿。
+- `node tools/check-baseline.mjs`：三段 25 帧全绿——`evaluate` 的时序改动只影响 `pose`/`derive`，demo 里没有这两类动作。
+- 真机：`projects/.probe-pose`（bones 副本）骨架态 t=1.2，从 `fore` 骨中点 (915,485) 拖到 (990,400) → 截图 `docs/shots/b7e-drag.png`：坞里 `fore` / `deg -47.5`（原 -45），磁盘 `clips/pose.json` 的 b2 `"deg": -47.5`。
+- 撞红 3 次：① 集成测期望漏了实例 `at` 偏移（-200, -20），received 14 / expected 214——把 `foreEnd` 改成返回相对原点的端点；② `applyPose` 的"末块赢"直接让两条断言对不上，逼出上面的时序修正；③ 修正后 `verbs-extra` 的"t=0 就已派完"变红，按新口径改写并补一条"未来的姿态不提前"。
+
+**下一步**
+- **`CanvasArea.tsx` 已 399 行（400 硬线）**：下一次动它之前必须先拆（候选：`downRef/moveRef/upRef/wheelRef` 四段指针逻辑抽成 `canvas/pointer.ts`，只留 ref 绑定）。
+- `probe.mjs` 仍是 400 行顶格、`probe-app.mjs` 8 个导出顶格，同样不能再加参数。
+- 拖骨还没有撤销入口（`/op` 已可回退，但 UI 上没按钮）；也没有"骨长/骨链增删"的编辑——draw 的骨架树（新建骨、改父、绑权重）整块还没做。
+
 ## #050 · 2026-12-11 · B7d：点骨选骨（骨命中 + 骨带实例身份）
 
 **做了什么**
