@@ -40,6 +40,8 @@ const NO_ROOT = process.argv.includes('--no-root');
 // `dur` 改成 1.2，跑完不还原（第一次就是这么把仓库弄脏的）。要跑就配一个副本：
 // `--edit --project projects/.probe-tmp`。
 const ALLOW_EDIT = process.argv.includes('--edit');
+// A7 的验收要"播 10 秒壳渲染 0 次"：时长可调，默认 1.2 s 是给每次改动的粗检。
+const PLAY_MS = Number(argOf('play-ms', 1200));
 const PROJECT_ROOT = path.resolve(ROOT, argOf('project', 'projects/demo'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -296,7 +298,7 @@ async function main() {
     // 没有 ?root= 时先走面板：打开一个工程之后，后面的判据才成立
     const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
-    const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp) : null;
+    const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
@@ -321,7 +323,7 @@ async function main() {
       return;
     }
 
-    const played = play === null ? '' : ` · 播 1.2 s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
+    const played = play === null ? '' : ` · 播 ${(play.ms ?? 1200) / 1000} s 帧 ${play.after.frames - play.before.frames} / 壳渲染 ${play.after.renders - play.before.renders}`;
     const editedLine = edited === null ? '' : ` · 坞改 dur→1.2 ${edited.status || '（无状态）'}`;
     const openedLine = opened === null ? '' : ` · 面板打开 ${opened.ok === true ? '✓' : `✗ ${opened.reason}`}`;
     console.log(

@@ -34,7 +34,7 @@ export async function readShell(cdp) {
  * 判据来自 arch-4 A7：播放期间 `frames` 要涨（画布在动），`renders` 不许跟着涨
  * （React 不参与每帧）。点击本身会让壳渲染一次，所以允许 Δrenders ≤ 1。
  */
-export async function drivePlay(cdp) {
+export async function drivePlay(cdp, ms = 1200) {
   const read = async () =>
     await evalIn(
       cdp,
@@ -47,10 +47,10 @@ export async function drivePlay(cdp) {
     );
   const before = await read();
   await evalIn(cdp, `document.querySelector('[data-testid="play"]').click()`);
-  await sleep(1200);
+  await sleep(ms);
   const after = await read();
   await evalIn(cdp, `document.querySelector('[data-testid="play"]').click()`);
-  return { before, after };
+  return { before, after, ms };
 }
 
 /**
@@ -194,9 +194,9 @@ export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked,
   const renders = play.after.renders - play.before.renders;
   if (play.after.playing !== '1') failures.push('点了播放，壳上 data-playing 不是 1：命令没走通');
   if (play.after.errors.length > play.before.errors.length) failures.push(`播放期报错：${play.after.errors.at(-1)}`);
-  if (frames < 10) failures.push(`播 1.2 s 只画了 ${frames} 帧（要求 ≥ 10）：时钟没跑或被节流`);
+  if (frames < 10) failures.push(`播 ${(play.ms ?? 1200) / 1000} s 只画了 ${frames} 帧（要求 ≥ 10）：时钟没跑或被节流`);
   // A7：播放期间 React 不参与。点击本身算一次，所以只允许 1。
-  if (renders > 1) failures.push(`播 1.2 s 里壳渲染了 ${renders} 次（要求 ≤ 1）：有东西在随帧更新 store`);
+  if (renders > 1) failures.push(`播 ${(play.ms ?? 1200) / 1000} s 里壳渲染了 ${renders} 次（要求 ≤ 1）：有东西在随帧更新 store`);
   if (picked !== null && picked.selected !== 'A') {
     failures.push(
       `点画布没选中 A（读到 "${picked.selected}"）${picked.reason === '' ? '' : `：${picked.reason}`}` +

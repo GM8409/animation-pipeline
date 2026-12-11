@@ -166,8 +166,37 @@ npx vitest run tests/integration
 
 ## 阶段三 · 收工反思（D4-D6，五问逐条答）
 
-1. **夹具冒充逻辑**：`ui-to-file` 的假 writer 是不是把 writer 的行为也一起简化了，导致"能写"其实没验到？
-2. **兼容层在长**（应为 0；坞里若出现"旧 DOM 那条路也留着"就红）：
-3. **散弹式修改**：加一个命令要改几处？>3 处就是枚举没设计好。
-4. **超 500 行还在加**：`AppShell.tsx` 与 `commands.ts` 各多长？
+**2026-12-11 自评。每条都带证据；没有证据的写"没验"。**
+
+1. **夹具冒充逻辑**：有一半是，另一半被真 writer 兜住了。
+   - `project-modal.test.tsx` 8 条用假 fetch，`{isProject,canInit,entries}` 的形状是我照 `writer/fslist.mjs` 手抄的，**没有任何断言保证假响应与真响应一致**。补的 `open-flow.test.tsx` 真起 writer 验了"首屏列表 + 打开 → `/scene` → store 有段"，所以**形状**这一层被真后端兜住了。
+   - 仍然只有假响应覆盖的分支：非空目录（`canInit=false`）、409 的文案、`/init` 的 409。这些的后端行为在 `tests/projectops/{init,fs-export}.test.ts` 里真验过，面板这边只走同一条 `fail()` → `modal-error`（有一条 500 的用例证明"原话会显示"）。**结论：两段各验一半，不是同一段被简化两次；但"409 在面板里长什么样"没人看过。**
+   - `ui-to-file`（c 段）一开始的顾虑是"假 writer 会把 writer 的行为也简化"，所以那一层改成了 `patch-to-file`（真 writer）——这条守住了。
+
+2. **兼容层**：0。`Get-ChildItem host,runtime,contract,writer -Recurse | Select-String 'deprecated|legacy|compat|@ts-ignore|@ts-expect-error'` → **0 命中**。坞里没有"旧 DOM 那条路也留着"，`NumberInput` 也只有一份实现（draw 的 R16 是照它的**问题**写的，不是搬它的代码）。
+
+3. **散弹式修改**：两个数贴着阈值，一个已经该改结构了。
+   - 加一个**会话命令**：`commands.ts` 的 union + switch（同文件同一处）→ **1 个文件**。
+   - 加一个**坞**：`app/docks/X.tsx` + `AppShell` 的 `Docks` 里一行 → **2 处**（这是登记表迟迟不上表的原因：两个坞时它换不来任何东西）。
+   - 加一个**导出模式**：`fsClient.ts` 的 `ExportMode` 联合 + `modal/modes.ts` 一行 + `Actions.tsx` 的分支 → **3 处，正好卡在"再就该改"的线上**。`Actions.tsx` 现在是 4 个 `if` 串，第 5 种模式进来必须改成表驱动（否则它会长成 draw 的 `dockOps` 那种巨型 `switch`）。
+
+4. **超行数的**：`AppShell.tsx` **188 行**（b 段 101 → c 段加坞区 → d 段加面板分支），没到"500 行还在加"，但已经从"一眼能读完"变成"要数三块"。它被拆成 `AppShell` / `Docks` / `SidePanel` / `useSpacebar` 四个，**下一个进来的人应该先看这个文件**（它现在是唯一同时知道 store、命令、坞、面板的地方）。其余：`commands.ts` 51、`ProjectModal.tsx` 147、`commit.ts` 47、`payload` 219/346（`probe-app.mjs` / `probe.mjs`，都在 400 硬线内）。
+
 5. **作废的假设**：
+   - **风险 2（坞开合要 `ResizeObserver` 盯 `cvBox`）——废**。画布内部分辨率固定 = `project.output`，坞只改 CSS 尺寸，命中靠 `rect/canvas.width` 换算。这是 b 段定下的，d 段没有再需要它。
+   - **假设 4（"列表 DOM 节点引用不变"）——没有对象**。c 段没做实例列表（坞按 `instanceId` 过滤），断言无处可写；等 B5 真的出列表时补。
+   - **todo-4 的"三个坞"——砍成两个**。`SceneDock` 只列实例，B5 用不到；`PropsDock` 是"改数值能落盘"的唯一载体，不能砍。
+   - **"另存为独立模式"——不是独立路由**。`POST /export` 的 `mode:'project'` 就是它；界面上分两个 tab，是因为用户心里是两件事。
+   - **`dispatch` 要不要节流——仍然不需要**。实测一次编辑往返 28.9 / 31.1 / 87.1 ms（三次探针），最慢的一次是首连。
+
+**四条验收（todo-4 开头的"验收怎么跑"）**
+
+| # | 要求 | 现状 |
+|---|---|---|
+| 1 | 坞里改一个数值 → 画面变 → `GET /scene` 反映 → 刷新后仍在 | **验过**：`patch-to-file`（真 writer，x −191→−290）+ 探针 `--edit`（写盘 28.9 ms，副本文件 `dur:1.2`）。"刷新后仍在"由"改的是文件"推出，没有单独跑一次刷新 |
+| 2 | 播放 10 秒 `__perf.renders === 0`；拖时间轴 1 秒 `<= 1` | **前半验过**：`--play-ms 10000` → **601 帧 / 壳渲染 1**（那 1 次是点击按钮本身）。后半（拖块 1 秒）**没验**——拖拽交互在探针里没有驱动，`drag.edge` 的命令也还没接 |
+| 3 | 两路信号：选中另一个实例时实例列表**不重建** | **没有对象**（见第 5 问答疑）。能验的替代是"选中共况只改 `selectedId`、不写 `sceneStore`"——靠 `commands.ts` 只有一处 `timelineStore.set` 这个结构保证，没有 DOM 级断言 |
+| 4 | `NumberInput` 连续输入 `1 2 . 5` 光标不跳、值不被快照覆盖 | **没验**。单测只验了"值没变就不发""Esc 回滚""负数夹到 0"；"输入过程中重新渲染不吞光标"没有用例（`defaultValue` + 不读 `draft` 之外的值是**设计上**保证的，但没有红过） |
+| 5 | 远程可用：没有 `project.json` 的目录启动 → 弹面板 → 打开 → 刷新不丢 | **验过前半**：`probe --no-root` → 面板 ✓ → 点 demo → ready + 1 段。"刷新不丢"靠 `sessionStorage`（`main.tsx` 首帧前 `readRoot()`），**没有单独刷新验过** |
+
+**没验的三条，按风险排**：④ 光标（最可能真出问题，但要好浏览器手测）> ② 拖拽（功能还没接，属于"未实现"而不是"未验"）> ①③。
