@@ -1,0 +1,199 @@
+// @vitest-environment happy-dom
+// B6d · 检查器：参数表（schema → 控件）+ 选中类型分派 + 整块 params 落盘
+//
+// 三条要一起验，因为它们共用一份事实：schema 决定"有哪些格"，坞决定"怎么显示"，
+// patch 决定"改完还合不合法"。任何一环自己抄一份，就会漂。
+import { describe, expect, it } from 'vitest';
+import { act, createElement } from 'react';
+import type { ReactElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { paramFields, writeAt, eraseAt } from '../../host/app/params';
+import { patchBehavior, EditError } from '../../host/app/patch';
+import { Inspector } from '../../host/app/docks/Inspector';
+import { dispatchSession } from '../../host/app/commands';
+import { timelineStore } from '../../host/app/state';
+import type { Clip } from '../../contract/schema/clip';
+import { ClipSchema } from '../../contract/schema/clip';
+
+// React 19 的 act 只在"知道自己被 act 着"时才同步刷，缺这句会打一堆 stderr 警告。
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// 用 schema 造夹具：手写字面量最容易漏 `entry` / `exit`（第一版就漏了，tsc 把它拦下）。
+const clip: Clip = ClipSchema.parse({
+  id: 'c1',
+  duration: 3,
+  entry: [],
+  exit: { kind: 'cut' },
+  cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+  behaviors: [
+    { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: -160, y: -100 } },
+    { bid: 'b2', id: 'A', action: 'move', at: 0.4, dur: 1, params: { to: { mark: 'C4', dx: 20, dy: -30 } } },
+    { bid: 'b3', id: 'T:line1', action: 'type', at: 1, dur: 0.6, params: { text: 'hi' } },
+    { bid: 'b4', id: 'T:line1', action: 'pose:b23', at: 1, dur: 0.5, params: { deg: 35 } },
+  ],
+});
+
+describe('参数表 · schema → 字段', () => {
+  it('appear：文本 + 数字 + 定长对，空值标 blank（空不是 0）', () => {
+    const fields = paramFields('appear', { proto: 'card', x: 0, y: 0 });
+    const byLabel = Object.fromEntries(fields.map((field) => [field.label, field]));
+    expect(byLabel.proto?.kind).toBe('text');
+    expect(byLabel.x).toMatchObject({ kind: 'number', value: 0, blank: false });
+    expect(byLabel.depth).toMatchObject({ kind: 'number', value: null, blank: true, min: 0, max: 1 });
+    expect(byLabel.opacity?.kind).toBe('pair');
+  });
+
+  it('move：嵌套对象展开成 to.x / to.mark，枚举带选项', () => {
+    const fields = paramFields('move', { to: { mark: 'C4', dx: 20, dy: -30 } });
+    const labels = fields.map((field) => field.label);
+    expect(labels).toEqual(['to.x', 'to.y', 'to.mark', 'to.dx', 'to.dy', 'ease']);
+    expect(fields.find((field) => field.label === 'to.mark')?.value).toBe('C4');
+    expect(fields.find((field) => field.label === 'ease')).toMatchObject({ kind: 'enum', options: ['linear', 'inOut'], blank: true });
+  });
+
+  it('pose:<骨> 走 PoseParamsSchema；表外动作（vanish）没有面板', () => {
+    expect(paramFields('pose:b23', { deg: 35 })).toMatchObject([{ label: 'deg', kind: 'number', value: 35 }]);
+    expect(paramFields('vanish', {})).toEqual([]);
+  });
+
+  it('writeAt / eraseAt：不就地改，清空 = 删键', () => {
+    const before = { to: { mark: 'C4', dx: 20, dy: -30 } };
+    const written = writeAt(before, ['to', 'dx'], 40);
+    expect(written).toEqual({ to: { mark: 'C4', dx: 40, dy: -30 } });
+    expect(before.to.dx).toBe(20);
+    expect(eraseAt(written, ['to', 'dx'])).toEqual({ to: { mark: 'C4', dy: -30 } });
+  });
+});
+
+describe('改参数 · 落盘前过 schema', () => {
+  it('合法的改：emphasize 的 level 0.5 能落', () => {
+    const withEmphasis: Clip = {
+      ...clip,
+      behaviors: [{ bid: 'b9', id: 'A', action: 'emphasize', at: 2, dur: 0.3, params: { level: 1 } } as Clip['behaviors'][number]],
+    };
+    const next = patchBehavior(withEmphasis, 'b9', { params: { level: 0.5 } });
+    expect(next.behaviors[0]?.params).toEqual({ level: 0.5 });
+  });
+
+  it('越界的改：level 1.5 抛 EditError，报错指到 level', () => {
+    const withEmphasis: Clip = {
+      ...clip,
+      behaviors: [{ bid: 'b9', id: 'A', action: 'emphasize', at: 2, dur: 0.3, params: { level: 1 } } as Clip['behaviors'][number]],
+    };
+    expect(() => patchBehavior(withEmphasis, 'b9', { params: { level: 1.5 } })).toThrow(EditError);
+    expect(() => patchBehavior(withEmphasis, 'b9', { params: { level: 1.5 } })).toThrow(/level/);
+  });
+
+  it('整块换：move.to 从 mark 换成坐标，旧的 mark 键不留', () => {
+    const next = patchBehavior(clip, 'b2', { params: { to: { x: 0, y: 0 } } });
+    const params = next.behaviors.find((behavior) => behavior.bid === 'b2')?.params;
+    expect(params).toEqual({ to: { x: 0, y: 0 } });
+  });
+
+  it('跨字段约束只有 schema 知道：只给 move.to.x 会被拒', () => {
+    expect(() => patchBehavior(clip, 'b2', { params: { to: { x: 0 } } })).toThrow(EditError);
+  });
+
+  it('表外动作不给改：vanish 的参数没有 schema', () => {
+    const withVanish: Clip = {
+      ...clip,
+      behaviors: [{ bid: 'b8', id: 'A', action: 'vanish', at: 2, dur: 0.3, params: {} } as Clip['behaviors'][number]],
+    };
+    expect(() => patchBehavior(withVanish, 'b8', { params: { effect: 'fade' } })).toThrow(/不在参数表里/);
+  });
+});
+
+describe('会话 · 选块与选骨', () => {
+  it('select.bid 只换检查器的那一格，不动选中实例', () => {
+    dispatchSession({ k: 'select', id: 'A' });
+    dispatchSession({ k: 'select.bid', bid: 'b2' });
+    expect(timelineStore.get().bid).toBe('b2');
+    expect(timelineStore.get().selectedId).toBe('A');
+  });
+
+  it('换了选中实例：块选中被清掉（旧 bid 不属于新实例）', () => {
+    dispatchSession({ k: 'select', id: 'A' });
+    dispatchSession({ k: 'select.bid', bid: 'b2' });
+    dispatchSession({ k: 'select', id: 'T:line1' });
+    expect(timelineStore.get().bid).toBeNull();
+  });
+
+  it('select.bone：选中实例 + 那根骨，块选中同时清掉', () => {
+    dispatchSession({ k: 'select.bid', bid: 'b2' });
+    dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
+    expect(timelineStore.get().selection).toEqual({ shapes: ['A'], bones: ['b23'] });
+    expect(timelineStore.get().bid).toBeNull();
+  });
+});
+
+let host: HTMLDivElement;
+let root: Root;
+
+const render = async (element: ReactElement) => {
+  await act(async () => {
+    root.render(element);
+  });
+};
+
+const mount = () => {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+};
+
+const unmount = async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  host.remove();
+};
+
+const click = async (node: Element | null) => {
+  expect(node).not.toBeNull();
+  await act(async () => {
+    (node as HTMLElement).click();
+  });
+};
+
+describe('Inspector · 三张表', () => {
+  it('选中实例：默认全展开，参数格按 schema 生出来', async () => {
+    mount();
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: () => {}, onEdit: () => {} }));
+    expect(document.querySelector('[data-testid="inspector-title"]')?.textContent).toContain('card');
+    // A 的两块都在
+    expect(document.querySelector('[data-testid="dur-b1"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="dur-b2"]')).not.toBeNull();
+    // 参数格：appear 的 proto、move 的 to.mark
+    expect(document.querySelector('[data-testid="p-proto"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="p-to.mark"]')).not.toBeNull();
+    await unmount();
+  });
+
+  it('选中行为块：只留那一块的参数表', async () => {
+    mount();
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: 'b2', onSelectBid: () => {}, onEdit: () => {} }));
+    expect(document.querySelector('[data-testid="block-form-b2"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="block-form-b1"]')).toBeNull();
+    await unmount();
+  });
+
+  it('选中骨：换成骨面板，deg 从 pose:<骨> 读出来', async () => {
+    mount();
+    const edits: unknown[] = [];
+    await render(createElement(Inspector, { clip, instanceId: 'T:line1', bones: ['b23'], bid: null, onSelectBid: () => {}, onEdit: (...args: unknown[]) => edits.push(args) }));
+    expect(document.querySelector('[data-testid="bone-dock"]')?.getAttribute('data-bone')).toBe('b23');
+    expect((document.querySelector('[data-testid="deg-b23"]') as HTMLInputElement).value).toBe('35');
+    expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();
+    await unmount();
+  });
+
+  it('点块：把 bid 交给会话（点同一块再点 = 取消，回到全展开）', async () => {
+    mount();
+    const picked: (string | null)[] = [];
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: (bid: string | null) => picked.push(bid), onEdit: () => {} }));
+    await click(document.querySelector('[data-testid="block-b2"]'));
+    expect(picked).toEqual(['b2']);
+    await unmount();
+  });
+});

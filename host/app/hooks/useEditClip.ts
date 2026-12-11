@@ -8,11 +8,11 @@ import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { commitBehavior, findClip } from '../commit.ts';
-import type { TimePatch } from '../patch.ts';
+import type { BehaviorPatch } from '../patch.ts';
 
 export interface EditHandle {
   /** 改一条行为的 `at` / `dur`。失败不抛，写进 `status`（坞只显示）。 */
-  readonly edit: (clipId: string, bid: string, patch: TimePatch) => Promise<void>;
+  readonly edit: (clipId: string, bid: string, patch: BehaviorPatch) => Promise<void>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -21,7 +21,7 @@ export function useEditClip(): EditHandle {
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
-  const edit = useCallback(async (clipId: string, bid: string, patch: TimePatch) => {
+  const edit = useCallback(async (clipId: string, bid: string, patch: BehaviorPatch) => {
     const state = sceneStore.get();
     if (state.scene === null || state.root === null) return;
     const target = targetOf(state.root);

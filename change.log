@@ -19,6 +19,36 @@
 
 ---
 
+## #046 · 2026-12-11 · B6d：检查器矩阵（选中什么 → 换一张表），参数控件由 schema 生成
+
+**做了什么**
+- 新增 `host/app/params.ts`：`paramFields(action, params)` 用 `z.toJSONSchema` 把 `verbs.ts` 的 schema 翻成字段清单（`path / label / kind / value / min / max / options / blank`），`writeAt` / `eraseAt` 是不可变的两级读写（清空 = 删键）。
+- `host/app/patch.ts`：`TimePatch` → `BehaviorPatch`（加 `params`，**整块替换**不是深合并）；`patchBehavior` 改参数前用动作自己的 schema `safeParse`，失败抛 `EditError` 且文案指到出错的键（`to.x 要么都给…`）。
+- 新增 `host/app/docks/Inspector.tsx`：按选中类型三张表——选中骨 → `BonePanel`（`pose:<骨>` 的 deg）；选中实例 → `InstancePanel`（身份 + 删除 + 行为块列表，点一块只展开那一块，未选块时全展开）；空 → 空态。`ParamsForm` 按 `paramFields` 生控件。
+- 新增原子 `TextInput`（空串 = 删键）、`EnumSelect`（"（不填）" = `undefined`）。
+- `host/app/state.ts` 加 `bid`；`host/app/commands.ts` 加 `select.bid`（选块不动实例、换选中实例时清块）与 `select.bone`（选实例 + 它的骨）。
+- `host/app/CanvasArea.tsx`：骨架态点实例 = 选它的骨（骨名取自素材动作表的第一条 `pose:*`，工程数据里没有骨）。
+- `host/app/AppShell.tsx`：`Inspector` 取代 `PropsDock`；`PropsDock.tsx` 删除，`tests/integration/ui-to-file.test.tsx` 改为渲染 `Inspector`。
+- `tools/probe.mjs`：`--mode` 切到点选**之前**（骨架态点实例才是选骨）、`--click` 移到点选**之后**（检查器点块以"已选中实例"为前提）。
+- 测试：`tests/host/inspector.test.ts` 16 条（参数表覆盖 8 类动作 + 表外动作无面板；`writeAt/eraseAt`；越界/跨字段/表外动作三种拒绝；`select.bid` / `select.bone` 的会话语义；三张表的渲染）。
+
+**为什么这么做**
+- 控件不手写：手写等于把 schema 抄一遍，加一个参数就要改两处，漏一处的表现是"面板上没有那个键"，比报错更难发现。
+- `params` 整块换：`move.to` 的 `{mark}` 与 `{x,y}` 互斥，深合并会在"把 mark 换成坐标"时留下 `mark` 键，然后被 superRefine 拒掉，报错还指不到人改的那一下。
+- 未选块时全展开：旧的 `dur-b2` 探针与用例依赖"选中实例就能看到块参数"，收窄成"必须先点一块"会把整条手感链断在第一步。
+- 骨只能从素材读：`pose:<骨>` 是架构里唯一的骨命名空间（arch-1.6 H2.2），工程数据里刻意没有骨表。
+
+**怎么验的**
+- `npm run check`：**43 文件 / 427 passed**（#045 的 411 + 新增 16），tsc / check-layers / check-size / check-migrate 全绿。
+- 真机手测（副本 `projects/.probe-tmp`，用后删除）：三张表各一张截图——`docs/shots/b6d-instance.png`（`A · card`、b1 展开，`proto/x/y/w/h/opacity[0,1]` 全按 schema 生成）、`b6d-block.png`（点 b2 后只有 move 展开：`at 0.4 / dur 0.8 / to.x -160 / to.y -100 / to.mark 空 / to.dx 未填`）、`b6d-bone.png`（骨架态点 A → 坞变 `root` + "没有 pose:root 行为"）。
+- 撞红 3 次：① 测试夹具手写 `Clip` 字面量漏 `entry` / `exit`、`cam.keys` 用了 `t` 不是 `at`，tsc TS2352 拦下，改成 `ClipSchema.parse` 造夹具。② 新用例没加 `// @vitest-environment happy-dom`，4 条 `document is not defined`；补环境注释后又缺 `IS_REACT_ACT_ENVIRONMENT`，act 一路警告。③ `AppShell` 里的 `Selection` 撞 DOM 的 `Selection`（TS2740 报 20 多个 DOM 属性），改成显式 `import type { Selection } from './session.ts'`。
+
+**下一步**
+- B6 四段（a/b/c/d）全部落地，todo-7 的段表走完；下一批按 `todo-0` 的批次表推进（B7 / B8 待定）。
+- 仍未接：`postDoc` 的 `base` 乐观锁没有任何 hook 传，三个 hook 都是整份写回，并发写会互相覆盖。
+- 仍未接：`project.marks` 在 app 页没有"摆到落点"的入口（B6b 是连续拖动，R12 是离散落点）。
+- 记账：`probe.mjs` 400 行顶格，再加参数前必须先迁移（`--pick/--click/--mode` 收进一张 `--act` 表）。
+
 ## #045 · 2026-12-11 · B6c：生成 / 删除实例（按钮 → 一条 appear → 文件 → 重画）
 
 **做了什么**

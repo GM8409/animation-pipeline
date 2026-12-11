@@ -8,14 +8,14 @@ import type { Secs } from '../../../contract/types.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
 import { Scale } from '../../components/widgets/Scale.tsx';
 import { BehaviorTrack } from '../../components/widgets/BehaviorTrack.tsx';
-import type { TimePatch } from '../patch.ts';
+import type { BehaviorPatch } from '../patch.ts';
 
 export interface TimelineDockProps {
   readonly clip: Clip | null;
   readonly instanceId: string | null;
   readonly beats: readonly { at: Secs; intent?: string }[];
   readonly pxPerSec?: number;
-  readonly onEdit: (clipId: string, bid: string, patch: TimePatch) => void;
+  readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
 }
 
 export function TimelineDock({ clip, instanceId, beats, pxPerSec = 120, onEdit }: TimelineDockProps) {

@@ -14,6 +14,8 @@ export type SessionCmd =
   | { readonly k: 'select'; readonly id: string | null; readonly additive?: boolean }
   | { readonly k: 'select.box'; readonly ids: readonly string[] }
   | { readonly k: 'select.clear' }
+  | { readonly k: 'select.bid'; readonly bid: string | null }
+  | { readonly k: 'select.bone'; readonly id: string; readonly bone: string | null }
   | { readonly k: 'mode'; readonly mode: Mode }
   | { readonly k: 'key'; readonly key: 'tab' | 'escape' | '1' | '2' | '3' }
   | { readonly k: 'seek'; readonly t: number }
@@ -41,12 +43,20 @@ const withSelection = (
   ...prev,
   selection: next,
   selectedId: next.shapes[0] ?? null,
+  bid: keepBid(prev, next),
 });
 
 const sameSelection = (a: Selection, b: Selection): boolean =>
   a.shapes.length === b.shapes.length &&
   a.shapes.every((id, index) => id === b.shapes[index]) &&
   a.bones.length === b.bones.length;
+
+/**
+ * 换选中时清掉块选中：块属于某个实例，换了实例还留着旧 bid，
+ * 检查器会拿一个不在当前实例里的 bid 去查行为（查不到就只能显示空面板）。
+ */
+const keepBid = (prev: ReturnType<typeof timelineStore.get>, next: Selection) =>
+  sameSelection(prev.selection, next) ? prev.bid : null;
 
 /** 会话命令的唯一入口。返回"要不要画面跟着动"，壳据此决定是否重画。 */
 export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
@@ -68,8 +78,21 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
       return { redraw: timelineStore.get().mode !== 'object' };
     }
     case 'select.clear':
-      timelineStore.set((prev) => (prev.selection === EMPTY ? prev : withSelection(prev, EMPTY)));
+      timelineStore.set((prev) => (prev.selection === EMPTY && prev.bid === null ? prev : { ...withSelection(prev, EMPTY), bid: null }));
       return { redraw: timelineStore.get().mode !== 'object' };
+    case 'select.bid':
+      // 选块不改可见面（骨架态仍按 mode 收窄），只换检查器显示哪一格。
+      timelineStore.set((prev) => (prev.bid === cmd.bid ? prev : { ...prev, bid: cmd.bid }));
+      return { redraw: false };
+    case 'select.bone':
+      // 骨架态点实例 = 选它的骨。骨名来自素材的动作表（`pose:<骨>`），不在工程数据里。
+      timelineStore.set((prev) => ({
+        ...prev,
+        selection: { shapes: [cmd.id], bones: cmd.bone === null ? [] : [cmd.bone] },
+        selectedId: cmd.id,
+        bid: null,
+      }));
+      return { redraw: true };
     case 'mode':
       timelineStore.set((prev) => (prev.mode === cmd.mode ? prev : { ...prev, mode: cmd.mode }));
       return { redraw: true };

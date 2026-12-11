@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ClipSchema } from '../../contract/schema/index';
 import type { Clip } from '../../contract/schema/clip';
 import { validate } from '../../contract/validate';
-import { PropsDock } from '../../host/app/docks/PropsDock';
-import type { TimePatch } from '../../host/app/patch';
+import { Inspector } from '../../host/app/docks/Inspector';
+import type { BehaviorPatch } from '../../host/app/patch';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,6 +62,9 @@ const blur = (input: HTMLInputElement): void => {
 let host: HTMLDivElement;
 let root: Root;
 
+/** B6d：检查器多三个会话参数（骨、选中的块、选块回调），这组用例只关心"改值 → 派 patch"。 */
+const dockProps = { bones: [], bid: null, onSelectBid: () => {} } as const;
+
 beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -75,10 +78,10 @@ afterEach(async () => {
   host.remove();
 });
 
-describe('PropsDock · 空态', () => {
+describe('Inspector · 空态', () => {
   it('没选中实例：说下一步做什么', async () => {
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId={null} onEdit={() => {}} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId={null} onEdit={() => {}} />);
     });
     expect(host.textContent).toContain('点画布上的实例');
     expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();
@@ -86,17 +89,17 @@ describe('PropsDock · 空态', () => {
 
   it('选中了但这一段没有它的块：点名实例，不显示空面板', async () => {
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="Z" onEdit={() => {}} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="Z" onEdit={() => {}} />);
     });
     expect(host.textContent).toContain('Z');
     expect(host.textContent).toContain('没有行为块');
   });
 });
 
-describe('PropsDock · 改值', () => {
+describe('Inspector · 改值', () => {
   it('只列选中实例的块：A 有 2 条，B 的不出现', async () => {
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="A" onEdit={() => {}} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={() => {}} />);
     });
     const dock = document.querySelector('[data-testid="props-dock"]');
     expect(dock?.getAttribute('data-count')).toBe('2');
@@ -106,9 +109,9 @@ describe('PropsDock · 改值', () => {
   });
 
   it('改 dur 并离开输入框：回调带 clipId + bid + 只含改动的 patch', async () => {
-    const calls: [string, string, TimePatch][] = [];
+    const calls: [string, string, BehaviorPatch][] = [];
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -121,7 +124,7 @@ describe('PropsDock · 改值', () => {
   it('改完值没变：不发（避免一次无意义的写盘）', async () => {
     const calls: unknown[] = [];
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -134,7 +137,7 @@ describe('PropsDock · 改值', () => {
   it('Esc 撤销：不发，输入框回到原值', async () => {
     const calls: unknown[] = [];
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -146,9 +149,9 @@ describe('PropsDock · 改值', () => {
   });
 
   it('at 输负数：夹到 0 再发，负值进不了 patch', async () => {
-    const calls: [string, string, TimePatch][] = [];
+    const calls: [string, string, BehaviorPatch][] = [];
     await act(async () => {
-      root.render(<PropsDock clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('at-b2');
     await act(async () => {

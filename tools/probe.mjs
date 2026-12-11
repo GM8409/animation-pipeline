@@ -343,16 +343,17 @@ async function main() {
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
     const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
-    // 点按钮放在清点和点选之前：造出实例之后，画面上才有点可点。
-    const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
+    // 切三态必须在点选之前：骨架态点实例是"选它的骨"，切晚了就只是普通选中。
+    await switchMode(cdp);
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const [pickA, pickB] = PICK.split('>');
     const point = PICK === '' ? null : pickA.split(',').map(Number);
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
+    // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
+    const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
-    await switchMode(cdp);
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
     const shotPath = SHOT === '' ? null : await shoot(cdp, SHOT);
 

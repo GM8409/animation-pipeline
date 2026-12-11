@@ -44,6 +44,8 @@ export const rigStore = createStore<RigState>({ bone: null });
 export interface TimelineState {
   /** 单选快照（旧坞还在用）；真源是 `selection`，两者由 `dispatchSession` 同时写。 */
   readonly selectedId: string | null;
+  /** 选中的行为块（bid）。检查器的第三态：选块不等于选实例。 */
+  readonly bid: string | null;
   readonly mode: Mode;
   readonly selection: Selection;
   readonly t: number;
@@ -52,6 +54,7 @@ export interface TimelineState {
 
 export const timelineStore = createStore<TimelineState>({
   selectedId: null,
+  bid: null,
   mode: 'object',
   selection: EMPTY,
   t: 0,

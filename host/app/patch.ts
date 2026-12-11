@@ -7,13 +7,22 @@
 //      `dur` 拉长去覆盖另一条 `move` 是最容易犯的错，报错要指到两条 `bid`。
 import type { Clip } from '../../contract/schema/clip.ts';
 import type { Behavior } from '../../contract/schema/behavior.ts';
-import { IMPLEMENTED_VERBS } from '../../contract/schema/verbs.ts';
+import { IMPLEMENTED_VERBS, PoseParamsSchema } from '../../contract/schema/verbs.ts';
+import type { ImplementedVerb } from '../../contract/schema/verbs.ts';
 import { assertNoConflicts } from '../../runtime/conflict.ts';
 import round4 from '../../runtime/round.ts';
 
-export interface TimePatch {
+/**
+ * 改一条行为：时间（`at` / `dur`）或整块参数（`params`）。
+ *
+ * `params` 是**整块替换**不是深合并：`move.to` 的 `{mark}` 与 `{x,y}` 互斥，
+ * 深合并会在"把 mark 换成坐标"时留下 `mark` 键，然后被 schema 的 superRefine 拒掉——
+ * 报错位置还指不到人刚才改的那一下。
+ */
+export interface BehaviorPatch {
   readonly at?: number;
   readonly dur?: number;
+  readonly params?: Readonly<Record<string, unknown>>;
 }
 
 export class EditError extends Error {
@@ -23,17 +32,41 @@ export class EditError extends Error {
   }
 }
 
-const patched = (behavior: Behavior, patch: TimePatch): Behavior => ({
+const patched = (behavior: Behavior, patch: BehaviorPatch): Behavior => ({
   ...behavior,
   at: patch.at === undefined ? behavior.at : round4(patch.at),
   dur: patch.dur === undefined ? behavior.dur : round4(patch.dur),
+  ...(patch.params === undefined ? {} : { params: checkedParams(behavior, patch.params) }),
 });
+
+/**
+ * 参数改完必须还能被自己的 schema 读：坞上的控件是按 schema 生成的，
+ * 但"两个都填 / 一个都不填"这类跨字段约束只有 schema 知道。
+ * 报错带 `path` 与 `message`——人改的是 `to.mark`，报错就该指到 `to.mark`。
+ */
+function checkedParams(behavior: Behavior, params: Readonly<Record<string, unknown>>): Behavior['params'] {
+  const schema = behavior.action.startsWith('pose:')
+    ? PoseParamsSchema
+    : IMPLEMENTED_VERBS[behavior.action as ImplementedVerb];
+  if (schema === undefined) {
+    throw new EditError(
+      `"${behavior.bid}" 的动作 ${behavior.action} 不在参数表里（IMPLEMENTED_VERBS）：界面上不给它生控件`,
+    );
+  }
+  const parsed = schema.safeParse(params);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue?.path.join('.') ?? '?';
+    throw new EditError(`"${behavior.bid}" 的参数改不成：${where} ${issue?.message ?? ''}`.trim());
+  }
+  return parsed.data as Behavior['params'];
+}
 
 /**
  * 返回新的 clip（原对象不动）。**不排序**：行为顺序是文件里的顺序，
  * 账本按 `at` 排序是求值期的事（B2 前置的 `VERB_RANK`），写回去时打乱顺序只会制造 diff。
  */
-export function patchBehavior(clip: Clip, bid: string, patch: TimePatch): Clip {
+export function patchBehavior(clip: Clip, bid: string, patch: BehaviorPatch): Clip {
   const index = clip.behaviors.findIndex((behavior) => behavior.bid === bid);
   if (index === -1) throw new EditError(`clip "${clip.id}" 里没有行为 "${bid}"：块被删了还是看错了实例`);
 

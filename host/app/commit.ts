@@ -9,7 +9,7 @@ import { validate } from '../../contract/validate.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, patchBehavior, removeInstance, shiftInstances } from './patch.ts';
-import type { MoveDelta, NewInstance, TimePatch } from './patch.ts';
+import type { MoveDelta, NewInstance, BehaviorPatch } from './patch.ts';
 
 export interface CommitResult {
   readonly clip: Clip;
@@ -22,7 +22,7 @@ export async function commitBehavior(
   file: string,
   clip: Clip,
   bid: string,
-  patch: TimePatch,
+  patch: BehaviorPatch,
 ): Promise<CommitResult> {
   return await commitClip(target, file, patchBehavior(clip, bid, patch));
 }

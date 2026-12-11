@@ -8,7 +8,7 @@ import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
-import type { Mode } from './session.ts';
+import type { Mode, Selection } from './session.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
@@ -16,7 +16,7 @@ import { useInstanceOps } from './hooks/useInstanceOps.ts';
 import { CanvasArea } from './CanvasArea.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
-import { PropsDock } from './docks/PropsDock.tsx';
+import { Inspector } from './docks/Inspector.tsx';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
@@ -27,6 +27,7 @@ export function AppShell() {
   const selectedId = useSnap(timelineStore, (snapshot) => snapshot.selectedId);
   const mode = useSnap(timelineStore, (snapshot) => snapshot.mode);
   const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
+  const bid = useSnap(timelineStore, (snapshot) => snapshot.bid);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   const instances = useInstanceOps(stage, state.scene, t);
@@ -76,6 +77,9 @@ export function AppShell() {
         stage={stage}
         t={t}
         selectedId={selectedId}
+        selection={selection}
+        bid={bid}
+        onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         status={edits.status}
         onDelete={instances.remove}
@@ -122,6 +126,9 @@ function Docks({
   stage,
   t,
   selectedId,
+  selection,
+  bid,
+  onSelectBid,
   edit,
   status,
   onDelete,
@@ -129,6 +136,9 @@ function Docks({
   stage: ReturnType<typeof useStage>;
   t: number;
   selectedId: string | null;
+  selection: Selection;
+  bid: string | null;
+  onSelectBid: (bid: string | null) => void;
   edit: ReturnType<typeof useEditClip>['edit'];
   status: string | undefined;
   onDelete: (id: string) => void;
@@ -141,7 +151,16 @@ function Docks({
       data-testid="docks"
     >
       <DockFrame id="props" title="属性">
-        <PropsDock clip={clip} instanceId={selectedId} onEdit={edit} status={status} onDelete={onDelete} />
+        <Inspector
+          clip={clip}
+          instanceId={selectedId}
+          bones={selection.bones}
+          bid={bid}
+          onSelectBid={onSelectBid}
+          onEdit={edit}
+          status={status}
+          onDelete={onDelete}
+        />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
         <TimelineDock clip={clip} instanceId={selectedId} beats={beats} onEdit={edit} />

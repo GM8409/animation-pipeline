@@ -88,6 +88,15 @@ export function CanvasArea({ stage }: { stage: Stage }) {
         return;
       }
       const before = timelineStore.get().selection;
+      // 骨架态点实例 = 选它的一根骨（B6d：骨树与骨拖动还没进来，先选根骨看姿态）：
+      // 骨名只能从素材的动作表读——工程数据里没有骨。
+      if (timelineStore.get().mode === 'skeleton') {
+        const view = frameAt(stage, timelineStore.get().t).instances.find((item) => item.id === hit);
+        const material = view === undefined ? undefined : stage.materials.get(view.proto);
+        const pose = material?.actions.find((action) => action.name.startsWith('pose:'))?.name;
+        dispatchSession({ k: 'select.bone', id: hit, bone: pose === undefined ? null : pose.slice('pose:'.length) });
+        return;
+      }
       if (!before.shapes.includes(hit)) dispatchSession({ k: 'select', id: hit });
       // 起拖快照取"点完之后"的选中：按住一个没选中的实例，先选中它、再拖它。
       dragRef.current = dragStart(timelineStore.get().selection.shapes, point);

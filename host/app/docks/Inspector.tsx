@@ -1,0 +1,242 @@
+// B6d · 检查器：**按选中类型分派坞表**（draw 的 010 / 040 / 111 / 112 四张图）
+//
+//   选中骨   → 骨架面板（`pose:<骨>` 的 deg）
+//   选中实例 → 实例面板：身份 + 删除 + 行为块列表，点一块展开它的参数
+//   什么都没选 → 空态
+//
+// 为什么参数控件不手写：控件由 `params.ts` 从 schema 生成（见那个文件的头注释）。
+// 这里只做三件事——把字段映射成控件、把改动拼成**整块 params**、把清空翻译成删键。
+import { useState } from 'react';
+import type { Clip } from '../../../contract/schema/clip.ts';
+import type { Behavior } from '../../../contract/schema/behavior.ts';
+import { Empty } from '../../components/atoms/Empty.tsx';
+import { EnumSelect } from '../../components/atoms/EnumSelect.tsx';
+import { Field } from '../../components/atoms/Field.tsx';
+import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { TextInput } from '../../components/atoms/TextInput.tsx';
+import type { BehaviorPatch } from '../patch.ts';
+import type { ParamField } from '../params.ts';
+import { eraseAt, paramFields, writeAt } from '../params.ts';
+
+export interface InspectorProps {
+  readonly clip: Clip | null;
+  readonly instanceId: string | null;
+  readonly bones: readonly string[];
+  /** 选中的行为块（检查器第三态）。 */
+  readonly bid: string | null;
+  readonly onSelectBid: (bid: string | null) => void;
+  readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
+  readonly onDelete?: (id: string) => void;
+  readonly status?: string;
+}
+
+export function Inspector(props: InspectorProps) {
+  if (props.bones.length > 0) {
+    return <BonePanel clip={props.clip} bone={props.bones[0] as string} onEdit={props.onEdit} status={props.status} />;
+  }
+  if (props.clip === null || props.instanceId === null) {
+    return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
+  }
+  return <InstancePanel {...props} instanceId={props.instanceId} />;
+}
+
+/** 数字输入，但允许空。空 = 这一项没填（从 params 里删掉），不是 0。 */
+function MaybeNumber({ field, testId, onCommit }: { field: ParamField; testId: string; onCommit: (value: number | null) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const current = typeof field.value === 'number' ? field.value : null;
+  const text = draft ?? (current === null ? '' : String(current));
+
+  const commit = (): void => {
+    if (draft === null) return;
+    setDraft(null);
+    const trimmed = draft.trim();
+    if (trimmed === '') {
+      if (current !== null) onCommit(null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.min(Math.max(parsed, field.min ?? -Infinity), field.max ?? Infinity);
+    if (clamped !== current) onCommit(clamped);
+  };
+
+  return (
+    <input
+      key={`${testId}:${text}`}
+      type="number"
+      inputMode="decimal"
+      aria-label={field.label}
+      data-testid={testId}
+      defaultValue={text}
+      placeholder={field.blank ? '未填' : undefined}
+      style={{ width: 72, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          commit();
+          (event.target as HTMLInputElement).blur();
+        }
+        if (event.key === 'Escape') {
+          setDraft(null);
+          (event.target as HTMLInputElement).value = text;
+        }
+      }}
+    />
+  );
+}
+
+/** 一格字段 → 一个控件。`pair` 是两个输入一起写（`opacity` 这类定长对）。 */
+function ParamControl({ field, onPatch }: { field: ParamField; onPatch: (path: readonly string[], value: unknown) => void }) {
+  const testId = `p-${field.label}`;
+  if (field.kind === 'enum') {
+    return <EnumSelect value={typeof field.value === 'string' ? field.value : null} options={field.options ?? []} label={field.label} testId={testId} onCommit={(value) => onPatch(field.path, value)} />;
+  }
+  if (field.kind === 'text' || field.kind === 'either') {
+    return <TextInput value={typeof field.value === 'string' ? field.value : null} label={field.label} testId={testId} onCommit={(value) => onPatch(field.path, value)} />;
+  }
+  if (field.kind === 'pair') {
+    const pair = Array.isArray(field.value) ? field.value : [null, null];
+    return (
+      <span style={{ display: 'flex', gap: 4 }}>
+        {[0, 1].map((i) => (
+          <MaybeNumber
+            key={i}
+            field={{ ...field, value: pair[i] ?? null, blank: pair[i] === null }}
+            testId={`${testId}-${i}`}
+            onCommit={(value) => {
+              const next = [pair[0] ?? null, pair[1] ?? null];
+              next[i] = value;
+              // 对里只要有一边是空的，就整对删掉：schema 只收长度 2 的数组。
+              if (next[0] === null || next[1] === null) onPatch(field.path, null);
+              else onPatch(field.path, next);
+            }}
+          />
+        ))}
+      </span>
+    );
+  }
+  return <MaybeNumber field={field} testId={testId} onCommit={(value) => onPatch(field.path, value)} />;
+}
+
+/** 一个行为块的参数表。改动是**整块 params** 出去（`patch.ts` 里也是整块换）。 */
+function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: BehaviorPatch) => void }) {
+  const fields = paramFields(behavior.action, behavior.params);
+  const patch = (path: readonly string[], value: unknown): void => {
+    const next = value === null ? eraseAt(behavior.params, path) : writeAt(behavior.params, path, value);
+    onEdit({ params: next });
+  };
+
+  if (fields.length === 0) {
+    return <p style={{ color: '#6f6f7a', margin: '2px 0' }}>“{behavior.action}” 没有参数面板（不在 IMPLEMENTED_VERBS 里）</p>;
+  }
+  return (
+    <div data-testid="params-form">
+      {fields.map((field) => (
+        <Field key={field.label} label={field.label}>
+          <ParamControl field={field} onPatch={patch} />
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+/** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
+  const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
+  if (clip === null) return <Empty>还没有打开工程。</Empty>;
+  if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
+  const proto = (behaviors[0]?.action === 'appear' ? (behaviors[0].params as { proto?: string }).proto : undefined) ?? '?';
+
+  return (
+    <div data-testid="props-dock" data-instance={instanceId} data-count={behaviors.length}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 4 }}>
+        <strong data-testid="inspector-title">
+          {instanceId} <span style={{ color: '#6f6f7a' }}>· {proto}</span>
+        </strong>
+        {onDelete === undefined ? null : (
+          <button type="button" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
+            删除
+          </button>
+        )}
+      </div>
+      {behaviors.map((behavior) => (
+        <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
+          <button
+            type="button"
+            data-testid={`block-${behavior.bid}`}
+            data-open={bid === behavior.bid ? '1' : '0'}
+            style={{ width: '100%', display: 'flex', justifyContent: 'space-between', background: bid === behavior.bid ? '#22222b' : 'transparent', color: 'inherit', border: 0, padding: '2px 0', cursor: 'pointer' }}
+            onClick={() => onSelectBid(bid === behavior.bid ? null : behavior.bid)}
+          >
+            <span>{behavior.action}</span>
+            <span style={{ color: '#6f6f7a' }}>
+              {behavior.bid} · {behavior.at}s / {behavior.dur}s
+            </span>
+          </button>
+          {bid !== null && bid !== behavior.bid ? null : (
+            <div style={{ paddingLeft: 6 }} data-testid={`block-form-${behavior.bid}`}>
+              <Field label="at">
+                <NumberInput label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
+              </Field>
+              <Field label="dur">
+                <NumberInput label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
+              </Field>
+              <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
+            </div>
+          )}
+        </div>
+      ))}
+      {status === undefined ? null : (
+        <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
+          {status}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 骨架面板：一根骨的姿态增量。数据里只有 `pose:<骨>` 这一种记法（arch-1.6 H2.2）。 */
+function BonePanel({
+  clip,
+  bone,
+  onEdit,
+  status,
+}: {
+  readonly clip: Clip | null;
+  readonly bone: string;
+  readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
+  readonly status?: string;
+}) {
+  const action = `pose:${bone}`;
+  const behavior = clip?.behaviors.find((item) => item.action === action);
+  const deg = behavior === undefined ? 0 : Number((behavior.params as { deg?: number }).deg ?? 0);
+  return (
+    <div data-testid="bone-dock" data-bone={bone}>
+      <strong>{bone}</strong>
+      {behavior === undefined || clip === null ? (
+        <p style={{ color: '#6f6f7a', margin: '4px 0' }}>这一段没有 “{action}” 行为：骨选中了，但没人给它姿态。</p>
+      ) : (
+        <>
+          <Field label="deg">
+            <NumberInput
+              label={`${bone} deg`}
+              testId={`deg-${bone}`}
+              value={deg}
+              step={1}
+              onCommit={(next) => onEdit(clip.id, behavior.bid, { params: { deg: next } })}
+            />
+          </Field>
+          <p style={{ color: '#6f6f7a', margin: '4px 0' }}>
+            {behavior.bid} · {behavior.at}s → {behavior.at + behavior.dur}s
+          </p>
+        </>
+      )}
+      {status === undefined ? null : (
+        <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
+          {status}
+        </p>
+      )}
+    </div>
+  );
+}
