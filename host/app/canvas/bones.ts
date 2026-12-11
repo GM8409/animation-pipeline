@@ -186,6 +186,27 @@ export function jointOf(
 }
 
 /**
+ * 一根骨的末端在画布上的位置（B8d3：拖末端改 `ang/len`）。
+ *
+ * 与 `jointOf` 成对：关节负责"转姿态"，末端负责"改结构"。两者都用 `pixelOf`，
+ * 所以"看得见的末端"和"点得中的末端"是同一个点。
+ */
+export function tipOf(
+  stage: Stage,
+  frame: FrameInfo,
+  viewport: Viewport,
+  ref: BoneRef,
+): { readonly x: number; readonly y: number } | null {
+  const instance = frame.instances.find((item) => item.id === ref.instance);
+  if (instance === undefined) return null;
+  const proto = stage.prototypes.find((item) => item.kind === instance.proto);
+  if (proto === undefined) return null;
+  const stick = boneSticksOf(proto, instance.structure).find((item) => item.id === ref.bone);
+  if (stick === undefined) return null;
+  return pixelOf(stage, frame, instance, stick.x2, stick.y2, viewport);
+}
+
+/**
  * 拖动中的"松手会转到这里"：从关节到指针一条虚线 + 角度读数。
  *
  * 部件不跟着预览：姿态还没落盘，画布上先转部件就是在**显示一份不存在的画面**。

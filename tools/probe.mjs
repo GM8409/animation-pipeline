@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { driveClick, driveEdit, driveOpen, drivePick, drivePlay, driveWheel, judgeApp, readShell } from './probe-app.mjs';
+import { driveSteps } from './probe-steps.mjs';
 import { report } from './probe-report.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const argOf = (name, fallback) => {
@@ -52,8 +53,9 @@ const ALLOW_EDIT = process.argv.includes('--edit');
 const PLAY_MS = Number(argOf('play-ms', 1200));
 /** `--no-play`：跳过"播一下再停"（定点截图用，否则播放头会被改掉）。 */
 const NO_PLAY = process.argv.includes('--no-play');
-// 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮；`--zoom <格>` 滚轮缩放（每格 1.1×）。
-const PICK = argOf('pick', ''), CLICK = argOf('click', ''), ZOOM = argOf('zoom', '');
+// 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮；`--zoom <格>` 滚轮缩放（每格 1.1×）；
+// `--drag "x1,y1>x2,y2"` 按住拖到另一处松手（B8d3 拖末端用）。
+const PICK = argOf('pick', ''), CLICK = argOf('click', ''), ZOOM = argOf('zoom', ''), DRAG = argOf('drag', '');
 // `--set "parent-fore|root"`：给 `<select>` 设值再等写盘（B8d1 换父骨用的那条路）。
 const SET = argOf('set', '');
 // `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
@@ -323,10 +325,7 @@ async function main() {
   const started = Date.now();
   const browser = findBrowser();
   if (browser === undefined) {
-    throw new Error(
-      '没找到 Chrome / Edge / Chromium：探针必须在真浏览器里跑，不能拿 happy-dom 冒充。' +
-        '装一个浏览器，或设 CHROME_PATH 指到可执行文件。',
-    );
+    throw new Error('没找到 Chrome / Edge / Chromium：探针必须在真浏览器里跑，不能拿 happy-dom 冒充。装一个浏览器，或设 CHROME_PATH 指到可执行文件。');
   }
 
   const rig = createRig();
@@ -360,14 +359,12 @@ async function main() {
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
     // `--click` 排在 `--edit` 之后（B8d2 手测撞出来的）：撤销要撤"刚才那次写"，
-    // 点在前面的顺序会让 undo 永远报"还没写过"。
-    // `--click "bone-bind|790,525"`：点完按钮再在画布上点一次（绑定拾取要"点按钮 → 点实例"两步）。
-    const [clickId, clickAt] = CLICK.split('|');
-    const clicked = IS_APP && clickId !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, clickId) : null;
-    const picked2 =
-      IS_APP && clickAt !== undefined && shell !== null && shell.state === 'ready'
-        ? await drivePick(cdp, false, clickAt.split(',').map(Number))
-        : null;
+    // 点在前面的顺序会让 undo 永远报"还没写过"。多步用 `;` 分隔（B8d3 的"选骨 → 切态 → 拖"要走四步）。
+    const clickId = CLICK.split(';').pop().split('|')[0];
+    const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveSteps(cdp, CLICK) : null;
+    // `--drag` 排最后一步动作：先选骨、再切态，最后才拖末端（写盘要等回环）。
+    const [dragFrom, dragTo] = DRAG.split('>');
+    const dragged = IS_APP && dragTo !== undefined && shell !== null && shell.state === 'ready' ? await drivePick(cdp, false, dragFrom.split(',').map(Number), dragTo.split(',').map(Number)) : null;
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
     const shotPath = SHOT === '' ? null : await shoot(cdp, SHOT);
 
@@ -390,7 +387,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    report({ started, isApp: IS_APP, shell, play, picked, after, picked2, edited, clicked, set, opened, shotPath, perf, crossHash, at: AT, zoom: ZOOM, zoomed, root: ROOT, clickId });
+    report({ started, isApp: IS_APP, shell, play, picked, after, picked2: null, edited, clicked, set, dragged, opened, shotPath, perf, crossHash, at: AT, zoom: ZOOM, zoomed, root: ROOT, clickId });
   } finally {
     await rig.cleanup();
   }

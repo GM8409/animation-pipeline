@@ -36,6 +36,14 @@ export interface Island {
   render(t: number, opts?: RenderOpts): FrameInfo;
   /** 当前帧的时刻。播放中它与 store 里的 `t` 不同，命中必须用这个。 */
   t(): number;
+  /**
+   * **画面上的那一帧**（`lastFrame`）。
+   *
+   * 骨命中必须用它：自己另算一帧（`frameAt(t, {edit})`）会与画面错开——
+   * `?t=` 跳转后入场还没画到"编辑口径"的那一帧时，骨在画面上在这儿、命中算在那儿，
+   * 同一个点一回中一回不中（B8d3 手测撞了六轮才定位）。
+   */
+  frame(): FrameInfo | null;
   /** 画布像素坐标 → 实例 id。命中不了返回 null。 */
   hit(x: number, y: number): string | null;
   /** 画布像素坐标 → 命中的全部实例（从上到下）。框选、Alt 穿透都用它。 */
@@ -145,6 +153,7 @@ export function createIsland(options: IslandOptions): Island {
       return frame;
     },
     t: () => currentT,
+    frame: () => lastFrame,
     hit(x, y) {
       return island.hitAll(x, y)[0] ?? null;
     },

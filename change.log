@@ -19,6 +19,41 @@
 
 ---
 
+## #065 · 2026-12-11 · B8d3：拖骨末端改 `ang/len`（draw 的 `test_drag_bone_end_changes_length_and_undo`）
+
+**做了什么**
+- `runtime/interpreters/fig-struct.ts`：`dragTipOf` 重写成**世界坐标判据**——`restWorld = worldAng - (pSelf.ang - rSelf.ang)`、按旧角把子骨的 `x/y` 旋到世界、按新角逆变换回本地；只有"世界位置落在旧末端 1e-6 内"的直接子骨才跟走（父骨转角后另一端还接得上）。
+- `host/app/canvas/pointer.ts`：`EndDrag` 接口（`ref/kind/joint/len0/deg0/scale/pose/len/deg`）、`END_HIT = 10`、`grabEnd()`、`commitEnd` 依赖；`onDown` 在 `skeleton && grabBone` 之后接 `edit && grabEnd`；`onMove`/`onUp` 各加一条与 pose 互斥的 tip 分支，判据是"转 >1° 或长 >1 像素"才写盘。
+- `host/app/canvas/bones.ts`：`tipOf(stage, frame, viewport, ref)`（照 `jointOf` 写，取 `stick.x2/y2`），保证"看得见的末端"和"点得中的末端"是同一个点。
+- `host/app/canvas/island.ts`：`Island` 加 `frame(): FrameInfo | null`（返回 `lastFrame`）；`CanvasArea.tsx` 的 `chrome(wanted?)` 吃"这次要画的那个 t"，首帧用 `timelineStore.get().t` 而不是写死 0；`endRef` + 透传 `boneEdit`；`useBoneEdit` 的 status 加 `end` 分支（"已改 X：长 N、朝 D°"）。
+- `grabEnd` 的可用性兜底：没有选中骨时用 `hitBone(..., { tolerance: END_HIT })` 从"点在哪根骨上"认目标——我们没有 draw 的骨树列表，不能让"必须先选骨"成为唯一入口（这是比 draw 多的一条，不是替代）。
+- 探针：`--drag "x1,y1>x2,y2"`、`--click` 支持 `;` 多步（`tools/probe-steps.mjs` 的 `driveSteps`，trail 记录每步后的 `selShapes/selBones`）、`geometry.ink`（画布上非背景像素的个数与 bbox）；`drivePick` 现在**无论拖不拖都派发 `pointerup`**。
+- 测试：`tests/integration/drag-end.test.ts`（3 条）、`tests/unit/fig-edit.test.ts` 加 3 条（16 passed）。
+
+**为什么这么做**
+- 抄 draw：骨架树只做选择，改骨要切"装配"态；拖末端改 `ang/len`，落的是 `proto.json`，且子骨要跟着走（`test_added_child_stays_connected_to_parent_end`）。
+- 第一版 `dragTipOf` 红在子骨落点（`expected -80 to be close to 120`）：`bone.x/y` 是**绝对静息坐标**，父的角一变同一串数字就指向别处——"接在旧末端"只能按世界位置认，不能按本地数值比。
+- 命中必须用**画面上的那一帧**（`island.frame()`），自己另算一帧就会"骨在这儿、命中在那儿"。
+
+**怎么验的**
+- `npm run check`：**562 passed / 59 files**，连跑两次都是全绿；`node tools/check-baseline.mjs` 三段 25 帧一致（`chrome(t)` 改动没动基线）。
+- 手测（`projects/bones` 副本，t=0.5，骨架态点 fore → 切装配态 → 末端 980,520 拖到 980,620）：`docs/shots/b8d3-end-before.png`（骨链水平、选中 fore、坞里骨长 100）→ `docs/shots/b8d3-end-after.png`（fore 转向右下、骨线伸出部件外）；`prototypes/arm/proto.json` 真变 `fore.ang=45`、`fore.len=141.42135623730934`（√2×100，与拖到正下方 100 px 一致）。
+- 探针链上读到的顺序：`[end-hit] p=(980,520) tip=(980,520) joint=(880,520) ref=fore` → `end-up deg=45 len=141.42`。
+- 撞红（四条，都真撞出来的）
+  1. **渲染帧 t 与命中帧 t 双源**：`island.render(t, chrome())` 里 `chrome()` 先求值，此时 `island.t()` 还是上一帧的 → 画面画在旧 t、命中按新 t。改成把 t 递进 `chrome(t)`。
+  2. **命中另算一帧**：`grabBone`/`grabEnd` 原来自己 `frameAt(...)`，与 `lastFrame` 错开。改成 `island.frame() ?? frameAt(...)`。
+  3. **探针 `--click` 只 down 不 up**：`grabBone` 设的 `pose` 槽一直挂着，下一步拖末端的 `pointerup` 被 pose 分支先吃掉，`commitEnd` 根本不执行（还报"无 pageerror"）。改成无条件补 `pointerup`。
+  4. **`bindPick` 跨文件残留**：`isolate: false` 下 store 是共享的，非空 `bindPick` 会让 `onDown` 直接跳过 `grabBone`，整条链一步不走 → 全量跑时这条必红、单跑必绿。测试 `rig()` 里补 `bind.cancel`。
+- 另记一条诊断上的坑：副本被误拖成"拖实例"后，`appear` 的 `x/y` 被写成 `(11,603)`，实例被挪到画布外（`screenBoxOf` 给 y≈1129），画面全黑、点哪都空——看着像"命中漂移"，其实是画布上真没东西。`geometry.ink` 就是为分清这两种情况加的。
+
+**下一步**
+- B8d4：删骨自动解绑（draw 的 `deleteBone` 返回 `unbound`），我们还没有。
+- 拖末端改长后部件 `box.w` 不变（骨线会超出部件），要不要让部件跟着变，未定。
+- `test_added_child_stays_connected_to_parent_end` 的"父变长后子骨跟随"在 `len` 分支已实现（手测里 `fore.x` 跟着变成 156.486 已验证），但缺独立测试锁死。
+- 骨架态多骨选中（draw 有 `multi_bone_selection_blocks_brush`）仍未做，`select.bone` 只写一根。
+
+---
+
 ## #064 · 2026-12-11 · B8d2：撤销一次（draw 的 `#undoBtn`）
 
 **做了什么**

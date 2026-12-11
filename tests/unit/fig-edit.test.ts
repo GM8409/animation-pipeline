@@ -166,6 +166,48 @@ describe('editBoneOf · 换父骨', () => {
   });
 });
 
+// 抄 draw `test_drag_bone_end_changes_length_and_undo` 的前半段：拖末端一次改两件事——
+// 长度与朝向；**接在旧末端上的子骨跟到新末端**（`test_added_child_stays_connected_to_parent_end`）。
+describe('editBoneOf · 拖末端', () => {
+  const chain = (): Prototype =>
+    arm([
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
+      { id: 'fore', parent: 'upper', x: 120, y: 0, ang: 0, len: 100 },
+      { id: 'hand', parent: 'fore', x: 220, y: 0, ang: 0, len: 40 },
+    ]);
+
+  const stick = (proto: Prototype, id: string) => boneSticksOf(proto, {}).find((item) => item.id === id)!;
+
+  it('拖 fore 末端到「朝下 200」：len 变 200、朝向变 90°，子骨跟到新末端', () => {
+    const out = editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: 90, len: 200 });
+    const after = asFig(out!.proto);
+    const fore = stick(after, 'fore');
+    expect(Math.hypot(fore.x2 - fore.x1, fore.y2 - fore.y1)).toBeCloseTo(200, 6);
+    expect(fore.y2).toBeCloseTo(200, 6);
+    expect(fore.x2).toBeCloseTo(120, 6);
+    // hand 原来接着 fore 的旧末端 (220,0)，现在接新末端 (120,200)
+    const hand = stick(after, 'hand');
+    expect(hand.x1).toBeCloseTo(120, 6);
+    expect(hand.y1).toBeCloseTo(200, 6);
+  });
+
+  it('带姿态拖：落盘的是静息角，不带 pose 那一截（否则拖一次静息角就被写歪）', () => {
+    // 视图里 fore 是 90（静息）+ 20（pose）= 110；指针拖到同一个 110 不该改结构角
+    const out = editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: 110, len: 100, pose: { fore: 20 } });
+    const after = asFig(out!.proto);
+    expect(stick(after, 'fore').y2).toBeCloseTo(100, 6);
+    // 再按无姿态看：仍是 90°，说明存的是静息角
+    expect(stick(after, 'fore').x2).toBeCloseTo(120, 6);
+  });
+
+  it('负数长度 / 非有限角 / 骨不存在都明确抛', () => {
+    expect(() => editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: 0, len: -1 })).toThrow(/骨长/);
+    expect(() => editBoneOf(chain(), { k: 'end', bone: 'fore', worldAng: Number.NaN, len: 10 })).toThrow(/骨角/);
+    expect(() => editBoneOf(chain(), { k: 'end', bone: 'nope', worldAng: 0, len: 10 })).toThrow(/没有骨/);
+  });
+});
+
 // 抄 draw `test_reparent_rejects_cycles_and_dock_select_works` 的下拉断言：
 // 选项里必须有 ""（根）与合法父骨，不许出现自己和后代——否则人一点就成环。
 describe('parentChoicesOf · 父骨下拉候选', () => {

@@ -21,7 +21,11 @@ import { toCanvasPoint } from './interact.ts';
 import type { Pt } from './interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './drag.ts';
 import type { DragState } from './drag.ts';
-import { focusOf, hitBone, jointOf } from './bones.ts';
+import { focusOf, hitBone, jointOf, tipOf } from './bones.ts';
+import { boneTreeOf } from '../../../runtime/bones.ts';
+
+/** 末端命中容差（画布像素）：比骨线的 6px 宽一点——末端是个圆点，目标是抓住它。 */
+const END_HIT = 10;
 import type { Viewport } from './view.ts';
 import { panBy } from './view.ts';
 import type { PoseSet } from '../patch.ts';
@@ -51,6 +55,24 @@ export interface PoseDrag {
   deg: number;
 }
 
+/**
+ * 一次拖末端（B8d3）：同时改长度与朝向，松手才落盘。
+ *
+ * `len0`/`deg0` 是按下那一刻的样子（用来判"有没有真拖"），`scale` 是"每原型单位多少像素"
+ * ——从关节到末端的屏幕距离除原长得到，缩放与 `unit` 都含在里面，不用另算。
+ */
+export interface EndDrag {
+  readonly ref: BoneRef;
+  readonly kind: string;
+  readonly joint: { readonly x: number; readonly y: number };
+  readonly len0: number;
+  readonly deg0: number;
+  readonly scale: number;
+  readonly pose: Readonly<Record<string, number>>;
+  len: number;
+  deg: number;
+}
+
 export interface PointerDeps {
   readonly island: () => Island | null;
   readonly stage: Stage;
@@ -61,6 +83,8 @@ export interface PointerDeps {
   readonly bandStart: Slot<Pt | null>;
   readonly band: Slot<Box | null>;
   readonly pose: Slot<PoseDrag | null>;
+  /** 正在拖末端（B8d3）：与 `pose` 互斥——一个改结构、一个改姿态。 */
+  readonly end: Slot<EndDrag | null>;
   /** 绑定拾取期间指针停在谁身上（B8c2，draw 的 `bindHot`）：只为了描一圈暖色。 */
   readonly bindHover: Slot<string | null>;
   /** 把这一组实例绑到这些骨上（B8c2）：写盘在 hook 里，指针只负责"点到了谁"。 */
@@ -70,6 +94,8 @@ export interface PointerDeps {
   >;
   readonly commitMove: (clipId: string, ids: readonly string[], delta: { readonly dx: number; readonly dy: number }) => Promise<unknown>;
   readonly commitPose: (clipId: string, set: PoseSet) => Promise<unknown>;
+  /** 改结构（B8d3）：`{k:'end'}` 交给 `useBoneEdit`，写的是 proto.json。 */
+  readonly commitEnd: (kind: string, bone: string, worldAng: number, len: number, pose: Readonly<Record<string, number>>) => Promise<unknown>;
 }
 
 export interface PointerHandlers {
@@ -103,7 +129,7 @@ function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point:
   const { stage, view, pose } = deps;
   // 与 `drawBones` 同一个 focus：**看得见的骨才点得中**（B7i），否则画面上只有三根，
   // 点在空白处却选中了另一只实例的骨，那就是最坏的一种"说不清改谁"。
-  const aiming = frameAt(stage, island.t(), { edit: true });
+  const aiming = island.frame() ?? frameAt(stage, island.t(), { edit: true });
   const focus = focusOf(stage, aiming, timelineStore.get().selection);
   const bone = hitBone(stage, aiming, view.current, point.x, point.y, { focus });
   if (bone === null) return false;
@@ -117,6 +143,52 @@ function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point:
     pose.current = { ref: bone, joint, ang0: angleOf(joint, point), deg0, deg: deg0 };
     capture(island, event);
   }
+  return true;
+}
+
+/**
+ * 装配态点"选中骨的末端"：起拖改 `ang/len`（draw 的 `test_drag_bone_end_changes_length_and_undo`）。
+ *
+ * 只在 `edit` 态生效：骨架态点骨是"选中"（B8c1），装配态点末端才是"改形状"——
+ * 与 draw 的"骨架树只做选择，改骨切到装配"同一条。
+ */
+function grabEnd(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt): boolean {
+  const { stage, view, end } = deps;
+  const aiming = island.frame() ?? frameAt(stage, island.t(), { edit: true });
+  // 选中的骨优先；没选中就从"点在哪根骨上"认——点在末端 10px 内才继续，比"必须先选骨"
+  // 少一步（draw 靠骨架树选中，我们没有骨树列表，只能让"点末端"自己带出目标）。
+  const ref =
+    timelineStore.get().selection.bones[0] ?? hitBone(stage, aiming, view.current, point.x, point.y, { tolerance: END_HIT });
+  if (ref === null) return false;
+  const instance = aiming.instances.find((item) => item.id === ref.instance);
+  const proto = instance === undefined ? undefined : stage.prototypes.find((item) => item.kind === instance.proto);
+  if (instance === undefined || proto === undefined) return false;
+  const node = boneTreeOf(proto).find((item) => item.id === ref.bone);
+  const len0 = node?.len ?? 0;
+  // 零长的骨拖末端没有"每单位几像素"可算，等它先有长度（draw 的默认子骨长分支也是这条路）。
+  if (len0 < 1e-6) return false;
+
+  const joint = jointOf(stage, aiming, view.current, ref);
+  const tip = tipOf(stage, aiming, view.current, ref);
+  if (joint === null || tip === null) return false;
+  if (Math.hypot(point.x - tip.x, point.y - tip.y) > END_HIT) return false;
+
+  const scale = Math.hypot(tip.x - joint.x, tip.y - joint.y) / len0;
+  if (!(scale > 0)) return false;
+  const deg0 = angleOf(joint, tip);
+  end.current = {
+    ref,
+    kind: instance.proto,
+    joint,
+    len0,
+    deg0,
+    scale,
+    pose: instance.structure,
+    len: len0,
+    deg: deg0,
+  };
+  dispatchSession({ k: 'select.bone', id: ref.instance, bone: ref.bone });
+  capture(island, event);
   return true;
 }
 
@@ -168,6 +240,8 @@ function onDown(deps: PointerDeps, event: PointerEvent): void {
   // **绑定拾取期间不认骨**（B8c2）：这一刻唯一的操作目标是"点一个实例"，点在骨上却改成选骨，
   // 用户就会遇到"按了绑定、点下去变成选中了 fore"——手测第一次就是这么撞上的。
   if (timelineStore.get().bindPick === null && timelineStore.get().mode === 'skeleton' && grabBone(deps, island, event, point)) return;
+  // 装配态先认"选中骨的末端"（B8d3）：这是改结构的入口，比"拖实例"更具体。
+  if (timelineStore.get().bindPick === null && timelineStore.get().mode === 'edit' && grabEnd(deps, island, event, point)) return;
 
   const hit = island.hitAll(point.x, point.y)[0] ?? null;
   if (hit !== null) {
@@ -221,6 +295,14 @@ function onMove(deps: PointerDeps, event: PointerEvent): void {
     island.render(island.t(), deps.chrome());
     return;
   }
+  const tip = deps.end.current;
+  if (tip !== null) {
+    tip.deg = angleOf(tip.joint, point);
+    tip.len = Math.max(0, Math.hypot(point.x - tip.joint.x, point.y - tip.joint.y) / tip.scale);
+    deps.aim.current = { joint: tip.joint, pointer: point, deg: tip.deg };
+    island.render(island.t(), deps.chrome());
+    return;
+  }
   const from = deps.bandStart.current;
   if (from === null) return;
   deps.band.current = normRect(from, point);
@@ -267,6 +349,19 @@ function onUp(deps: PointerDeps, event: PointerEvent): void {
         deg: bone.deg,
         at: clipAt(stage, at).local,
       });
+    }
+    return;
+  }
+
+  const tip = deps.end.current;
+  if (tip !== null) {
+    deps.end.current = null;
+    deps.aim.current = null;
+    release(island, event);
+    island.render(island.t(), deps.chrome());
+    // 同一套"真拖才算"的门槛：转 1° 或长了 1 像素以上才写盘，原地点一下不算改。
+    if (Math.abs(tip.deg - tip.deg0) > 1 || Math.abs(tip.len - tip.len0) * tip.scale > 1) {
+      void deps.commitEnd(tip.kind, tip.ref.bone, tip.deg, tip.len, tip.pose);
     }
     return;
   }

@@ -66,11 +66,13 @@ describe('绑定拾取（B8c2）', () => {
       bandStart: slot(null),
       band: slot(null),
       pose: slot(null),
+      end: slot(null),
       aim: slot(null),
       bindHover: slot(null),
       bindTo,
       commitMove: () => Promise.resolve(),
       commitPose: () => Promise.resolve(),
+      commitEnd: () => Promise.resolve(),
     });
 
     dispatchSession({ k: 'bind.start', bones: ['fore'] });
@@ -108,11 +110,13 @@ describe('绑定拾取（B8c2）', () => {
       bandStart: slot(null),
       band: slot(null),
       pose: slot(null),
+      end: slot(null),
       aim: slot(null),
       bindHover: slot(null),
       bindTo,
       commitMove: () => Promise.resolve(),
       commitPose: () => Promise.resolve(),
+      commitEnd: () => Promise.resolve(),
     });
 
     dispatchSession({ k: 'select', id: 'A' });

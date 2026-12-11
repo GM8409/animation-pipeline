@@ -63,7 +63,7 @@ export function AppShell() {
     >
       <ModeRail mode={mode} onUndo={() => void undo.undo()} status={undo.status} />
       <main className="stage">
-        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} />}
+        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} boneEdit={bones.edit} />}
       </main>
       <SidePanel
         state={state}

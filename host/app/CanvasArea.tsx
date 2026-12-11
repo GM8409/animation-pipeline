@@ -26,14 +26,24 @@ import { dragPx, isDrag } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
 import { drawAim, drawBones, focusOf } from './canvas/bones.ts';
 import { createPointer } from './canvas/pointer.ts';
-import type { PoseDrag } from './canvas/pointer.ts';
+import type { EndDrag, PoseDrag } from './canvas/pointer.ts';
 import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
 import type { useBindInstance } from './hooks/useBindInstance.ts';
+import type { useBoneEdit } from './hooks/useBoneEdit.ts';
 
-export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typeof useBindInstance>['bind'] }) {
+export function CanvasArea({
+  stage,
+  bind,
+  boneEdit,
+}: {
+  stage: Stage;
+  bind: ReturnType<typeof useBindInstance>['bind'];
+  /** 改结构（B8d3）：拖末端也走这个句柄，写 proto.json；`status` 只有坞里那条用得上。 */
+  boneEdit: ReturnType<typeof useBoneEdit>['edit'];
+}) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const islandRef = useRef<Island | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -44,12 +54,16 @@ export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typ
   const panRef = useRef<Pt | null>(null);
   // 拖骨（B7e）：只记起点角度与当前姿态增量，松手才落一条 `/op`。
   const poseRef = useRef<PoseDrag | null>(null);
+  // 拖末端（B8d3）：改结构，与 `poseRef` 互斥；落盘走 `useBoneEdit`，写 proto.json。
+  const endRef = useRef<EndDrag | null>(null);
   const aimRef = useRef<
     { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
   >(null);
   const poses = usePoseEdit();
   const commitPoseRef = useRef(poses.pose);
   commitPoseRef.current = poses.pose;
+  const commitEditRef = useRef(boneEdit);
+  commitEditRef.current = boneEdit;
   // 监听器只挂一次；回调每次渲染都会变，所以从 ref 里读。
   const downRef = useRef<(event: PointerEvent) => void>(() => {});
   const moveRef = useRef<(event: PointerEvent) => void>(() => {});
@@ -74,10 +88,13 @@ export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typ
    * 静止态要的那一层"编辑器 chrome"：三态可见面 + 选中框 + 框选带。
    * 直接读 store 而不是读 props：指针回调只在挂载时绑一次，闭包里的 props 会旧。
    */
-  const chrome = (): RenderOpts => {
+  const chrome = (wanted?: number): RenderOpts => {
     const island = islandRef.current;
     const now = timelineStore.get();
-    const at = island?.t() ?? 0;
+    // `at` 一定要用"这次要画的那个 t"：`island.render(t, chrome())` 里 `chrome()` 先求值，
+    // 此时 `island.t()` 还是上一帧的（B8d3 手测撞出来的）——画面画在旧 t、命中按新 t，
+    // 骨看着在那儿却点不中，跳一次 `?t=` 就必红。所以调用处把 t 递进来，别回读孤岛。
+    const at = wanted ?? island?.t() ?? 0;
     // D11：编辑 / 骨架态按"入场已完成"求值。摆位与命中都要看见完整构图——
     // t=0.2 时那张 0.4 秒才入场的卡片必须是白色可见的，不是半透明的中间帧。
     const edit = now.mode !== 'object';
@@ -129,11 +146,14 @@ export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typ
     bandStart: bandStartRef,
     band: bandRef,
     pose: poseRef,
+    end: endRef,
     aim: aimRef,
     bindHover: bindHoverRef,
     bindTo: (clipId, ids, bones) => commitBindRef.current(clipId, ids, bones),
     commitMove: (clipId, ids, delta) => commitMoveRef.current(clipId, ids, delta),
     commitPose: (clipId, set) => commitPoseRef.current(clipId, set),
+    commitEnd: (kind, bone, worldAng, len, pose) =>
+      commitEditRef.current(kind, { k: 'end', bone, worldAng, len, pose }),
   });
   downRef.current = pointer.down;
   moveRef.current = pointer.move;
@@ -174,7 +194,10 @@ export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typ
     });
     islandRef.current = island;
     perf().mounts += 1;
-    island.render(0, chrome());
+    // 首帧的 t 必须取孤岛自己的 t（就是 `?t=` 那个）：写死 0 会让"跳转后静止"的画布
+    // 停在入场 0 帧——t=0 正是 appear 的 alpha=0，看起来就是一块全黑（B8d3 撞过一次）。
+    const t0 = timelineStore.get().t;
+    island.render(t0, chrome(t0));
 
     const down = (event: PointerEvent): void => downRef.current(event);
     const move = (event: PointerEvent): void => moveRef.current(event);
@@ -201,7 +224,7 @@ export function CanvasArea({ stage, bind }: { stage: Stage; bind: ReturnType<typ
 
   // 静止态：`t` / 三态 / 选中变了才画一帧（seek、暂停回写、切模式都走这里）。
   useEffect(() => {
-    islandRef.current?.render(t, timelineStore.get().playing ? {} : chrome());
+    islandRef.current?.render(t, timelineStore.get().playing ? {} : chrome(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 是函数，语义等价于 mode/selection/stage
   }, [t, stage, mode, selection, bindPick]);
 

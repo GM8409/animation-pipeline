@@ -57,7 +57,9 @@ export function useBoneEdit(): BoneEditHandle {
           ? `已改 ${change.bone} 长度 → ${change.len}（${result.ms} ms）`
           : change.k === 'parent'
             ? `已把 ${change.bone} 挂到 ${change.parent ?? '根'}（世界位置没动，${result.ms} ms）`
-            : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
+            : change.k === 'end'
+              ? `已改 ${change.bone}：长 ${Math.round(change.len)}、朝 ${Math.round(change.worldAng)}°（${result.ms} ms）`
+              : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
       );
       return true;
     } catch (error) {

@@ -96,6 +96,7 @@ export async function drivePick(cdp, playFirst = true, pick = null, end = null) 
       const geometry = {
         rect: [rect.left, rect.top, rect.width, rect.height],
         inner: [canvas.width, canvas.height],
+        dpr: window.devicePixelRatio,
         client: [Math.round(clientX), Math.round(clientY)],
         landed: at === null ? 'null' : at.tagName.toLowerCase() + (at.dataset?.testid === undefined ? '' : '[' + at.dataset.testid + ']'),
         clock: document.querySelector('[data-testid="clock"]')?.textContent ?? '',
@@ -103,11 +104,27 @@ export async function drivePick(cdp, playFirst = true, pick = null, end = null) 
         frames: window.__perf?.frames,
         mounts: window.__perf?.mounts,
         canvases: document.querySelectorAll('[data-testid="canvas-area"] canvas').length,
+        // "画布空不空、内容在哪"只能数像素：截图全黑时，是没画还是画到了画布外，靠这数分开。
+        ink: (() => {
+          const ctx = canvas.getContext('2d');
+          if (ctx === null) return -1;
+          const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data, w = canvas.width;
+          let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] + d[i + 1] + d[i + 2] <= 100) continue;
+            const p = i / 4, x = p % w, y = (p / w) | 0;
+            n += 1;
+            if (x < x0) x0 = x; else if (x > x1) x1 = x;
+            if (y < y0) y0 = y; else if (y > y1) y1 = y;
+          }
+          return n === 0 ? 0 : [n, x0, y0, x1, y1];
+        })(),
       };
       const docksRect = document.querySelector('[data-testid="docks"]')?.getBoundingClientRect();
       geometry.docks = docksRect === undefined ? 'none' : [Math.round(docksRect.top), Math.round(docksRect.height)];
       canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // 100 ms 在骨架态不够：切态后要等一次 React 渲染 + 重画，hitAll 才按新可见面算。
+      await new Promise((resolve) => setTimeout(resolve, 260));
       // 拖一段：down 之后连续 move 再 up。指针必须派发到同一张画布上——
       // 真实指针有 capture，合成事件没有，所以 move/up 也直接打在 canvas 上。
       const to = ${JSON.stringify(to)};
@@ -117,12 +134,14 @@ export async function drivePick(cdp, playFirst = true, pick = null, end = null) 
           const my = rect.top + ((${py} + (to.y - ${py}) * i / 4) * sy);
           canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: mx, clientY: my, bubbles: true }));
         }
-        const ex = rect.left + to.x * sx;
-        const ey = rect.top + to.y * sy;
-        canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: ex, clientY: ey, bubbles: true }));
-        // 写盘是一次 fetch：等它回来再读壳（800 ms 是本地 writer 的两倍余量）
-        await new Promise((resolve) => setTimeout(resolve, 800));
       }
+      const ex = rect.left + (to === null ? ${px} : to.x) * sx;
+      const ey = rect.top + (to === null ? ${py} : to.y) * sy;
+      // 单击也必须配一次 pointerup：只在拖的时候发 up，pose / end 这些槽就一直挂着，
+      // 下一步的 up 会被上一步的分支抢走——B8d3 手测里"先点骨、再拖末端"就是这么丢的。
+      canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: ex, clientY: ey, bubbles: true }));
+      // 写盘是一次 fetch：等它回来再读壳（800 ms 是本地 writer 的两倍余量）；纯点击 300 ms 够。
+      await new Promise((resolve) => setTimeout(resolve, to === null ? 300 : 800));
       return { selected: document.querySelector('[data-testid="shell"]').dataset.selected ?? '', status: (document.querySelector('[data-testid="props-status"]')?.textContent ?? '').trim(), reason: '', geometry };
     })()`,
   );
@@ -260,7 +279,7 @@ export async function driveOpen(cdp, timeout = 6000) {
 export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked, edited, opened }) {
   const failures = [];
   if (pageErrors.length > 0) failures.push(`pageerror ${pageErrors.length} 条：${pageErrors[0]}`);
-  if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors[0]}`);
+  if (consoleErrors.length > 0) failures.push(`console.error ${consoleErrors.length} 条：${consoleErrors.join(' ⏎ ')}`);
   if (perf === null) return [...failures, '页面没有暴露 __perf：入口没跑起来（看 main 有没有抛）'];
   if (perf.errors.length > 0) failures.push(`运行期报错：${perf.errors[0]}`);
 
@@ -282,7 +301,7 @@ export function judgeApp({ perf, pageErrors, consoleErrors, shell, play, picked,
       `点画布没选中 A（读到 "${picked.selected}"）${picked.reason === '' ? '' : `：${picked.reason}`}` +
         (picked.geometry === undefined
           ? ''
-          : `（canvas rect=${picked.geometry.rect.join(',')} inner=${picked.geometry.inner.join('×')} 点=${picked.geometry.client?.join(',')} 落点=${picked.geometry.landed} 时钟=${picked.geometry.clock} lastT=${picked.geometry.lastT} frames=${picked.geometry.frames} mounts=${picked.geometry.mounts} canvases=${picked.geometry.canvases} docks=${JSON.stringify(picked.geometry.docks)}）`),
+          : `（canvas rect=${picked.geometry.rect.join(',')} inner=${picked.geometry.inner.join('×')} 点=${picked.geometry.client?.join(',')} 落点=${picked.geometry.landed} 时钟=${picked.geometry.clock} lastT=${picked.geometry.lastT} frames=${picked.geometry.frames} mounts=${picked.geometry.mounts} canvases=${picked.geometry.canvases} ink=${JSON.stringify(picked.geometry.ink)} docks=${JSON.stringify(picked.geometry.docks)}）`),
     );
   }
   if (edited !== null && edited !== undefined) {
