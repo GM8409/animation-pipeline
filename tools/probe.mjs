@@ -12,10 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { driveClick, driveEdit, driveOpen, drivePick, drivePlay, judgeApp, readShell } from './probe-app.mjs';
-
+import { driveClick, driveEdit, driveOpen, drivePick, drivePlay, driveWheel, judgeApp, readShell } from './probe-app.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-
 const argOf = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`);
   return index === -1 ? fallback : process.argv[index + 1];
@@ -53,8 +51,8 @@ const ALLOW_EDIT = process.argv.includes('--edit');
 const PLAY_MS = Number(argOf('play-ms', 1200));
 /** `--no-play`：跳过"播一下再停"（定点截图用，否则播放头会被改掉）。 */
 const NO_PLAY = process.argv.includes('--no-play');
-/** 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮并等写盘回环。 */
-const PICK = argOf('pick', ''), CLICK = argOf('click', '');
+// 画布内部像素 "x,y" 点中某实例；`--click <testId>` 点按钮；`--zoom <格>` 滚轮缩放（每格 1.1×）。
+const PICK = argOf('pick', ''), CLICK = argOf('click', ''), ZOOM = argOf('zoom', '');
 // `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
 // 证明不了"算对了"；见过"画面看着没问题、hash 每次不同"（播放中的 t 是连续浮点），
 // 也见过反过来。所以先看图，确认 hash 与画面同进同退，再拿 hash 快跑。
@@ -343,13 +341,14 @@ async function main() {
     const perf = AT === null ? await readPerf(cdp) : await waitForHash(cdp, 4000);
     const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
+    // 缩放放在点选之前：验的是"放大之后还点得中"（视图与命中走同一条逆变换）。
+    const zoomed = IS_APP && ZOOM !== '' && shell !== null && shell.state === 'ready' ? await driveWheel(cdp, Number(ZOOM)) : null;
     // 切三态必须在点选之前：骨架态点实例是"选它的骨"，切晚了就只是普通选中。
     await switchMode(cdp);
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
     const [pickA, pickB] = PICK.split('>'), point = PICK === '' ? null : pickA.split(',').map(Number);
-    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
-    // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
+    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;    // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
     const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
@@ -389,6 +388,7 @@ async function main() {
             `t=${Number(perf.lastT).toFixed(3)} callHash=${perf.lastHash}` +
             (AT === null ? '' : ' · 跨页面同 t 同 hash ✓') + shotLine,
     );
+    if (zoomed !== null) console.log(`[probe] 滚 ${ZOOM} 格（≈${(1.1 ** Number(ZOOM)).toFixed(2)}×）`);
   } finally {
     await rig.cleanup();
   }

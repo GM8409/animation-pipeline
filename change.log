@@ -19,6 +19,30 @@
 
 ---
 
+## #048 · 2026-12-11 · B7b：画布视图（滚轮缩放 / 中键平移 / 双击适配）
+
+**做了什么**
+- 新增 `host/app/canvas/view.ts`：`Viewport{scale,ox,oy}`、`applyView` / `unapplyPoint`（互逆）、`zoomAt`（**以指针为锚**，不锚就会滚一下画面往左上飞）、`panBy`、`fitTo`（留 16px 边、不放大超过 1）、`MIN_SCALE 0.1 / MAX_SCALE 8`。
+- `host/app/canvas/island.ts`：`RenderOpts.view`；把"画一帧"抽成模块级 `paintFrame`（`createIsland` 96 → 79 行）；视图非恒等时**先按整块画布铺底色**，再在 `translate/scale` 里画实例（底色放进变换里会被缩放，右下角露浏览器白）；`hitAll` 用 `unapplyPoint` 把指针换回视图前坐标——命中与像素走同一条链。
+- `host/app/canvas/overlay.ts`：`drawOverlay` 加第 7 参 `viewport`，选中框与手柄先 `applyView` 再画（不跟着缩放就是"框在这儿、卡在那儿"）。
+- `host/app/CanvasArea.tsx`：`viewRef`（只活在会话里，不落盘、不进 `frame`）、`wheel`（`passive:false` + 1.1 倍/格）、中键或 Alt+左键拖动平移、`dblclick` 适配窗口；`chrome()` 把 `view` 同时交给像素与浮层。
+- `tools/probe.mjs` / `probe-app.mjs`：加 `--zoom <格>`（`driveWheel` 派发真实 `WheelEvent`，走"事件 → 视图 → 重画"整条链）。
+- 测试：`tests/host/view.test.ts` 10 条（applyView/unapplyPoint 互逆、锚点不动、上下限、fit 比例与不放大）；`tests/integration/island.test.ts` +1 条（2 倍放大后 `hit(2x,2y)` 仍命中同一实例、原位置不再命中）。
+
+**为什么这么做**
+- 视图与 `cam` 是两件事：`cam` 是片子里的镜头（进文件、进基线、影响输出），视图是"人此刻怎么凑近看"。混在一起会让基线 hash 随"当时缩放到多少"漂。
+- 命中必须走逆变换而不是"改 `screenBoxOf`"：`screenBoxOf` 是帧的事实，改它等于让同一 t 的盒子随视图变，`hitAll` 与 `pickAt`（不看视图）会给出两个答案。
+- `fitTo` 不放大超过 1：小输出（320×200 的 spark）塞进 1920 画布放大 6 倍只会糊，人要看的是像素。
+
+**怎么验的**
+- `npm run check`：**44 文件 / 438 passed**（#047 的 427 + 11），tsc / check-layers / check-size / check-migrate 全绿。
+- 真机手测（副本 `projects/.probe-tmp`）：`--zoom 6 --pick 820,480 --at 1.2` → 探针打「滚 6 格（≈1.77×）」「点选 A」，截图 `docs/shots/b7b-zoom.png` 里卡片放大到约 455px 宽、**选中框与四角手柄贴合卡片边缘**（这就是浮层和像素用了同一个 view）。
+- 撞红 3 次：① `drawOverlay` 第一版用 `arguments[6]` 取视图、循环变量还和参数同名 `view`，自己就把签名写坏了，重写整份函数。② `createIsland` 加视图分支后 96 行超 80 硬线，抽出 `paintFrame` 才过。③ `probe.mjs` 到 402 行、`probe-app.mjs` 导出 9 个超线——压掉两处空行、把 `evalIn` 收回内部才过线；**这个文件已经不能再加东西了**。
+
+**下一步**
+- 探针必须迁移：`probe.mjs` 400 行顶格，`--pick/--click/--zoom/--mode` 该收进一张 `--act` 表或拆成两个文件，下一次动它之前先做这一步。
+- 仍未接：`postDoc` 的 `base` 乐观锁、`project.marks` 的落点入口、骨架态画骨（现在是选骨但画布不叠骨）。
+
 ## #047 · 2026-12-11 · B7a：侧栏实例列表（draw 的图层列，点一层就选中）
 
 **做了什么**

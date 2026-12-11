@@ -180,6 +180,25 @@ describe('三态的像素面（B6a）', () => {
     expect(again.instances.find((view) => view.id === 'A')!.alpha).toBe(aPlaying!.alpha);
     island.destroy();
   });
+
+  it('视图缩放（B7b）：像素翻倍之后，命中跟着逆变换走，还是同一个实例', async () => {
+    const stage = await stageOf();
+    const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: recorder().raster });
+
+    const plain = island.render(1.2);
+    const a = plain.instances.find((view) => view.id === 'A')!;
+    const box = screenBoxOf(stage, 1.2, a.box);
+    const px = box.x + 4;
+    const py = box.y + 4;
+    expect(island.hit(px, py)).toBe('A');
+
+    // 2 倍放大、无平移：原来 (px,py) 那个点在屏幕上跑到 (2px, 2py)
+    island.render(1.2, { view: { scale: 2, ox: 0, oy: 0 } });
+    expect(island.hit(px * 2, py * 2)).toBe('A');
+    // 原来的位置现在落到"世界更靠左上"的地方，不该再命中那张卡
+    expect(island.hit(px, py)).toBeNull();
+    island.destroy();
+  });
 });
 describe('pickAt / toCanvasPoint', () => {
   it('pickAt 与 island.hit 同一答案（两份实现会漂，所以只留一份判据）', async () => {

@@ -12,6 +12,8 @@ import { render as renderFrame, screenBoxOf } from '../../../runtime/render.ts';
 import type { Raster } from '../../../contract/types.ts';
 import { contextRaster } from '../../components/canvas/raster2d.ts';
 import { perf } from '../../perf.ts';
+import type { Viewport } from './view.ts';
+import { IDENTITY, unapplyPoint } from './view.ts';
 
 export interface IslandOptions {
   readonly container: HTMLElement;
@@ -51,6 +53,50 @@ export interface RenderOpts {
   readonly edit?: boolean;
   readonly only?: ReadonlySet<string> | null;
   readonly overlay?: ((raster: Raster, frame: FrameInfo) => void) | null;
+  /**
+   * 编辑器视图（缩放 / 平移）。**只在这层乘一次**：`frame` 不变、`screenBoxOf` 不变，
+   * 所以命中与浮层只要用同一个 view 就能对齐（见 `view.ts`）。
+   */
+  readonly view?: Viewport;
+}
+
+/**
+ * 一帧的像素：视图不是恒等时先按整块画布铺底，再在变换里画实例。
+ *
+ * 底色必须在变换**之外**铺——放在里面会被缩放，右下角露出来的是浏览器白，
+ * 而不是工程底色（todo-5 验收 5）。
+ */
+function paintFrame(
+  stage: Stage,
+  raster: Raster,
+  width: number,
+  height: number,
+  t: number,
+  opts: RenderOpts | undefined,
+  view: Viewport,
+): FrameInfo {
+  const only = opts?.only ?? null;
+  const draw = (fill: string | undefined): FrameInfo =>
+    renderFrame(stage, raster, t, {
+      edit: opts?.edit ?? false,
+      ...(only === null ? {} : { only }),
+      ...(fill === undefined ? {} : { fill }),
+    });
+  if (view.scale === 1 && view.ox === 0 && view.oy === 0) return draw(undefined);
+
+  const bg = stage.project.background;
+  if (bg !== undefined) {
+    raster.save();
+    raster.rect(0, 0, width, height, bg);
+    raster.restore();
+  }
+  raster.save();
+  raster.translate(view.ox, view.oy);
+  raster.scale(view.scale);
+  // 透明底色 = "这一层已经有人铺过了"，不是再铺一块白。
+  const frame = draw('rgba(0,0,0,0)');
+  raster.restore();
+  return frame;
 }
 
 export function createIsland(options: IslandOptions): Island {
@@ -71,15 +117,14 @@ export function createIsland(options: IslandOptions): Island {
   let lastFrame: FrameInfo | null = null;
   // 命中要用"上一次画的那一帧"的 t；不从 `__perf` 里反读，那是给探针看的出口。
   let currentT = 0;
+  let currentView: Viewport = IDENTITY;
 
   const island: Island = {
     canvas,
     render(t, opts) {
-      const only = opts?.only ?? null;
-      const frame = renderFrame(stage, raster as Raster, t, {
-        edit: opts?.edit ?? false,
-        ...(only === null ? {} : { only }),
-      });
+      const view = opts?.view ?? currentView;
+      currentView = view;
+      const frame = paintFrame(stage, raster as Raster, canvas.width, canvas.height, t, opts, view);
       lastFrame = frame;
       currentT = t;
       perf().frames += 1;
@@ -96,6 +141,8 @@ export function createIsland(options: IslandOptions): Island {
     hitAll(x, y) {
       // 没有"当前帧"数据就不猜：先画一帧再命中，比返回 null 更容易发现"忘了 render"。
       const frame = lastFrame ?? island.render(0);
+      // 视图的逆运算：世界盒先换到画布像素，再按 view 缩放，最后才和指针比。
+      const local = unapplyPoint(x, y, currentView);
       const out: string[] = [];
       // 倒序 = 后画的在上面。B3 没有 z 次序（B8 才有），这里就是绘制顺序的逆。
       for (let index = frame.instances.length - 1; index >= 0; index -= 1) {
@@ -105,7 +152,7 @@ export function createIsland(options: IslandOptions): Island {
         // 第一版只查盒子，t=0 时那张 alpha≈0 的卡片会被点中，而 pickAt 说点不中。
         if (view.alpha <= 0.01) continue;
         const box = screenBoxOf(stage, currentT, view.box, undefined, view.depth);
-        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) out.push(view.id);
+        if (local.x >= box.x && local.x <= box.x + box.w && local.y >= box.y && local.y <= box.y + box.h) out.push(view.id);
       }
       return out;
     },

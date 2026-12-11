@@ -24,6 +24,8 @@ import type { Pt } from './canvas/interact.ts';
 import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './canvas/drag.ts';
 import type { DragState } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
+import type { Viewport } from './canvas/view.ts';
+import { IDENTITY, fitTo, panBy, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
 
 const normRect = (a: Pt, b: Pt): Box => ({
@@ -39,6 +41,9 @@ export function CanvasArea({ stage }: { stage: Stage }) {
   const dragRef = useRef<DragState | null>(null);
   const bandStartRef = useRef<Pt | null>(null);
   const bandRef = useRef<Box | null>(null);
+  // 视图只活在会话里（不落盘、不进货 frame）：缩放/平移是"人怎么看"，不是"片子怎么拍"。
+  const viewRef = useRef<Viewport>(IDENTITY);
+  const panRef = useRef<Pt | null>(null);
   // 监听器只挂一次；回调每次渲染都会变，所以从 ref 里读。
   const downRef = useRef<(event: PointerEvent) => void>(() => {});
   const moveRef = useRef<(event: PointerEvent) => void>(() => {});
@@ -71,14 +76,22 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     return {
       edit,
       only: visibleIn(now.mode, now.selection, frame.instances, stage.materials),
+      view: viewRef.current,
       overlay: (raster, painted) =>
-        drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current, shift),
+        drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current, shift, viewRef.current),
     };
   };
 
   downRef.current = (event) => {
     const island = islandRef.current;
-    if (island === null || event.button !== 0) return;
+    if (island === null) return;
+    // 中键（或 Alt+左键）= 平移视图：不选中、不框选，只挪画布。
+    if (event.button === 1 || (event.button === 0 && event.altKey)) {
+      panRef.current = toCanvasPoint(island.canvas, event);
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0) return;
     const point = toCanvasPoint(island.canvas, event);
     const hit = island.hitAll(point.x, point.y)[0] ?? null;
     if (hit !== null) {
@@ -122,6 +135,13 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     const island = islandRef.current;
     if (island === null) return;
     const point = toCanvasPoint(island.canvas, event);
+    const pan = panRef.current;
+    if (pan !== null) {
+      viewRef.current = panBy(viewRef.current, point.x - pan.x, point.y - pan.y);
+      panRef.current = point;
+      island.render(island.t(), chrome());
+      return;
+    }
     const drag = dragRef.current;
     if (drag !== null) {
       dragRef.current = dragTo(drag, point);
@@ -137,6 +157,12 @@ export function CanvasArea({ stage }: { stage: Stage }) {
   upRef.current = (event) => {
     const island = islandRef.current;
     if (island === null) return;
+
+    const pan = panRef.current;
+    if (pan !== null) {
+      panRef.current = null;
+      return;
+    }
 
     const drag = dragRef.current;
     if (drag !== null) {
@@ -183,6 +209,27 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     island.render(island.t(), chrome());
   };
 
+  /** 滚轮：以指针为锚缩放（不做锚点的话，滚一下画面就往左上飞）。 */
+  const wheelRef = useRef<(event: WheelEvent) => void>(() => {});
+  wheelRef.current = (event) => {
+    const island = islandRef.current;
+    if (island === null) return;
+    event.preventDefault();
+    const point = toCanvasPoint(island.canvas, event);
+    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    viewRef.current = zoomAt(viewRef.current, factor, point.x, point.y);
+    island.render(island.t(), chrome());
+  };
+
+  /** 双击 = 适配窗口（把整块输出塞回画布，留 16px 边）。 */
+  const fitRef = useRef<() => void>(() => {});
+  fitRef.current = () => {
+    const island = islandRef.current;
+    if (island === null) return;
+    viewRef.current = fitTo(island.canvas.width, island.canvas.height, stage.project.output.w, stage.project.output.h);
+    island.render(island.t(), chrome());
+  };
+
   // 挂孤岛：只随 stage 换（换工程 = 换素材，画布必须重建）。
   // 指针三件事在这里一并挂上——不能在子组件的 effect 里挂：React 的子 effect 先于父执行，
   // 那时 island 还没建出来（第一版就是这么写的，点了没反应）。
@@ -202,13 +249,20 @@ export function CanvasArea({ stage }: { stage: Stage }) {
     const down = (event: PointerEvent): void => downRef.current(event);
     const move = (event: PointerEvent): void => moveRef.current(event);
     const up = (event: PointerEvent): void => upRef.current(event);
+    const wheel = (event: WheelEvent): void => wheelRef.current(event);
+    const double = (): void => fitRef.current();
     island.canvas.addEventListener('pointerdown', down);
     island.canvas.addEventListener('pointermove', move);
     island.canvas.addEventListener('pointerup', up);
+    // `passive: false`：要 preventDefault 拦住页面滚动，否则滚轮滚的是整个壳。
+    island.canvas.addEventListener('wheel', wheel, { passive: false });
+    island.canvas.addEventListener('dblclick', double);
     return () => {
       island.canvas.removeEventListener('pointerdown', down);
       island.canvas.removeEventListener('pointermove', move);
       island.canvas.removeEventListener('pointerup', up);
+      island.canvas.removeEventListener('wheel', wheel);
+      island.canvas.removeEventListener('dblclick', double);
       island.destroy();
       islandRef.current = null;
     };

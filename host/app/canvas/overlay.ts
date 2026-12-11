@@ -7,6 +7,8 @@
 import type { Box, FrameInfo, Raster } from '../../../contract/types.ts';
 import type { Stage } from '../../../runtime/render.ts';
 import { screenBoxOf } from '../../../runtime/render.ts';
+import type { Viewport } from './view.ts';
+import { applyView } from './view.ts';
 
 const SELECT = '#79b8ff';
 const HANDLE = '#ffffff';
@@ -15,9 +17,10 @@ const BAND_FILL = 'rgba(121,184,255,0.10)';
 const outline = (x: number, y: number, w: number, h: number): string =>
   `M ${x} ${y} H ${x + w} V ${y + h} H ${x} Z`;
 
-/** 选中框 + 四角手柄。多个选中时每个都画，手柄只画 6px 方块的实心（缩放留给 B6d）。
+/** 选中框 + 四角手柄。多个选中时每个都画，手柄只画 6px 方块的实心。
  *
  * `shift` 是拖动中的像素位移：框跟着指针走，但**数据没动**——松手才落命令（B6b）。
+ * `viewport` 是画布缩放/平移（B7b）：浮层必须与像素走同一条变换，否则一缩放框就漂。
  */
 export function drawOverlay(
   raster: Raster,
@@ -26,13 +29,15 @@ export function drawOverlay(
   frame: FrameInfo,
   band: Box | null,
   shift: { readonly x: number; readonly y: number } | null = null,
+  viewport: Viewport | null = null,
 ): void {
   const ox = shift?.x ?? 0;
   const oy = shift?.y ?? 0;
   raster.save();
-  for (const view of frame.instances) {
-    if (!selected.includes(view.id)) continue;
-    const box = screenBoxOf(stage, frame.t, view.box, undefined, view.depth);
+  for (const instance of frame.instances) {
+    if (!selected.includes(instance.id)) continue;
+    const raw = screenBoxOf(stage, frame.t, instance.box, undefined, instance.depth);
+    const box = viewport === null ? raw : applyView(raw, viewport);
     const x = box.x + ox;
     const y = box.y + oy;
     raster.path(outline(x, y, box.w, box.h), { stroke: SELECT, lineWidth: 2 });

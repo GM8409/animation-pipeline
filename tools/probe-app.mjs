@@ -5,7 +5,7 @@
 // `data-*`、`[data-testid=play]`、`canvas-area canvas`），不知道 writer 与 vite 怎么起。
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const evalIn = async (cdp, expression) => {
+const evalIn = async (cdp, expression) => {
   const result = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   if (result?.exceptionDetails !== undefined) {
     throw new Error(`页面里求值失败：${result.exceptionDetails.text ?? JSON.stringify(result.exceptionDetails)}`);
@@ -152,6 +152,31 @@ export async function driveEdit(cdp) {
         timeline: timeline !== null,
         ticks,
       };
+    })()`,
+  );
+}
+
+/**
+ * 滚轮缩放：在画布中心滚 `notches` 格（每格 1.1×，与 `CanvasArea` 的 wheel 同一系数）。
+ *
+ * 用真实 `WheelEvent` 而不是直接改 view：要验的正是"事件 → 视图 → 重画"这条链，
+ * 直接改效果等于绕过它。
+ */
+export async function driveWheel(cdp, notches = 1, settle = 250) {
+  return await evalIn(
+    cdp,
+    `(async () => {
+      const canvas = document.querySelector('[data-testid="canvas-area"] canvas');
+      if (canvas === null) return { ok: false, reason: '画布不见了' };
+      const rect = canvas.getBoundingClientRect();
+      for (let i = 0; i < ${Number.isFinite(notches) ? Math.round(notches) : 1}; i += 1) {
+        canvas.dispatchEvent(new WheelEvent('wheel', {
+          deltaY: -100, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+          bubbles: true, cancelable: true,
+        }));
+      }
+      await new Promise((resolve) => setTimeout(resolve, ${settle}));
+      return { ok: true };
     })()`,
   );
 }
