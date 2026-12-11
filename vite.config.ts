@@ -4,10 +4,14 @@ import { resolveProject } from './tools/project.mjs';
 
 // 工程根的唯一真源在 tools/project.mjs（arch-5 I9）。
 // dev 时缺省落到 projects/demo；writer / compile 各走自己的 argv，但用的是同一个解析函数。
-const project = resolveProject(process.argv, { fallback: 'projects/demo' });
+// vite 自己也有 --port 这类参数，位置参数不能当工程名读（否则工程根会变成 <cwd>/5188）。
+const project = resolveProject(process.argv, { fallback: 'projects/demo', ignorePositionals: true });
 
 export default defineConfig({
   plugins: [react()],
+  // 放映页要按工程相对路径 import() 工程里的 code.js（H5 的 dev 那条路），
+  // 所以工程根必须在构建期就注入进来，不能让前端猜。
+  define: { __PROJECT_ROOT__: JSON.stringify(project.root) },
   resolve: {
     alias: {
       '@contract': '/contract',

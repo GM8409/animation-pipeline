@@ -16,6 +16,43 @@
 
 ---
 
+## #015 · 2026-12-11 · c 段（二）：`play.html` + 画布宿主 + 时钟 + 真探针
+
+**做了什么**
+- `host/components/canvas/raster2d.ts`（新）：`Raster` → `CanvasRenderingContext2D` 的适配器。**host 层唯一知道 canvas 的地方。**
+- `host/components/canvas/CanvasHost.tsx`：从占位变实现。画布元素只建一次（A7），`paint(raster)` 交给外部；`paintToken` 变了才重画。
+- `host/play/clock.ts`：`createClock`——真实秒累加（不按"第几帧 × 1/60"），`now` / `requestFrame` 可注入，空格暂停。
+- `host/play/main.ts`：`GET /scene` → 过三份 schema → `buildStage`（code.js 走 `/@fs` + blob 动态 import）→ 连播；`?t=` 是定格模式（只算一帧的 hash，给跨页面验收用）。页面只暴露 `__perf`。
+- `host/play/index.html`：`#cv` 改成 `#root`（`createRoot(document.body)` 会把 `#cv` 一起清掉）；加 `data:` 图标，否则浏览器要 `/favicon.ico`，那个 404 会被探针记成 console.error。
+- `tools/probe.mjs`：从占位变实现。writer + vite + 真浏览器（CDP over WebSocket，Node 22 自带 `WebSocket`），收 `Runtime.exceptionThrown` / `Log.entryAdded` / `__perf`。两种模式：连播（frames/mounts/报错）、`--at <t>`（两份独立文档同 t 比 hash）。**找不到浏览器就显式失败**，不许静默 exit 0。
+- `vite.config.ts`：`define.__PROJECT_ROOT__`（放映页要按工程相对路径 import 工程里的 code.js）。
+- `tools/project.mjs`：`resolveProject` 新增 `ignorePositionals`。
+- `package.json` 的 `verify` 不变；探针两个模式分别跑。
+
+**为什么**
+- **探针一上来就抓到一个真 bug**：`vite --port 5188` 的 `5188` 被 `resolveProject` 当成位置参数（工程名），于是 `project.root` 变成 `<cwd>/5188`，`/@fs` 路径与 `fs.allow` 全错。这个 bug **单元测试永远抓不到**（测试从不经过 vite 的 argv），正是 R24 说的那类。修法是给 `resolveProject` 加 `ignorePositionals`，vite 侧显式传。
+- **判据用"服务答了 HTTP"而不是"日志里出现 Local:"**：vite 的启动行带 ANSI 颜色，按词匹配会挂（第一版就挂在这里）。这是 R18 的同一条：判边界不能靠"看着一样"。
+- **定格模式**：跨页面同 t 同 hash 这条验收，靠墙钟时间永远对不齐，所以给了 `?t=`。
+
+**怎么验的**
+
+```
+node tools/probe.mjs                                    → ok：6 s，frames=65 mounts=1 t=1.092 callHash=89afdbdcf96e244b
+node tools/probe.mjs --at 1.2 --duration 300             → ok：5 s，t=1.200 callHash=cd9ca16d48727e46 · 跨页面同 t 同 hash ✓
+pnpm check                                              → exit 0，145 passed（13 文件），3.8 s
+```
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `tools/probe.mjs` | 占位（`export {}`，静默 exit 0） | 真浏览器探针；**没浏览器就 exit 1** |
+| J1 的 probe 预算 3 s | 3 s（指"开一次页面"） | 整轮 5–6 s（起 writer + vite + 浏览器）；页面观察窗口由 `--duration` 定，仍按秒级 |
+| `host/play/index.html` | `<canvas id="cv">` | `<div id="root">`（React 挂载点）+ `data:` 图标 |
+
+**下一步**：B1 的反思段（todo-2 阶段三五问逐条答 + `todo-2.md` 排期内节点收尾），然后进 B2。
+
+---
+
 ## #014 · 2026-12-11 · c 段（一）：`frameAt` / `render` / `callHash` / 取景 + 实例与原型终于绑上了
 
 **做了什么**

@@ -18,7 +18,7 @@
 
 | 层 | 跑什么 | 预算 | 什么时候 |
 |---|---|---|---|
-| probe（探针） | 开一次页面，收 `pageerror` / `console.error` / 坞挂载数 | ≤ 3 s | 改完 import 或门面，**先跑它再跑测试** |
+| probe（探针） | 开一次页面，收 `pageerror` / `console.error` / `__perf` | 页面 ≤ 3 s（整轮 5–6 s：还要起 writer 与 vite） | 改完 import 或门面，**先跑它再跑测试** |
 | check（本地/每次） | 类型 + 结构 + 尺寸 + 环境 + 单测 | ≤ 20 s | 每改一次 |
 | verify（CI） | probe + check + 基线帧 + 产物冒烟 | ≤ 3 min | 每次 push |
 | debt（每周） | 债务报告、最大文件 top10 | 随意 | 周五一次 |

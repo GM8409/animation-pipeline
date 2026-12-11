@@ -43,11 +43,14 @@ function realpathOr(p) {
 
 /**
  * @param {string[]} argv  通常是 process.argv
- * @param {{ fallback?: string }} [opts]
+ * @param {{ fallback?: string, ignorePositionals?: boolean }} [opts]
+ *   ignorePositionals：给"argv 里还有别人的参数"的调用方用（vite 的 --port 5188
+ *   会被当成位置参数，读成工程名，于是工程根变成 <cwd>/5188 —— 实测踩过）。
  * @returns {{ root: string, out: string, allow: string[], fsRoot: string }}
  */
 export function resolveProject(argv = process.argv, opts = {}) {
-  const { flags, positionals } = parseArgs(argv);
+  const { flags, positionals: positionalArgs } = parseArgs(argv);
+  const positionals = opts.ignorePositionals === true ? [] : positionalArgs;
   const named = flags.project !== undefined || positionals.length > 0;
   const picked = flags.project ?? positionals[0] ?? opts.fallback ?? process.cwd();
   const root = realpathOr(picked);

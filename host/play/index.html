@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>anim · 放映</title>
+    <!-- 没有图标就别让浏览器去要一个：那个 404 会被探针记成 console.error -->
+    <link rel="icon" href="data:," />
     <style>
       html,
       body {
@@ -11,6 +13,7 @@
         height: 100%;
         background: #0b0b0f;
       }
+      #root,
       canvas {
         display: block;
         width: 100%;
@@ -19,7 +22,7 @@
     </style>
   </head>
   <body>
-    <canvas id="cv"></canvas>
+    <div id="root"></div>
     <script type="module" src="/host/play/main.ts"></script>
   </body>
 </html>
