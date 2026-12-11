@@ -3,43 +3,30 @@
 // 这些用例只断言"语义"，不碰指针——draw 的口径是"选中是语义、指针是交互"（R10 / R11），
 // 指针那一半留给 `tests/integration/island.test.ts` 的 hitAll / overlay 两条。
 import { describe, expect, it } from 'vitest';
-import type { InstanceView, Material } from '../../contract/types.ts';
-import { boxSelect, hasBones, nextMode, select, visibleIn } from '../../host/app/session.ts';
+import type { InstanceView } from '../../contract/types.ts';
+import { boxSelect, nextMode, select, visibleIn } from '../../host/app/session.ts';
 import { EMPTY } from '../../host/app/session.ts';
 
-const mat = (names: readonly string[]): Material =>
-  ({ kind: 't', actions: names.map((name) => ({ name })) }) as unknown as Material;
+/** `binds` 是骨架态可见面的唯一判据（draw 的 `boundShape`），夹具必须带上它。 */
+const view = (id: string, proto: string, binds: readonly string[] = []): InstanceView =>
+  ({ id, proto, binds }) as unknown as InstanceView;
 
-const view = (id: string, proto: string): InstanceView => ({ id, proto }) as unknown as InstanceView;
-
-const materials = new Map<string, Material>([
-  ['fig', mat(['appear', 'move', 'pose:root', 'pose:arm'])],
-  ['plain', mat(['appear', 'move'])],
-]);
-
-const views = [view('A', 'fig'), view('B', 'plain'), view('C', 'fig')];
-
-describe('hasBones', () => {
-  it('看动作表，不看 proto 的私有字段：有 pose:<骨> 才算有骨', () => {
-    expect(hasBones(materials.get('fig')!)).toBe(true);
-    expect(hasBones(materials.get('plain')!)).toBe(false);
-  });
-});
+const views = [view('A', 'fig', ['arm']), view('B', 'plain'), view('C', 'fig')];
 
 describe('visibleIn', () => {
   it('对象态不限制（返回 null，调用方不用建 Set）', () => {
-    expect(visibleIn('object', EMPTY, views, materials)).toBe(null);
+    expect(visibleIn('object', EMPTY, views)).toBe(null);
   });
 
   it('编辑态也是全部：挡中间帧靠 D11，不靠"把邻居藏起来"', () => {
-    expect(visibleIn('edit', EMPTY, views, materials)).toBe(null);
+    expect(visibleIn('edit', EMPTY, views)).toBe(null);
     // 选中谁不影响可见面——摆位时要看得见旁边的文案与邻居
-    expect(visibleIn('edit', { shapes: ['B'], bones: [] }, views, materials)).toBe(null);
+    expect(visibleIn('edit', { shapes: ['B'], bones: [] }, views)).toBe(null);
   });
 
-  it('骨架态：只显示有骨的实例，非 fig 的不进集合', () => {
-    const only = visibleIn('skeleton', EMPTY, views, materials);
-    expect([...(only ?? [])].sort()).toEqual(['A', 'C']);
+  it('骨架态：只显示**已绑骨**的实例（draw 的 `boundShape`，不是"这份素材有骨"）', () => {
+    // A 与 C 是同一份素材，只有 A 绑了骨：C 是静态副本，骨架态不该出现。
+    expect([...(visibleIn('skeleton', EMPTY, views) ?? [])].sort()).toEqual(['A']);
   });
 });
 

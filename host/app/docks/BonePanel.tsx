@@ -1,7 +1,11 @@
 // B8d4 · 骨架面板（从 `Inspector.tsx` 拆出：块内聚、Inspector 已顶到 400 行硬线）
 //
-// draw 的骨架坞（010 / 011）在这边对应四组控件：姿态 `deg`、骨长、加子骨 / 删骨、换父骨，
-// 再加一个"绑定到实例…"的入口（B8c2）。它们的共同前提是"已经选中了一根骨"。
+// draw 的骨架坞（010 / 011）在这边对应四组控件：姿态 `deg`、骨长、加子骨 / 删骨、换父骨。
+// 它们的共同前提是"已经选中了一根骨"。
+//
+// 绑定**不在这里**（2026-12-12 从本面板撤掉）：`binds` 是实例参数（`arch-1.6:53`），
+// 写它属于编排侧；站在原型·骨这一面去改一个实例的出生设定，入口本身就错位了。
+// 入口在实例属性面板（`Inspector` 的 `InstancePanel`），按这份素材的骨名勾选。
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { BehaviorPatch } from '../patch.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
@@ -18,8 +22,6 @@ export function BonePanel({
   parent,
   onBone,
   onDeleteBone,
-  onBind,
-  picking,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -30,9 +32,6 @@ export function BonePanel({
   readonly parent?: { readonly parent: string | null; readonly options: readonly string[] };
   readonly onBone?: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone?: (path: string, bone: string) => void;
-  /** 进/退绑定拾取（B8c2）；不给就不显示按钮（测试与无骨场景不需要它）。 */
-  readonly onBind?: () => void;
-  readonly picking?: boolean;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -124,27 +123,8 @@ export function BonePanel({
           </select>
         </Field>
       ) : null}
-      {/* 绑定入口（B8c2，draw 的 `#objBind`）：点了进 bindPick，下一次点实例就是绑。
-          文案写清"接下来去点实例"，否则按钮按下去画面没变化，人会以为坏了。 */}
-      {onBind === undefined ? null : (
-        <button
-          type="button"
-          data-testid="bone-bind"
-          data-on={picking ? '1' : '0'}
-          title="进入绑定拾取：然后点画布上的实例，把它绑到这根骨上"
-          onClick={onBind}
-          style={{
-            marginTop: 6,
-            background: picking ? '#2c2517' : '#22222b',
-            color: 'inherit',
-            border: '1px solid #2c2c36',
-            borderRadius: 4,
-            padding: '2px 10px',
-          }}
-        >
-          {picking ? '点画布上的实例…（Esc 取消）' : '绑定到实例…'}
-        </button>
-      )}
+      {/* 绑定入口不在这里（2026-12-12）：`binds` 是实例参数，写在实例属性面板，
+          骨名勾选由那份素材的 `bones` 给。骨架面板只管结构（长 / 子骨 / 父骨 / 删）。 */}
       {status === undefined ? null : (
         <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
           {status}

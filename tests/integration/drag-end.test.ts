@@ -55,8 +55,6 @@ describe('拖骨末端（B8d3）', () => {
   /** 起一座真孤岛 + 真指针，返回手势入口、提交记录与"这一帧的几何查询"。 */
   const rig = async () => {
     // store 是模块级单例：别的用例留下的 t / 选中会让"点哪根骨"变成随机数，先归位。
-    // `bindPick` 尤其要清：非空时 `onDown` 直接跳过 `grabBone`，整条链一步都不走（全量跑时撞过）。
-    dispatchSession({ k: 'bind.cancel' });
     dispatchSession({ k: 'select.clear' });
     dispatchSession({ k: 'mode', mode: 'object' });
     dispatchSession({ k: 'seek', t: 0.2 });
@@ -78,8 +76,6 @@ describe('拖骨末端（B8d3）', () => {
       pose: slot(null),
       end: slot(null),
       aim: slot(null),
-      bindHover: slot(null),
-      bindTo: () => Promise.resolve(true),
       commitMove: () => Promise.resolve(),
       commitPose: () => Promise.resolve(),
       commitEnd: (...args: unknown[]) => {

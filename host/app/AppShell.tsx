@@ -10,6 +10,7 @@ import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
 import type { BoneRef, Mode, Selection } from './session.ts';
+import { bindAt, unbindAt } from './bind-target.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
@@ -38,7 +39,6 @@ export function AppShell() {
   const mode = useSnap(timelineStore, (snapshot) => snapshot.mode);
   const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
   const bid = useSnap(timelineStore, (snapshot) => snapshot.bid);
-  const bindPick = useSnap(timelineStore, (snapshot) => snapshot.bindPick);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   const bones = useBoneEdit();
@@ -65,7 +65,7 @@ export function AppShell() {
     >
       <ModeRail mode={mode} onUndo={() => void undo.undo()} status={undo.status} />
       <main className="stage">
-        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} bind={binds.bind} boneEdit={bones.edit} />}
+        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} boneEdit={bones.edit} />}
       </main>
       <SidePanel
         state={state}
@@ -101,8 +101,7 @@ export function AppShell() {
         }}
         onDelete={instances.remove}
         onGroup={instances.group}
-        bindPick={bindPick}
-        onBind={() => dispatchSession(bindPick === null ? { k: 'bind.start' } : { k: 'bind.cancel' })}
+        onBindBones={bindAt(stage, t, state.scene, (clipId, ids, bones) => binds.bind(clipId, ids, bones))}
         onUnbind={unbindAt(stage, t, (clipId, id, bone) => binds.unbind(clipId, id, bone))}
       />
     </div>
@@ -110,21 +109,6 @@ export function AppShell() {
 }
 
 /** 壳外的三种状态（没有工程 / 正在读 / 读失败）——见 `EarlyShell.tsx`，这里只管把状态递过去。 */
-/**
- * 摘绑定（B8c4）：要用"此刻播到的那段"去取 id，所以拿 stage/t 现算一次，
- * 不能把 clip 从壳里闭进来——切段之后闭包里的那段就过期了。
- */
-function unbindAt(
-  stage: Stage | null,
-  t: number,
-  unbind: (clipId: string, id: string, bone: string | null) => Promise<boolean>,
-): (id: string, bone: string | null) => void {
-  return (id, bone) => {
-    const now = stage === null ? null : clipAt(stage, t).clip;
-    if (now !== null) void unbind(now.id, id, bone);
-  };
-}
-
 /**
  * 底部坞区（arch-4 G1 的第四层）。
  *
@@ -146,9 +130,8 @@ function Docks({
   onDeleteBone,
   onDelete,
   onGroup,
+  onBindBones,
   onUnbind,
-  bindPick,
-  onBind,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
@@ -164,9 +147,8 @@ function Docks({
   onDeleteBone: (kind: string, bone: string) => void;
   onDelete: (id: string) => void;
   onGroup: (mode: 'group' | 'ungroup') => void;
+  onBindBones: (id: string, bones: readonly string[]) => void;
   onUnbind: (id: string, bone: string | null) => void;
-  bindPick: { readonly bones: readonly string[] } | null;
-  onBind: () => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
@@ -183,6 +165,14 @@ function Docks({
   // 换父骨的可选项（B8d1）：下拉里不许出现自己与后代，剪枝在 `parentChoicesOf` 里做一次。
   const parent =
     ref === null || found === null ? undefined : parentChoicesOf(boneTreeOf(found.proto), ref.bone);
+  // 选中**实例** → 它那份素材的骨名（2026-12-12）：绑定区的候选项只有这一份素材的骨，
+  // 一素材一棵骨树（`todo-8:127`）。素材没骨（或拿不到原型）就不给这一区。
+  const self =
+    selectedId === null || stage === null
+      ? undefined
+      : frameAt(stage, t).instances.find((view) => view.id === selectedId);
+  const selfProto = self === undefined || scene === null ? null : findProto(scene, self.proto);
+  const boneChoices = selfProto === null ? undefined : boneTreeOf(selfProto.proto).map((item) => item.id);
   return (
     <div
       className="docks"
@@ -206,9 +196,9 @@ function Docks({
           shapes={selection.shapes}
           grouped={selection.shapes.some((id) => scene?.groups.has(id) === true)}
           onGroup={onGroup}
-          bindPick={bindPick}
-          onBind={onBind}
+          boneChoices={boneChoices}
           bindList={clip === null || selection.shapes.length !== 1 ? [] : bindsOf(clip, selection.shapes[0] ?? '')}
+          onBindBones={onBindBones}
           onUnbind={onUnbind}
         />
       </DockFrame>

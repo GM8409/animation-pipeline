@@ -2,12 +2,12 @@
 //
 // 三条来自 draw 的实测（docs/refs/draw-interact.md §2、§4）：
 //   1. 选中是语义：`{ shapes, bones }` 两个集合，指针只负责产生"要点谁"（R10）；
-//   2. 三态是能力矩阵 + 作用域：对象=全部、编辑=全部（靠 D11 按完成态画）、骨架=有骨的实例；
+//   2. 三态是能力矩阵 + 作用域：对象=全部、编辑=全部（靠 D11 按完成态画）、骨架=已绑骨的实例；
 //   3. 作用域只影响**画什么**，不影响 `frame`——否则基线 hash 会随"当时选中谁"漂。
 //
 // 这里没有"骨选中"的实现：我们的骨来自素材（fig 的 `bones`），不是工程数据，
 // 点选骨要先把 bone 映射进契约（B6d）。`bones` 字段先留着，让 API 形状不再变一次。
-import type { Box, InstanceView, Material } from '../../contract/types.ts';
+import type { Box, InstanceView } from '../../contract/types.ts';
 
 export type Mode = 'object' | 'edit' | 'skeleton';
 
@@ -28,14 +28,6 @@ export interface Selection {
 export const EMPTY: Selection = { shapes: [], bones: [] };
 
 /**
- * 这根素材有没有可动的骨：契约里的唯一证据是动作表（arch-1.6 一根骨一条 `pose:<骨>`）。
- * 不读 proto 的 `bones` 数组——那是引擎私有的，越过边界就等于把 fig 钉死在编辑器里。
- */
-export function hasBones(material: Material): boolean {
-  return material.actions.some((action) => action.name.startsWith('pose:'));
-}
-
-/**
  * 当前模式下"能看见的实例"。返回 `null` 表示不限制（省掉调用方一次 Set 构造）。
  *
  * - 对象：全部；
@@ -43,19 +35,25 @@ export function hasBones(material: Material): boolean {
  *   周围的构图（文案在哪、邻居在哪）。D11 的 `edit:true` 已经保证它们都是完成态，
  *   不需要再用作用域挡中间帧。第一版收窄成"只亮选中"，摆一张卡片时看不见旁边的文字，
  *   那是把 draw 的 `active` 作用域读成了"隐藏其余"；
- * - 骨架：只显示有骨的实例（draw 的 `bound`；needs `hasBones`）。
+ * - 骨架：只显示**已绑骨**的实例。
+ *
+ * 骨架这一条 2026-12-12 更正：原判据是 `hasBones(material)`（"这份素材有骨"），那是
+ * **素材**的属性，不是**这个实例**的属性——结果是四份工程里每只 arm 实例都被显示，
+ * 包括一根骨都没绑、只是静态副本的那些。draw 的判据在实例自己身上：`modePolicy.js`
+ * 的 `spaceScope` 骨架态返回 `'bound'`，`boundShape` 看 `bind.bone` / `binds` /
+ * `wts` 三者有没有一个非空；命中也过同一个 `shapeInSpace`（`modePolicy.js:153-169`）。
+ * 我们的对应物只有 `binds`（`part.bone` 挂在原型上，实例改不了），所以判据是
+ * `view.binds` 非空。绑定入口因此不能开在骨架态——它在编排侧（`arch-1.6:53`）。
  */
 export function visibleIn(
   mode: Mode,
   selection: Selection,
   views: readonly InstanceView[],
-  materials: ReadonlyMap<string, Material>,
 ): ReadonlySet<string> | null {
   if (mode !== 'skeleton') return null;
   const out = new Set<string>();
   for (const view of views) {
-    const material = materials.get(view.proto);
-    if (material !== undefined && hasBones(material)) out.add(view.id);
+    if (view.binds.length > 0) out.add(view.id);
   }
   return out;
 }

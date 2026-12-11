@@ -19,6 +19,32 @@
 
 ---
 
+## #071 · 2026-12-12 · 绑定回实例侧（F5）+ 收工六问加"偏离架构"一条
+
+**做了什么**
+- `docs/todos/todo-0.md`：收工五问 → **六问**，新增第 6 问"偏离架构设计"（每处改动在 arch-x 哪一条下、有没有把绘画区/摄像区、原型/实例、素材结构/编排参数合成一件事）；另加一节"开工前先过架构"三条：明确任务先读架构、禁止拿夹具/示例数据反推需求、架构没覆盖且 draw 也没有的先提问并写清查过什么。
+- `host/app/session.ts`：`visibleIn` 骨架态判据从 `hasBones(material)`（"这份素材有骨"）改成 `view.binds` 非空（"这个实例绑了骨"）。draw 的对应物是 `modePolicy.js` 的 `spaceScope:'bound'` + `boundShape`（`bind.bone` / `binds` / `wts` 任一非空）。签名去掉 `materials` 参数（不再需要），删 `hasBones`（唯一调用者就是它自己）。
+- `host/app/canvas/pointer.ts`：框选从 `frame.instances` 全表改成先过 `visibleIn`（draw 的 `hitCandidates` 全走 `shapeInSpace`）；删掉 `bindPick` 的三段分支与 `bindHover` / `bindTo` 依赖；`onUp` 拆出 `selectBand`（82 行超 80 硬线）。
+- `host/app/docks/BonePanel.tsx`：撤掉"绑定到实例…"按钮与 `onBind` / `picking`——`binds` 是实例参数（`arch-1.6:53`），站在原型·骨这一面改实例设定，入口就错位。
+- `host/app/docks/Inspector.tsx`：实例面板加"绑定骨"区，候选项是**该实例所在素材**的骨名（`boneTreeOf`），勾选写整份 `appear.params.binds`；已有"已绑定 N / 逐根 × / 全部解绑"保留。
+- `host/app/bind-target.ts`（新）：`bindAt` / `unbindAt` 从壳里搬出（壳 414 行超限）；`bindAt` 按对象态语义展开组（draw 的"组合在绑定里就是一个对象"）。
+- `host/app/state.ts` / `commands.ts`：删 `bindPick` 状态与 `bind.start` / `bind.cancel` 命令；`CanvasArea.tsx` 删悬停高亮与十字光标。
+- 测试：删 `tests/integration/bind-pick.test.ts`（验的就是被删的 pick 机制）；`tests/host/session.test.ts` 改成"同一素材、只显示已绑的那只"；`tests/host/inspector.test.ts` 新增"实例面板列骨名、勾一根交回整份 binds""无骨素材不给绑定区"两条，删掉 bind.start 四条。
+
+**为什么这么做**
+- `arch-4 G2`：绘画区三个编辑面（原型·形 / 原型·骨 / 编排）、摄像区只有视口；`arch-1.6:53`：`binds` 落 `InstanceView`、不进 `proto.json`；`arch-1.md:199-207`：结构归素材制作、视频制作不修结构。三条合起来只有一种摆法——骨只在原型·骨可见，绑定写在实例侧。上一轮我提"在编排面把骨画出来点骨"，是把素材的骨搬进编排，正是职责耦合。
+- 骨架态可见面不收窄的旧理由（"未绑实例点不到就没法绑"）随入口搬走而消失，F5 才能按 draw 收口。
+
+**怎么验的**
+- `npm run check`：`[check-layers] ok`、`[check-size] ok`（400/80/8）、`[check-migrate] ok`，`60 files / 574 tests` 全过（首次全量跑 `open-flow.test.tsx` 红一条，单独跑与二次全量都绿，是并发下的时序抖动，与本次改动无关）。
+- `node --experimental-strip-types tools/check-baseline.mjs`：`intro 8 / body 9 / outro 8 帧一致，ok：3 段全绿`（骨架态可见面只改编辑器 chrome，不进 `frame`）。
+- 数据侧：`projects/` 四份工程里所有实例都带 `binds`，所以骨架态不会变成空画面。
+
+**下一步**
+- F6（`bones:[]` 时加根骨入口）→ F7（骨角数字、名称/角色/limit、姿态归零、批量换父）→ F8 余下文档口径（`arch-1.md:203-207` 与 B8d 的"host 改 proto"冲突要认一条）。
+
+---
+
 ## #070 · 2026-12-12 · 审阅收口（2/3）：删骨扫全段 + 撤销按"一次编辑"整组回
 
 **做了什么**

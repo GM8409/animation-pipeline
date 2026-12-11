@@ -31,16 +31,13 @@ import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
-import type { useBindInstance } from './hooks/useBindInstance.ts';
 import type { useBoneEdit } from './hooks/useBoneEdit.ts';
 
 export function CanvasArea({
   stage,
-  bind,
   boneEdit,
 }: {
   stage: Stage;
-  bind: ReturnType<typeof useBindInstance>['bind'];
   /** 改结构（B8d3）：拖末端也走这个句柄，写 proto.json；`status` 只有坞里那条用得上。 */
   boneEdit: ReturnType<typeof useBoneEdit>['edit'];
 }) {
@@ -71,15 +68,10 @@ export function CanvasArea({
   const moves = useMoveInstance();
   const commitMoveRef = useRef(moves.move);
   commitMoveRef.current = moves.move;
-  // 绑定拾取（B8c2）：指针停在谁身上 + 落盘句柄（句柄在 `AppShell` 建，状态栏才看得到绑定结果）。
-  const bindHoverRef = useRef<string | null>(null);
-  const commitBindRef = useRef(bind);
-  commitBindRef.current = bind;
   const t = useSnap(timelineStore, (state) => state.t);
   const playing = useSnap(timelineStore, (state) => state.playing);
   const mode = useSnap(timelineStore, (state) => state.mode);
   const selection = useSnap(timelineStore, (state) => state.selection);
-  const bindPick = useSnap(timelineStore, (state) => state.bindPick);
   const total = useSnap(sceneStore, (state) =>
     state.scene === null ? 0 : state.scene.clips.reduce((sum, clip) => sum + clip.duration, 0),
   );
@@ -105,7 +97,7 @@ export function CanvasArea({
     const skeleton = now.mode === 'skeleton';
     return {
       edit,
-      only: visibleIn(now.mode, now.selection, frame.instances, stage.materials),
+      only: visibleIn(now.mode, now.selection, frame.instances),
       view: viewRef.current,
       ...(skeleton ? { dim: 0.35 } : {}),
       overlay: (raster, painted) => {
@@ -119,7 +111,6 @@ export function CanvasArea({
           const aim = aimRef.current;
           if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);
         }
-        const hover = bindHoverRef.current;
         drawOverlay(
           raster,
           stage,
@@ -128,7 +119,6 @@ export function CanvasArea({
           bandRef.current,
           shift,
           viewRef.current,
-          hover === null ? [] : [hover],
         );
       },
     };
@@ -148,8 +138,6 @@ export function CanvasArea({
     pose: poseRef,
     end: endRef,
     aim: aimRef,
-    bindHover: bindHoverRef,
-    bindTo: (clipId, ids, bones) => commitBindRef.current(clipId, ids, bones),
     commitMove: (clipId, ids, delta) => commitMoveRef.current(clipId, ids, delta),
     commitPose: (clipId, set) => commitPoseRef.current(clipId, set),
     commitEnd: (kind, bone, worldAng, len, pose) =>
@@ -226,14 +214,7 @@ export function CanvasArea({
   useEffect(() => {
     islandRef.current?.render(t, timelineStore.get().playing ? {} : chrome(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 是函数，语义等价于 mode/selection/stage
-  }, [t, stage, mode, selection, bindPick]);
-
-  // 绑定拾取期间画布是十字光标（B8c2，draw 的 `test_bind_pick_shows_crosshair_and_hover`）。
-  useEffect(() => {
-    const canvas = islandRef.current?.canvas;
-    if (canvas === undefined) return;
-    canvas.style.cursor = bindPick === null ? '' : 'crosshair';
-  }, [bindPick, stage]);
+  }, [t, stage, mode, selection]);
 
   // 播放：时钟只管画布；`t` 不回写 store（A7 第 1 条），暂停时才回写。
   // 播放中不叠编辑器 chrome：此刻看的是片子，不是选中框。

@@ -137,39 +137,11 @@ describe('会话 · 选块与选骨', () => {
   });
 });
 
-describe('会话 · 绑定拾取（B8c2）', () => {
-  it('bind.start 把选中的骨记进 pick：`bindPick.bones == [bone]`（draw 的 #objBind）', () => {
-    dispatchSession({ k: 'select.clear' });
+describe('会话 · 选块与选骨（续）', () => {
+  it('select.bone 之后再选实例：骨选中被清、实例成为唯一选中', () => {
     dispatchSession({ k: 'select.bone', id: 'A', bone: 'root' });
-    dispatchSession({ k: 'bind.start' });
-    expect(timelineStore.get().bindPick).toEqual({ bones: ['root'] });
-  });
-
-  it('一根骨都没选时 bind.start 不生效：没有"绑到哪"的问题不成立', () => {
-    dispatchSession({ k: 'select.clear' });
-    dispatchSession({ k: 'bind.cancel' });
-    dispatchSession({ k: 'bind.start' });
-    expect(timelineStore.get().bindPick).toBeNull();
-  });
-
-  it('显式给 bones 时用给的（不依赖当前骨骼选中），重复的骨名去重', () => {
-    dispatchSession({ k: 'bind.start', bones: ['upper', 'upper', 'fore'] });
-    expect(timelineStore.get().bindPick).toEqual({ bones: ['upper', 'fore'] });
-  });
-
-  it('bind.cancel 清空 pick；已经在空态时返回同一份状态（不刷渲染）', () => {
-    dispatchSession({ k: 'bind.cancel' });
-    const before = timelineStore.get();
-    dispatchSession({ k: 'bind.cancel' });
-    expect(timelineStore.get().bindPick).toBeNull();
-    expect(timelineStore.get()).toBe(before);
-  });
-
-  it('进 pick 不改选中：pick 是"下一次点谁"，不是"选中谁"', () => {
-    dispatchSession({ k: 'select.clear' });
-    dispatchSession({ k: 'select.bone', id: 'A', bone: 'root' });
-    dispatchSession({ k: 'bind.start' });
-    expect(timelineStore.get().selection).toEqual({ shapes: [], bones: [{ instance: 'A', bone: 'root' }] });
+    dispatchSession({ k: 'select', id: 'T:line1' });
+    expect(timelineStore.get().selection).toEqual({ shapes: ['T:line1'], bones: [] });
   });
 });
 
@@ -377,6 +349,60 @@ describe('Inspector · 绑定信息（B8c4）', () => {
       ['A', 'fore'],
       ['A', null],
     ]);
+    await unmount();
+  });
+
+  // 2026-12-12：绑定入口从骨架面板搬到实例面板——`binds` 是实例参数（arch-1.6:53），
+  // 骨名候选只有**这个实例所在素材**的那几根（todo-8:127 一素材一棵骨树）。
+  it('实例面板列出这份素材的骨名，勾一根 = 交回整份 binds', async () => {
+    mount();
+    const calls: [string, readonly string[]][] = [];
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'A',
+        bones: [],
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+        boneChoices: ['root', 'upper', 'fore'],
+        bindList: ['root'],
+        onBindBones: (id: string, bones: readonly string[]) => calls.push([id, bones]),
+      }),
+    );
+    expect(document.querySelector('[data-testid="bind-choices"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="bind-root"]')?.getAttribute('data-on')).toBe('1');
+    const fore = document.querySelector('[data-testid="bind-fore"] input') as HTMLInputElement | null;
+    expect(fore).not.toBeNull();
+    await act(async () => {
+      (fore as HTMLInputElement).click();
+    });
+    const root = document.querySelector('[data-testid="bind-root"] input') as HTMLInputElement | null;
+    await act(async () => {
+      (root as HTMLInputElement).click();
+    });
+    expect(calls).toEqual([
+      ['A', ['root', 'fore']],
+      ['A', []],
+    ]);
+    await unmount();
+  });
+
+  it('无骨素材（拿不到候选）：不出现绑定骨区，但已绑定的解绑区照旧', async () => {
+    mount();
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'A',
+        bones: [],
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+        bindList: ['fore'],
+      }),
+    );
+    expect(document.querySelector('[data-testid="bind-choices"]')).toBeNull();
+    expect(document.querySelector('[data-testid="bind-info"]')).not.toBeNull();
     await unmount();
   });
 });

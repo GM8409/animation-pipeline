@@ -14,7 +14,7 @@ import type { Stage } from '../../../runtime/render.ts';
 import { clipAt, frameAt, screenBoxOf } from '../../../runtime/render.ts';
 import { dispatchSession } from '../commands.ts';
 import { sceneStore, timelineStore } from '../state.ts';
-import { boxSelect, expandGroups } from '../session.ts';
+import { boxSelect, expandGroups, visibleIn } from '../session.ts';
 import type { BoneRef } from '../session.ts';
 import type { Island, RenderOpts } from './island.ts';
 import { toCanvasPoint } from './interact.ts';
@@ -85,10 +85,6 @@ export interface PointerDeps {
   readonly pose: Slot<PoseDrag | null>;
   /** 正在拖末端（B8d3）：与 `pose` 互斥——一个改结构、一个改姿态。 */
   readonly end: Slot<EndDrag | null>;
-  /** 绑定拾取期间指针停在谁身上（B8c2，draw 的 `bindHot`）：只为了描一圈暖色。 */
-  readonly bindHover: Slot<string | null>;
-  /** 把这一组实例绑到这些骨上（B8c2）：写盘在 hook 里，指针只负责"点到了谁"。 */
-  readonly bindTo: (clipId: string, ids: readonly string[], bones: readonly string[]) => Promise<unknown>;
   readonly aim: Slot<
     { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
   >;
@@ -195,23 +191,10 @@ function grabEnd(deps: PointerDeps, island: Island, event: PointerEvent, point: 
 /** 点中一个实例时的分派：Shift 只加选、骨架态不选中、其余进拖动。 */
 function grabInstance(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt, hit: string): void {
   const { drag } = deps;
-  // 绑定拾取优先于一切（B8c2）：pick 期间点实例 = 绑，**不进选中**。
-  // 抄 draw 的 `test_instances_are_not_selectable_until_bind_pick`：点完 `bindPick` 为 null、`binds` 已写。
-  // 组要整组一起绑（`test_bind_pick_on_group_binds_all_members`）：展开按**对象态**语义算，
-  // 不管此刻在哪个态——draw 的 pick 本来就只在对象态发起。
-  const pick = timelineStore.get().bindPick;
-  if (pick !== null) {
-    const groups = sceneStore.get().scene?.groups ?? NO_GROUPS;
-    const at = island.t();
-    void deps.bindTo(clipAt(deps.stage, at).clip.id, expandGroups('object', [hit], groups), pick.bones);
-    deps.bindHover.current = null;
-    dispatchSession({ k: 'bind.cancel' });
-    return;
-  }
   // 骨架态点部件 = 什么都不做（B8c1）。抄 draw 的 `test_instances_are_not_selectable_until_bind_pick`：
-  // 普通骨架态点实例之后 `shapeId` 仍是 `None`。骨架态里唯一允许改选中集的点击是"点骨"，
-  // 唯一允许碰实例的点击是"绑定拾取"（上面的分支）——两者都不是"选中这个实例"。
+  // 普通骨架态点实例之后 `shapeId` 仍是 `None`。骨架态里唯一允许改选中集的点击是"点骨"。
   // B7d 曾在这里"点实例 = 选它第一根 `pose:` 骨"，那是替用户猜他要哪根骨，draw 没有这条。
+  // 绑定不再走指针（2026-12-12）：它在实例属性面板里按骨名勾选，不在这里点谁绑谁。
   if (timelineStore.get().mode === 'skeleton') return;
   if (event.shiftKey) {
     // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
@@ -237,22 +220,13 @@ function onDown(deps: PointerDeps, event: PointerEvent): void {
   if (event.button !== 0) return;
   const point = toCanvasPoint(island.canvas, event);
   // 骨架态先点骨：骨是这一态真正被操作的东西，落在部件上才回落到"无操作"（B8c1）。
-  // **绑定拾取期间不认骨**（B8c2）：这一刻唯一的操作目标是"点一个实例"，点在骨上却改成选骨，
-  // 用户就会遇到"按了绑定、点下去变成选中了 fore"——手测第一次就是这么撞上的。
-  if (timelineStore.get().bindPick === null && timelineStore.get().mode === 'skeleton' && grabBone(deps, island, event, point)) return;
+  if (timelineStore.get().mode === 'skeleton' && grabBone(deps, island, event, point)) return;
   // 装配态先认"选中骨的末端"（B8d3）：这是改结构的入口，比"拖实例"更具体。
-  if (timelineStore.get().bindPick === null && timelineStore.get().mode === 'edit' && grabEnd(deps, island, event, point)) return;
+  if (timelineStore.get().mode === 'edit' && grabEnd(deps, island, event, point)) return;
 
   const hit = island.hitAll(point.x, point.y)[0] ?? null;
   if (hit !== null) {
     grabInstance(deps, island, event, point, hit);
-    return;
-  }
-  // 绑定拾取时点空白 = 退出 pick（一次点击要么绑上、要么放弃），不框选也不清空选中。
-  if (timelineStore.get().bindPick !== null) {
-    dispatchSession({ k: 'bind.cancel' });
-    deps.bindHover.current = null;
-    island.render(island.t(), deps.chrome());
     return;
   }
   // 空白：开框选。Shift 在空白上不清空已选（加选的下一次点击才是意图）。
@@ -271,15 +245,6 @@ function onMove(deps: PointerDeps, event: PointerEvent): void {
     deps.view.current = panBy(deps.view.current, point.x - held.x, point.y - held.y);
     deps.pan.current = point;
     island.render(island.t(), deps.chrome());
-    return;
-  }
-  // 绑定拾取期间只做一件事：把"指针停在谁身上"记下来（draw 的 `bindHot`），别的一概不碰。
-  if (timelineStore.get().bindPick !== null) {
-    const over = island.hitAll(point.x, point.y)[0] ?? null;
-    if (deps.bindHover.current !== over) {
-      deps.bindHover.current = over;
-      island.render(island.t(), deps.chrome());
-    }
     return;
   }
   const dragged = deps.drag.current;
@@ -372,19 +337,33 @@ function onUp(deps: PointerDeps, event: PointerEvent): void {
   const rect = deps.band.current;
   deps.band.current = null;
   if (rect !== null && rect.w > DRAG_MIN_PX && rect.h > DRAG_MIN_PX) {
-    const at = island.t();
-    const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
-    const boxes = frame.instances.map((item) => ({
-      id: item.id,
-      box: screenBoxOf(stage, at, item.box, undefined, item.depth),
-    }));
-    dispatchSession({ k: 'select.box', ids: boxSelect(rect, boxes) });
+    selectBand(deps, island, rect);
   } else if (island.hitAll(from.x, from.y).length === 0) {
     // 原地按一下空白（没拖出框）= 清空选中，与 draw 的"点空白取消"同义。
     dispatchSession({ k: 'select.clear' });
   }
   release(island, event);
   island.render(island.t(), deps.chrome());
+}
+
+/**
+ * 框选落一次选中：只在"画得出来的东西"里选（2026-12-12，draw 的 `hitCandidates` 同一条：
+ * `modePolicy.js:153-169` 全走 `shapeInSpace`）。骨架态只画已绑实例，框选却按全表算的话，
+ * 会选中一个刚才根本没画在画布上的实例——看不见却被选中，是最坏的一种"说不清改谁"。
+ */
+function selectBand(deps: PointerDeps, island: Island, rect: Box): void {
+  const { stage } = deps;
+  const at = island.t();
+  const mode = timelineStore.get().mode;
+  const frame = frameAt(stage, at, { edit: mode !== 'object' });
+  const only = visibleIn(mode, timelineStore.get().selection, frame.instances);
+  const boxes = frame.instances
+    .filter((item) => only === null || only.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      box: screenBoxOf(stage, at, item.box, undefined, item.depth),
+    }));
+  dispatchSession({ k: 'select.box', ids: boxSelect(rect, boxes) });
 }
 
 export function createPointer(deps: PointerDeps): PointerHandlers {
