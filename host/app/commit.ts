@@ -4,7 +4,8 @@
 // 也不该知道文件叫什么。这一层拿的是"哪份文件 + 哪个 bid + 改什么"，出去的是新 clip。
 // 一条链路只有这一处把"用户改了数"变成"文件变了"。
 import type { Clip } from '../../contract/schema/clip.ts';
-import { ClipSchema } from '../../contract/schema/index.ts';
+import type { Prototype } from '../../contract/schema/prototype.ts';
+import { ClipSchema, PrototypeSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
@@ -90,6 +91,43 @@ async function commitClip(target: WriterTarget, file: string, next: Clip, base?:
   const checked = validate<Clip>(ClipSchema, posted.doc, file);
   if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
   return { clip: checked.data, ms: posted.ms, hash: posted.hash };
+}
+
+/** 改原型（B7j）：骨长 / 加子骨都落这里，写回的那份照样过 schema 再进内存。 */
+export interface ProtoResult {
+  readonly proto: Prototype;
+  readonly ms: number;
+  readonly hash: string;
+}
+
+export async function commitProto(
+  target: WriterTarget,
+  file: string,
+  proto: Prototype,
+  base?: string,
+): Promise<ProtoResult> {
+  const posted = await postDoc(target, file, proto, base);
+  const checked = validate<Prototype>(PrototypeSchema, posted.doc, file);
+  if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
+  return { proto: checked.data, ms: posted.ms, hash: posted.hash };
+}
+
+/**
+ * 按原型 kind 找它的文件与原文（B7j）。
+ *
+ * `Scene.prototypes` 只有内容、没有路径（`dispatch` 把 `{path,proto}` 摊平了）。路径在
+ * `project.prototypes` 里，**两者同序**（`writer/read.mjs` 按那张表逐份读、逐一 push）。
+ * 这条不变量只写在这里：多一处"顺序应该一样"的假设，就多一处错位的机会。
+ */
+export function findProto(
+  scene: { clips: readonly Clip[]; prototypes: readonly Prototype[]; project: { prototypes: string[] } },
+  kind: string,
+): { proto: Prototype; path: string } | null {
+  const index = scene.prototypes.findIndex((proto) => proto.kind === kind);
+  const path = scene.project.prototypes[index];
+  const proto = scene.prototypes[index];
+  if (index < 0 || path === undefined || proto === undefined) return null;
+  return { proto, path };
 }
 
 /** 场景里找 clip 的文件名与内容；找不到就说清楚是哪一个。 */

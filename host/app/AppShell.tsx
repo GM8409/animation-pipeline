@@ -18,6 +18,9 @@ import { ProjectModal } from './ProjectModal.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { Inspector } from './docks/Inspector.tsx';
 import { BoneTree } from './docks/BoneTree.tsx';
+import { useBoneEdit } from './hooks/useBoneEdit.ts';
+import { findProto } from './commit.ts';
+import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 
 export function AppShell() {
@@ -31,6 +34,7 @@ export function AppShell() {
   const bid = useSnap(timelineStore, (snapshot) => snapshot.bid);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
+  const bones = useBoneEdit();
   const instances = useInstanceOps(stage, state.scene, t);
   useSceneLoad(state.root);
   useKeys(playing);
@@ -80,12 +84,15 @@ export function AppShell() {
       <Docks
         stage={stage}
         t={t}
+        scene={state.scene}
         selectedId={selectedId}
         selection={selection}
         bid={bid}
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         status={edits.status}
+        boneStatus={bones.status}
+        onBone={bones.edit}
         onDelete={instances.remove}
       />
     </div>
@@ -129,27 +136,42 @@ function EarlyShell({ state }: { state: ReturnType<typeof sceneStore.get> }) {
 function Docks({
   stage,
   t,
+  scene,
   selectedId,
   selection,
   bid,
   onSelectBid,
   edit,
   status,
+  boneStatus,
+  onBone,
   onDelete,
 }: {
   stage: ReturnType<typeof useStage>;
   t: number;
+  scene: ReturnType<typeof sceneStore.get>['scene'];
   selectedId: string | null;
   selection: Selection;
   bid: string | null;
   onSelectBid: (bid: string | null) => void;
   edit: ReturnType<typeof useEditClip>['edit'];
   status: string | undefined;
+  boneStatus: string | undefined;
+  onBone: ReturnType<typeof useBoneEdit>['edit'];
   onDelete: (id: string) => void;
 }) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const beats = stage?.project.beats?.beats ?? [];
-  return (
+  // 选中骨 → 它的原型文件与骨长（B7j）：改一根本该只改这一份，找不到就不给控件，
+  // 而不是给一个"点了没反应"的输入框。
+  const ref = selection.bones[0] ?? null;
+  const picked =
+    ref === null || stage === null
+      ? undefined
+      : frameAt(stage, t).instances.find((view) => view.id === ref.instance);
+  const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
+  const node =
+    ref === null || found === null ? undefined : boneTreeOf(found.proto).find((item) => item.id === ref.bone);  return (
     <div
       className="docks"
       data-testid="docks"
@@ -159,10 +181,13 @@ function Docks({
           clip={clip}
           instanceId={selectedId}
           bones={selection.bones}
+          boneKind={picked?.proto ?? null}
+          boneLen={node?.len ?? null}
+          onBone={onBone}
           bid={bid}
           onSelectBid={onSelectBid}
           onEdit={edit}
-          status={status}
+          status={selection.bones.length > 0 ? (boneStatus ?? status) : status}
           onDelete={onDelete}
         />
       </DockFrame>

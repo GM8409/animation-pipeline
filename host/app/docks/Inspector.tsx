@@ -17,6 +17,7 @@ import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ParamField } from '../params.ts';
 import type { BoneRef } from '../session.ts';
+import type { BoneEdit } from '../../../runtime/bones.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
 
 export interface InspectorProps {
@@ -24,6 +25,12 @@ export interface InspectorProps {
   readonly instanceId: string | null;
   /** 选中的骨（带实例，B7d）：`bones.length > 0` 就换骨表，骨名只在这张表里用。 */
   readonly bones: readonly BoneRef[];
+  /** 选中骨所在原型的 kind（B7j）：改骨长要写回它那一份，拿不到就不给控件。 */
+  readonly boneKind?: string | null;
+  /** 选中骨当前的原型骨长（不含 unit）；`null` = 拿不到（code 原型 / 没选中）。 */
+  readonly boneLen?: number | null;
+  /** 改结构：改骨长 / 加子骨，落到 `boneKind` 那份原型。 */
+  readonly onBone?: (kind: string, change: BoneEdit) => void;
   /** 选中的行为块（检查器第三态）。 */
   readonly bid: string | null;
   readonly onSelectBid: (bid: string | null) => void;
@@ -34,7 +41,17 @@ export interface InspectorProps {
 
 export function Inspector(props: InspectorProps) {
   if (props.bones.length > 0) {
-    return <BonePanel clip={props.clip} bone={props.bones[0]?.bone ?? ''} onEdit={props.onEdit} status={props.status} />;
+    return (
+      <BonePanel
+        clip={props.clip}
+        bone={props.bones[0]?.bone ?? ''}
+        onEdit={props.onEdit}
+        status={props.status}
+        path={props.boneKind ?? null}
+        len={props.boneLen ?? null}
+        onBone={props.onBone}
+      />
+    );
   }
   if (props.clip === null || props.instanceId === null) {
     return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
@@ -204,11 +221,17 @@ function BonePanel({
   bone,
   onEdit,
   status,
+  path,
+  len,
+  onBone,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
   readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
   readonly status?: string;
+  readonly path: string | null;
+  readonly len: number | null;
+  readonly onBone?: (path: string, change: BoneEdit) => void;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -234,6 +257,34 @@ function BonePanel({
           </p>
         </>
       )}
+      {path !== null && len !== null && onBone !== undefined ? (
+        <Field label="骨长">
+          <NumberInput
+            label={`${bone} 骨长`}
+            testId={`len-${bone}`}
+            value={len}
+            step={5}
+            min={0}
+            onCommit={(next) => onBone(path, { k: 'len', bone, len: next })}
+          />
+          <button
+            type="button"
+            data-testid={`add-bone-${bone}`}
+            title={`在 ${bone} 的末端加一根子骨（默认 60）`}
+            onClick={() => onBone(path, { k: 'add', parent: bone })}
+            style={{
+              marginLeft: 8,
+              background: '#22222b',
+              color: 'inherit',
+              border: '1px solid #2c2c36',
+              borderRadius: 4,
+              padding: '1px 8px',
+            }}
+          >
+            ＋ 子骨
+          </button>
+        </Field>
+      ) : null}
       {status === undefined ? null : (
         <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
           {status}

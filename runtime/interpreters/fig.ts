@@ -138,18 +138,93 @@ export function figSticks(
 }
 
 /**
- * 骨架树：按根到叶返回 `{id, parent, depth}`。
+ * 骨架树：按根到叶返回 `{id, parent, depth, len}`。
  *
- * 只给字符串与层级，不给 `Bone`：侧栏要画的是"谁是谁的子"，不是骨的长度与限制。
+ * 只给字符串与数字，不给 `Bone`：侧栏要画的是"谁是谁的子"，坞里要改的是 `len` 这一个数。
  * 顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
  */
-export function figTree(proto: FigProto): readonly { readonly id: string; readonly parent: string | null; readonly depth: number }[] {
+export function figTree(
+  proto: FigProto,
+): readonly { readonly id: string; readonly parent: string | null; readonly depth: number; readonly len: number }[] {
   const depth = new Map<string, number>();
   return proto.bones.map((bone) => {
     const level = bone.parent === null ? 0 : (depth.get(bone.parent) ?? 0) + 1;
     depth.set(bone.id, level);
-    return { id: bone.id, parent: bone.parent, depth: level };
+    // `len` 是原型里的原值（不含 unit）：坞里给人改的就是这个数，乘过 unit 再显示会改一次漂一次。
+    return { id: bone.id, parent: bone.parent, depth: level, len: bone.len };
   });
+}
+
+/** 改骨长 / 加子骨：两条都是"结构"，落 proto.json，不落 clip。 */
+export type BoneEdit =
+  | { readonly k: 'len'; readonly bone: string; readonly len: number }
+  | { readonly k: 'add'; readonly parent: string; readonly len?: number };
+
+/** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
+const NEW_BONE_LEN = 60;
+
+/** 找下一个没被占用的 `boneN`：不猜用户想要什么名字，也不复用已删的 id（旧姿态块会跟错骨）。 */
+function freshBoneId(proto: FigProto, taken: ReadonlySet<string>): string {
+  for (let n = proto.bones.length + 1; ; n += 1) {
+    const id = `bone${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/**
+ * 父骨子树在数组里的最后一位。
+ *
+ * 为什么要算它：`assertFig` 要求**父必须排在子前面**。新骨直接 push 到末尾虽然也合法，
+ * 但"树"从此是断的——侧栏按数组顺序缩进，`upper` 的子会排在 `fore` 的孙后面，读起来像另一只。
+ */
+function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], start: number): number {
+  const inside = new Set([bones[start]!.id]);
+  let last = start;
+  bones.forEach((bone, index) => {
+    if (index <= start) return;
+    if (bone.parent !== null && inside.has(bone.parent)) {
+      inside.add(bone.id);
+      last = index;
+    }
+  });
+  return last;
+}
+
+/**
+ * 改结构：返回**新原型**（不改入参）与被改/新加的骨 id。
+ *
+ * 只返回 `Prototype` 公共类型给调用方：host 拿不到 `bones` 的字段，也就没法在坞里"顺手"改别的。
+ * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
+ */
+export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
+  if (edit.k === 'len') {
+    const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
+    if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
+    if (!Number.isFinite(edit.len) || edit.len < 0) throw new Error(`骨长必须是有限非负数，收到 ${edit.len}`);
+    const old = proto.bones[index]!;
+    const bones = proto.bones.map((bone, i) => {
+      if (i === index) return { ...bone, len: edit.len };
+      // 接在**末端**的直接子骨跟着走：`at` 恰好是旧末端（x = 旧长、y = 0）就挪到新末端。
+      // 挂在骨中间的子骨（x < 旧长）不动——它不是"接着长出来"的，跟着动就是把整只臂拽变形。
+      if (bone.parent === old.id && bone.at[1] === 0 && bone.at[0] === old.len) {
+        return { ...bone, at: [edit.len, 0] as [number, number] };
+      }
+      return bone;
+    });
+    return { proto: { ...proto, bones }, bone: edit.bone };
+  }
+
+  const parentIndex = proto.bones.findIndex((bone) => bone.id === edit.parent);
+  if (parentIndex < 0) throw new Error(`原型里没有骨 "${edit.parent}"`);
+  const parent = proto.bones[parentIndex]!;
+  const taken = new Set(proto.bones.map((bone) => bone.id));
+  const id = freshBoneId(proto, taken);
+  const len = edit.len ?? NEW_BONE_LEN;
+  // 子骨的 `at` 是父骨局部坐标：沿父骨方向走到它的末端，就是 `[父长, 0]`。
+  const born = { id, parent: edit.parent, at: [parent.len, 0] as [number, number], angle: 0, len };
+  const at = lastOfSubtree(proto.bones, parentIndex) + 1;
+  const bones = [...proto.bones.slice(0, at), born, ...proto.bones.slice(at)];
+  return { proto: { ...proto, bones }, bone: id };
 }
 
 /** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。`label` 是实例级文案（content 组）。 */

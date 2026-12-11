@@ -19,6 +19,34 @@
 
 ---
 
+## #056 · 2026-12-11 · B7j：骨架编辑第一刀（改骨长 + 加子骨，写 proto.json）
+
+**做了什么**
+- `runtime/interpreters/fig.ts`：`figTree` 每根多带一个 `len`（原型原值，不乘 unit）；新增 `BoneEdit = {k:'len',bone,len} | {k:'add',parent,len?}` 与 `figEdit(proto, edit)`——纯函数，返回**新原型**与被改/新加的骨 id。
+- `runtime/bones.ts`：导出 `editBoneOf(proto, edit)`（非 fig 返回 `null`，不抛）与 `BoneEdit` 类型。host 拿到的还是 `Prototype`，读不到 `bones` 的字段。
+- `host/app/commit.ts`：新增 `commitProto(target, file, proto, base?)`（写回的那份过 `PrototypeSchema` 再进内存）与 `findProto(scene, kind)`（按 kind 找原型的 `{proto, path}`）。
+- `host/app/hooks/useBoneEdit.ts`（新）：按 kind 找原型 → `editBoneOf` → `commitProto` → **只替换 `scene.prototypes` 里那一项**，不重载整个工程（重载会把播放头与姿态一起打回起点）。
+- `host/app/docks/Inspector.tsx`：骨面板加"骨长"数字输入与"＋ 子骨"按钮；只在这一层做控件，写盘全交给 `onBone`。
+- `host/app/AppShell.tsx`：`Docks` 多收 `scene`/`boneStatus`/`onBone`，由"选中骨 → 实例 → 原型"算出 `boneKind` 与 `boneLen`（选中骨但拿不到原型就不给控件，而不是给一个点了没反应的框）。
+- 测试：`tests/unit/fig-edit.test.ts` 6 条、`tests/integration/fig-to-file.test.ts` 3 条、`tests/host/inspector.test.ts` +2 条。
+
+**为什么这么做**
+- draw 的 `skeleton.bone.add` / `bone.set{len}` 是骨架 tab 的第一组动作（`draw-interact.md` §1.2、§7 步骤 1–3）。我们的骨一直是**只读**的：能选、能转，但不能长。人画的时候这是硬缺口。
+- 骨长落在 **proto.json**（素材），不是 clip：同一只臂的所有实例跟着变，这是"素材"与"片子"的分界，也是 `write.mjs` 的 `schemaForFile` 早已支持的一条路由。
+- `editBoneOf` 不做 schema 校验：`assertFig` 只有 `PrototypeSchema` 一处真值，在 `commitProto` 里对整份文档跑。这里自造一份"父先出现"的检查，就是第二份真理。
+
+**怎么验的**
+- `npm run check`：**50 文件 / 479 passed**（468 + 11）；tsc×2 / layers / size / migrate 全绿。基线 25 帧全绿（只改了手测工程之外的原型，demo 没动）。
+- 单测 6 条：改 `upper` 120→200 后 `fore` 起点跟着到 200、`fore` 长度不变、旧原型不动；改到 0 合法、负数与不存在的骨明确抛；加子骨 `at` 落在父末端、id 顺延不复用、depth 正确；code 引擎返回 `null`。
+- 集成 3 条（真 writer / 真磁盘 / 真重读）：`findProto` 给出的路径是 `prototypes/arm/proto.json`；改长度后**重读**的骨链位移 80、磁盘上 `"len": 140`、新 hash ≠ 旧 hash；加骨后重读 4 根、新骨 `depth 3` 且起点等于 `fore` 末端；拿旧 base 写 → 409。
+- 真机两张：`docs/shots/b7j-dock.png`（骨架态点 `upper` → 属性坞出现"骨长 120"与"＋ 子骨"）、`docs/shots/b7j-add.png`（点"＋ 子骨"后侧栏树多一行 `· bone4`、画布多一段 60 长的橙骨、坞写"已加骨 bone4（挂在 upper 下，31 ms）"，磁盘上确有 `bone4`）。
+- 撞红 3 次：① 我第一版改长度只改自己，`fore` 仍挂在旧的 120 上——**改骨长会把臂掰断**；改成"`at` 恰在旧末端的直接子骨跟着走、挂在中间的（如 `at[0]=40`）不动"，并补一条专门测"中间子骨不跟"；② 顺手用 Edit 删空行时把 `import type { Box, ... }` 那行吃进了注释里，tsc 报 5 处 `Cannot find name`，当场修；③ 测试里 `focusOf` 那类"新函数忘了 import"的错又犯了一次（`editBoneOf` 漏 import 前就被 tsc 拦下）。
+
+**下一步**
+- 骨架编辑还差：`bone.remove`（要重挂子骨与 parts 的 `bone` 引用）、改父骨、改角度、拖 `boneEnd` / `boneOrigin`。
+- 蒙皮权重与"已绑定 N 项"统计仍未做；`shape.bind` 那种"实例 ↔ 骨 集合关系"我们还没有，现在是"一实例一 proto"。
+- `project.marks` 落点入口、删除实例的 `derive.from` 依赖校验、骨树滚动到可见，都还欠着。
+
 ## #055 · 2026-12-11 · B7i：骨架态只画/只点选中实例的骨（多实例不再互相抢）
 
 **做了什么**

@@ -4,7 +4,8 @@
 // check-layers 都守着这条线）。host 要的只是"几段线 + 名字"，所以这里把 `Prototype`
 // 收进、把四个数字递出去——边界不靠自觉，靠类型上根本拿不到骨结构。
 import type { Prototype } from '../contract/schema/prototype.ts';
-import { figSticks, figTree } from './interpreters/fig.ts';
+import { figEdit, figSticks, figTree } from './interpreters/fig.ts';
+import type { BoneEdit } from './interpreters/fig.ts';
 
 /** 一段骨：关节 → 末端，坐标相对实例原点（世界量）。零长的骨两端相同，画布层画成圆点。 */
 export interface Stick {
@@ -27,11 +28,12 @@ export function boneSticksOf(proto: Prototype, pose: Readonly<Record<string, num
   return proto.engine === 'fig' ? figSticks(proto, pose) : NONE;
 }
 
-/** 树上的一根：`depth` 是缩进层级（根为 0）。 */
+/** 树上的一根：`depth` 是缩进层级（根为 0），`len` 是原型里的骨长原值。 */
 export interface BoneNode {
   readonly id: string;
   readonly parent: string | null;
   readonly depth: number;
+  readonly len: number;
 }
 
 const NO_TREE: readonly BoneNode[] = [];
@@ -40,3 +42,17 @@ const NO_TREE: readonly BoneNode[] = [];
 export function boneTreeOf(proto: Prototype): readonly BoneNode[] {
   return proto.engine === 'fig' ? figTree(proto) : NO_TREE;
 }
+
+/**
+ * 改结构（B7j）：改骨长 / 加子骨。`null` = 这个原型不是 fig（没有骨可改，不是出错）。
+ *
+ * 返回的仍是 `Prototype`：host 把它整份递回 `postDoc`，不解释里面的骨。
+ */
+export function editBoneOf(
+  proto: Prototype,
+  edit: BoneEdit,
+): { readonly proto: Prototype; readonly bone: string } | null {
+  return proto.engine === 'fig' ? figEdit(proto, edit) : null;
+}
+
+export type { BoneEdit };

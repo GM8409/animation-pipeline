@@ -188,6 +188,45 @@ describe('Inspector · 三张表', () => {
     await unmount();
   });
 
+  it('选中骨且能拿到原型（B7j）：显示骨长、点“＋ 子骨”把 add 交给写盘出口', async () => {
+    mount();
+    const calls: { kind: string; change: unknown }[] = [];
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'T:line1',
+        bones: [{ instance: 'T:line1', bone: 'b23' }],
+        boneKind: 'arm',
+        boneLen: 120,
+        onBone: (kind: string, change: unknown) => calls.push({ kind, change }),
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+      }),
+    );
+    expect((document.querySelector('[data-testid="len-b23"]') as HTMLInputElement).value).toBe('120');
+    await click(document.querySelector('[data-testid="add-bone-b23"]'));
+    expect(calls).toEqual([{ kind: 'arm', change: { k: 'add', parent: 'b23' } }]);
+    await unmount();
+  });
+
+  it('拿不到原型就不给控件：没有 boneKind 时骨长与加骨按钮都不出现', async () => {
+    mount();
+    await render(
+      createElement(Inspector, {
+        clip,
+        instanceId: 'T:line1',
+        bones: [{ instance: 'T:line1', bone: 'b23' }],
+        bid: null,
+        onSelectBid: () => {},
+        onEdit: () => {},
+      }),
+    );
+    expect(document.querySelector('[data-testid="len-b23"]')).toBeNull();
+    expect(document.querySelector('[data-testid="add-bone-b23"]')).toBeNull();
+    await unmount();
+  });
+
   it('点块：把 bid 交给会话（点同一块再点 = 取消，回到全展开）', async () => {
     mount();
     const picked: (string | null)[] = [];
