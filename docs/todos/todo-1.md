@@ -162,8 +162,12 @@ npm run verify       # check + op 往返 + undo（会写盘，顺序跑）
 
 ## 阶段三 · 收工反思（D3，五问逐条答，"无"也要写）
 
-1. **夹具冒充逻辑**：
-2. **兼容层在长**（本批新增兼容点：应为 0）：
-3. **散弹式修改**：
-4. **超 500 行还在加**：
-5. **作废的假设**（废了几条 → 改回哪份文件的哪一条）：
+1. **夹具冒充逻辑**：无。三条依据：`tests/schema` 读 `projects/demo` 的真实文件（不是手搓一份对得上的对象），`tests/fixtures/bad/*` 只当输入，断言落在 `validate` 输出的 `path` 上；`tests/writer` / `tests/projectops` 全程真 fs + 真 http，没有 mock。**薄弱点两处**：`init.test.ts` 的越界用例只断言 `name: 'PathError'`，没断言消息指向哪个目录；`paths.test.ts` 的软链用 Windows junction，Linux 的 `symlink` 没跑过，换平台要补一条。
+2. **兼容层在长**（本批新增兼容点：应为 0）：0。schema 顶层 `.strict()` 让"旧键静默通过"这条道不存在；`contract/` 里没有任何"读旧值时回退"的分支。唯一形似兼容的是 `resolveProject` 的 `flags.out ?? 默认`，那是缺省不是兼容。
+3. **散弹式修改**：本批挡下一次真的——"文件 → 文档"的映射若 read 与 write 各拼一次正则，就是两处真相；现在只在 `contract/schema/for-file.ts` 一处。其余都是单点：`fsRoot` 缺省只改 `tools/project.mjs`；契约扩展名是一次机械替换（7 个文件、同一口径），不算散弹。
+4. **超 500 行还在加**：代码无超线（最大 `tools/check-size.mjs` 240 行，门禁自己在守自己）。`change.log` 275 行 —— **定触发条件：超过 400 行就按批拆**（规则与编号留主文件，B0 那几条搬进 `docs/logs/change-log-b0.md`）。按每批 +60 行估，B1 收尾时若越线就执行。
+5. **作废的假设**（废了几条 → 改回哪份文件的哪一条）：废 **1 条**。
+   - 假设 1「zod `.strict()` 在嵌套 `params` 上报多余键」→ 作废。实测两条：strict 只对**挂载的那一层**生效（未挂的嵌套对象静默 strip）；多余键的 issue 挂在对象路径上、键名在 `issue.keys`，不拆就只会说"根对象有多余键"。改法进 `contract/validate.ts` 与"文档顶层全开、`params` 不锁"的口径（#003 记了旧值）。
+   - 假设 2「`fs.rename` 同目录原子」→ 成立（`NEW` 覆盖 `OLD`），但"原子"只能靠 NTFS 语义、用例证不了，所以写序列固定为 `校验 → tmp → 备份 → rename`。
+   - 假设 3「括号计数可代替 AST」→ 成立，**前提是先掩码**（字符串/模板/注释里的大括号会打乱配对）。三条门禁合计 0.5 s，远低于 20 s 上限。
+   - 假设 4「五份够用」→ 成立，没有长出第六份。

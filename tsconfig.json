@@ -12,6 +12,10 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    // 增量：`pnpm check` 的 20 s 预算里，两套 tsc 冷启动占 9 s 左右。
+    // 缓存放 node_modules/.cache（已在 .gitignore 里），不污染仓库；host 那套有自己的 tsBuildInfoFile。
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/ts/contract.tsbuildinfo",
     // 契约里的相对导入写全扩展名（'./primitives.ts'）：writer 是 plain node 进程，
     // 要走 Node 的类型剥离直接加载同一份 schema，而 ESM 不猜扩展名（arch-2 E15 / A9）。
     // 没有 noEmit 就不能开这个开关，所以它和 noEmit 是一对。

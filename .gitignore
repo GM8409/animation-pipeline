@@ -2,6 +2,8 @@ node_modules/
 dist/
 out/
 *.log
+# change.log 是交接台账，必须入库；它被上面的 *.log 误伤了（#000 那条"新增台账"其实没提交进去）
+!change.log
 *.bak
 .DS_Store
 .idea/
