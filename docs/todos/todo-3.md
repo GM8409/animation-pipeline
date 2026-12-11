@@ -1,0 +1,147 @@
+# todo-3 · B2 编排（12-20 → 12-25，6 天）
+
+> 正式版。草稿见 `draft-B2.md`，背景编号指向 `docs/refs/draw-facts.md`。
+> 目标：**行为能改，改完画面变，能落盘**。这一批的关键是把"要怎样"变成数据。
+
+---
+
+## background（来自 draw 的实测）
+
+1. **`appear` 的参数直接抄 `viewAt`**：`{visible, u, out, fade}`，效果名 `pop/slide/drop/fade` 是参数不是动词（R7/R8）。
+2. **"编排不许拖实例"的可用性答案是命名落点**：32 个落点 + 一行 `move i7 C4 20 -30`，不用扣像素（R12）。
+3. **选中要按 id，不走指针**：`selectById` 必须走完整链路，"只改一个字段的测试绿得没有意义"（R10）。
+4. **store 必须是真订阅**：draw 的 `reactive.js` 只是"解除反向 import 的替代品"，全仓 1 个消费者（R19）。
+5. **selector 不许返回临时对象**：draw 否掉 Proxy 静默生成键（R20）；每次返回新对象会让订阅永远不等。
+6. **一行函数调用的同级分支不建表**（R21）。动词分发先用 `switch`。
+
+---
+
+## 要动的文件
+
+```
+runtime/evaluate.ts         扩到四个动词：appear / move / type / emphasize
+runtime/evaluate.ts         同刻冲突检测（按 AttrGroup，交集非空即抛）
+contract/schema/behavior.ts 三个动词的 params 判别联合
+contract/schema/project.ts  加 slots?: { id, x, y }[]
+
+host/components/widgets/Scale.tsx          刻度尺（纯函数出刻度 + 拍子标记）
+host/components/widgets/BehaviorTrack.tsx  块轨：渲染块、拖右端、派发 drag.edge
+host/components/atoms/{Empty,NumberInput}.tsx  B2 只用得上这两个
+
+tests/unit/evaluate.test.ts（含冲突）
+tests/unit/behavior-track.test.tsx（happy-dom）
+tests/integration/clip-op.test.ts
+```
+
+`apps` 目录这一批还不存在（B3 才有外壳），`BehaviorTrack` 先在测试里单独渲染。
+
+---
+
+## 数据结构形状
+
+```ts
+// 三个新动词的 params
+//   type      { text: string; speed?: number }              // 逐字揭示，写 content
+//   emphasize { level?: number; from?: number; to?: number } // 写 attention
+
+// 落点（R12）
+Project.slots = [{ id:'C4', x: 400, y: 620 }, ...]
+move.params.to 允许 { x, y } 或 { slot: 'C4', dx?, dy? }
+
+// 冲突判据（B9 + D7）
+同 clip、同实例、同刻（区间相交）→ writes 交集非空 → 抛
+报错体：{ a: bid, b: bid, group: 'position' }
+```
+
+`type` 的 `speed` 是"每秒几个字"，不是时长——时长由 `dur` 给，`speed` 与它冲突时以 `dur` 为准并在加载时警告。
+
+---
+
+## 验收怎么跑
+
+```bash
+npx vitest run tests/unit tests/integration
+node --input-type=module -e "…"   # 或 curl：POST /op 写一份 clip
+```
+
+1. **落盘生效**：`POST /op` 改一条行为的 `dur` → `GET /scene` → `render(t)` 的 `callHash` 与改前不同，且差异出现在预期的那一帧；
+2. **冲突可读**：同刻两条 `move` → 报错含两条 `bid` 与 `position`；
+3. **组件纯**：`BehaviorTrack` 给一组块能渲染出对应数量的块，拖右端派发 `drag.edge` 命令（不落盘、不改数据）；
+4. **落点可用**：`move.params.to = {slot:'C4'}` 求值结果等于落点坐标，换 `project.slots` 坐标后同一份 clip 跟着变。
+
+---
+
+## 排期内节点
+
+| 段 | 天 | 到什么 | 段末一条命令 |
+|---|---|---|---|
+| 前置 | 1 | 看 B1 的 `appear` 到底长在哪（能不能干净迁走）；假设表填完 | — |
+| a 动词 | 1 | 单动词求值接口 + `type`/`emphasize`，`appear` 从 B1 迁入 + 多动词并行 | `npx vitest run tests/unit/verbs` |
+| b 落点与冲突 | 1 | `slots` + `move` 落点 + 属性集冲突 + 报错体（含两条 `bid`） | `npx vitest run tests/unit/conflict`（含一条"相邻但不冲突"反例） |
+| c 轨组件 | 1 | `Scale` + `BehaviorTrack`（零状态，只发命令） | `npx vitest run tests/integration/track` |
+| 反思 | 2 | op 写盘 → reload → 画面变；四条验收；五问逐条答 | — |
+
+> 估算约 950 行。a 段有一个真陷阱：`appear` 迁走后 B1 的验收会红一次，那是**应该红**的（迁移动了调用点），改完 B1 的断言口径同批提交，不许留到批末。c 段只要求"能渲染、能派发命令"，样式与手感全留 B3。
+
+---
+
+## 风险
+
+1. **冲突检测容易写成"每次求值都全量两两比较"。** 行为数上百时是 O(n²)。做法：先按 `id` 分桶，再桶内按 `at` 排序扫描。
+2. **`type` 的逐字求值与 `dur` 有隐含耦合。** 若 `speed` 与 `dur` 都给了，谁是权威必须先定（建议 `dur`），否则同一份数据两种解释。
+3. **组件测试要 DOM 环境。** vitest 默认 node，这批要单独给 `environment: 'happy-dom'`，别把全局改掉。
+
+---
+
+## 待确定点
+
+| 事项 | 建议 | 死线 |
+|---|---|---|
+| 动词分发用 `switch` 还是表 | 先 `switch`（R21：一行调用的分支不建表）；五个以上再考虑表 | D1 |
+| `emphasize` 与 `focus` 是否合并 | 已定合并（arch-1.7 D7），`focus` 只在注释里留有别名 | D2 |
+| `slots` 是 32 个固定还是可配 | 可配（数组），但默认生成 32 个，跟 draw 一致 | D1 |
+
+---
+
+## 已知坑
+
+1. **报错必须指到两条 `bid`。** 只说"这一刻冲突"等于让人自己在一堆块里找，那条报错会被无视。
+2. **B2 的验收不许依赖拖拽。** 一版排期把"拖右端→落盘"当验收，通道其实在 B3；改成"用 op 写一份 clip"，B2 才能独立收尾。
+3. **`BehaviorTrack` 零状态。** 自己 `useState` 存"正在拖的块"，摄像区复用它的那天就要拆。
+4. **`writes` 是组不是属性名。** 按属性名判，"`move` 与 `appear` 同时改位置"会全部报冲突，而那是最常见的并行。
+
+---
+
+## 阶段一 · 前置分析（D1）
+
+| 要确认的 | 去哪看 |
+|---|---|
+| B1 的 `appear` 长在哪，能不能干净迁走 | `todo-2.md` 阶段二记录；`runtime/evaluate.ts` 实际形态 |
+| `appear` 迁移会不会把 B1 的验收弄红 | `todo-2.md` 验收第 2 条（两种 appear） |
+| 参照处照抄还是改进 | `refs/draw-facts.md` R12（32 落点 + `move i7 C4 20 -30`，照抄语义）、R9（命中，暂不抄） |
+| 冲突单位"属性集"在 arch 里怎么写的 | `arch-0.md` B9 段、`arch-1.md` 的动词分层 |
+
+**本批待验假设**
+
+1. [未验] 属性集相交能在 clip 加载时一次算完，不必每帧算；
+2. [未验] `type` 只写 `content` 一个组，不需要新组；
+3. [未验] 落点表存世界坐标后，窗口缩放不影响可用性；
+4. [未验] `slot + dx/dy` 的表达力够，不需要"相对实例"的第二种落点语法。
+
+---
+
+## 阶段二 · 施工记录
+
+| 日期 | 动了什么 | 与预期不符的 | 当场处置 |
+|---|---|---|---|
+| | | | |
+
+---
+
+## 阶段三 · 收工反思（D5-D6，五问逐条答）
+
+1. **夹具冒充逻辑**：冲突检测的测试是不是只造了"必冲突"的用例，没造"相邻但不冲突"的？
+2. **兼容层在长**（应为 0；`appear` 迁移若留了两套入口，这条就红）：
+3. **散弹式修改**：
+4. **超 500 行还在加**：`evaluate.ts` 加完两个动词多长？要不要现在就按动词分文件？
+5. **作废的假设**：

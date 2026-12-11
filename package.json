@@ -1,0 +1,34 @@
+{
+  "name": "anmation-pipeline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "动画视频制作管线：确定性重放的 clip 序列，可手控可写回",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "npm run check:types && node tools/check-layers.mjs && node tools/check-size.mjs && vitest run",
+    "check:types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit",
+    "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test",
+    "probe": "node tools/probe.mjs",
+    "verify": "npm run probe && npm run check",
+    "build:film": "node tools/compile.mjs",
+    "init": "node tools/init.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

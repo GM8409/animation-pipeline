@@ -1,0 +1,68 @@
+// tools/project.mjs —— 工程根的唯一真源（arch-5 I9）
+//
+// 三个消费者：writer/server.mjs、vite.config.ts、tools/compile.mjs。
+// 任何一处都不许自己拼 'projects/demo'。
+//
+// 解析优先级：--project > 位置参数 > 调用方给的 fallback（> cwd）
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const FLAG_WITH_VALUE = new Set(['--project', '--out', '--fs-root']);
+
+/** 从 argv 里剥掉 node 与脚本路径，再把 --flag value 收成对象 */
+function parseArgs(argv) {
+  const rest = argv.slice(2).filter((a) => !/\.(mjs|cjs|js|ts|tsx)$/i.test(a));
+  const flags = {};
+  const positionals = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    const a = rest[i];
+    if (FLAG_WITH_VALUE.has(a)) {
+      flags[a.slice(2)] = rest[i + 1];
+      i += 1;
+      continue;
+    }
+    if (a.startsWith('--')) {
+      flags[a.slice(2)] = true;
+      continue;
+    }
+    positionals.push(a);
+  }
+  return { flags, positionals };
+}
+
+function realpathOr(p) {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    // 还没建出来（例如 --out 指向不存在的目录）时退回绝对路径，别在这里抛
+    return path.resolve(p);
+  }
+}
+
+/**
+ * @param {string[]} argv  通常是 process.argv
+ * @param {{ fallback?: string }} [opts]
+ * @returns {{ root: string, out: string, allow: string[], fsRoot: string }}
+ */
+export function resolveProject(argv = process.argv, opts = {}) {
+  const { flags, positionals } = parseArgs(argv);
+  const picked = flags.project ?? positionals[0] ?? opts.fallback ?? process.cwd();
+  const root = realpathOr(picked);
+  const out = realpathOr(flags.out ?? path.join(root, 'dist'));
+  const fsRoot = realpathOr(flags.fsRoot ?? process.env.HOME ?? process.env.USERPROFILE ?? root);
+  const allow = [...new Set([root, out, path.dirname(root)])];
+  return { root, out, allow, fsRoot };
+}
+
+/** 由谁判定越界：paths.mjs。这里只提供判据，不做策略 */
+export function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // node tools/project.mjs --project <dir>：给人肉排查用
+  console.log(JSON.stringify(resolveProject(process.argv), null, 2));
+}

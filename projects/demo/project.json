@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "demo",
+  "output": { "w": 1920, "h": 1080 },
+  "framing": { "aspect": 1.7777777777777777, "lock": true },
+  "background": "#101014",
+  "slots": [],
+  "clips": ["clips/intro.json"]
+}

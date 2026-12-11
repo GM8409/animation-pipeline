@@ -1,0 +1,6 @@
+{
+  "id": "text",
+  "kind": "text",
+  "engine": "fig",
+  "spec": { "size": 48, "fill": "#e8e8ef" }
+}

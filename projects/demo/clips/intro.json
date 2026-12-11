@@ -1,0 +1,6 @@
+{
+  "id": "intro",
+  "dur": 3,
+  "behaviors": [],
+  "exit": { "kind": "cut" }
+}

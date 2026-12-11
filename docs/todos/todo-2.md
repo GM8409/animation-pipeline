@@ -1,0 +1,153 @@
+# todo-2 · B1 runtime（12-14 → 12-19，6 天）
+
+> 正式版。草稿见 `draft-B1.md`，背景编号指向 `docs/refs/draw-facts.md`。
+> 目标：**一个矩形按 t 动，且能双击打开**。这一批是整个项目唯一"写错要推翻"的一批。
+
+---
+
+## background（来自 draw 的实测）
+
+1. **骨的可变参数是角度**：`{x, y, ang, len, limit}`，`ang` 单位度（R1）。不是我的偏好，是被用过一年的形状。
+2. **骨 / skin / socket 是三样**：socket 独立于骨与 skin，道具与相机都挂它（R2）。B1 只画一张卡用不到，但 `proto.json` 形状里必须有。
+3. **IK 是编辑期解算**：`R.aim` 返回新 pose，落盘的是角度（R3）。`pose(bone,deg)` 就是它的落点。
+4. **蒙皮与权重 draw 有，我们主动不做**（R4）。是取舍，但注释里不许写"暂不支持"——按 D1，没有就进不了片子，字段根本不出现。
+5. **`depth` 现在就得在契约里**：`z = 1 + (zoom−1)*depth`，全员 1 看不出差别，所以最容易省掉（R5）。
+6. **编辑态不是 `render(t)`**：draw 编辑时按"入场已完成"画，否则东西被 `at` 藏起来（R6）。
+
+---
+
+## 要动的文件
+
+```
+runtime/time.ts             Secs 工具、缓动（easeInOut 等）
+runtime/ledger.ts           从 clip.behaviors 收集 id + carry → 实例表
+runtime/evaluate.ts         B1 只有两个动词：appear、move
+runtime/render.ts           render(t, {edit}) / frameAt / ledger()
+runtime/cam.ts              B1 只做"单矩形直接返回"，多 key 插值留 B4
+runtime/framing.ts          world → screen（含 letterbox 与 depth）
+runtime/interpreters/registry.ts
+runtime/interpreters/fig.ts 读 proto.json：骨链变换、part 绘制、measure、actions 派生
+
+host/components/canvas/CanvasHost.tsx   <canvas> + ref，只渲染一次
+host/play/main.tsx          B1 唯一入口：createRoot(<CanvasHost/>) + 时钟
+host/play/clock.ts          rAF，t += dt，可暂停
+
+tests/unit/{ledger,evaluate,cam,framing}.test.ts
+tests/integration/play-determinism.test.ts
+```
+
+`contract` 里这一批要补的只有：`Behavior.params` 的 `appear` / `move` 两个 schema。
+
+---
+
+## 数据结构形状
+
+```ts
+// proto.json（arch-1.6 H2）
+{ kind, unit?, bones[], parts[], sockets? }
+Bone    { id, parent, at:[x,y], angle, len, limit? }
+Part    { id, bone, box, shape }
+Socket  { id, bone, at, rot?, world? }
+
+// spec（arch-1.6 H3）—— 注意位置不在里面
+CardSpec { w, h, r?, fill?, stroke?, lineWidth?, text?, fontSize?, align? }
+
+// 每帧产物（arch-1.7 D10 / D11）
+FrameInfo { t, callHash, calls: DrawCall[], instances: InstanceView[] }
+DrawCall  { proto, entry, params（规范化后）, box }
+```
+
+`appear.params`：`{ x, y, effect?: 'pop'|'slide'|'drop'|'fade', dur?: Secs, alpha?: number }`——照抄 draw 的 `enter` 效果名（R7/R8）。
+`move.params`：`{ to: {x,y} | {slot: string}, ease?: string }`。
+
+---
+
+## 验收怎么跑
+
+```bash
+npx vitest run tests/unit tests/integration
+node tools/probe.mjs host/play.html      # 能开、无 pageerror
+```
+
+1. **纯度**：同一 t 连调 `frameAt` 三次，`callHash` 全等；
+2. **跨页面**：两个独立页面（两次 `probe` 跑）跑同一 t，`callHash` 相同；
+3. **能播**：`play.html` 连播 5 秒无 error，`__perf.frames > 250`；
+4. **可 dump**：`ledger()` 能列出"这一帧有谁、各自盒子"，且 `instances` 长度与该 t 的活跃实例数一致；
+5. **编辑态真存在**：一条 `at: 0.5` 的 `appear`，`edit:false` 时 t=0 不可见、`edit:true` 时可见（D11 的最小验证）。
+
+---
+
+## 排期内节点
+
+| 段 | 天 | 到什么 | 段末一条命令 |
+|---|---|---|---|
+| 前置 | 1.5 | 读 B0 的施工记录与实际产物；核 `Clip` 字段够不够；读 draw 里 `render(t)` 的原调用点；假设表填完 | — |
+| a 单帧 | 0.5 | `fig` 把 `proto.json` 画成一个静止矩形，`measure` 正确 | `npx vitest run tests/unit/fig` |
+| b 账本 | 1 | `ledger` 只从 clip 重建 + `appear` 两种写法 + `move` | `npx vitest run tests/unit/ledger`（两种 appear 各一条） |
+| c 时钟与 hash | 1 | `frameAt` + `callHash` + `framing` + `play.html` + 编辑态开关 | `node tools/probe.mjs play.html` |
+| 反思 | 2 | 纯度测试、五问逐条答 | — |
+
+> 估算约 1,100 行。b 段是最可能超 500 的：如果 `appear` 的两种写法把段顶满，**把 `move` 挪到 c 段头半天**，不要靠加班。两条 `appear` 都得留——只留一种等于没验"延迟入场"。
+
+---
+
+## 风险
+
+1. **纯度一旦破了，后面全错。** 任何"结构没变就复用账本""上一帧的 alpha 再乘一下"都会让 `callHash` 在某些 t 上漂，而且漂得不规律。
+2. **`measure` 与 `draw` 不一致。** 盒子说 100×60、画出来 104×60，选中框就会偏 2px，而且只在特定缩放看得见。B1 就要有一条"`measure` 与绘制期捕获的盒子相等"的断言。
+3. **`depth` 省掉，B4 重写变换链。** 全员 1 时它不产生任何差别，这正是它会被省掉的原因。
+
+---
+
+## 待确定点
+
+| 事项 | 建议 | 死线 |
+|---|---|---|
+| `render` 的 `edit` 是第二参数还是独立函数 `renderEdit` | 第二参数（一个函数一套逻辑，别开两条路） | D5 |
+| `callHash` 用 `crypto.subtle` 还是自己写一个 FNV | Node 与浏览器都要能算 → 用纯 JS 的 32/64 位 hash，别用 WebCrypto（异步） | D5 |
+
+---
+
+## 已知坑
+
+1. **`play.html` 是"新页面同 t 同 hash"这条验收的唯一载体。** 没有它，这条只能靠单测自证，等于没验。
+2. **账本每次从 `clip.json` 重建，中间不许缓存。** 缓存一加，`callHash` 就会在结构回退时漂。
+3. **`calls` 要可读。** 只给 hash 等于只给红灯；基线失败时人要能看出"哪一条多了"。
+4. **`card` 的位置不在 `spec` 里。** 塞进去，B2 的 `appear` 就没有初值可带，"静态构图也是行为"当场破。
+5. **`edit:true` 不许改冲突检测。** 它只是"看得见"，冲突仍按真实时间判。
+
+---
+
+## 阶段一 · 前置分析（D1 → D2 半天）
+
+| 要确认的 | 去哪看 |
+|---|---|
+| B0 实际交了什么（不是声称交了什么） | `todo-1.md` 阶段二施工记录；`GET /scene` 真能读出 demo 吗 |
+| `Clip` / `Behavior` 的字段够不够 B1 用 | `arch-1.7.md` D3、`arch-0.md` §七 五份定名 |
+| 参照处照抄还是改进 | `refs/draw-facts.md` R5（相机 depth 视差，照抄）、R6（编辑态画法，改进成 `render(t,{edit})`） |
+| 我们的 `render` 与 draw 的差别在哪个参数上 | `E:\github\anim\apps\paint\src\` 里 `render(t)` 的调用点 |
+
+**本批待验假设**
+
+1. [未验] `Clip.behaviors` 的数组顺序足以决定求值顺序，不需要额外的 pass 序；
+2. [未验] 编辑态只影响"是否已完成入场"，不影响 `move` 的插值；
+3. [未验] `frameAt` 每帧全量重算（不缓存）在 60 fps 下够用；
+4. [未验] `frameAt` 的 `pixelHash` 在 dev 与测试环境（happy-dom）下一致。
+
+---
+
+## 阶段二 · 施工记录
+
+| 日期 | 动了什么 | 与预期不符的 | 当场处置 |
+|---|---|---|---|
+| | | | |
+
+---
+
+## 阶段三 · 收工反思（D5-D6，五问逐条答）
+
+1. **夹具冒充逻辑**：两条 `appear` 验收的 `clip.json` 是不是照着实现反推出来的？
+2. **兼容层在长**（应为 0）：
+3. **散弹式修改**：
+4. **超 500 行还在加**：`evaluate.ts` 是不是已经在长成第二个渲染器？
+5. **作废的假设**：
