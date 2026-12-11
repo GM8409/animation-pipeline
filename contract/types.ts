@@ -103,6 +103,17 @@ export interface InstanceView {
   readonly depth: number;
   readonly z: number;
   readonly spec: Readonly<Record<string, unknown>>;
+  /**
+   * 指向（relation 组）。`point` 写它。**B5 没有任何渲染面读它**（arch-1.6：relation 归 B8），
+   * 它只进账本与 `callHash`——加这个字段是为了"写进去的东西看得见"，不是为了画面。
+   * 可选：没有 `point` 的实例不带这个键，`callHash` 里也不会多一个 `null`。
+   */
+  readonly relation?: Relation;
+}
+
+/** `point` 的目标：一个实例 / 落点名，或一个世界点。 */
+export interface Relation {
+  readonly target: string | { readonly x: number; readonly y: number };
 }
 
 /** 一次绘制调用："调了哪个原型的哪个入口 + 入参的规范化快照"，不记函数引用（arch-1.7 D10）。 */

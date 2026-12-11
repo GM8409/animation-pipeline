@@ -7,8 +7,10 @@
 //   frameAt → FrameInfo（不强求画布）；render → 像素（不强求 hash 之外的东西）。
 import type { Box, DrawCall, FrameInfo, InstanceView, Material, Raster } from '../contract/types.ts';
 import type { Clip } from '../contract/schema/clip.ts';
+import type { Behavior } from '../contract/schema/behavior.ts';
 import type { Project } from '../contract/schema/project.ts';
 import type { Prototype } from '../contract/schema/prototype.ts';
+import { IMPLEMENTED_VERBS } from '../contract/schema/verbs.ts';
 import { buildLedger } from './ledger.ts';
 import type { Ledger } from './ledger.ts';
 import { evaluateAt } from './evaluate.ts';
@@ -28,6 +30,21 @@ export interface Stage {
   readonly clips: readonly Clip[];
   /** 原型名（`kind`）→ 素材。名字是实例与原型之间唯一的键。 */
   readonly materials: ReadonlyMap<string, Material>;
+}
+
+/**
+ * 这条行为点了哪些骨名（只对有骨名的动词）。
+ *
+ * 两类都要查：`pose:<骨>` 的骨名藏在 action 里，`derive` 的 from/to 在参数里。
+ * 查的理由同一条：名字写错时求值只会往 `structure` 里塞一个没人读的键——画面不变、也不报错。
+ */
+function bonesOf(behavior: Behavior): readonly string[] | null {
+  if (behavior.action === 'derive') {
+    const params = IMPLEMENTED_VERBS.derive.parse(behavior.params);
+    return [params.from, params.to];
+  }
+  if (behavior.action.startsWith('pose:')) return [behavior.action.slice('pose:'.length)];
+  return null;
 }
 
 /**
@@ -53,13 +70,37 @@ export async function buildStage(
     // 冲突与落点都在加载期查一次：它们只跟 clip + project 有关，与 t 无关（B2）。
     assertNoConflicts(clip);
     assertSlots(clip, slotsOf(project));
+    const born = new Map<string, string>();
     for (const behavior of clip.behaviors) {
       if (behavior.action !== 'appear') continue;
       const proto = behavior.params.proto;
-      if (typeof proto === 'string' && !materials.has(proto)) {
+      if (typeof proto !== 'string') continue;
+      born.set(behavior.id, proto);
+      if (!materials.has(proto)) {
         throw new Error(
           `clip "${clip.id}" 的行为 "${behavior.bid}" 让实例 "${behavior.id}" 用原型 "${proto}"，` +
             '但工程里没有这个原型：出生必须点名一份存在的素材',
+        );
+      }
+    }
+
+    // 骨名要在原型的 pose 能力表里：`pose:<骨>` 与 `derive` 的 from/to 都查。
+    for (const behavior of clip.behaviors) {
+      const bones = bonesOf(behavior);
+      if (bones === null) continue;
+      const proto = born.get(behavior.id);
+      if (proto === undefined) {
+        throw new Error(
+          `clip "${clip.id}" 的 "${behavior.action}"（${behavior.bid}）改实例 "${behavior.id}"，` +
+            '但这个实例在本段没有 appear：不知道该去哪个原型上查骨名',
+        );
+      }
+      const material = materials.get(proto);
+      for (const bone of bones) {
+        if (material?.actions.some((action) => action.name === `pose:${bone}`) === true) continue;
+        throw new Error(
+          `clip "${clip.id}" 的 "${behavior.action}"（${behavior.bid}）点了骨 "${bone}"，` +
+            `但原型 "${proto}" 没有这根骨：写进去只会留在 structure 里，画面不会变`,
         );
       }
     }
@@ -104,7 +145,7 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     id: state.id,
     proto: state.proto,
     at: state.at,
-    structure: {},
+    structure: state.structure,
     content: state.content,
     box: provisionalBox,
     alpha: state.alpha,
@@ -112,12 +153,13 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     depth: state.depth,
     z: 0,
     spec: {},
+    ...(state.relation === null ? {} : { relation: state.relation }),
   };
   calls.push({
     proto: state.proto,
     entry: 'measure',
     id: state.id,
-    args: [{ box: provisionalBox, spec: {} }],
+    args: [{ box: provisionalBox, structure: state.structure, spec: {} }],
   });
 
   const local = material.measure === undefined ? { x: 0, y: 0, w: state.size.w, h: state.size.h } : material.measure(provisional);
@@ -168,6 +210,8 @@ export function frameAt(
           structure: view.structure,
           content: view.content,
           spec: view.spec,
+          // `point` 写的东西没有渲染面，但必须有 hash 面：有才写键，没有就不写（不塞 `null`）。
+          ...(view.relation === undefined ? {} : { relation: view.relation }),
         },
       ],
     });

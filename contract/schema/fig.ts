@@ -5,6 +5,7 @@
 // 只要它们不越过那条边界，"骨架语义错了"的代价就是改这一个文件加一份样例，
 // 而不是重写变换链。隔离靠这条边界，不靠自觉。
 import { z } from 'zod';
+import { PoseParamsSchema } from './verbs.ts';
 import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
 
 const Num = z.number().finite();
@@ -151,9 +152,6 @@ export type FigSpec = z.infer<typeof FigSpecSchema>;
 
 /** 姿态：`{ 骨id: 增量度 }`。与 draw 的 `state.pose` 同形（增量、度、不落盘到原型）。 */
 export const PoseSchema = z.record(IdSchema, z.number().finite());
-
-/** `pose:<boneId>` 的参数。派生能力的参数表只有这一个键，手写不出来别的。 */
-export const PoseActionParamsSchema = z.object({ deg: z.number().finite() }).strict();
 
 /** 给 superRefine 用的最小上下文，不依赖 zod 的内部类型。 */
 interface RefineCtx {

@@ -146,16 +146,91 @@ export type TypeParams = z.infer<typeof TypeParamsSchema>;
 export type EmphasizeParams = z.infer<typeof EmphasizeParamsSchema>;
 
 /**
+ * `morph`：改实例尺寸（`shape` 组）。**只收 `w` / `h`，不收 `r`。**
+ *
+ * 圆角是原型部件的 `paint.radius`，实例级圆角要先有"实例级 shape"的 schema，B5 不做
+ * （2026-12-11 定）。`to` 至少要给一个分量：两个都不给，这次形变没有目标。
+ * 对 `engine:'fig'` 的原型**画面不变**（`measureFig` 只吃原型几何，不吃实例尺寸）；
+ * 有可见效果的是程序化原型（`measure(box)` 拿给定盒子算，如 `spark`）。
+ */
+const MorphParamsSchema = z
+  .object({
+    to: z
+      .object({
+        w: z.number().nonnegative().optional(),
+        h: z.number().nonnegative().optional(),
+      })
+      .strict()
+      .refine((to) => to.w !== undefined || to.h !== undefined, {
+        message: 'morph.to 至少要给 w 或 h：两个都不给，这次形变没有目标',
+        path: ['w'],
+      }),
+    ease: z.enum(['linear', 'inOut']).optional(),
+  })
+  .strict();
+
+/**
+ * `derive`：把一根骨的**当前角度**派给另一根（`structure` 组）。
+ *
+ * 只收骨 id（2026-12-11 定；todo-6 草稿里的 `cell:2` 在 schema 里没有这个命名空间）。
+ * 骨是否存在由 `buildStage` 查——schema 看不到原型，而写错一个骨名不会有画面提示。
+ */
+const DeriveParamsSchema = z
+  .object({
+    from: z.string().min(1, 'from 不能为空：派生要有来源骨'),
+    to: z.string().min(1, 'to 不能为空：派生要有目标骨'),
+  })
+  .strict()
+  .superRefine((params, ctx) => {
+    if (params.from === params.to) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: 'from 与 to 是同一根骨：派生没有意义' });
+    }
+  });
+
+/**
+ * `point`：指向一个目标（`relation` 组）。**只进账本与 `callHash`**。
+ *
+ * B5 没有任何 relation 渲染面（arch-1.6：relation 归 B8），所以 `style` 不收——
+ * 收了没人读，就是"校验通过但没生效"，比报错更难查。
+ */
+const PointParamsSchema = z
+  .object({
+    target: z.union([
+      z.string().min(1, 'target 不能为空'),
+      z.object({ x: z.number(), y: z.number() }).strict(),
+    ]),
+  })
+  .strict();
+
+/**
+ * `pose:<骨>` 的参数：只有 `deg`（增量度）。
+ *
+ * 名义上是 fig 的派生能力（H2.2），但**求值器要读它**（`evaluate.ts` 按 `pose:` 前缀分派），
+ * 而 `contract/schema/fig.ts` 是引擎私有区、只许 `contract/` 与 `runtime/interpreters/` 读
+ * （check-layers）。所以参数形状放这里，fig 的解释器反过来引它——能力表与参数表同源。
+ */
+export const PoseParamsSchema = z.object({ deg: z.number().finite() }).strict();
+
+export type PoseParams = z.infer<typeof PoseParamsSchema>;
+
+export type MorphParams = z.infer<typeof MorphParamsSchema>;
+export type DeriveParams = z.infer<typeof DeriveParamsSchema>;
+export type PointParams = z.infer<typeof PointParamsSchema>;
+
+/**
  * 已实现的通用动词 → 参数 schema。
  *
- * 表外动词（`vanish` / `morph` / `derive` / `point`）不在这里，所以它们不被求值，
- * 也不算"坏文档"（见 `runtime/evaluate.ts` 的 pending）。
+ * 表外只剩 `vanish`（淡出是 `appear` 的 `opacity` 反向，不是第八个动词，D7），
+ * 所以它不被求值，也不算"坏文档"（见 `runtime/evaluate.ts` 的 pending）。
  */
 export const IMPLEMENTED_VERBS = {
   appear: AppearParamsSchema,
   move: MoveParamsSchema,
+  morph: MorphParamsSchema,
   type: TypeParamsSchema,
   emphasize: EmphasizeParamsSchema,
+  derive: DeriveParamsSchema,
+  point: PointParamsSchema,
 } as const;
 
 export type ImplementedVerb = keyof typeof IMPLEMENTED_VERBS;

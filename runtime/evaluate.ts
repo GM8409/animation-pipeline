@@ -6,11 +6,19 @@
 // 只算三种量：在不在（出生）、在哪（position 组）、多不透明（opacity 组）。
 // 其余动词（`type` / `emphasize` / …）在 B2 进来，这一段把它们记进账本的 `pending`，
 // 不静默假装"已经做了"——画面上少一个动作，账本上得看得见。
-import type { Secs, World } from '../contract/types.ts';
+import type { Secs, World, Relation } from '../contract/types.ts';
 import { world } from '../contract/types.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
-import type { AppearParams, EmphasizeParams, MoveParams, TypeParams } from '../contract/schema/verbs.ts';
-import { IMPLEMENTED_VERBS, SEED_PAIRS } from '../contract/schema/verbs.ts';
+import type {
+  AppearParams,
+  DeriveParams,
+  EmphasizeParams,
+  MorphParams,
+  MoveParams,
+  PointParams,
+  TypeParams,
+} from '../contract/schema/verbs.ts';
+import { IMPLEMENTED_VERBS, PoseParamsSchema, SEED_PAIRS } from '../contract/schema/verbs.ts';
 import type { Slot } from '../contract/schema/project.ts';
 import { DEFAULT_SLOTS } from '../contract/schema/project.ts';
 import { resolveTo } from './slots.ts';
@@ -32,6 +40,10 @@ export interface InstanceState {
   readonly focus: number;
   /** 视差层（R5）：0 = 不跟镜头动，1 = 完全跟随。不写就是 1。 */
   readonly depth: number;
+  /** 结构量（structure 组）：`骨id → 增量度`。`derive` 写它；`pose:<骨>` 也归这里（B5 未接）。 */
+  readonly structure: Readonly<Record<string, number>>;
+  /** 指向（relation 组）。只有 `point` 写，且**没有渲染面**（arch-1.6：归 B8）。 */
+  readonly relation: Relation | null;
 }
 
 interface Acc {
@@ -42,6 +54,8 @@ interface Acc {
   alpha: number;
   focus: number;
   depth: number;
+  structure: Record<string, number>;
+  relation: Relation | null;
   exists: boolean;
 }
 
@@ -61,6 +75,18 @@ function typeOf(behavior: Behavior): TypeParams {
 
 function emphasizeOf(behavior: Behavior): EmphasizeParams {
   return IMPLEMENTED_VERBS.emphasize.parse(paramsOf(behavior));
+}
+
+function morphOf(behavior: Behavior): MorphParams {
+  return IMPLEMENTED_VERBS.morph.parse(paramsOf(behavior));
+}
+
+function deriveOf(behavior: Behavior): DeriveParams {
+  return IMPLEMENTED_VERBS.derive.parse(paramsOf(behavior));
+}
+
+function pointOf(behavior: Behavior): PointParams {
+  return IMPLEMENTED_VERBS.point.parse(paramsOf(behavior));
 }
 
 /**
@@ -160,9 +186,95 @@ function applyEmphasize(state: Acc, behavior: Behavior, t: Secs, edit: boolean):
 }
 
 /**
+ * `morph`：尺寸从当前值插到 `to`（shape 组）。
+ *
+ * 只给 `w` 就只动宽，另一维保持——不给的分量不是 0，是"不要求改"。
+ * 对 fig 原型画面不变（`measureFig` 只吃原型几何）；可见效果在程序化原型上（`measure(box)`）。
+ */
+function applyMorph(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = morphOf(behavior);
+  const { w, h } = params.to;
+
+  if (edit) {
+    state.size = { w: w ?? state.size.w, h: h ?? state.size.h };
+    return;
+  }
+  if (t < behavior.at) return;
+
+  const p = eased(params.ease, progressOf(behavior.at, behavior.dur, t));
+  state.size = {
+    w: w === undefined ? state.size.w : lerp(state.size.w, w, p),
+    h: h === undefined ? state.size.h : lerp(state.size.h, h, p),
+  };
+}
+
+/**
+ * `derive`：把 `from` 骨的**当前**角度派给 `to` 骨（structure 组）。
+ *
+ * "当前"= 走到这条行为时 `structure` 里的值；没设过就是 0（静息）。
+ * 这是快照赋值，不是持续跟随：`from` 之后再转，`to` 不会跟着动——要跟随就得再写一条 derive。
+ * 骨名是否存在由 `buildStage` 查（这里只认数据）。
+ */
+function applyDerive(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = deriveOf(behavior);
+  const source = state.structure[params.from] ?? 0;
+  const current = state.structure[params.to] ?? 0;
+
+  if (edit) {
+    state.structure = { ...state.structure, [params.to]: source };
+    return;
+  }
+  if (t < behavior.at) return;
+
+  const p = progressOf(behavior.at, behavior.dur, t);
+  state.structure = { ...state.structure, [params.to]: lerp(current, source, p) };
+}
+
+/**
+ * `point`：记下指向（relation 组）。**没有渐变**——指向要么有、要么没有，
+ * 中间没有"指向 60%"这种状态，所以 `dur` 只决定"从哪天起指"，不参与插值。
+ */
+function applyPoint(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+  if (edit) {
+    state.relation = pointOf(behavior);
+    return;
+  }
+  if (t < behavior.at) return;
+  state.relation = pointOf(behavior);
+}
+
+/** `structure` 统一过 `round4`：`lerp` 的浮点尾巴会进 `callHash`（与出口处的纪律同一条）。 */
+function roundedStructure(structure: Readonly<Record<string, number>>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [bone, deg] of Object.entries(structure)) out[bone] = round4(deg);
+  return out;
+}
+
+/**
+ * `pose:<骨>`：fig 派生出来的能力（H2.2），写 `structure[骨]` 的**增量度**。
+ *
+ * 为什么必须在 B5a 里接上：`derive` 的来源是 `structure` 里的当前值，而唯一能写出非零
+ * 角度的动作就是 `pose:<骨>`。少了它，`derive` 只能派生 0——一个永远空转的动词。
+ * 值是叠加在骨静息角上的增量（`fig.ts` 的 `ang = base + bone.angle + pose[id]`），不是绝对角。
+ */
+function applyPose(state: Acc, bone: string, behavior: Behavior, t: Secs, edit: boolean): void {
+  const params = PoseParamsSchema.parse(paramsOf(behavior));
+  const current = state.structure[bone] ?? 0;
+
+  if (edit) {
+    state.structure = { ...state.structure, [bone]: params.deg };
+    return;
+  }
+  if (t < behavior.at) return;
+
+  const p = progressOf(behavior.at, behavior.dur, t);
+  state.structure = { ...state.structure, [bone]: lerp(current, params.deg, p) };
+}
+
+/**
  * 求这一帧的实例状态。
  *
- * 返回按 `id` 排序：绘制顺序与 z 次序是两件事（B8 的 depth 还没进来），
+ * 返回按 `id` 排序：绘制顺序与 z 次序是两件事（B8 的深度还没进来），
  * 但求值结果本身必须稳定——同一 t 两次调用必须逐字段相等，否则基线网永远红。
  */
 export function evaluateAt(
@@ -185,10 +297,17 @@ export function evaluateAt(
       alpha: 1,
       focus: 1,
       depth: 1,
+      structure: {},
+      relation: null,
       exists: ledger.carried.includes(lane.id),
     };
 
     for (const behavior of lane.behaviors) {
+      // 素材派生能力（`pose:<骨>`）没有固定名单，只能按前缀分派；判不了的名字走 pending。
+      if (behavior.action.startsWith('pose:')) {
+        applyPose(state, behavior.action.slice('pose:'.length), behavior, t, edit);
+        continue;
+      }
       switch (behavior.action) {
         case 'appear':
           applyAppear(state, behavior, t, edit);
@@ -201,6 +320,15 @@ export function evaluateAt(
           break;
         case 'emphasize':
           applyEmphasize(state, behavior, t, edit);
+          break;
+        case 'morph':
+          applyMorph(state, behavior, t, edit);
+          break;
+        case 'derive':
+          applyDerive(state, behavior, t, edit);
+          break;
+        case 'point':
+          applyPoint(state, behavior, t, edit);
           break;
         default:
           // 未实现的动词：账本的 `pending` 里已经列出来了，这里不装作做过。
@@ -225,6 +353,8 @@ export function evaluateAt(
       alpha: round4(state.alpha),
       focus: round4(state.focus),
       depth: state.depth,
+      structure: roundedStructure(state.structure),
+      relation: state.relation,
     });
   }
 

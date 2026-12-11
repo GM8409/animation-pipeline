@@ -8,7 +8,8 @@
 import type { Box, Material, Raster, World } from '../../contract/types.ts';
 import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { FigSpecSchema, PoseActionParamsSchema } from '../../contract/schema/fig.ts';
+import { FigSpecSchema } from '../../contract/schema/fig.ts';
+import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
 const DEG = Math.PI / 180;
 
@@ -195,7 +196,7 @@ export function createFig(proto: FigProto): Material {
     actions: proto.bones.map((bone) => ({
       name: `pose:${bone.id}`,
       writes: ['structure'] as const,
-      params: PoseActionParamsSchema,
+      params: PoseParamsSchema,
     })),
     measure(view) {
       return measureFig(proto, view.structure);

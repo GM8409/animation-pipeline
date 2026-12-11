@@ -37,7 +37,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
   it('即时入场：t=0 就在场上（alpha 0），到 dur 时 alpha 1', () => {
     const ledger = buildLedger(clipOf([appear({ x: 100, y: 50, opacity: [0, 1] })]));
     expect(evaluateAt(ledger, 0)).toEqual([
-      { id: 'A', proto: 'card', at: { x: 100, y: 50 }, size: { w: 0, h: 0 }, content: {}, alpha: 0, focus: 1, depth: 1 },
+      { id: 'A', proto: 'card', at: { x: 100, y: 50 }, size: { w: 0, h: 0 }, content: {}, alpha: 0, focus: 1, depth: 1, structure: {}, relation: null },
     ]);
     expect(evaluateAt(ledger, 0.2)[0]?.alpha).toBe(0.5);
     expect(evaluateAt(ledger, 0.4)[0]?.alpha).toBe(1);
@@ -51,6 +51,8 @@ describe('两种 appear · 即时入场与延迟入场', () => {
       alpha: 1,
       focus: 1,
       depth: 1,
+      structure: {},
+      relation: null,
     });
   });
 
@@ -65,7 +67,7 @@ describe('两种 appear · 即时入场与延迟入场', () => {
   it('延迟入场 + edit:true：t=0 就看得见，且是完成态（D11）', () => {
     const ledger = buildLedger(clipOf([appear({ x: 0, y: 0, opacity: [0, 1] }, 0.5)]));
     expect(evaluateAt(ledger, 0, { edit: true })).toEqual([
-      { id: 'A', proto: 'card', at: { x: 0, y: 0 }, size: { w: 0, h: 0 }, content: {}, alpha: 1, focus: 1, depth: 1 },
+      { id: 'A', proto: 'card', at: { x: 0, y: 0 }, size: { w: 0, h: 0 }, content: {}, alpha: 1, focus: 1, depth: 1, structure: {}, relation: null },
     ]);
   });
 
@@ -144,12 +146,13 @@ describe('账本 · 只从 clip 重建', () => {
     const ledger = buildLedger(
       clipOf([
         appear({ x: 0, y: 0 }),
-        { bid: 'b2', id: 'A', action: 'morph', at: 0.5, dur: 0.5, params: { to: 'other' } },
-        { bid: 'b3', id: 'A', action: 'derive', at: 1, dur: 0.5, params: { from: 'A' } },
-        { bid: 'b4', id: 'A', action: 'morph', at: 1.5, dur: 0.5, params: { to: 'third' } },
+        // `morph` / `derive` / `point` 在 B5a 已实现，这里换成本批仍不做的那两个：
+        // `vanish`（D7 表里在，但求值不接）与素材自定义的 `pulse`。
+        { bid: 'b2', id: 'A', action: 'vanish', at: 0.5, dur: 0.5, params: { opacity: [1, 0] } },
+        { bid: 'b3', id: 'A', action: 'pulse', at: 1, dur: 0.5, params: {} },
       ]),
     );
-    expect(ledger.pending).toEqual(['morph', 'derive']);
+    expect(ledger.pending).toEqual(['vanish', 'pulse']);
   });
 });
 

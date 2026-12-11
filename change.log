@@ -19,6 +19,52 @@
 
 ---
 
+## #035 · 2026-12-11 · B5a：`morph` / `derive` / `point` + 一个前提 `pose:<骨>`（七动词全通）
+
+**做了什么**
+- `contract/schema/verbs.ts`：新增 `MorphParamsSchema`（`{ to: { w?, h? }, ease? }`，`to` 至少给一个分量）、`DeriveParamsSchema`（`{ from, to }`，同一根骨拒）、`PointParamsSchema`（`{ target: string | {x,y} }`），三个都 `.strict()`；`IMPLEMENTED_VERBS` 从 4 项到 7 项。表外只剩 `vanish`。
+- `contract/schema/verbs.ts` + `contract/schema/fig.ts`：`PoseActionParamsSchema` 从 fig.ts **搬到 verbs.ts 改名 `PoseParamsSchema`**。原因是 check-layers 当场拦了 `runtime/evaluate.ts` 读 `contract/schema/fig.ts`（引擎私有区只许 `contract/` 与 `runtime/interpreters/` 读）。fig 解释器反过来引它。
+- `contract/types.ts`：`InstanceView` 末尾加可选 `relation?`（有 `point` 才有这个键）。
+- `runtime/evaluate.ts`：`InstanceState` / `Acc` 加 `structure: Record<骨id, 度>` 与 `relation: Relation | null`；新增 `applyMorph`（尺寸插值，未点名的分量不动）、`applyDerive`（把 `from` 的**当前**角度快照给 `to`）、`applyPoint`（无渐变，`at` 起生效）、`applyPose`（`pose:<骨>` 前缀分派，写 `structure[骨]` 增量）；出口 `structure` 统一过 `round4`。
+- `runtime/render.ts`：`measureInstance` 把 `state.structure` 传给 `view`（此前硬写 `{}`，fig 的姿态一直空转），measure 的 args 加 `structure`；draw args 在有 `relation` 时加键（没有就不写，不塞 `null`）；`buildStage` 新增骨名校验——`pose:<骨>` 与 `derive.from/to` 必须在原型的 `pose:<骨>` 能力表里，写错一个骨名当场报错并点名骨与原型。
+- `runtime/conflict.ts`：`writesOf(action, params?)` —— `derive` 的冲突键细到 `structure:<to>`（此前是整组 `structure`，与 `pose:<骨>` 的键不相交，**同刻派生+转骨会漏报**）；`conflictsOf` 两处调用带上 `params`。
+- 测试：新增 `tests/unit/verbs-extra.test.ts` 22 条（schema 5 / morph 3 / pose 2 / derive 2 / point 2 / 冲突 3 / 加载期 3 / 画布 2）；`ledger.test` 两条 `toEqual` 补 `structure/relation`，`pending` 用例从 `morph/derive` 换成 `vanish/pulse`（前者已实现，后者仍是表外）。
+
+**为什么**
+- todo-6 要"七动词覆盖"。但 `derive` 的来源是 `structure` 里的当前角度，而唯一能写出非零角度的动作是 `pose:<骨>`——**不接 pose，derive 只能派生 0**，是个永远空转的动词。所以 pose 是 B5a 的前提，不是范围外。
+- `point` 没有任何渲染面（arch-1.6：relation 归 B8）。所以口径定成"进账本 + 进 `callHash`"，`style` 不收——收了没人读就是"校验通过但没生效"。
+- `morph` 对 `engine:'fig'` 的原型**画面不变**：`measureFig` 只吃原型几何，不吃实例尺寸。有可见效果的是程序化原型（`measure(box)`，如 `spark`）。这条写清是为了不让人在 B5b 用 card 演示 morph 然后怀疑实现坏了。
+
+**怎么验的**
+
+```
+npx vitest run tests/unit/verbs-extra.test.ts  → 22 passed
+pnpm check                                      → 35 文件 / 356 passed，exit 0
+node tools/probe.mjs --at 2.6 --shot docs/shots/b5a-base-t26.png
+    → callHash=0693b69317f808d1
+node tools/probe.mjs --project projects/.probe-verbs --at 2.6 --shot docs/shots/b5a-pose-t26.png
+    → callHash=282896ebb6f4f7f5（副本给 A 加了 pose:root 30°/1s）
+```
+
+撞红一次（两处同改）：`applyDerive` 的 `source = 0`（不读来源骨）+ `measureInstance` 的 `structure: {}`（不传求值结果）→ 3 条红：`来源已经是 90`、`edit 视为已完成`、`pose 改变盒子`。第一条证明"派生真的读了 structure"，第三条证明"structure 真的走到了画布的盒子上"。
+
+图：`b5a-base-t26.png`（卡片正放）vs `b5a-pose-t26.png`（绕 root 转 30°，文字不动）——同一 t、同一份 clip，只多一条 `pose:root`。
+
+**口径（留旧值）**
+| 位置 | 旧值 | 新值 |
+|---|---|---|
+| `pose` 参数 schema 住哪 | `contract/schema/fig.ts` 的 `PoseActionParamsSchema` | `contract/schema/verbs.ts` 的 `PoseParamsSchema`（check-layers：fig.ts 是引擎私有区，求值器读不到） |
+| `morph` 收哪些分量 | 草案 `{ w?, h?, r? }` | 只收 `w/h`；`r` 不接（实例级 shape 的 schema 不存在，圆角归原型 `paint.radius`） |
+| `point` 的 `style` | 草案有 `style?` | 不收（无消费方，收=静默忽略） |
+| `derive` 的 from/to | 草案 `cell:2` / `cell:3` | **骨 id**（`structure` 本来就是 `骨id → 增量度`，没有"格子"这个命名空间） |
+| `derive` 的冲突键 | 整组 `structure` | `structure:<to>`，与 `pose:<骨>` 同键 |
+| measure 的 args | `{ box, spec }` | `{ box, structure, spec }` |
+| `InstanceView.structure` 的来源 | 硬写 `{}`（B1 的债） | `state.structure`（求值结果） |
+
+**下一步**：B5b——三段 clip（`intro` / `body` / `outro`）+ `exit: cut | fade` 的连放断言。**注意**：card/text 各只有一根骨（`root`），要拍 `derive` 的可见效果得先给某个原型加第二根骨（素材数据，不是架构改动）。
+
+---
+
 ## #034 · 2026-12-11 · B4 收工反思：五条验收逐条给证据 + 五问自评（含 3 条待办）
 
 **做了什么**

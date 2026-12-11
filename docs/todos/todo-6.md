@@ -147,7 +147,7 @@ node tools/probe.mjs dist/index.html
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
-| | | | |
+| 12-11 | a 段：`morph` / `derive` / `point` 三个 schema（strict，`morph` 不收 `r`、`point` 不收 `style`、`derive` 用骨 id）；`PoseParamsSchema` 从 fig.ts 搬到 verbs.ts；`evaluate` 加 `structure` / `relation` + 四个 apply（含 `pose:<骨>`）；`render` 传 structure 到 measure/draw args；`buildStage` 查骨名；`conflict` 的 `writesOf` 细到骨 | ① `derive` 的来源只有 `structure`，而唯一写 `structure` 的 `pose:<骨>` 没实现 → **derive 只能派生 0**；② check-layers 拦下 `evaluate.ts` 读 `contract/schema/fig.ts`；③ card/text 各只有一根 `root` 骨 → demo 里 `derive` 写不出合法参数 | ① 把 `pose:<骨>` 一起接上（B5a 的前提，不是范围外）；② `PoseActionParamsSchema` 搬进 `verbs.ts` 改名 `PoseParamsSchema`，fig 反过来引它；③ 记进待办：B5b 用 derive 前要先给一个原型加第二根骨（素材数据） |
 
 ---
 

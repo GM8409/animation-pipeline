@@ -36,11 +36,23 @@ export class ConflictError extends Error {
  * 一条行为写哪些键。
  *
  * - 通用动词查 D7 的表，键 = 组名；
+ * - **`derive` 细到骨**（`structure:<to>`）：它和 `pose:<骨>` 写的是同一格，
+ *   整组判会让"派生与转骨同刻"漏报——D7 的粒度口径要求展开到骨；
  * - `pose:<骨>` 是 fig 派生出来的能力（H2.2），写 `structure`，键细到骨；
  * - **其余（素材自定义能力，如 code 原型的 `pulse`）返回空**——判不了就不判，
  *   但 `unjudged` 会把它们列出来，免得"没报错"被当成"检查过了"。
  */
-export function writesOf(action: string): { keys: readonly string[]; judged: boolean } {
+export function writesOf(
+  action: string,
+  params?: Readonly<Record<string, unknown>>,
+): { keys: readonly string[]; judged: boolean } {
+  if (action === 'derive') {
+    const to = params?.['to'];
+    // 参数还没过 schema（加载期冲突检查跑在 validate 之后，但内存对象也会进这里）：
+    // 拿不到 `to` 就退回整组，宁可判宽也不假装"没冲突"。
+    return { keys: [typeof to === 'string' && to !== '' ? `structure:${to}` : 'structure'], judged: true };
+  }
+
   const groups = VERB_WRITES[action];
   if (groups !== undefined) return { keys: groups, judged: true };
 
@@ -75,7 +87,7 @@ export function conflictsOf(clip: Clip): readonly Conflict[] {
     for (let i = 0; i < sorted.length; i += 1) {
       const a = sorted[i];
       if (a === undefined) continue;
-      const aKeys = writesOf(a.action).keys;
+      const aKeys = writesOf(a.action, a.params).keys;
       if (aKeys.length === 0) continue;
       const end = endsAt(a);
 
@@ -85,7 +97,7 @@ export function conflictsOf(clip: Clip): readonly Conflict[] {
         // 半开区间：`b.at === end` 是"接上"，不是冲突。改成 `<=` 会让所有自然衔接变红。
         if (b.at >= end) break;
 
-        const bKeys = writesOf(b.action).keys;
+        const bKeys = writesOf(b.action, b.params).keys;
         if (bKeys.length === 0) continue;
 
         for (const key of aKeys) {
