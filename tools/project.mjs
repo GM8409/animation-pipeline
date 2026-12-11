@@ -48,10 +48,15 @@ function realpathOr(p) {
  */
 export function resolveProject(argv = process.argv, opts = {}) {
   const { flags, positionals } = parseArgs(argv);
+  const named = flags.project !== undefined || positionals.length > 0;
   const picked = flags.project ?? positionals[0] ?? opts.fallback ?? process.cwd();
   const root = realpathOr(picked);
   const out = realpathOr(flags.out ?? path.join(root, 'dist'));
-  const fsRoot = realpathOr(flags.fsRoot ?? process.env.HOME ?? process.env.USERPROFILE ?? root);
+  // fsRoot 的缺省：显式点名了工程 → 它的父目录（点名即授权到这一层，`--project projects/demo` 不用再带第二个 flag）；
+  // 什么都没点 → HOME。两种都不允许随后用软链跳出这个边界（paths.mjs 负责判）。
+  const fsRoot = realpathOr(
+    flags.fsRoot ?? (named ? path.dirname(root) : process.env.HOME ?? process.env.USERPROFILE ?? root),
+  );
   const allow = [...new Set([root, out, path.dirname(root)])];
   return { root, out, allow, fsRoot };
 }

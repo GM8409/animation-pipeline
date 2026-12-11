@@ -3,8 +3,8 @@
 // 这里没有 instances，也没有"顺手加一个 slots"：实例在文件里只是 Behavior.id 这个字符串，
 // 加一份 Instance/slots 文档等于给可丢弃缓存发权威证书（arch-2 E13 / arch-1 B8 推论 1）。
 import { z } from 'zod';
-import { SCHEMA_VERSION } from '../version';
-import { IdSchema, RelPathSchema, SecsSchema } from './primitives';
+import { SCHEMA_VERSION } from '../version.ts';
+import { IdSchema, RelPathSchema, SecsSchema } from './primitives.ts';
 
 /** 拍子表（arch-2 E11）：整部片一份，不进 clip；渲染器根本不知道有它。 */
 export const BeatMapSchema = z.object({

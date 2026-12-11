@@ -3,7 +3,7 @@
 // 身份是所在目录名，不是文件里的一个 key：原型靠 project.prototypes 的相对路径登记（arch-2 E13）。
 // 所以这里没有 id 字段——多写一个 id 就会长出第二套命名，导入时重写前缀也说不清改写谁。
 import { z } from 'zod';
-import { RelPathSchema } from './primitives';
+import { RelPathSchema } from './primitives.ts';
 
 export const PrototypeSchema = z
   .object({

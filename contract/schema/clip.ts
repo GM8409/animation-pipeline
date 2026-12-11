@@ -3,8 +3,8 @@
 // exit 与 cam 都是必填：缺省会让 B4 补一次迁移（todo-1 数据结构形状表）。
 // bid 的唯一性在这里校验——存盘时不查，两条行为同 bid 会让撤销与拖块全部错位（todo-1 已知坑 3）。
 import { z } from 'zod';
-import { BehaviorSchema } from './behavior';
-import { BoxSchema, DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives';
+import { BehaviorSchema } from './behavior.ts';
+import { BoxSchema, DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives.ts';
 
 /** 出口缝（arch-0 A3：缝是关系，不是段的属性；落到数据上归出边，见 arch-2 E13 第 2 条）。 */
 export const SeamSchema = z.discriminatedUnion('kind', [

@@ -4,7 +4,7 @@
 // params 由该 action 自己的 schema 校验，所以这里**不锁内部结构**：只要求它是一份对象，
 // 多余的键一律放行（arch-0 A14.1 禁的是"万能字段"，不是"动词自有参数"）。
 import { z } from 'zod';
-import { DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives';
+import { DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives.ts';
 
 export const BehaviorSchema = z
   .object({

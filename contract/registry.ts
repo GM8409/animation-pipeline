@@ -5,7 +5,7 @@
 //   2. 这里管"登记表与磁盘目录对不对得上"——它需要磁盘事实，所以不是 schema 的活。
 // contract 是纯的（A9：只许 import zod），所以本函数不读 fs：磁盘那一侧由 writer 扫好、
 // 以相对路径列表传进来。writer 扫、contract 判，谁错都指得出来。
-import type { Issue } from './validate';
+import type { Issue } from './validate.ts';
 
 /**
  * @param declared project.prototypes 里的相对路径（顺序即面板顺序）

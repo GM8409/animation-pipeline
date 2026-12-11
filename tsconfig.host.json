@@ -3,7 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": ["node"],
+    // tests 要 import writer/*.mjs（plain node 的 ESM），allowJs 让 TS 顺着 .mjs 推断形状。
+    // checkJs 保持关闭：writer 是 .mjs，语法与运行时行为由 vitest 兜，不在这一层做类型评审。
+    "allowJs": true
   },
   "include": ["host/**/*.ts", "host/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"]
 }
