@@ -347,8 +347,7 @@ async function main() {
     await switchMode(cdp);
     // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
     const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
-    const [pickA, pickB] = PICK.split('>');
-    const point = PICK === '' ? null : pickA.split(',').map(Number);
+    const [pickA, pickB] = PICK.split('>'), point = PICK === '' ? null : pickA.split(',').map(Number);
     const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point, pickB === undefined ? null : pickB.split(',').map(Number)) : null;
     // 点按钮放点选之后：检查器的"点一块"以"已经选中实例"为前提。
     const clicked = IS_APP && CLICK !== '' && shell !== null && shell.state === 'ready' ? await driveClick(cdp, CLICK) : null;

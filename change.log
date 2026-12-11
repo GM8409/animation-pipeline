@@ -19,6 +19,28 @@
 
 ---
 
+## #047 · 2026-12-11 · B7a：侧栏实例列表（draw 的图层列，点一层就选中）
+
+**做了什么**
+- `host/app/AppShell.tsx` 的 `SidePanel` 加"实例"区（`data-testid="instance-list"`）：行 = 当前帧的实例（`frameAt(stage, t).instances` **倒序**，与画布命中优先级一致），每行 `id` + `proto`，testId `instance-<id>`，选中行 `data-on="1"` 且底色加深。
+- 点击行 → `dispatchSession({ k: 'select', id, additive: event.shiftKey })`；Shift 加选与画布点选同一张命令表。
+- `SidePanel` 多收一个 `selectedIds`（= `selection.shapes`）：多选时每一行都能同时高亮，不是只看 `selectedId`。
+
+**为什么这么做**
+- 画布上被挡住的实例点不到：draw 用左侧图层列解决（`draw-000-boot.png` 的椅子 7 层），它同时是"这帧有什么"的清单。
+- 列表不新造选中语义：走已有的 `select` 会话命令，画布、列表、键盘三条入口最终写的是同一个 `selection`。
+- 倒序而不是正序：画布上后画的白卡盖住先画的，列表如果正序排列，人会在"最上面那行"点到最底下的实例。
+
+**怎么验的**
+- `npm run check`：43 文件 / 427 passed（无新增用例：这是纯 UI 列表，逻辑一行 `reverse()`），tsc / check-layers / check-size 全绿。
+- 真机手测（副本 `projects/.probe-tmp`）：`--click instance-A --at 1.2` → 侧栏出现 `T:line1 text` / `A card` 两行，点 A 后 A 行高亮、画布出现选中框、属性坞显示 `A · card`，截图 `docs/shots/b7-instance-list.png`；探针 `点 instance-A ✓`、无 pageerror。
+- 撞红 2 次：① `selectedIds` 加进了类型声明却漏在解构里（TS2552 两处）；② `frameAt` 没 import（TS2304）。都是 tsc 拦住，没进过页面。
+- 记账：`probe.mjs` 这一轮又顶到 401 行，压掉一行 `pickA/point` 合并声明才过线——下次动它必须先迁移参数。
+
+**下一步**
+- B7b：画布视图（滚轮缩放 / 中键或空格平移 / 双击适配）——现在是死的 1:1，画细部没有手感。
+- 仍未接：`postDoc` 的 `base` 乐观锁、`project.marks` 的落点入口。
+
 ## #046 · 2026-12-11 · B6d：检查器矩阵（选中什么 → 换一张表），参数控件由 schema 生成
 
 **做了什么**

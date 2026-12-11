@@ -3,7 +3,7 @@
 // 壳只做三件事：按 store 分四态、把 stage 交给画布区、把会话命令接到按钮/键盘。
 // **不许在这里读写工程数据**：改数值是 c 段坞的事，走 `postDoc`；这里连那个函数都不 import。
 import { useEffect } from 'react';
-import { clipAt } from '../../runtime/render.ts';
+import { clipAt, frameAt } from '../../runtime/render.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
@@ -70,6 +70,7 @@ export function AppShell() {
         t={t}
         playing={playing}
         selectedId={selectedId}
+        selectedIds={selection.shapes}
         onCreate={instances.create}
         status={instances.status}
       />
@@ -217,6 +218,7 @@ function SidePanel({
   t,
   playing,
   selectedId,
+  selectedIds,
   onCreate,
   status,
 }: {
@@ -225,11 +227,14 @@ function SidePanel({
   t: number;
   playing: boolean;
   selectedId: string | null;
+  selectedIds: readonly string[];
   onCreate: (proto: string) => void;
   status: string | undefined;
 }) {
   const scene = state.scene;
   const total = totalDuration();
+  // 后画的在上层：列表倒序，与画布的点选优先级一致。
+  const views = stage === null ? [] : [...frameAt(stage, t).instances].reverse();
   return (
     <aside className="side" aria-label="属性">
       <h2>工程</h2>
@@ -286,6 +291,24 @@ function SidePanel({
           {status}
         </p>
       )}
+
+      <h2>实例</h2>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} data-testid="instance-list">
+        {views.length === 0 ? <li className="muted">这一帧没有实例</li> : null}
+        {views.map((view) => (
+          <li key={view.id}>
+            <button
+              type="button"
+              data-testid={`instance-${view.id}`}
+              data-on={selectedIds.includes(view.id) ? '1' : '0'}
+              style={{ width: '100%', textAlign: 'left', background: selectedIds.includes(view.id) ? '#26262f' : 'transparent', color: 'inherit', border: 0, cursor: 'pointer' }}
+              onClick={(event) => dispatchSession({ k: 'select', id: view.id, additive: event.shiftKey })}
+            >
+              {view.id} <span className="muted">{view.proto}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
 
       <h2>选中</h2>
       <div data-testid="selected">{selectedId === null ? '（点画布上的实例）' : selectedId}</div>
