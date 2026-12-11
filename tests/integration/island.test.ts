@@ -118,6 +118,46 @@ describe('createIsland', () => {
   });
 });
 
+describe('三态的像素面（B6a）', () => {
+  it('only 只少画实例，不动 frame 与 hash：基线不会因"当时选中谁"漂', async () => {
+    const stage = await stageOf();
+    const full = recorder();
+    const islandFull = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: full.raster });
+    const frameFull = islandFull.render(2.6);
+
+    const part = recorder();
+    const islandPart = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster: part.raster });
+    const framePart = islandPart.render(2.6, { only: new Set(['A']) });
+
+    expect(framePart.callHash).toBe(frameFull.callHash);
+    expect(framePart.instances.length).toBe(frameFull.instances.length);
+    // 不能数 translate：fig 内部每根骨也 translate。少画一个实例 = 整份绘制调用变短。
+    expect(part.ops.length).toBeLessThan(full.ops.length);
+    islandFull.destroy();
+    islandPart.destroy();
+  });
+
+  it('overlay 在帧之后画；hitAll 从上层到下层全给（hit 只取第一个）', async () => {
+    const stage = await stageOf();
+    const { raster, ops } = recorder();
+    const island = createIsland({ container: hostOf(), width: 1920, height: 1080, stage, raster });
+    const frame = island.render(1, {
+      overlay: () => {
+        ops.push('overlay');
+      },
+    });
+    expect(ops[ops.length - 1]).toBe('overlay');
+
+    const a = frame.instances.find((view) => view.id === 'A');
+    expect(a).toBeDefined();
+    const box = screenBoxOf(stage, 1, a!.box);
+    const hits = island.hitAll(box.x + 2, box.y + 2);
+    expect(hits[0]).toBe('A');
+    expect(island.hit(box.x + 2, box.y + 2)).toBe(hits[0]);
+    island.destroy();
+  });
+});
+
 describe('pickAt / toCanvasPoint', () => {
   it('pickAt 与 island.hit 同一答案（两份实现会漂，所以只留一份判据）', async () => {
     const stage = await stageOf();

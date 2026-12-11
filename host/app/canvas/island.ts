@@ -26,14 +26,25 @@ export interface IslandOptions {
 
 export interface Island {
   readonly canvas: HTMLCanvasElement;
-  /** 画一帧。调用方负责只在需要时叫它（播放、seek、换文档）。 */
-  render(t: number): FrameInfo;
+  /**
+   * 画一帧。调用方负责只在需要时叫它（播放、seek、换文档）。
+   * `only` 只影响像素（三态可见面）；`overlay` 在帧画完之后叠编辑器 UI（选中框），
+   * **两者都不进 `frame`**，基线 hash 不受编辑器状态影响。
+   */
+  render(t: number, opts?: RenderOpts): FrameInfo;
   /** 当前帧的时刻。播放中它与 store 里的 `t` 不同，命中必须用这个。 */
   t(): number;
   /** 画布像素坐标 → 实例 id。命中不了返回 null。 */
   hit(x: number, y: number): string | null;
+  /** 画布像素坐标 → 命中的全部实例（从上到下）。框选、Alt 穿透都用它。 */
+  hitAll(x: number, y: number): string[];
   resize(width: number, height: number): void;
   destroy(): void;
+}
+
+export interface RenderOpts {
+  readonly only?: ReadonlySet<string> | null;
+  readonly overlay?: ((raster: Raster, frame: FrameInfo) => void) | null;
 }
 
 export function createIsland(options: IslandOptions): Island {
@@ -57,28 +68,34 @@ export function createIsland(options: IslandOptions): Island {
 
   const island: Island = {
     canvas,
-    render(t) {
-      const frame = renderFrame(stage, raster as Raster, t);
+    render(t, opts) {
+      const only = opts?.only ?? null;
+      const frame = renderFrame(stage, raster as Raster, t, only === null ? {} : { only });
       lastFrame = frame;
       currentT = t;
       perf().frames += 1;
       perf().lastT = t;
       perf().lastHash = frame.callHash;
+      if (opts?.overlay != null) opts.overlay(raster as Raster, frame);
       options.onFrame?.(t, frame);
       return frame;
     },
     t: () => currentT,
     hit(x, y) {
+      return island.hitAll(x, y)[0] ?? null;
+    },
+    hitAll(x, y) {
       // 没有"当前帧"数据就不猜：先画一帧再命中，比返回 null 更容易发现"忘了 render"。
       const frame = lastFrame ?? island.render(0);
+      const out: string[] = [];
       // 倒序 = 后画的在上面。B3 没有 z 次序（B8 才有），这里就是绘制顺序的逆。
       for (let index = frame.instances.length - 1; index >= 0; index -= 1) {
         const view = frame.instances[index];
         if (view === undefined) continue;
         const box = screenBoxOf(stage, currentT, view.box, undefined, view.depth);
-        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return view.id;
+        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) out.push(view.id);
       }
-      return null;
+      return out;
     },
     resize(width, height) {
       if (canvas.width === width && canvas.height === height) return;

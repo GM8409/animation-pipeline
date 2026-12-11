@@ -63,22 +63,26 @@ export async function drivePlay(cdp, ms = 1200) {
  * 倒序命中会先碰到它。也不能贴左/上边界——第一版点 (769, 440)，浮点反算差 0.05 px
  * 就落到盒外，报成"点了没选中"，查了半天才发现是探针自己的坐标太脆。
  */
-export async function drivePick(cdp) {
+export async function drivePick(cdp, playFirst = true, pick = null) {
+  const px = pick === null ? 800 : pick[0];
+  const py = pick === null ? 470 : pick[1];
   return await evalIn(
     cdp,
     `(async () => {
       const play = document.querySelector('[data-testid="play"]');
-      play.click();
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      play.click();
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      if (${playFirst}) {
+        play.click();
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        play.click();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
       const canvas = document.querySelector('[data-testid="canvas-area"] canvas');
       if (canvas === null) return { selected: '', reason: '画布不见了' };
       const rect = canvas.getBoundingClientRect();
       const sx = rect.width / canvas.width;
       const sy = rect.height / canvas.height;
-      const clientX = rect.left + 800 * sx;
-      const clientY = rect.top + 470 * sy;
+      const clientX = rect.left + ${px} * sx;
+      const clientY = rect.top + ${py} * sy;
       const at = document.elementFromPoint(clientX, clientY);
       const geometry = {
         rect: [rect.left, rect.top, rect.width, rect.height],

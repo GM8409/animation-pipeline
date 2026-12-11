@@ -243,7 +243,16 @@ export function render(
   stage: Stage,
   raster: Raster,
   t: number,
-  opts: { readonly edit?: boolean; readonly cam?: Box; readonly fill?: string } = {},
+  opts: {
+    readonly edit?: boolean;
+    readonly cam?: Box;
+    readonly fill?: string;
+    /**
+     * 只画这些实例（编辑器三态的可见面）。**只影响像素，不影响 frame**：
+     * `frameAt` 与 `callHash` 仍按全部实例算，否则基线帧会因为"当时谁被选中"而漂。
+     */
+    readonly only?: ReadonlySet<string>;
+  } = {},
 ): FrameInfo {
   const frame = frameAt(stage, t, opts);
   const layout = layoutFor(stage, t, opts.cam);
@@ -263,6 +272,7 @@ export function render(
   // 世界 → 画布：**逐实例**算一次（视差，R5）。depth=1 时每个实例的取景都等于 camRect，
   // 数值上与"一次 setTransform"完全相同；只有 depth<1 的实例会拿到自己的那份取景。
   for (const view of frame.instances) {
+    if (opts.only !== undefined && !opts.only.has(view.id)) continue;
     const material = stage.materials.get(view.proto);
     if (material === undefined) continue;
     const pCam = parallaxCam(base, camRect, view.depth);

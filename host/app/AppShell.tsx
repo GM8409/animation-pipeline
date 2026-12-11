@@ -8,6 +8,7 @@ import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
 import { dispatchSession, totalDuration } from './commands.ts';
+import type { Mode } from './session.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { useStage } from './hooks/useStage.ts';
 import { useEditClip } from './hooks/useEditClip.ts';
@@ -23,10 +24,12 @@ export function AppShell() {
   const t = useSnap(timelineStore, (snapshot) => snapshot.t);
   const playing = useSnap(timelineStore, (snapshot) => snapshot.playing);
   const selectedId = useSnap(timelineStore, (snapshot) => snapshot.selectedId);
+  const mode = useSnap(timelineStore, (snapshot) => snapshot.mode);
+  const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   useSceneLoad(state.root);
-  useSpacebar(playing);
+  useKeys(playing);
 
   if (state.root === null) {
     return (
@@ -63,8 +66,23 @@ export function AppShell() {
       data-clips={state.scene?.clips.length ?? 0}
       data-playing={playing ? '1' : '0'}
       data-selected={selectedId ?? ''}
+      data-mode={mode}
+      data-sel-shapes={selection.shapes.length}
+      data-sel-bones={selection.bones.length}
     >
-      <nav className="rail" aria-label="工具" />
+      <nav className="rail" aria-label="模式">
+        {MODES.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            data-testid={`mode-${entry.id}`}
+            data-on={mode === entry.id ? '1' : '0'}
+            onClick={() => dispatchSession({ k: 'mode', mode: entry.id })}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </nav>
       <main className="stage">
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
       </main>
@@ -110,15 +128,38 @@ function Docks({
   );
 }
 
-/** 空格播放/暂停：快捷键与按钮同源（都走 dispatch），不是两套逻辑。 */
-function useSpacebar(playing: boolean): void {
+/** 三态开关（draw 的 对象 / 编辑 / 骨架；这里只搬"有哪三态"，子工具属 B6d）。 */
+const MODES = [
+  { id: 'object', label: '对象' },
+  { id: 'edit', label: '编辑' },
+  { id: 'skeleton', label: '骨架' },
+] as const satisfies readonly { readonly id: Mode; readonly label: string }[];
+
+/**
+ * 空格播放/暂停 + 模式快捷键（draw 的 Tab / Esc / 1 2 3，见 `draw-interact.md` §10）。
+ * 快捷键与按钮同源：都走 `dispatchSession`，不是两套逻辑。
+ */
+function useKeys(playing: boolean): void {
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return;
+    const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        dispatchSession({ k: playing ? 'pause' : 'play' });
+        return;
+      }
+      const map: Record<string, 'tab' | 'escape' | '1' | '2' | '3'> = {
+        Tab: 'tab',
+        Escape: 'escape',
+        Digit1: '1',
+        Digit2: '2',
+        Digit3: '3',
+      };
+      const key = map[event.code];
+      if (key === undefined) return;
       event.preventDefault();
-      dispatchSession({ k: playing ? 'pause' : 'play' });
+      dispatchSession({ k: 'key', key });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);

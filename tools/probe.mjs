@@ -53,10 +53,15 @@ const DIRECT_URL = /^(file:|https?:)/i.test(PAGE)
 const ALLOW_EDIT = process.argv.includes('--edit');
 // A7 的验收要"播 10 秒壳渲染 0 次"：时长可调，默认 1.2 s 是给每次改动的粗检。
 const PLAY_MS = Number(argOf('play-ms', 1200));
+/** `--no-play`：跳过"播一下再停"（定点截图用，否则播放头会被改掉）。 */
+const NO_PLAY = process.argv.includes('--no-play');
+const PICK = argOf('pick', ''); // 画布内部像素 "x,y"：定点截图时用来点中某个实例
 // `--shot <png>`：把当前画面存下来。**图是第一判据**——hash 只能证明"两次算的一样"，
 // 证明不了"算对了"；见过"画面看着没问题、hash 每次不同"（播放中的 t 是连续浮点），
 // 也见过反过来。所以先看图，确认 hash 与画面同进同退，再拿 hash 快跑。
 const SHOT = argOf('shot', '');
+/** 截图前切三态：`--mode object|edit|skeleton`（空 = 不动）。 */
+const MODE = argOf('mode', '');
 const PROJECT_ROOT = path.resolve(ROOT, argOf('project', 'projects/demo'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -305,6 +310,15 @@ async function shoot(cdp, file) {
   return target;
 }
 
+/** 截图前切三态（`--mode`）：同一帧看三种可见面，否则只能靠代码推断。 */
+async function switchMode(cdp) {
+  if (MODE === '') return;
+  await cdp.send('Runtime.evaluate', {
+    expression: `document.querySelector('[data-testid="mode-${MODE}"]')?.click()`,
+  });
+  await sleep(400);
+}
+
 async function main() {
   const started = Date.now();
   const browser = findBrowser();
@@ -331,10 +345,13 @@ async function main() {
     // 没有 ?root= 时先走面板：打开一个工程之后，后面的判据才成立
     const opened = IS_APP && NO_ROOT ? await driveOpen(cdp) : null;
     const shell = IS_APP ? await readShell(cdp) : null;
-    const play = IS_APP && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
-    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp) : null;
+    // `--no-play`：截图前不想被"播一下再停"改掉播放头（`?t=` 定了格就要保住这个 t）。
+    const play = IS_APP && !NO_PLAY && shell !== null && shell.state === 'ready' ? await drivePlay(cdp, PLAY_MS) : null;
+    const point = PICK === '' ? null : PICK.split(',').map(Number);
+    const picked = IS_APP && shell !== null && shell.state === 'ready' ? await drivePick(cdp, !NO_PLAY, point) : null;
     // 只有选中了 A 才有坞可改；`--edit` 没给就跳过（它会写盘）
     const edited = ALLOW_EDIT && picked !== null && picked.selected === 'A' ? await driveEdit(cdp) : null;
+    await switchMode(cdp);
     // 图在第一判据：hash 只能说明"两次算的一样"，说明不了"算对了"
     const shotPath = SHOT === '' ? null : await shoot(cdp, SHOT);
 

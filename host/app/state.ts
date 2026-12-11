@@ -8,6 +8,8 @@
 // 由 `dispatch.ts` 写、由 `loadScene` 换。
 import type { Scene } from '../store/dispatch.ts';
 import { createStore } from '../store/createStore.ts';
+import type { Mode, Selection } from './session.ts';
+import { EMPTY } from './session.ts';
 
 /** 工程快照。只允许 loadScene / postDoc 两处调用 set；坞里只读。 */
 export interface SceneState {
@@ -38,11 +40,20 @@ export interface RigState {
 
 export const rigStore = createStore<RigState>({ bone: null });
 
-/** 编排区：选中哪一条实例轨、播放头、是否在播。 */
+/** 编排区：三态、选中集合、播放头、是否在播。 */
 export interface TimelineState {
+  /** 单选快照（旧坞还在用）；真源是 `selection`，两者由 `dispatchSession` 同时写。 */
   readonly selectedId: string | null;
+  readonly mode: Mode;
+  readonly selection: Selection;
   readonly t: number;
   readonly playing: boolean;
 }
 
-export const timelineStore = createStore<TimelineState>({ selectedId: null, t: 0, playing: false });
+export const timelineStore = createStore<TimelineState>({
+  selectedId: null,
+  mode: 'object',
+  selection: EMPTY,
+  t: 0,
+  playing: false,
+});

@@ -8,12 +8,17 @@ import { createRoot } from 'react-dom/client';
 import { AppShell } from './AppShell.tsx';
 import { installPerf, noteError } from '../perf.ts';
 import { readRoot } from './openProject.ts';
-import { sceneStore } from './state.ts';
+import { sceneStore, timelineStore } from './state.ts';
 
 installPerf();
 // 会话里的根要在首帧之前进 store：否则壳第一帧是 no-root（会闪一下路径面板），
 // 再被 effect 改回 ready——那个闪烁在远处看着像"程序重开了一次"。
 sceneStore.set((prev) => ({ ...prev, root: readRoot() }));
+
+// `?t=2.6`：把播放头钉在某一刻。截图与"同一帧看三种可见面"要靠它，
+// 否则探针里播一下再停，画面就落在别的时刻（第一次截图就是这么截错的）。
+const at = Number(new URLSearchParams(location.search).get('t') ?? 0);
+if (Number.isFinite(at) && at > 0) timelineStore.set((prev) => ({ ...prev, t: at }));
 
 const host = document.getElementById('root');
 if (host === null) throw new Error('#root 没找到：host/app/index.html 与这份入口脱节了');

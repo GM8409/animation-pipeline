@@ -1,16 +1,21 @@
-// B3b · 命令表（arch-4 G6）：可枚举、封闭，不在表里的就是"不存在"
+// B6a · 命令表（arch-4 G6 / G12 新口径）：可枚举、封闭，不在表里的就是"不存在"
 //
 // 两类，分清楚再动手：
-//   · **会话命令**（`select` / `seek` / `play` / `pause`）只改会话态，不碰文件——
+//   · **会话命令**（`select` / `mode` / `seek` / `play` / `pause`）只改会话态，不碰文件——
 //     选中某条实例不该产生一次写盘，也不该被 undo 撤掉（G11 会话档）；
-//   · **工程命令**（`drag.edge` / `hand.<action>`）最终都走 `postDoc`，b 段只留类型。
+//   · **工程命令**（B6b 的 `ins.move` / `ins.scale` / `ins.rotate`）最终都走 `postDoc`。
 //
-// b 段只实现会话命令。工程命令的入口在 c 段（坞里改数值）接进来——那时才需要
-// "整份文档 + base 哈希"，现在把半截的写盘通道先摆出来，只会诱人绕过 dispatch。
+// 选中只有一个真源 `selection`；`selectedId` 是给旧坞的派生快照，同一处写。
 import { sceneStore, timelineStore } from './state.ts';
+import type { Mode, Selection } from './session.ts';
+import { EMPTY, nextMode, select as pick } from './session.ts';
 
 export type SessionCmd =
-  | { readonly k: 'select'; readonly id: string | null }
+  | { readonly k: 'select'; readonly id: string | null; readonly additive?: boolean }
+  | { readonly k: 'select.box'; readonly ids: readonly string[] }
+  | { readonly k: 'select.clear' }
+  | { readonly k: 'mode'; readonly mode: Mode }
+  | { readonly k: 'key'; readonly key: 'tab' | 'escape' | '1' | '2' | '3' }
   | { readonly k: 'seek'; readonly t: number }
   | { readonly k: 'play' }
   | { readonly k: 'pause' };
@@ -28,13 +33,51 @@ const clampT = (t: number): number => {
   return Math.min(Math.max(t, 0), total);
 };
 
+/** 写选中：`selection` 与 `selectedId` 必须同一处更新，否则两处会漂。 */
+const withSelection = (
+  prev: ReturnType<typeof timelineStore.get>,
+  next: Selection,
+): ReturnType<typeof timelineStore.get> => ({
+  ...prev,
+  selection: next,
+  selectedId: next.shapes[0] ?? null,
+});
+
+const sameSelection = (a: Selection, b: Selection): boolean =>
+  a.shapes.length === b.shapes.length &&
+  a.shapes.every((id, index) => id === b.shapes[index]) &&
+  a.bones.length === b.bones.length;
+
 /** 会话命令的唯一入口。返回"要不要画面跟着动"，壳据此决定是否重画。 */
 export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
   switch (cmd.k) {
-    case 'select':
-      // 选中且只改选中：这就是"两路信号分开"（R15）。列表与画布各自订阅自己的字段。
-      timelineStore.set((prev) => (prev.selectedId === cmd.id ? prev : { ...prev, selectedId: cmd.id }));
-      return { redraw: false };
+    case 'select': {
+      // 选中是语义、指针是交互（R10）：这里只认 id 与"加不加选"。
+      timelineStore.set((prev) => {
+        const next = pick(cmd.id, prev.selection, cmd.additive ?? false);
+        return sameSelection(prev.selection, next) ? prev : withSelection(prev, next);
+      });
+      // 编辑态的作用域就是"选中的那个"：选中变了，可见面跟着变。
+      return { redraw: timelineStore.get().mode !== 'object' };
+    }
+    case 'select.box': {
+      timelineStore.set((prev) => {
+        const next: Selection = { shapes: [...cmd.ids], bones: [] };
+        return sameSelection(prev.selection, next) ? prev : withSelection(prev, next);
+      });
+      return { redraw: timelineStore.get().mode !== 'object' };
+    }
+    case 'select.clear':
+      timelineStore.set((prev) => (prev.selection === EMPTY ? prev : withSelection(prev, EMPTY)));
+      return { redraw: timelineStore.get().mode !== 'object' };
+    case 'mode':
+      timelineStore.set((prev) => (prev.mode === cmd.mode ? prev : { ...prev, mode: cmd.mode }));
+      return { redraw: true };
+    case 'key': {
+      const mode = nextMode(timelineStore.get().mode, cmd.key);
+      timelineStore.set((prev) => (prev.mode === mode ? prev : { ...prev, mode }));
+      return { redraw: true };
+    }
     case 'seek':
       timelineStore.set((prev) => {
         const t = clampT(cmd.t);

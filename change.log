@@ -19,6 +19,35 @@
 
 ---
 
+## #041 · 2026-12-11 · B6a：三态 + 选中（点选 / Shift 加选 / 框选）
+
+**做了什么**
+- 新增 `host/app/session.ts`（6 个值导出）：`Mode` / `Selection{shapes,bones}` / `EMPTY` / `hasBones`（看动作表里有没有 `pose:*`，不读 proto 私有字段）/ `visibleIn`（对象=全部、编辑=选中、骨架=有骨）/ `select`（单选替换、Shift 切换、空点清空）/ `boxSelect`（盒相交、半开区间）/ `nextMode`。
+- `host/app/state.ts`：`timelineStore` 加 `mode` 与 `selection`；`selectedId` 降为派生快照（同一处写，旧坞不动）。
+- `host/app/commands.ts`：会话命令扩到 8 种（`select` / `select.box` / `select.clear` / `mode` / `key` / `seek` / `play` / `pause`），全部不碰文件。
+- `host/app/canvas/island.ts`：`render(t, { only, overlay })` + `hitAll(x,y)`（`hit` 改成 `hitAll()[0]`，只留一份判据）。
+- 新增 `host/app/canvas/overlay.ts`：选中框 + 四角 6px 手柄 + 框选带；只在帧画完以后叠，坐标走 `screenBoxOf`（与命中同一个取景数）。
+- `host/app/CanvasArea.tsx`：`pointerdown/move/up` 全流程——命中即选、Shift 加选、空白拖框选、原地空点清空；播放中不叠编辑器 chrome。
+- `host/app/AppShell.tsx`：rail 三态按钮（对象 / 编辑 / 骨架）+ `Tab` / `Esc` / `1` `2` `3` 快捷键 + `data-mode` / `data-sel-shapes` / `data-sel-bones`。
+- `runtime/render.ts`：`render` 加 `only`——只影响像素，`frameAt` 与 `callHash` 仍按全部实例算。
+- `host/app/main.tsx`：`?t=` 把播放头钉在某一刻（截图与"同一帧三种可见面"靠它）。
+- `tools/probe.mjs` / `probe-app.mjs`：加 `--mode` / `--no-play` / `--pick x,y` 三个参数。
+- 测试：`tests/host/session.test.ts` 11 条 + `tests/integration/island.test.ts` 加 2 条（only 不动 hash、overlay 在帧后、hitAll 顺序）。
+
+**为什么这么做**
+- 用户口径：人要画就必须有手感，"不止拖，还有选中、三个隔离状态；命令给 agent，我人来肯定得拖"。所以先把**选中与隔离**做掉——它们是拖动的前置：没有选中就没有拖动对象，没有三态隔离，拖一下会跨模式改错东西。
+- 三态隔离落在"像素面"而不是 DOM 显示：`render` 的 `only` 只少画，不动 `frame`——否则 B5 的 25 帧基线会随"当时选中谁"漂，门禁会变成假红。
+- 骨架态判据用动作表（`pose:<骨>`），不读 fig 的 `bones` 数组：越过引擎边界等于把编辑器钉死在 fig 上。
+
+**怎么验的**
+- `npm run check`：**38 文件 / 384 passed**（B5 的 371 + 新增 13），check-layers / check-size 全绿。
+- 三态截图（同一帧 `t=2.60`）：`docs/shots/b6a-object.png` 卡片+文案都在、A 有选中框；`b6a-edit.png` 只剩选中的卡片（文案被作用域挡掉）；`b6a-skeleton.png` 两者都在（都是 fig）。
+- 无骨实例的隔离证据在 body 段 `t=4.20`：`b6a-body-object.png` 有黄星（code 引擎、无骨），`b6a-body-skeleton.png` 黄星消失只剩卡片。
+- 撞红 4 次，都记下来免得下次重犯：① overlay 的角点数组推断成 `number[][]`，`hx` 可能 undefined；② 探针合成 `PointerEvent` 的 `pointerId=0`，`setPointerCapture` 抛 `InvalidPointerId`（已 try/catch）；③ 探针的 `drivePick` 自己会播 1 秒，导致 `?t=2.6` 截图落在 1.00（已加 `--no-play`）；④ `probe.mjs` 被新参数撑到 402 行 / main 87 行，被 check-size 拦下（拆出 `switchMode`、压掉调试行）。
+
+**下一步**
+- B6b：`drag.ts` 种类表 + 浮层跟随 + 松手落一条 `ins.move/scale/rotate` → `postDoc` → 重新 load；验收 `tests/host/drag.test.ts` + "拖一次 = 一次 `/op`"。
+
 ## #040 · 2026-12-11 · 口径变更：人拖是前门，落成命令；B6 段表（todo-7）
 
 **做了什么**
