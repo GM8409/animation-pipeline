@@ -134,18 +134,18 @@ npm run verify       # check + op 往返 + undo（会写盘，顺序跑）
 
 ## 阶段一 · 前置分析（D1 半天，开工前填）
 
-| 要确认的 | 去哪看 |
-|---|---|
-| 前置条件是否真成立 | `E:\github\animation-pipeline` 有没有 `.git` / `package.json`；Node 与 `E:\miniconda3\python.exe` 在不在 |
-| 参照处是照抄还是改进 | `refs/draw-facts.md` 的 R18（脚本退出码怎么坏的）、R22（门禁假绿）；`E:\github\anim\tools\py.cmd` 原文 |
-| 契约条文有没有内部矛盾 | `arch-1.7.md` D9（op 信封）、`arch-2.md` E13（工程文件全字段）、`arch-0.md` §七（五份 schema） |
+| 要确认的 | 去哪看 | 结论（2026-12-11） |
+|---|---|---|
+| 前置条件是否真成立 | `.git` / `package.json` / Node / `E:\miniconda3\python.exe` | 成立：git 4 条提交，包名 `animation-pipeline`，node v22.23.2 / pnpm 10.25.0，`python.exe` 在 |
+| 参照处是照抄还是改进 | R18 / R22 原文 | 改进：R22 的教训是"退出码被 `if` 吞掉"，所以每段收尾单独打印 `$LASTEXITCODE`，不看管道末尾的绿；R18 决定 B0c 的括号计数必须自带 `--self-test` |
+| 契约条文有没有内部矛盾 | D9 / E13 / §七 | 一处：`change.log` 写"`.strict()` 只开在 `Project`/`Clip`"，`todo-1` 要求 `Prototype`/`Baseline` 拒多余键。已定为"五份文档顶层全开，`params`/`spec` 内部不锁"，见 change.log #003 |
 
 **本批待验假设**（验完把 `[未验]` 改成 `[已验]` 或 `[已废：见 …]`）
 
-1. [未验] zod 的 `.strict()` 在嵌套 `params` 上按预期报多余键，而不是被外层 strip 掉；
-2. [未验] `fs.rename` 在 E: 盘同目录内是原子的（不跨盘）；
-3. [未验] 括号计数能代替 AST 判函数长度，且全仓扫描 < 20 s；
-4. [未验] 五份 schema 够用，不需要第六份（`Media` / `Asset` 之类）。
+1. [已验·修正] zod 的 `.strict()` **只在它被挂上的那一层**生效：顶层报多余键，未开 strict 的嵌套对象静默 strip（实测 `{o:{a,b}}` 的 `b` 被吞）。另：多余键的 issue 挂在**对象路径**上、键名放在 `issue.keys`，直接透传只会说"根对象有多余键"——`validate.ts` 必须拆成每个键一条。`params` 用 `z.record`，不开 strict。
+2. [已验·受限] `fs.rename` 在 E: 同目录覆盖已存在文件成功（`NEW` 覆盖 `OLD`）。原子性本身无法用用例证明（靠 NTFS 的 replace 语义），B0b 的写序列仍按 `validate → tmp → 备份 → rename`。
+3. [未验] 括号计数能代替 AST 判函数长度，且全仓扫描 < 20 s —— B0c 段验，结论回填这里。
+4. [已验] 五份够用：demo 的五份文档全部落地，登记表一致性用纯函数 `checkPrototypeRegistry(declared, found)` 判（contract 不读 fs，也不新增第六份文档）。
 
 ---
 
@@ -153,6 +153,7 @@ npm run verify       # check + op 往返 + undo（会写盘，顺序跑）
 
 | 日期 | 动了什么 | 与预期不符的 | 当场处置 |
 |---|---|---|---|
+| 2026-12-11 | `contract/schema/{primitives,project,clip,behavior,prototype,baseline,index}.ts`（五份 + 共用标量）、`contract/validate.ts`、`contract/registry.ts`、`contract/types.ts`；`projects/demo/` 三份文档改成 E13 形状；`tests/schema/{demo,negative}.test.ts` + `tests/fixtures/bad/*.json`（8 份）。合计 598 行 | demo 是 #000 脚手架期的草稿，写在 E13 定稿之前：project 用 `schemaVersion/name/slots`、`clips` 是字符串数组；clip 用 `dur` 且没有 `cam`；两个 proto 带 `id`。三处都与 E13 冲突 | demo 按 E13 重写：`version/id/title`、`clips[{clip,file}]`、clip 补 `duration/entry/cam` 与 4 条行为，proto 删 `id`、`card.kind` 从 `shape` 改 `card`。另：`change.log` 的 strict 口径与 todo 要求冲突，放宽为"文档顶层全开、`params`/`spec` 不锁"，旧口径记在 #003 |
 | | | | |
 
 ---

@@ -1,0 +1,8 @@
+{
+  "id": "in tro",
+  "duration": 3,
+  "entry": [],
+  "exit": { "kind": "cut" },
+  "cam": { "keys": [{ "at": 0, "rect": { "x": 0, "y": 0, "w": 1920, "h": 1080 } }] },
+  "behaviors": []
+}

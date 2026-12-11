@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "demo",
+  "title": "负例底座 · 多余的键",
+  "clips": [{ "clip": "intro", "file": "clips/intro.json" }],
+  "output": { "w": 1920, "h": 1080 },
+  "framing": { "aspect": 1.7777777777777777, "lock": true },
+  "prototypes": ["prototypes/card/proto.json"],
+  "slots": []
+}

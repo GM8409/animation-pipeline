@@ -1,6 +1,5 @@
 {
-  "id": "card",
-  "kind": "shape",
+  "kind": "card",
   "engine": "fig",
   "spec": { "w": 320, "h": 200, "r": 12, "fill": "#e8e8ef" }
 }
