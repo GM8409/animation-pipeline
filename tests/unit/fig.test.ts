@@ -6,12 +6,12 @@
 // "同 t 同 hash" 属于 c 段的整帧验收，这里只保证单帧可复现。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Raster } from '../../contract/types';
+import type { Box, Raster } from '../../contract/types';
 import { world } from '../../contract/types';
 import type { FigProto } from '../../contract/schema/fig';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
-import { createFig, drawFig, measureFig } from '../../runtime/interpreters/fig';
+import { createFig, measureFig } from '../../runtime/interpreters/fig';
 
 const readProto = (relative: string): FigProto => {
   const raw = JSON.parse(
@@ -37,6 +37,70 @@ const armProto = (): FigProto => ({
   parts: [{ id: 'hand', bone: 'arm', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape' } }],
 });
 
+/**
+ * 带仿射栈的记录器：`rect` 时把四角过当前矩阵，算出"实际画到哪"。
+ *
+ * 为什么要单独一个：`InstanceView.box` 本来就是 measure 算出来的，拿它去和 measure 比
+ * 是自证（两边同一个输入、同一段数学）。这条记录器算的是 draw **真发出去**的那几个像素，
+ * measure 与 draw 只要各写一套几何，这里就会红。
+ */
+function extentRecorder(): { raster: Raster; extent: () => Box | null } {
+  type M = [number, number, number, number, number, number];
+  const IDENTITY: M = [1, 0, 0, 1, 0, 0];
+  const mul = (m: M, n: M): M => [
+    m[0] * n[0] + m[2] * n[1],
+    m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4],
+    m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+
+  let m: M = IDENTITY;
+  const stack: M[] = [];
+  let box: Box | null = null;
+  const at = (x: number, y: number): [number, number] => [
+    m[0] * x + m[2] * y + m[4],
+    m[1] * x + m[3] * y + m[5],
+  ];
+
+  const raster: Raster = {
+    save: () => void stack.push(m),
+    restore: () => void (m = stack.pop() ?? IDENTITY),
+    translate: (dx, dy) => void (m = mul(m, [1, 0, 0, 1, dx, dy])),
+    rotate: (r) => {
+      const c = Math.cos(r);
+      const s = Math.sin(r);
+      m = mul(m, [c, s, -s, c, 0, 0]);
+    },
+    scale: (k) => void (m = mul(m, [k, 0, 0, k, 0, 0])),
+    alpha: () => {},
+    rect: (x, y, w, h) => {
+      const pts = [at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)];
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      const grow = {
+        x: Math.min(...xs),
+        y: Math.min(...ys),
+        w: Math.max(...xs) - Math.min(...xs),
+        h: Math.max(...ys) - Math.min(...ys),
+      };
+      box =
+        box === null
+          ? grow
+          : {
+              x: Math.min(box.x, grow.x),
+              y: Math.min(box.y, grow.y),
+              w: Math.max(box.x + box.w, grow.x + grow.w) - Math.min(box.x, grow.x),
+              h: Math.max(box.y + box.h, grow.y + grow.h) - Math.min(box.y, grow.y),
+            };
+    },
+    path: () => {},
+    text: () => {},
+  };
+  return { raster, extent: () => box };
+}
+
 function recorder(): { raster: Raster; ops: string[] } {
   const ops: string[] = [];
   const raster: Raster = {
@@ -53,6 +117,46 @@ function recorder(): { raster: Raster; ops: string[] } {
   };
   return { raster, ops };
 }
+
+describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子', () => {
+  const viewOf = (proto: string, at: { x: number; y: number }, structure: Record<string, number> = {}) => ({
+    id: 'x',
+    proto,
+    at: world(at.x, at.y),
+    structure,
+    box: { x: at.x, y: at.y, w: 0, h: 0 },
+    alpha: 1,
+    focus: 1,
+    z: 0,
+    spec: {},
+  });
+
+  const closeTo = (actual: Box | null, expected: Box) => {
+    expect(actual).not.toBeNull();
+    expect(actual?.x ?? NaN).toBeCloseTo(expected.x, 4);
+    expect(actual?.y ?? NaN).toBeCloseTo(expected.y, 4);
+    expect(actual?.w ?? NaN).toBeCloseTo(expected.w, 4);
+    expect(actual?.h ?? NaN).toBeCloseTo(expected.h, 4);
+  };
+
+  it('静止：draw 画的矩形范围 = measure', () => {
+    const { raster, extent } = extentRecorder();
+    createFig(card()).draw(raster, viewOf('card', { x: 0, y: 0 }));
+    closeTo(extent(), measureFig(card(), undefined));
+  });
+
+  it('根骨转 90°：旋转后的矩形范围 = measure（两套几何若各写一份，这里就红）', () => {
+    const { raster, extent } = extentRecorder();
+    createFig(card()).draw(raster, viewOf('card', { x: 0, y: 0 }, { root: 90 }));
+    closeTo(extent(), measureFig(card(), { root: 90 }));
+  });
+
+  it('子骨转 90°：绕父骨末端的偏移也一致', () => {
+    const { raster, extent } = extentRecorder();
+    createFig(armProto()).draw(raster, viewOf('arm', { x: 0, y: 0 }, { arm: 90 }));
+    closeTo(extent(), measureFig(armProto(), { arm: 90 }));
+  });
+});
 
 describe('几何 · measure 是骨链变换后的包围盒', () => {
   it('静止：card 就是它自己的盒子', () => {

@@ -193,8 +193,54 @@ fig 形状 → rejected
 
 ## 阶段三 · 收工反思（D5-D6，五问逐条答）
 
-1. **夹具冒充逻辑**：两条 `appear` 验收的 `clip.json` 是不是照着实现反推出来的？
-2. **兼容层在长**（应为 0）：
-3. **散弹式修改**：
-4. **超 500 行还在加**：`evaluate.ts` 是不是已经在长成第二个渲染器？
-5. **作废的假设**：
+**1. 夹具冒充逻辑：没有在 b/c 段反推，但有一处"假绿"是本轮才抓出来的。**
+
+反推的判据是提交史，不是自我感觉。`projects/demo/clips/intro.json` 一共只有三个版本：
+`e03b518`（脚手架占位）→ `0495da6`（B0a，**那时 `appear` 还没有任何实现**，`evaluate.ts` 不存在）→ `bc6a7b9`。
+也就是说那两条 `appear`、`opacity: [0, 1]`、`move` 的落点，是在实现之前手写的示意数据；c 段只补了 `proto` 这个当时才发现缺的字段，**没有为了让断言变绿而改数字**。这条成立。
+
+但同一份证据也暴露了反向污染：`opacity` 这个名字是 B0 的 demo 先这么写的，`todo-2` 原文写的是 `alpha: number`，实现跟着 demo 走（#013 记了这次口径变更）。方向是"文档 → 手写示意数据 → 契约"，不是"实现 → 数据"，可以接受；但它**不是**"先定契约后写数据"，得承认。
+
+真正的问题是夹具冒充了**证明**：
+
+- `frame.test.ts` 开头写着「`box` 相等 → measure 与 draw 没打架（风险 2）」。**这是假的。** `InstanceView.box` 就是 `measureFig` 的输出，拿它去和 measure 比，比的是同一段数学的两次调用。风险 2 要求的那条断言，B1 其实一直没有。
+- 本轮补上：`fig.test.ts` 里加 `extentRecorder`——带仿射栈的 `Raster`，在 `rect` 时把四角过当前矩阵，算出"draw **真发出去**的像素范围"，再和 `measureFig` 比。三条用例（静止 / 根骨 90° / 子骨 90°）。
+- 并且验了它能红：把 `fig.ts` 的 `raster.rect(box.x, …)` 挪 1px，19 条里红 4 条；改回即绿。**没撞过红的门禁不算门禁。**
+
+**2. 兼容层在长：0。**
+
+`legacy|deprecated|compat|backward|shim|@ts-ignore|as any` 在 `contract/` `runtime/` `host/` `tools/` 全零命中。`Prototype` 按 engine 分联合是**替换**：`card`/`text` 的 `proto.json` 补 `engine: 'fig'` 之后，B0 那个扁平 `spec` 形状直接不再被接受，没有留兜底分支。仓库里剩下的"占位"注释都在 B3+ 的 host/writer 骨架里，是排期内的空壳，不是旧口径的托底。
+
+**3. 散弹式修改：一处真散弹，已记下不给 B2 埋雷。**
+
+按"同一事实要在几处重复书写"判，不按文件数（a2 段 17 个文件里有 8 个是测试与文档，那不算散）。
+
+- 已消掉的：`round4` 原本 fig / code / evaluate 各一份，b 段收成 `runtime/round.ts`。
+- 真散弹：**出生初值的四个字段在 schema 与 evaluate 各判一次**——`verbs.ts` 里 `x/y` 成对、`w/h` 成对，`evaluate.ts:58-59` 又写一遍 `params.x !== undefined && params.y !== undefined`。加第五个字段（B2 的 `rotate0`、B4 的 `z`）就得改两处，忘一处就是"通过了校验但没生效"。
+- 处置：B2 开工第一条，把"出生初值"收成一张 `{ 参数名 → 落到 InstanceState 哪个字段 }` 的表，两边都从表里走。已写进 B2 前置。
+
+**4. `evaluate.ts` 是不是在长成第二个渲染器：没有，但有两条入口要钉住。**
+
+151 行，只算四个量：在不在、坐标、尺寸、透明度（`focus` 原样传出）。它不产生任何 `Raster` 调用，也不读 `proto` 的内容——只读 `proto` 这个名字。几何全在 `interpreters/*` 与 `render.ts`。
+
+两条会让它变形的入口：
+
+- `focus` 现在恒等 1、`size` 对 fig 会被 `measure` 盖掉——都是 B4/B5 的占位字段，占位最容易被当成"顺手在这里算一下"。
+- B2 的 `type` 要按字数改宽，那时最省事的写法就是在 `evaluate` 里调 `measure`。**一旦调了，它就开始依赖原型，`callHash` 也会跟着原型文件的顺序漂。** 钉死的边界：`evaluateAt` 只返回标量与坐标，量尺寸只许在 `render` 里、以 `InstanceState` 为输入做。
+
+**5. 作废的假设：一条半验、一条作废、一条刚量出来。**
+
+`todo-2` 阶段一列了四条待验假设，逐条结账：
+
+| # | 假设 | 结论 |
+|---|---|---|
+| 1 | `behaviors` 数组顺序足以决定求值顺序 | **半验**。`ledger` 有"同刻保持文件顺序"的用例，但只覆盖"同一刻、两个不同实例"；**同一实例同一刻两条行为**（`appear` 与 `move` 撞在 0.4）没测。后者才是真风险：现在靠 `switch` 的顺序，`appear` 在前是因为数组里它在前。 |
+| 2 | 编辑态只影响"是否已完成入场"，不影响 `move` 插值 | **验了**。`frame.test.ts` "edit 不改别的动作：A 的位置仍按 t 求值"。 |
+| 3 | 每帧全量重算在 60 fps 下够用 | **量了**：`frameAt` 0.152 ms/帧（demo 2 实例 5 行为，3000 次均值），60 fps 预算 16.6 ms，余量约 100 倍；`buildStage` 0.005 ms/次，"每帧不缓存账本"这条代价可以忽略。**但 demo 太小**，50 实例是线性外推（≈7.6 ms），没实测。 |
+| 4 | `frameAt` 的 `pixelHash` 在 happy-dom 与 dev 下一致 | **作废**。根本没有 `pixelHash`：`callHash` 哈希的是指令序列，不碰像素。原假设问错了对象——像素级一致（字体度量、抗锯齿）进不了指令序列，那要靠 B5 的基线图。`callHash` 只能保证"同一份指令"，不能保证"同一张图"。 |
+
+**本轮顺带发现、未修（记在这里，别当已解决）**
+
+- `tsconfig` 没开 `noUnusedLocals`：`fig.test.ts` 里 `drawFig` 是死 import，活了一整天没人报。已删 import，但门禁仍然缺这一项。
+- 风险 2 的断言现在是"范围一致"，不含圆角外的视觉溢出（`radius` 在盒内，忽略是对的）；`paint.type:'path'` 的 `path` 走 `extentRecorder` 时不计入（`path` 是空实现），B5 的矢量部件需要另补。
+- 累计断言数 148（原 145 + measure↔draw 3 条）。
