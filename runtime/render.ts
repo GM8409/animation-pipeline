@@ -151,6 +151,7 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     proto: state.proto,
     at: state.at,
     structure: state.structure,
+    binds: state.binds,
     content: state.content,
     box: provisionalBox,
     alpha: state.alpha,
@@ -213,6 +214,8 @@ export function frameAt(
           depth: view.depth,
           z: view.z,
           structure: view.structure,
+          // 绑定进 hash：同一姿态下解绑，画面会变，`callHash` 必须跟着变。
+          binds: view.binds,
           content: view.content,
           spec: view.spec,
           // `point` 写的东西没有渲染面，但必须有 hash 面：有才写键，没有就不写（不塞 `null`）。

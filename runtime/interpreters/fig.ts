@@ -11,79 +11,9 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
-const DEG = Math.PI / 180;
-
-/** 姿态：`{ 骨id: 增量度 }`；没给就是静息姿态。与 draw 的 `state.pose` 同形（增量、度、不改骨的结构）。 */
-type Pose = Readonly<Record<string, number>> | undefined;
-
-/** 一根骨在世界里的位置与朝向（度）。矩阵只是这里的中间表示，不进契约（H1-1）。 */
-interface Frame {
-  readonly x: number;
-  readonly y: number;
-  readonly ang: number;
-  /** 静息绝对位置（原型单位，不乘 unit）：子骨算"相对父的偏移"时要它。 */
-  readonly rx: number;
-  readonly ry: number;
-}
-
-/**
- * 角度夹到 `limit` 区间（draw 的 `limit`，`test_rig.js` 的 'limit' 三条）。
- * 夹的是**姿态增量**：`limit:[0,30]` 表示"这根骨只能从静息角往正方向 0–30°"。
- */
-function clampDeg(bone: FigProto['bones'][number], deg: number): number {
-  if (bone.limit === undefined) return deg;
-  const [lo, hi] = bone.limit;
-  return Math.min(Math.max(deg, lo), hi);
-}
-
-/**
- * 骨链变换：静息角 + 姿态增量，沿父链累积。
- *
- * `bone.x/y` 是**骨架局部的绝对静息坐标**（原型单位），`bone.ang` 是相对父的角度。
- * 子骨的世界位置 = 父的世界位置 + R(父当前角) · (子静息绝对 − 父静息绝对)——
- * 这就是 draw 的 `solve`：存绝对、算相对，于是改父骨不必动任何子骨的数值。
- *
- * 父不在表里说明 schema 的"父先出现"被绕过了；这里直接抛，不静默当根骨。
- */
-function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
-  const unit = proto.unit ?? 1;
-  const frames = new Map<string, Frame>();
-
-  for (const bone of proto.bones) {
-    const parent = bone.parent === null ? undefined : frames.get(bone.parent);
-    if (bone.parent !== null && parent === undefined) {
-      throw new Error(`骨 "${bone.id}" 的父 "${bone.parent}" 不在它前面：骨必须按根到叶的顺序写`);
-    }
-
-    const baseAng = parent?.ang ?? 0;
-    const cos = Math.cos(baseAng * DEG);
-    const sin = Math.sin(baseAng * DEG);
-    // 相对父的静息偏移（原型单位）：绝对坐标之差，根骨就是它自己的坐标。
-    const dx = (bone.x - (parent?.rx ?? 0)) * unit;
-    const dy = (bone.y - (parent?.ry ?? 0)) * unit;
-    const swing = clampDeg(bone, pose?.[bone.id] ?? 0);
-
-    frames.set(bone.id, {
-      x: (parent?.x ?? 0) + dx * cos - dy * sin,
-      y: (parent?.y ?? 0) + dx * sin + dy * cos,
-      ang: baseAng + bone.ang + swing,
-      rx: bone.x,
-      ry: bone.y,
-    });
-  }
-  return frames;
-}
-
-/** 没挂骨的部件用零点帧：它直接落在实例局部坐标里（draw 的"无 binds shape"）。 */
-const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0, rx: 0, ry: 0 };
-
-/** 部件 → 它该用的帧。挂骨就必须有那根骨；没挂就是零点帧。 */
-function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
-  if (part.bone === undefined) return IDENTITY_FRAME;
-  const frame = frames.get(part.bone);
-  if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
-  return frame;
-}
+// 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
+import { DEG, framesOf, frameInScope } from './fig-frames.ts';
+import type { Frame, Pose } from './fig-frames.ts';
 
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
 function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
@@ -108,9 +38,10 @@ function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
  * 盒子 = 所有部件经骨链变换后的包围盒并集（H1-3 的 measure：刚体挂骨，不做蒙皮）。
  * 旋转后的部件取四角的外接轴对齐盒，不是原来的宽高。
  */
-export function measureFig(proto: FigProto, pose: Pose): Box {
+export function measureFig(proto: FigProto, pose: Pose, binds?: readonly string[]): Box {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
+  const rest = binds === undefined ? null : framesOf(proto, {});
 
   let x0 = Infinity;
   let y0 = Infinity;
@@ -118,7 +49,7 @@ export function measureFig(proto: FigProto, pose: Pose): Box {
   let y1 = -Infinity;
 
   for (const part of proto.parts) {
-    const frame = frameOfPart(frames, part);
+    const frame = frameInScope(frames, rest, part, binds);
     for (const [px, py] of cornersOf(part, frame, unit)) {
       x0 = Math.min(x0, px);
       y0 = Math.min(y0, py);
@@ -326,15 +257,17 @@ export function drawFig(
   raster: Raster,
   at: World,
   label?: string,
+  binds?: readonly string[],
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
+  const rest = binds === undefined ? null : framesOf(proto, {});
 
   raster.save();
   raster.translate(at.x, at.y);
 
   for (const part of proto.parts) {
-    const frame = frameOfPart(frames, part);
+    const frame = frameInScope(frames, rest, part, binds);
 
     raster.save();
     raster.translate(frame.x, frame.y);
@@ -370,10 +303,10 @@ export function createFig(proto: FigProto): Material {
       params: PoseParamsSchema,
     })),
     measure(view) {
-      return measureFig(proto, view.structure);
+      return measureFig(proto, view.structure, view.binds);
     },
     draw(raster, view) {
-      drawFig(proto, view.structure, raster, view.at, view.content.text);
+      drawFig(proto, view.structure, raster, view.at, view.content.text, view.binds);
     },
   };
 }

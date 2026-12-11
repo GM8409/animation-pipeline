@@ -19,6 +19,33 @@
 
 ---
 
+## #058 · 2026-12-11 · B8b：绑定作用域（`appear.params.binds`，缺省不绑；解绑回静息不甩飞）
+
+**做了什么**
+- `contract/schema/verbs.ts`：`AppearParamsSchema` 加 `binds?: string[]`（骨 id 列表，`[]` / 不写 = 不绑）。
+- `runtime/evaluate.ts`：`InstanceState.binds`、`Acc.binds`；`applyAppear` 在出生那一刻写 `binds = params.binds ?? []`（draw 的 binds 也是实例属性、不是动作，所以之后的行为不碰它）；出口带 `binds`。
+- `contract/types.ts` + `runtime/render.ts`：`InstanceView.binds` 透传，并进 `draw` 的 `callHash` args（同一姿态下解绑，画面会变，hash 必须跟着变）。
+- `runtime/interpreters/fig.ts`：`measureFig` / `drawFig` 加可选 `binds`，经 `frameInScope` 取帧。
+- `runtime/interpreters/fig-frames.ts`（新，从 fig.ts 切出）：`DEG / Pose / Frame / framesOf / IDENTITY_FRAME / frameOfPart / frameInScope`。fig.ts 413 行顶到 400 硬线，这一刀是按"骨链怎么算 vs 部件怎么画"分的，不是新分层（仍在 `runtime/interpreters/` 下，引擎私有区照旧）。
+- 数据迁移 6 处 `appear` 补 `binds`：demo `intro` A/T、`body` A/B、`outro` A/T、bones `pose` 的 A（= 各自原型的全部骨）。
+- `tests/baseline/*.json` 重写（见"怎么验的"）。
+
+**语义（为什么这样切）**
+- `binds` 管的是**这块几何挂在哪根骨上**，不是"哪根骨的姿态算不算"。骨链永远用全部姿态解算，所以"只绑 `fore`、只给 `upper` 摆姿态"时 `fore` 照样被父带走——draw 的 `solve` 就是这么算的（`test_rig.js` 的 `basic` 同一条链）。
+- 没绑的部件退回**静息帧**，不是零点帧。因为 `part.box` 是骨局部坐标，静息帧里还带着骨自身的位置与朝向；退回零点会把部件挪到实例原点，看着像"一解绑东西就飞了"。这正是 `test_pose_deforms_bound_instance_and_unbind_restores` 要的"回原样"。
+- 缺省**不绑**而不是"缺省全绑"。全绑是我们为了少改数据会做的选择，但它把 draw 的 `binds:null` 常态抹掉了。代价是旧工程不写 `binds` 会静默不动——这条已由迁移兜住，后面的 UI 必须把"未绑定"显示出来（B8c）。
+
+**怎么验的**
+- 新测 `tests/unit/fig-bind.test.ts` 7 条：绑着就变形 / 解绑回原样且与绑定时不同 / 只绑 b 给 a 摆姿态仍被父带走 / 只绑 a 时 b 的姿态对任何部件都不生效 / 不传 binds 全绑（原型自身量尺寸）/ 数据层缺省空 + 盒子停静息 / 写了 binds 盒子撑高。
+- **像素**：`git stash` 前后各截一版（`docs/shots/b8b-{before,after}-body.png` t=2.2 含 3 条 pose、`b8b-{before,after}-intro.png` t=1.5），PIL 逐像素比：**两张都是 diff_px=0**。所以基线 hash 变（多了 `binds` 键）不是画面变。
+- `node tools/check-baseline.mjs --write` 重写后复检：intro 8 / body 9 / outro 8 全绿。
+- `npm run check`：**52 文件 / 492 passed**（485 + 7），tsc×2 / layers / size / migrate 全绿。
+- 撞红 4 类：① 新测试把"解绑"写成"等于静息盒"——实际第一版解绑落零点帧，`pb` 被挪回原点，盒宽 10 不是 20（这条红逼出了"静息帧"这个正确语义）；② `Prototype` 联合传给 `measureFig` 报 TS2345；③ `fig.test.ts` / `code-engine.test.ts` / `demo.test.ts` / `ledger.test.ts` 手造 `InstanceView` 缺 `binds`，共 16 处；④ `verbs.test.ts` 的"schema 没有表外字段"白名单没加 `binds`。
+
+**下一步**
+- B8c：骨架态绑定交互——点骨 + 选中实例才可绑（`test_instances_are_not_selectable_until_bind_pick`）、检查器"已绑定 N"（`test_bound_instance_shows_binding_in_inspector`）、坞里逐行解绑。
+- B8d：结构编辑（改父骨保世界姿态、删骨、拖末端写 `ang/len`）。
+
 ## #057 · 2026-12-11 · B8a：骨改绝对静息坐标、`bones` 可为 0、`part.bone` 可空（语义向 draw 收回）
 
 **口径变更（旧值留档，规则 3）**

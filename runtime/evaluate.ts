@@ -42,6 +42,12 @@ export interface InstanceState {
   readonly depth: number;
   /** 结构量（structure 组）：`骨id → 增量度`。`derive` 写它；`pose:<骨>` 也归这里（B5 未接）。 */
   readonly structure: Readonly<Record<string, number>>;
+  /**
+   * 这个实例**吃哪几根骨**的姿态（draw 的 `shape.binds`）：骨有姿态不代表这块几何跟。
+   * 空数组 = 不绑（draw 里 `binds:null` 是常态）；缺省就是空，不隐式全绑。
+   * 只影响"把姿态用到几何上"，不影响 `structure` 本身——骨的角度仍属于骨。
+   */
+  readonly binds: readonly string[];
   /** 指向（relation 组）。只有 `point` 写，且**没有渲染面**（arch-1.6：归 B8）。 */
   readonly relation: Relation | null;
 }
@@ -55,6 +61,7 @@ interface Acc {
   focus: number;
   depth: number;
   structure: Record<string, number>;
+  binds: string[];
   relation: Relation | null;
   exists: boolean;
 }
@@ -100,6 +107,8 @@ function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): vo
   state.proto = params.proto;
   // 视差层：与"在不在场"无关，出生那一刻就定了（R5 / arch-3 F2 第 4 条）。
   state.depth = params.depth ?? 1;
+  // 绑定：出生那一刻定，之后不随行为变（draw 的 binds 也是实例属性、不是动作）。
+  state.binds = [...(params.binds ?? [])];
 
   // 初值写字只走这张表（`contract/schema/verbs.ts` 的 SEED_PAIRS）：
   // 校验那边判"要么都给"，这里判"两个都有才写"，同一份事实一处定义。
@@ -303,6 +312,7 @@ export function evaluateAt(
       focus: 1,
       depth: 1,
       structure: {},
+      binds: [],
       relation: null,
       exists: ledger.carried.includes(lane.id),
     };
@@ -359,6 +369,7 @@ export function evaluateAt(
       focus: round4(state.focus),
       depth: state.depth,
       structure: roundedStructure(state.structure),
+      binds: state.binds,
       relation: state.relation,
     });
   }

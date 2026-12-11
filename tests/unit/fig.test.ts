@@ -119,11 +119,17 @@ function recorder(): { raster: Raster; ops: string[] } {
 }
 
 describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子', () => {
-  const viewOf = (proto: string, at: { x: number; y: number }, structure: Record<string, number> = {}) => ({
+  const viewOf = (
+    proto: string,
+    at: { x: number; y: number },
+    structure: Record<string, number> = {},
+    binds: readonly string[] = [],
+  ) => ({
     id: 'x',
     proto,
     at: world(at.x, at.y),
     structure,
+    binds,
     box: { x: at.x, y: at.y, w: 0, h: 0 },
     alpha: 1,
     focus: 1,
@@ -149,13 +155,13 @@ describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子'
 
   it('根骨转 90°：旋转后的矩形范围 = measure（两套几何若各写一份，这里就红）', () => {
     const { raster, extent } = extentRecorder();
-    createFig(card()).draw(raster, viewOf('card', { x: 0, y: 0 }, { root: 90 }));
+    createFig(card()).draw(raster, viewOf('card', { x: 0, y: 0 }, { root: 90 }, ['root']));
     closeTo(extent(), measureFig(card(), { root: 90 }));
   });
 
   it('子骨转 90°：绕父骨末端的偏移也一致', () => {
     const { raster, extent } = extentRecorder();
-    createFig(armProto()).draw(raster, viewOf('arm', { x: 0, y: 0 }, { arm: 90 }));
+    createFig(armProto()).draw(raster, viewOf('arm', { x: 0, y: 0 }, { arm: 90 }, ['arm']));
     closeTo(extent(), measureFig(armProto(), { arm: 90 }));
   });
 });
@@ -197,11 +203,13 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     structure: Record<string, number> = {},
     box = { x: at.x, y: at.y, w: 0, h: 0 },
     content: { text?: string } = {},
+    binds: readonly string[] = [],
   ) => ({
     id: 'A:body',
     proto: 'card',
     at: world(at.x, at.y),
     structure,
+    binds,
     box,
     alpha: 1,
     focus: 1,
@@ -250,7 +258,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
   it('姿态变了，原点不动：只影响旋转，不影响 translate', () => {
     const { raster, ops } = recorder();
     const material = createFig(card());
-    material.draw(raster, view({ x: 0, y: 0 }, { root: 90 }));
+    material.draw(raster, view({ x: 0, y: 0 }, { root: 90 }, undefined, {}, ['root']));
     expect(ops[1]).toBe('translate 0,0');
     expect(ops).toContain('rotate 1.5708');
   });
@@ -264,8 +272,8 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
   it('位置变了，姿态不变：structure 原样，translate 跟走', () => {
     const { raster, ops } = recorder();
     const material = createFig(card());
-    material.draw(raster, view({ x: 100, y: 50 }, { root: 30 }));
-    material.draw(raster, view({ x: 200, y: 80 }, { root: 30 }));
+    material.draw(raster, view({ x: 100, y: 50 }, { root: 30 }, undefined, {}, ['root']));
+    material.draw(raster, view({ x: 200, y: 80 }, { root: 30 }, undefined, {}, ['root']));
     expect(ops.filter((op) => op.startsWith('translate ') && !op.includes('0,0'))).toEqual([
       'translate 100,50',
       'translate 200,80',
