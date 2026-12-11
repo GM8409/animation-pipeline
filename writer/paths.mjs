@@ -35,7 +35,7 @@ export function resolveRootWithin(rootDir, fsRoot) {
   return root;
 }
 
-const isInside = (child, parent) => {
+export const isInside = (child, parent) => {
   const rel = path.relative(parent, child);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
@@ -85,4 +85,23 @@ export function resolveInside(rootDir, relPath) {
 export function toRel(rootDir, absPath) {
   const rel = path.relative(realRoot(rootDir), absPath);
   return rel.split(path.sep).join('/');
+}
+
+/**
+ * 工程层的路径：**允许绝对路径**（界面选的目录就是绝对的），但必须落在 base 之内。
+ * 与 resolveInside 的分工：文档路径只收相对（op 不该知道盘符），工程层路径收绝对（选目录）。
+ */
+export function resolveWithin(baseDir, targetPath) {
+  if (typeof targetPath !== 'string' || targetPath.trim() === '') {
+    throw new PathError('path 必须是非空字符串', String(targetPath));
+  }
+  const base = realRoot(baseDir);
+  const abs = path.isAbsolute(targetPath) ? path.resolve(targetPath) : path.resolve(base, targetPath);
+  if (!isInside(abs, base)) throw new PathError(`越界：${targetPath} 不在 ${base} 之内`, targetPath);
+  if (abs === base) return base;
+  const realAncestor = realpathSync(nearestExisting(abs));
+  if (!isInside(realAncestor, base)) {
+    throw new PathError(`越界：${targetPath} 经软链落到了 ${base} 之外（${realAncestor}）`, targetPath);
+  }
+  return abs;
 }

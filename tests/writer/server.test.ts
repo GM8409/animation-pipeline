@@ -104,10 +104,10 @@ describe('server · 边界', () => {
     );
   });
 
-  it('未知路由 404：文档层没有 /fs（那是工程层）', async () => {
-    const res = await fetch(`${url}/fs`);
+  it('未知路由 404：/fs 不在文档层（它在工程层，且要 path 参数）', async () => {
+    const res = await fetch(`${url}/nope`);
     expect(res.status).toBe(404);
-    expect((await res.json()).errors[0].message).toContain('三条路由');
+    expect((await res.json()).errors[0].message).toContain('工程层');
   });
 
   it('undo 不带 file 就报错（后端不记上一次写的是谁）', async () => {

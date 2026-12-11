@@ -1,12 +1,14 @@
-// B0b1 · 文档层三路由：GET /scene · POST /op · POST /undo（arch-5 I9 第 7 条）
+// B0b1 / B0b2 · 六条路由：文档层 GET /scene · POST /op · POST /undo；工程层 GET /fs · POST /init · POST /export
 //
-// 这一层只碰"工程内的文档"。GET /fs、POST /init、POST /export 属工程层（B0b2），不进撤销。
+// 两层的分界不是"读还是写"，是**进不进撤销**：文档层进（.bak），工程层不进（arch-5 I9 第 7 条）。
 // 后端不存状态（A8）：根按请求解析（X-Project-Root 头，实时 realpath + 在 --fs-root 内），
 // 内存里的 project 只活一次请求。所以"换工程"是前端 reload，不是后端切状态。
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { listDir } from './fslist.mjs';
 import { PathError, resolveRootWithin } from './paths.mjs';
+import { ProjectOpError, exportFilm, initProject } from './projectops.mjs';
 import { ReadError, readProject } from './read.mjs';
 import { WriteError, undo, writeDoc } from './write.mjs';
 
@@ -31,7 +33,7 @@ function sendError(res, error) {
       errors: [{ path: typeof error.rel === 'string' ? error.rel : '(path)', message: error.message }],
     });
   }
-  if (error instanceof ReadError || error instanceof WriteError) {
+  if (error instanceof ReadError || error instanceof WriteError || error instanceof ProjectOpError) {
     return send(res, error.status ?? 400, { ok: false, errors: error.issues });
   }
   return send(res, 500, {
@@ -94,6 +96,25 @@ export function createWriterServer(options = {}) {
         return;
       }
 
+      // ── 工程层：只碰目录，不进撤销；不要求当前根是个合法工程（新建时它还不存在）
+      if (req.method === 'GET' && url.pathname === '/fs') {
+        const target = url.searchParams.get('path') ?? fsRoot;
+        send(res, 200, { ok: true, ...(await listDir(target, fsRoot)) });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/init') {
+        const body = await readBody(req);
+        if (typeof body.dir !== 'string') {
+          throw new ProjectOpError('init 缺 dir', [
+            { path: '(init)', message: 'init 的形状是 { dir, title?, output? }' },
+          ]);
+        }
+        send(res, 200, await initProject(body.dir, { fsRoot, title: body.title, output: body.output }));
+        return;
+      }
+
+      // ── 文档层：从这里开始才需要"当前工程根"
       const root = resolveRootWithin(rootOf(req), fsRoot);
 
       if (req.method === 'GET' && url.pathname === '/scene') {
@@ -123,9 +144,20 @@ export function createWriterServer(options = {}) {
         return;
       }
 
+      if (req.method === 'POST' && url.pathname === '/export') {
+        const body = await readBody(req);
+        send(res, 200, await exportFilm(root, { mode: body.mode, out: body.out }, { fsRoot }));
+        return;
+      }
+
       send(res, 404, {
         ok: false,
-        errors: [{ path: url.pathname, message: '文档层只有 /scene /op /undo 三条路由' }],
+        errors: [
+          {
+            path: url.pathname,
+            message: '文档层 /scene /op /undo，工程层 /fs /init /export —— 没有别的路由',
+          },
+        ],
       });
     } catch (error) {
       sendError(res, error);
