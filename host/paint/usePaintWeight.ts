@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
-import { applyWeightRow, brushIndicesAt, rangeWeightPatchesOf, weightViewOf } from '../../runtime/weights.ts';
+import { applyWeightRow, brushIndicesAt, hasResettableWeights, rangeCountOf, rangeWeightPatchesOf, weightViewOf } from '../../runtime/weights.ts';
 import { measureFig } from '../../runtime/interpreters/fig.ts';
 import type { WeightPointView, WeightRows, WeightView } from '../../runtime/weights.ts';
 import type { PaintActionState, PaintMode } from './paint-policy.ts';
@@ -41,6 +41,11 @@ export interface PaintWeightHandle {
   readonly radiusRatio: number;
   /** 已换算到原型世界单位的笔刷半径。 */
   readonly radius: number;
+  /** 当前骨 wtR 半径内的点数（范围坞的统计）。 */
+  readonly rangeCount: number;
+  /** 还有没有可重置的权重。 */
+  readonly canReset: boolean;
+  readonly resetWeights: () => void;
   readonly showBuffer: boolean;
   readonly showPreOutline: boolean;
   readonly sel: { readonly part: string; readonly indices: readonly number[] } | null;
@@ -256,6 +261,55 @@ function useWeightReset(
   }, [bone, clear, setMessage]);
 }
 
+/** 开关与方式：range / brush 只是同一个开关的两面，退出笔刷即回 range。 */
+function useWeightToggle(
+  active: boolean,
+  canActivate: boolean,
+  reason: string,
+  clear: () => void,
+  setActive: (next: boolean) => void,
+  setMessage: (next: string | null) => void,
+): { toggle: () => void; setMethod: (next: 'range' | 'brush') => void } {
+  const toggle = useCallback(() => {
+    if (active) {
+      setActive(false);
+      clear();
+      setMessage(null);
+      return;
+    }
+    if (!canActivate) {
+      setMessage(reason || '当前骨不可刷');
+      return;
+    }
+    setActive(true);
+    setMessage(null);
+  }, [active, canActivate, clear, reason, setActive, setMessage]);
+  const setMethod = useCallback((next: 'range' | 'brush') => {
+    if ((next === 'brush') === active) return;
+    toggle();
+  }, [active, toggle]);
+  return { toggle, setMethod };
+}
+
+/** 只读的两个事实 + 一个「全打回刚体」入口：半径内点数、是否还有可重置的权重。 */
+function useWeightFacts(
+  proto: Prototype | null,
+  bone: string | null,
+  kind: string | null,
+  edit: PaintWeightOptions['edit'],
+  setMessage: (next: string | null) => void,
+): { rangeCount: number; canReset: boolean; resetWeights: () => void } {
+  const rangeCount = useMemo(() => (proto === null || bone === null ? 0 : rangeCountOf(proto, bone)), [proto, bone]);
+  const canReset = useMemo(() => (proto === null ? false : hasResettableWeights(proto)), [proto]);
+  const resetWeights = useCallback(() => {
+    if (kind === null) return;
+    void edit(kind, { k: 'weightsReset' }).then((ok) => {
+      setMessage(ok ? '已重置权重：半径归零，逐点表回全刚体' : '权重没有写进草稿');
+    });
+  }, [edit, kind, setMessage]);
+  return { rangeCount, canReset, resetWeights };
+}
+
 export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
   const { proto, kind, bone, mode, editSub, action, edit } = options;
   const canActivate = mode === 'edit' && editSub === 'bone' && action.enabled;
@@ -263,6 +317,7 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
   const [showBuffer, setShowBuffer] = useState(true);
   const [showPreOutline, setShowPreOutline] = useState(true);
   const brush = useWeightRadius(proto);
+  const { rangeCount, canReset, resetWeights } = useWeightFacts(proto, bone, kind, edit, setMessage);
   const session = useWeightView(proto, bone);
   const actions = useWeightActions({
     proto,
@@ -282,26 +337,7 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     radius: brush.radius,
   });
   useWeightReset(canActivate, bone, session.clear, setActive, setMessage);
-
-  const toggle = useCallback(() => {
-    if (active) {
-      setActive(false);
-      session.clear();
-      setMessage(null);
-      return;
-    }
-    if (!canActivate) {
-      setMessage(action.reason || '当前骨不可刷');
-      return;
-    }
-    setActive(true);
-    setMessage(null);
-  }, [active, action.reason, canActivate, session.clear]);
-
-  const setMethod = useCallback((next: 'range' | 'brush') => {
-    if ((next === 'brush') === active) return;
-    toggle();
-  }, [active, toggle]);
+  const { toggle, setMethod } = useWeightToggle(active, canActivate, action.reason, session.clear, setActive, setMessage);
 
   return {
     active,
@@ -313,6 +349,9 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     weightKind,
     radiusRatio: brush.ratio,
     radius: brush.radius,
+    rangeCount,
+    canReset,
+    resetWeights,
     showBuffer,
     showPreOutline,
     sel: session.sel,

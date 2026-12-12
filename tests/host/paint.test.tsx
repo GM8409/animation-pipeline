@@ -505,7 +505,7 @@ describe('绘画台', () => {
     unmount();
   });
 
-  it('骨架姿态给缓冲 / 前置轮廓开关，默认都开', () => {
+  it('骨架姿态只给缓冲 / 前置轮廓开关，半径与应用留在归点坞', () => {
     const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
     const tree = [
       { id: 'a', parent: null, depth: 0, len: 60, ang: 90, name: null },
@@ -522,12 +522,6 @@ describe('绘画台', () => {
         skeleton: true,
         skeletonTab: 'pose',
         weightMarks: {
-          method: 'range',
-          onMethod: () => undefined,
-          wtR: 0,
-          onWtR: () => undefined,
-          onApplyRange: () => undefined,
-          message: null,
           showBuffer: true,
           showPreOutline: true,
           onShowBuffer: (next) => { seen.push(next); },
@@ -545,12 +539,8 @@ describe('绘画台', () => {
     const buffer = document.querySelector('[data-testid="paint-pose-buffer"]') as HTMLInputElement;
     const outline = document.querySelector('[data-testid="paint-pose-preoutline"]') as HTMLInputElement;
     expect([buffer.checked, outline.checked]).toEqual([true, true]);
-    const brush = document.querySelector('[data-testid="paint-pose-method-brush"]') as HTMLButtonElement;
-    const range = document.querySelector('[data-testid="paint-pose-method-range"]') as HTMLButtonElement;
-    expect([brush.disabled, range.getAttribute('data-on')]).toEqual([true, '1']);
-    const wtr = document.querySelector('[data-testid="paint-pose-wtr"]') as HTMLInputElement;
-    expect(wtr.value).toBe('0');
-    expect((document.querySelector('[data-testid="paint-pose-apply"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelector('[data-testid="paint-pose-wtr"]')).toBeNull();
+    expect(document.querySelector('[data-testid="paint-pose-apply"]')).toBeNull();
     act(() => { buffer.click(); });
     expect(seen).toEqual([false]);
     unmount();

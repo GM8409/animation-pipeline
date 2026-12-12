@@ -102,9 +102,16 @@ export function PaintWeightDock({
               style={{ width: 72 }}
             />
           </label>
+          <label className="row" style={{ marginTop: 6, alignItems: 'center' }}>
+            <span>半径内</span>
+            <b data-testid="paint-weight-rangecount">{weight.rangeCount} 点</b>
+          </label>
           <div className="row" style={{ marginTop: 6 }}>
             <button type="button" data-testid="paint-weight-range" disabled={node === null || (node.wtR ?? 0) <= 0} onClick={weight.applyRange}>
               应用范围权重
+            </button>
+            <button type="button" data-testid="paint-weight-reset" disabled={!weight.canReset} onClick={weight.resetWeights}>
+              重置权重
             </button>
           </div>
         </>

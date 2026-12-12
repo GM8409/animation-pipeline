@@ -176,6 +176,18 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已删部件 ${change.part}（${ms} ms）`;
     case 'style':
       return `已改部件 ${change.part} 的画法（${ms} ms）`;
+    case 'add':
+      return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
+    case 'weightsReset':
+      return `已重置权重：半径归零，逐点表回全刚体（${ms} ms）`;
+    default:
+      return describeLayer(change, bone, ms);
+  }
+}
+
+/** 图层与部件那些条目的落盘提示。 */
+function describeLayer(change: BoneEdit, bone: string, ms: number): string {
+  switch (change.k) {
     case 'layerAdd':
       return `已加图层 ${bone || ''}${change.name === undefined ? '' : `「${change.name}」`}（${ms} ms）`;
     case 'layerDup':
@@ -194,7 +206,7 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已把部件 ${change.part} 移入图层 ${change.layer}（${ms} ms）`;
     case 'partVisible':
       return `已${change.visible ? '显示' : '隐藏'}部件 ${change.part}（${ms} ms）`;
-    case 'add':
-      return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
+    default:
+      return `已提交一次编辑（${ms} ms）`;
   }
 }

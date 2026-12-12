@@ -6,6 +6,8 @@ import type { Prototype } from '../contract/schema/prototype.ts';
 import {
   applyWeightRow,
   brushIndicesAt,
+  hasResettableWeights as figResettable,
+  rangeCountOf as figRangeCountOf,
   rangePatchesOf,
   weightViewOf as figWeightViewOf,
 } from './interpreters/fig-weight.ts';
@@ -27,6 +29,16 @@ export function weightViewOf(
 /** 范围归点：按 `bone.wtR` 生成权重补丁；非 fig 原样返回空。 */
 export function rangeWeightPatchesOf(proto: Prototype, bone: string): readonly WeightPatch[] {
   return proto.engine === 'fig' ? rangePatchesOf(proto, bone) : [];
+}
+
+/** 该骨半径内的点数（范围坞的「半径内 N 点」）。 */
+export function rangeCountOf(proto: Prototype, bone: string): number {
+  return proto.engine === 'fig' ? figRangeCountOf(proto, bone) : 0;
+}
+
+/** 还有没有可重置的权重（骨 wtR 或非基线 wts）。 */
+export function hasResettableWeights(proto: Prototype): boolean {
+  return proto.engine === 'fig' ? figResettable(proto) : false;
 }
 
 export { applyWeightRow, brushIndicesAt };

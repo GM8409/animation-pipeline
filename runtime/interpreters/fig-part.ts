@@ -8,10 +8,11 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
-import { normalizeWeights, partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
+import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges } from './fig-cut.ts';
 import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
+import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import round4 from '../round.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
@@ -63,6 +64,11 @@ export type PartEdit =
         readonly binds?: readonly string[];
       }[];
     }
+  /**
+   * 整个骨架打回全刚体（draw 的「重置权重」）：所有骨 `wtR` 归零，
+   * 有 `binds` 的部件按 binds 铺 1/N 基线，没有 binds 的删 `wts`。
+   */
+  | { readonly k: 'weightsReset' }
   /** 在已有边上插一个点；共享这条边的面环 / 洞环 / wire 一起重排。 */
   | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
   /** 闭合环挖洞 / 切缺口：环边必须是已有边（面边 + wire）。 */
@@ -103,6 +109,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'points') return setPointsOf(proto, edit);
   if (edit.k === 'weights') return setWeightsOf(proto, edit);
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
+  if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
@@ -264,45 +271,6 @@ function setPointsOf(proto: FigProto, edit: { readonly part: string; readonly po
   return withShapeOf(proto, index, { ...paint, points });
 }
 
-/** 整表替换逐点权重；空数组归成 `null`，权重归一，关系表与权重骨对齐。 */
-function setWeightsOf(
-  proto: FigProto,
-  edit: { readonly part: string; readonly wts: readonly (readonly Weight[] | null)[]; readonly binds?: readonly string[] },
-): FigProto {
-  const index = proto.parts.findIndex((part) => part.id === edit.part);
-  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
-  const target = proto.parts[index]!;
-  if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
-    throw new Error(`部件 "${edit.part}" 没有显式点集：权重只对几何实例成立`);
-  }
-  if (edit.wts.length !== target.paint.points.length) {
-    throw new Error(`权重表必须与点集同长（${edit.wts.length} ≠ ${target.paint.points.length}）`);
-  }
-  const wts = edit.wts.map((weights) => {
-    if (weights === null) return null;
-    const normalized = normalizeWeights(weights);
-    if (normalized.length === 0) return null;
-    for (const weight of normalized) {
-      if (!proto.bones.some((bone) => bone.id === weight.bone)) throw new Error(`权重骨 "${weight.bone}" 不存在`);
-    }
-    return normalized;
-  });
-  const used = wts.flatMap((weights) => weights ?? []).map((weight) => weight.bone);
-  const binds = [...new Set([...(edit.binds ?? target.binds ?? []), ...used])];
-  for (const bone of binds) {
-    if (!proto.bones.some((item) => item.id === bone)) throw new Error(`绑定骨 "${bone}" 不存在`);
-  }
-  for (const bone of used) {
-    if (!binds.includes(bone)) throw new Error(`权重骨 "${bone}" 不在 binds 里`);
-  }
-  const next: Part = { ...target, wts };
-  if (binds.length === 0) delete next.binds;
-  else next.binds = binds;
-  // 全 null 是「所有点都关掉权重」，不是「回到全刚体」：后者要删 wts，让退化全 1 生效。
-  // 这里必须保留整张表，否则最后一笔摘骨会把整块几何瞬间弹回全权重。
-  const parts = proto.parts.map((part, i) => (i === index ? next : part));
-  return { ...proto, parts };
-}
 
 /** 加点 / 删点 / 删边 / 删面：索引重排在 fig-topo，写回仍由 `withShapeOf` 统一重算盒。 */
 function topoOf(

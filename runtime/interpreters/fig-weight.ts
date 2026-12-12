@@ -79,7 +79,7 @@ function subtreeOf(proto: FigProto, bone: string): Set<string> {
 }
 
 /** 绑定后的全刚体基线：每个点对它的 binds 等权；没有关系就是 null（静止）。 */
-export function rigidRowsOf(part: Part): WeightRows {
+function rigidRowsOf(part: Part): WeightRows {
   const points = part.paint.type === 'shape' ? part.paint.points : undefined;
   if (points === undefined) return [];
   const binds = part.binds?.length ? part.binds : (part.bone === undefined ? [] : [part.bone]);
@@ -89,7 +89,7 @@ export function rigidRowsOf(part: Part): WeightRows {
 }
 
 /** 部件当前权重表；没有 `wts` 时退回绑定关系铺的全刚体基线。 */
-export function weightRowsOf(part: Part): WeightRows {
+function weightRowsOf(part: Part): WeightRows {
   const points = part.paint.type === 'shape' ? part.paint.points : undefined;
   if (points === undefined) return [];
   if (part.wts !== undefined && part.wts.length === points.length) return part.wts;
@@ -198,7 +198,7 @@ function distanceToSegment(point: readonly [number, number], a: readonly [number
 }
 
 /** 一个世界点在当前骨范围半径里的权重比（0 = 半径外 / 该骨没有半径）。 */
-export function rangeWeightAt(proto: FigProto, bone: string, point: readonly [number, number]): number {
+function rangeWeightAt(proto: FigProto, bone: string, point: readonly [number, number]): number {
   const target = proto.bones.find((item) => item.id === bone);
   const radius = target?.wtR ?? 0;
   if (target === undefined || radius <= 0) return 0;
@@ -253,3 +253,41 @@ export function rangePatchesOf(proto: FigProto, bone: string): readonly WeightPa
   }
   return out;
 }
+
+/** 该骨范围半径内的点数（draw 的 `rangeCountOf`）：可见、含该骨、世界点在 wtR 内。 */
+export function rangeCountOf(proto: FigProto, bone: string): number {
+  const radius = proto.bones.find((item) => item.id === bone)?.wtR ?? 0;
+  if (radius <= 0) return 0;
+  const rest = framesOf(proto, undefined);
+  const unit = proto.unit ?? 1;
+  let count = 0;
+  for (const part of proto.parts) {
+    if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
+    const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+    if (points === undefined) continue;
+    const world = restPointsOf(part, rest, unit);
+    if (world.length !== points.length) continue;
+    for (const point of world) if (rangeWeightAt(proto, bone, point) > 0) count += 1;
+  }
+  return count;
+}
+
+/** 权重是否就是 binds 上的等权基线（draw 的 `weightsAreRigid`）。 */
+function isRigidWeights(part: Part): boolean {
+  const ids = part.binds ?? [];
+  const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+  if (ids.length === 0) return part.wts === undefined || part.wts.every((row) => row === null || row.length === 0);
+  if (part.wts === undefined || points === undefined || part.wts.length !== points.length) return false;
+  const share = 1 / ids.length;
+  return part.wts.every(
+    (row) => row !== null && row.length === ids.length && row.every((weight) => Math.abs(weight.w - share) < 1e-6),
+  );
+}
+
+/** 还有没有可重置的东西：任意骨有 wtR，或有 binds 的部件不是等权基线。 */
+export function hasResettableWeights(proto: FigProto): boolean {
+  if (proto.bones.some((bone) => (bone.wtR ?? 0) > 0)) return true;
+  return proto.parts.some((part) => (part.binds?.length ?? 0) > 0 && !isRigidWeights(part));
+}
+
+

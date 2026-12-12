@@ -228,6 +228,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
+  if (edit.k === 'weightsReset') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'weightsAll') return { proto: editPartOf(proto, edit), bone: '' };
   if (
     edit.k === 'box' ||

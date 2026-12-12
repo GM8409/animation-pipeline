@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FigProtoShape } from '../../contract/schema/fig.ts';
 import type { FigProto } from '../../contract/schema/fig.ts';
-import { applyWeightRow, brushIndicesAt, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
+import { applyWeightRow, brushIndicesAt, hasResettableWeights, rangeCountOf, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
 import { bindPartOf } from '../../runtime/interpreters/fig-struct.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
 
@@ -116,5 +116,48 @@ describe('绑定基线', () => {
     const next = bindPartOf(mixed(), 'p', null).proto.parts[0]!;
     expect(next.binds).toBeUndefined();
     expect(next.wts).toBeUndefined();
+  });
+});
+
+describe('范围计数与重置权重', () => {
+  it('半径内点数只算可见、含该骨的部件', () => {
+    const proto = mixed();
+    expect(rangeCountOf(proto, 'root')).toBe(2);
+    expect(rangeCountOf(proto, 'arm')).toBe(1);
+  });
+
+  it('等权基线不算可重置，混合权重才算', () => {
+    expect(hasResettableWeights(mixed())).toBe(true);
+    const rigid = protoOf({
+      id: 'p',
+      bone: 'root',
+      binds: ['root', 'arm'],
+      wts: square.map(() => [{ bone: 'root', w: 0.5 }, { bone: 'arm', w: 0.5 }]),
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      paint: { type: 'shape', fill: '#fff', points: square },
+    });
+    const clean: FigProto = { ...rigid, bones: rigid.bones.map(({ wtR: _drop, ...bone }) => bone) };
+    expect(hasResettableWeights(clean)).toBe(false);
+    const mixedLet = { ...clean, parts: mixed().parts };
+    expect(hasResettableWeights(mixedLet)).toBe(true);
+  });
+
+  it('重置权重：半径归零、binds 铺 1/N、无 binds 删表', () => {
+    const proto = mixed();
+    const loose: FigProto = {
+      ...proto,
+      parts: [...proto.parts, {
+        id: 'loose',
+        bone: 'root',
+        wts: [[{ bone: 'root', w: 1 }]],
+        box: { x: 0, y: 0, w: 10, h: 10 },
+        paint: { type: 'shape', fill: '#fff', points: square },
+      }],
+    };
+    const out = editPartOf(loose, { k: 'weightsReset' });
+    expect(out.bones.every((bone) => bone.wtR === undefined)).toBe(true);
+    expect(out.parts[0]!.wts).toEqual(square.map(() => [{ bone: 'root', w: 0.5 }, { bone: 'arm', w: 0.5 }]));
+    expect(out.parts[1]!.wts).toBeUndefined();
+    expect(hasResettableWeights(out)).toBe(false);
   });
 });
