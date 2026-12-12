@@ -271,7 +271,7 @@ export function PaintDocks({
               ? found.proto.parts.map((item) => (
                   <li key={item.id}>
                     <button type="button" data-testid={`dock-part-${item.id}`} data-on={item.id === part ? '1' : '0'} onClick={() => onPickPart(item.id)}>
-                      {item.id}
+                      {item.name ?? item.id}
                       <span className="badge">{item.paint.type}</span>
                     </button>
                   </li>

@@ -111,6 +111,12 @@ const PartShape = z
   .object({
     id: IdSchema,
     /**
+     * 别名（给人看的），抄 draw 的 `shape.name`（默认「矩形 1」这种带空格的标签）。
+     * **id 才是引用键**：`part.bone`、撤销、测试都按 `id`；改名只写这里，不动 id。
+     * 与 `Bone.name` 同一条：显示层优先用它，没有就退回 `id`。
+     */
+    name: z.string().min(1).max(24).optional(),
+    /**
      * 挂在哪根骨上（可空）。**空 = 部件按实例局部坐标画**，不吃任何骨变换——draw 里
      * `shape.binds: null` 的实例就是这条路。给了就必须是本原型 bones 里的 id。
      *

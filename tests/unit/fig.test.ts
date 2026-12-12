@@ -212,6 +212,20 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
     expect(measureFig(blank, undefined)).toEqual({ x: 0, y: 0, w: 0, h: 0 });
   });
 
+  it('部件别名：name 可带空格（给人看），id 仍是引用键', () => {
+    const proto: FigProto = {
+      kind: 'alias',
+      engine: 'fig',
+      unit: 1,
+      bones: [],
+      parts: [{ id: 'p1', name: '矩形 1', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape' } }],
+    };
+    const checked = validate(PrototypeSchema, proto, 'proto.json');
+    expect(checked.ok).toBe(true);
+    const bad = { ...proto, parts: [{ ...proto.parts[0], id: '矩形 1' }] };
+    expect(validate(PrototypeSchema, bad, 'proto.json').ok).toBe(false);
+  });
+
   it('同一个姿态量两次，结果全等（纯函数）', () => {
     const proto = armProto();
     expect(measureFig(proto, { arm: 37 })).toEqual(measureFig(proto, { arm: 37 }));

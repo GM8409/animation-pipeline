@@ -82,13 +82,19 @@ function Assets({
 function Layers({ state, kind }: { readonly state: SceneState; readonly kind: string | null }) {
   const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
   const parts = found === null ? [] : partBindsOf(found.proto);
+  // 别名只影响显示：行的 key / data 仍按 `id`（那是引用键，见 fig.ts 的 `Part.name`）。
+  const alias = new Map(
+    found !== null && found.proto.engine === 'fig'
+      ? found.proto.parts.map((part) => [part.id, part.name ?? part.id] as const)
+      : [],
+  );
   return (
     <>
       <h2>图层（{kind ?? '未选素材'}）</h2>
       <ul className="paint-list" data-testid="paint-parts">
         {parts.map((part) => (
           <li key={part.id} className="row" data-testid={`paint-part-${part.id}`} data-bone={part.bone ?? ''}>
-            <span>{part.id}</span>
+            <span>{alias.get(part.id) ?? part.id}</span>
             <span className="muted">{part.bone ?? '未绑骨'}</span>
           </li>
         ))}

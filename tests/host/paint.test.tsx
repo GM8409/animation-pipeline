@@ -124,7 +124,7 @@ describe('绘画台', () => {
       kind: 'card',
       engine: 'fig',
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
-      parts: [{ id: 'body', bone: 'root', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff', radius: 12 } }],
+      parts: [{ id: 'body', name: '卡片身体', bone: 'root', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff', radius: 12 } }],
     });
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
     mount(
@@ -146,6 +146,8 @@ describe('绘画台', () => {
     );
     const width = document.querySelector('[data-testid="part-w"]') as HTMLInputElement;
     expect(width.value).toBe('320');
+    // 别名只管显示：坞里念「卡片身体」，data-testid 仍按 id（引用键）
+    expect(document.querySelector('[data-testid="dock-part-body"]')?.textContent).toContain('卡片身体');
     await act(async () => {
       // React 的 value tracker：直接赋值它认为"没变过"，要走原型上的 setter 才算一次输入
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
