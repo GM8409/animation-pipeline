@@ -5,6 +5,7 @@ import type { Viewport } from '../app/canvas/view.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { drawHandles, drawRotateHandle } from './paint-overlay.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
+import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 import { partHandlesOf } from './paint-geom.ts';
 
@@ -33,10 +34,11 @@ export function drawObjectSelection(
   if (handles !== null) drawHandles(ctx, handles.corners, cam);
 }
 
-/** 多选整组：虚线 OBB + 顶部旋转柄（draw 的组框只有整组柄，不给单块把手）。 */
+/** 多选整组：虚线 OBB + 8 个方柄（等比缩放）+ 顶部旋转柄（draw 的组框只有整组柄，不给单块把手）。 */
 export function drawGroupSelection(ctx: CanvasRenderingContext2D, obb: Obb, cam: Viewport, canRotate: boolean): void {
   drawObbBox(ctx, obb, cam);
   if (!canRotate) return;
+  drawHandles(ctx, obbScaleHandlesOf(obb), cam);
   const handle = obbHandleOf(obb, cam);
   drawRotateHandle(ctx, handle.top, handle.knob, handle.radius, cam);
 }
@@ -73,3 +75,4 @@ function drawObbBox(ctx: CanvasRenderingContext2D, obb: Obb, cam: Viewport): voi
   ctx.strokeRect(-obb.hw * cam.scale, -obb.hh * cam.scale, obb.hw * 2 * cam.scale, obb.hh * 2 * cam.scale);
   ctx.restore();
 }
+

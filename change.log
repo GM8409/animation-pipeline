@@ -19,6 +19,28 @@
 
 ---
 
+## #129 · 2026-12-13 · 对象多选阶段 C（三）：组缩放（8 方柄、投影比、scaleAll 原子）
+
+**做了什么**
+- 新几何编辑 `scale` / `scaleAll`（`runtime/interpreters/fig-part-scale.ts`）：绕局部点 `C` 等比缩 `k` 倍——原始点 `C + k(raw - C)`、盒重算、支点 `C + k(pivot - C)`、`rot` 原样保留；紧凑矩形（无 points）直接缩盒。`scaleAll` 与 `rotateAll` 同一套原子口径。公式对齐 draw `applySimilarityToInstance` 里 `sim.scale` 的行为。
+- 画布组框从“只有旋转柄”补成 draw 的柄序：OBB 上 8 个方柄（四角 + 四边中点，`paint-canvas-scale.obbScaleHandlesOf`）拖任一都是**绕整组中心等比缩放**，缩放比用 draw 的投影比 `scaleFactorAt = (a·b)/|a|²`（下限 0.02），不是径向距离比；第 9 个柄仍是旋转。
+- 会话 `usePaintScales.ts`：起手锁组中心 + 起手柄，拖动按 `proto0` 重算 `scaleAll` 预览，抬手一次原子提交；`PaintCanvas` 的预览优先级为 缩放 > 旋转 > 位移/拖点。
+- 顺手压门禁：`lockedPart / hiddenPart` 从 `PaintCanvas` 收进 `paint-canvas-down.ts` 导出；创建坞的 `finishKey / cancelKey` 两条 effect 收进 `usePaintCreate`；`PaintCanvas` 从 404 行回到 398。
+
+**为什么这么做**
+- draw 的组框 8 个方柄全部走 `startGroupDrag(gscale)`，`dragGroupScale` 就是 `similarity(center, 0, 0, scaleFactorAt(...), 0)`——没有单轴拉伸的组柄，所以这里也只做等比，不做“拖边只改宽”。
+- 投影比而不是径向比：斜拖时投影让框跟着指针走；径向比会在指针横向偏移时把框“抢跑”放大。
+- 缩放与旋转都挂在 runtime 的一次编辑上，预览与落盘共用同一条路，避免“看到的和写下去的”分叉。
+
+**怎么验的**
+- 单测：`tests/unit/fig-part.test.ts` 新增 4 条（紧凑矩形缩盒 / 转过的块缩 2 倍后 rot 保留且角点 = 相似变换 / 1 倍空操作与 0、NaN、未知部件、path 拒绝 / `scaleAll` 原子）；`tests/host/paint-scale.test.ts` 新增 3 条（8 柄落位、投影比与 0.02 下限、两块绕同一世界中心等比缩）。`npm run check`：85 文件 / 799 tests 全绿，`check-layers / check-size / check-migrate` 全绿。
+- 实机（`projects/bones` 副本 `_gscale-test`，writer 5182）：选中 upperArm + foreArm → 组框出现 8 方柄 + 旋转柄 → 拖右下角外扩。磁盘 `upperArm 120×28 → 144.2759×33.6644`、`foreArm 100×22 → 120.2299×26.4506`，两者同为 `k≈1.2023`，盒中心绕组中心 `(110,0)` 等比搬走；绑定 / `rot` 均未变。截图 `docs/shots/2026-12-13-gscale-sel.png`、`...-gscale-dragging.png`、`...-gscale-done.png`；draw 对照 `2026-12-13-draw-gscale-sel.png`、`...-draw-gscale-dragging.png`、`...-draw-gscale-done.png`。
+
+**下一步**
+- 单选 8 柄（draw 单实例也有边中柄，做单轴拉伸）还没补，现在单块仍只有四角；批量绑定 / 解绑 / 多骨平移 / 多骨半径应用、多选时其余骨点亮未做。
+
+---
+
 ## #128 · 2026-12-13 · 对象多选阶段 C（二·续）：单块旋转柄 + 转过之后拖角缩放
 
 **做了什么**

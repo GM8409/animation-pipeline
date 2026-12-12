@@ -24,10 +24,13 @@ interface CreateHookOptions {
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   /** 骨链待定点数（0 = 没有待定链），给创建坞亮「完成 / 取消」。 */
   readonly onBoneDraft?: (count: number) => void;
+  /** 加一 = 让创建坞的「完成 / 取消」落链；放在这里，画布不必再挂两条 effect。 */
+  readonly finishKey?: number;
+  readonly cancelKey?: number;
   readonly repaint: () => void;
 }
 
-export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint }: CreateHookOptions) {
+export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, finishKey = 0, cancelKey = 0, repaint }: CreateHookOptions) {
   const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
   const polyRef = useRef<{
     points: { x: number; y: number }[];
@@ -181,6 +184,12 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [createTool, bone, proto, createOpts]);
+  useEffect(() => {
+    if (finishKey > 0) finish();
+  }, [finishKey]);
+  useEffect(() => {
+    if (cancelKey > 0) cancel();
+  }, [cancelKey]);
   useEffect(() => {
     polyRef.current = null;
     rectRef.current = null;

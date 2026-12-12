@@ -8,6 +8,7 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
 import type { Pose } from './fig-frames.ts';
 import { rotatePartOf } from './fig-part-rotate.ts';
+import { scalePartOf } from './fig-part-scale.ts';
 import { meshBoxOf } from './fig-shape.ts';
 import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
@@ -53,6 +54,13 @@ export type PartEdit =
   | { readonly k: 'rotate'; readonly part: string; readonly deg: number; readonly origin: readonly [number, number] }
   /** 整组旋转：一组 rotate 原子提交，任何一块失败就整批不写（撤销也是一步）。 */
   | { readonly k: 'rotateAll'; readonly edits: readonly { readonly part: string; readonly deg: number; readonly origin: readonly [number, number] }[] }
+  /**
+   * 等比缩放：绕局部点 `origin` 缩放 `factor` 倍（draw 组框 8 个方柄都是绕组中心等比缩放）。
+   * 原始点 / 盒 / 支点一起缩，`rot` 不变——自转在原始点之外生效，两者可交换。
+   */
+  | { readonly k: 'scale'; readonly part: string; readonly factor: number; readonly origin: readonly [number, number] }
+  /** 整组缩放：一组 scale 原子提交，任何一块失败就整批不写。 */
+  | { readonly k: 'scaleAll'; readonly edits: readonly { readonly part: string; readonly factor: number; readonly origin: readonly [number, number] }[] }
   | { readonly k: 'radius'; readonly part: string; readonly radius: number }
   /** 拖点：点集是几何权威，`box` 由新点集重算。这一版只允许同数量替换（增删点要重排面环）。 */
   | { readonly k: 'points'; readonly part: string; readonly points: readonly (readonly [number, number])[] }
@@ -121,6 +129,8 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'points') return setPointsOf(proto, edit);
   if (edit.k === 'rotate') return rotatePartOf(proto, edit.part, edit.deg, edit.origin);
   if (edit.k === 'rotateAll') return edit.edits.reduce((out, item) => rotatePartOf(out, item.part, item.deg, item.origin), proto);
+  if (edit.k === 'scale') return scalePartOf(proto, edit.part, edit.factor, edit.origin);
+  if (edit.k === 'scaleAll') return edit.edits.reduce((out, item) => scalePartOf(out, item.part, item.factor, item.origin), proto);
   if (edit.k === 'weights') return setWeightsOf(proto, edit);
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);

@@ -6,6 +6,7 @@ import type { BoneEdit } from '../../runtime/bones.ts';
 import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
+import type { ScaleEdit } from './paint-canvas-scale.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -73,6 +74,11 @@ function partActions(current: string | null, bones: BoneEditHandle) {
       if (current === null) return Promise.resolve(false);
       return bones.edit(current, { k: 'rotateAll', edits });
     },
+    /** 整组缩放：一次 `scaleAll`，失败就一条都不写。 */
+    onScales: (edits: readonly ScaleEdit[]): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'scaleAll', edits });
+    },
     onRadius: (part: string, radius: number): void => {
       if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
     },
@@ -121,3 +127,4 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     },
   };
 }
+

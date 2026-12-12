@@ -11,6 +11,7 @@ import type { CreateSource } from './paint-pending.ts';
 import type { BoneNode } from '../../runtime/bones.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
+import type { ScaleEdit } from './paint-canvas-scale.ts';
 
 export function PaintStage({
   found,
@@ -50,6 +51,7 @@ export function PaintStage({
   onBox,
   onBoxes = () => undefined,
   onRotates = () => undefined,
+  onScales = () => undefined,
   onDraftPart,
   onDraftBone,
   onBoneDraft,
@@ -96,6 +98,7 @@ export function PaintStage({
   readonly onBox: (part: string, box: Box) => void;
   readonly onBoxes?: (boxes: readonly { readonly id: string; readonly box: Box }[]) => void;
   readonly onRotates?: (edits: readonly RotateEdit[]) => void;
+  readonly onScales?: (edits: readonly ScaleEdit[]) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
@@ -173,6 +176,7 @@ export function PaintStage({
         onBox={onBox}
         onBoxes={onBoxes}
         onRotates={onRotates}
+        onScales={onScales}
         onDraftPart={onDraftPart}
         onDraftBone={onDraftBone}
         onBoneDraft={onBoneDraft}
@@ -187,3 +191,4 @@ export function PaintStage({
     </main>
   );
 }
+

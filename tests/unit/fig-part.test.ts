@@ -330,6 +330,65 @@ describe('editPartOf · 刚性自转', () => {
   });
 });
 
+describe('editPartOf · 等比缩放', () => {
+  it('紧凑矩形绕自身中心缩 2 倍：盒随缩，点集不存在也不报错', () => {
+    const out = parse(editPartOf(rigged(), { k: 'scale', part: 'hand', factor: 2, origin: [10, 0] }));
+    expect(out.parts[0]?.box).toEqual({ x: -10, y: -20, w: 40, h: 40 });
+    expect(out.parts[0]?.rot).toBeUndefined();
+    expect(out.parts[0]?.pivot).toBeUndefined();
+  });
+
+  it('转过的块缩 2 倍：rot 原样、支点按同一中心缩放，角点就是“相似变换后的角点”', () => {
+    const before = parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [],
+      parts: [{ id: 'body', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] } }],
+    });
+    const turned = editPartOf(before, { k: 'rotate', part: 'body', deg: 90, origin: [50, 0] });
+    const out = parse(editPartOf(turned, { k: 'scale', part: 'body', factor: 2, origin: [50, 0] }));
+    const part = out.parts[0]!;
+    expect(part.rot).toBe(90);
+    // 支点 (40,-40) 绕 (50,0) 缩 2 倍 → (30,-80)
+    expect(part.pivot).toEqual([30, -80]);
+    const corners = cornersOf(part, IDENTITY_FRAME, 1);
+    const base = cornersOf(turned.parts[0]!, IDENTITY_FRAME, 1);
+    base.forEach(([x, y], i) => {
+      expect(corners[i]![0]).toBeCloseTo(50 + (x - 50) * 2, 4);
+      expect(corners[i]![1]).toBeCloseTo(0 + (y - 0) * 2, 4);
+    });
+  });
+
+  it('1 倍是空操作；0 / 非有限 / 未知部件 / path 画法明确抛', () => {
+    const before = rigged();
+    expect(editPartOf(before, { k: 'scale', part: 'hand', factor: 1, origin: [0, 0] })).toBe(before);
+    expect(() => editPartOf(before, { k: 'scale', part: 'hand', factor: 0, origin: [0, 0] })).toThrow(/正的有限数/);
+    expect(() => editPartOf(before, { k: 'scale', part: 'hand', factor: Number.NaN, origin: [0, 0] })).toThrow(/正的有限数/);
+    expect(() => editPartOf(before, { k: 'scale', part: 'nope', factor: 2, origin: [0, 0] })).toThrow(/没有部件/);
+    const pathy = parse({
+      kind: 'star',
+      engine: 'fig',
+      bones: [],
+      parts: [{ id: 'star', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', path: 'M0 0 L10 10' } }],
+    });
+    expect(() => editPartOf(pathy, { k: 'scale', part: 'star', factor: 2, origin: [0, 0] })).toThrow(/path/);
+  });
+
+  it('scaleAll 是原子操作：有一块不认识就整批不写', () => {
+    const before = rigged();
+    expect(() =>
+      editPartOf(before, {
+        k: 'scaleAll',
+        edits: [
+          { part: 'hand', factor: 2, origin: [0, 0] },
+          { part: 'nope', factor: 2, origin: [0, 0] },
+        ],
+      }),
+    ).toThrow(/没有部件/);
+    expect(before.parts[0]?.box).toEqual({ x: 0, y: -10, w: 20, h: 20 });
+  });
+});
+
 describe('partBoxesOf · 世界盒', () => {
   it('无骨件就是实例局部盒；挂骨后随骨走（转 90° 时宽高互换）', () => {
     const flat = partBoxesOf(rigged(0), {})[0]!;

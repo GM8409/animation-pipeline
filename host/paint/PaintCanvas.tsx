@@ -22,7 +22,7 @@ import { drawBackdrop } from './backdrop.ts';
 import { drawEdgePick, drawFacePick, drawPoints } from './paint-overlay.ts';
 import { drawMarquee, drawObjectSelection } from './paint-overlay-sel.ts';
 import { canvasDoubleClick, drawBonesMode } from './paint-canvas-draw.ts';
-import { canvasPointerDown } from './paint-canvas-down.ts';
+import { canvasPointerDown, hiddenPart, lockedPart } from './paint-canvas-down.ts';
 import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
 import { usePaintCreate } from './paint-canvas-create.ts';
@@ -35,7 +35,8 @@ import { useSpacePan } from './useSpacePan.ts';
 import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
-export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+import { usePaintScales } from './usePaintScales.ts';
+export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -79,19 +80,8 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
   const marqueeRef = marquee.marqueeRef;
   const dragMove = usePaintMoveDrag(repaint);
   const rotate = usePaintRotate(repaint);
-  const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint });
-  const lockedPart = (id: string): boolean => {
-    const item = proto.parts.find((partOf) => partOf.id === id);
-    if (item === undefined || item.layer === undefined) return false;
-    return proto.layers?.find((layer) => layer.id === item.layer)?.locked === true;
-  };
-  const hiddenPart = (id: string): boolean => proto.parts.find((partOf) => partOf.id === id)?.visible === false;
-  useEffect(() => {
-    if (finishKey > 0) create.finish();
-  }, [finishKey]);
-  useEffect(() => {
-    if (cancelKey > 0) create.cancel();
-  }, [cancelKey]);
+  const scales = usePaintScales(repaint);
+  const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, finishKey, cancelKey, repaint });
   useEffect(() => {
     setCursor(addMode === null ? 'grab' : 'crosshair');
   }, [addMode]);
@@ -119,8 +109,8 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     const shaped = resize === null ? angled : withBox(angled, resize.part, resize.box);
     const dragged = moveDrag === null || !moveDrag.changed ? shaped : movedProto(shaped, moveDrag);
     const shapedView = pointPreview === null ? dragged : withPoints(dragged, pointPreview.part, pointPreview.points);
-    // 组旋转预览压在最上面：它已经是完整的 proto（含骨帧），不再和位移/拖点预览叠加。
-    const view = rotate.previewRef.current ?? shapedView;
+    // 组缩放 / 组旋转预览压在最上面：都已经是完整的 proto（含骨帧），不再和位移/拖点预览叠加。
+    const view = scales.previewRef.current ?? rotate.previewRef.current ?? shapedView;
     const box = measureFig(view, {});
     const fit = fitOf(box, w, h);
     fitRef.current = fit;
@@ -144,7 +134,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       return;
     }
     if (edit) {
-      const handles = part === null || lockedPart(part) || hiddenPart(part) ? null : partHandlesOf(view, part);
+      const handles = part === null || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(view, part);
       if (handles !== null && handles.points !== null) {
         drawPoints(ctx, handles.points, editSub === 'point' ? point : null, cam, editSub === 'point' ? point2 : null);
         if (editSub === 'edge' && edges !== null) for (const item of edges) drawEdgePick(ctx, handles.points, item, cam);
@@ -201,6 +191,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       resizeRef,
       moveRef: dragMove.moveRef,
       rotateRef: rotate.dragRef,
+      scaleRef: scales.dragRef,
       marqueeRef,      ikRef,
       ikOnRef,
       poseRef,
@@ -236,6 +227,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     }
     const pan = panRef.current;
     if (point !== null && marquee.move(point, (viewRef.current ?? fitRef.current)?.scale ?? 1)) return;
+    if (point !== null && scales.move(point)) return;
     if (point !== null && rotate.move(point)) return;
     const drop = point !== null && dragMove.move(point, (viewRef.current ?? fitRef.current)?.scale ?? 1);
     if (drop) return;
@@ -320,6 +312,12 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     }
     if (marqueeRef.current !== null) {
       marquee.finish();
+      return;
+    }
+    const scaleEdits = scales.finish();
+    if (scaleEdits !== null) {
+      onScales(scaleEdits);
+      repaint();
       return;
     }
     const rotateEdits = rotate.finish();

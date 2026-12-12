@@ -13,6 +13,7 @@ import { addHitOf } from './paint-add.ts';
 import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
 import { hitHandle, inBox } from './paint-canvas-geom.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
+import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
 
 interface Point {
   readonly x: number;
@@ -54,17 +55,28 @@ export interface RotateDrag {
   changed: boolean;
 }
 
+/** 组缩放会话：中心与起手柄定死，拖动只改投影比；预览与落盘都按 `proto0` 重算。 */
+export interface ScaleDrag {
+  readonly center: Point;
+  readonly from: Point;
+  readonly ids: readonly string[];
+  readonly proto0: CanvasProto;
+  factor: number;
+  changed: boolean;
+}
+
+
 interface BoxHit {
   readonly id: string;
   readonly box: Box;
 }
 
-function lockedPart(proto: CanvasProto, id: string): boolean {
+export function lockedPart(proto: CanvasProto, id: string): boolean {
   const part = proto.parts.find((item) => item.id === id);
   return part?.layer !== undefined && proto.layers?.find((layer) => layer.id === part.layer)?.locked === true;
 }
 
-function hiddenPart(proto: CanvasProto, id: string): boolean {
+export function hiddenPart(proto: CanvasProto, id: string): boolean {
   return proto.parts.find((item) => item.id === id)?.visible === false;
 }
 
@@ -100,6 +112,8 @@ export interface CanvasDownOptions {
   readonly moveRef: { current: MoveDrag | null };
   /** 对象态整组旋转：只在多选且都能平移局部几何时起手。 */
   readonly rotateRef: { current: RotateDrag | null };
+  /** 对象态整组缩放：拖 8 个方柄之一，绕整组中心等比缩放。 */
+  readonly scaleRef: { current: ScaleDrag | null };
   /** 框选：起手点在素材局部坐标，抬手按实例任一角是否落在框内选。 */
   readonly marqueeRef: { current: { a: Point; b: Point; add: boolean; moved: boolean } | null };
   readonly ikRef: { current: readonly string[] | null };
@@ -181,7 +195,8 @@ function downNoBones(options: CanvasDownOptions): void {
     }
     return;
   }
-  // 多选：先看组旋转柄（draw 的 `groupCornerAt` 在选中 <2 时直接不给柄）。
+  // 多选：先看组框 8 个方柄（等比缩放），再看旋转柄（draw 的柄序：0–7 缩放、8 旋转）。
+  if (scaleDown(options)) return;
   if (rotateDown(options)) return;
   // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 框选 / 平移。
   const handles = part === null || options.multi || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
@@ -219,6 +234,29 @@ function downNoBones(options: CanvasDownOptions): void {
   if (!event.shiftKey) options.onPickPart(null);
   options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
   options.capture();
+}
+
+/** 组缩放柄命中：只对多选成立；8 个方柄都在组 OBB 上，命中半径 10px。 */
+function scaleDown(options: CanvasDownOptions): boolean {
+  const { event, point, cam, proto } = options;
+  if (event.button !== 0) return false;
+  const ids = options.parts.length > 1 ? options.parts : [];
+  if (ids.length < 2 || !rotatableOf(proto, ids)) return false;
+  const obb = groupObbOf(proto, ids);
+  if (obb === null) return false;
+  const handles = obbScaleHandlesOf(obb);
+  const index = handles.findIndex((item) => Math.hypot(point.x - item.x, point.y - item.y) <= 10 / cam.scale);
+  if (index < 0) return false;
+  options.scaleRef.current = {
+    center: { x: obb.cx, y: obb.cy },
+    from: handles[index]!,
+    ids: [...ids],
+    proto0: proto,
+    factor: 1,
+    changed: false,
+  };
+  options.capture();
+  return true;
 }
 
 /** 对象态旋转柄命中：多选 = 组 OBB；单选 = 这块自己的 OBB。柄在顶边中点外侧 24px，半径 10px。 */
@@ -300,3 +338,4 @@ function downBones(options: CanvasDownOptions): void {
   dragRef.current = { bone: joint.id, joint: { x: stick.x1, y: stick.y1 } };
   options.capture();
 }
+
