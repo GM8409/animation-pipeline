@@ -1,0 +1,83 @@
+// B8h · 改部件"形"：盒 / 圆角。对象态在绘画台上能改的就这两样（draw 的 `shape` 面板）
+//
+// 三条硬要求与 `fig-edit` 同源：不可变、改完过 `PrototypeSchema`、该拒的明确抛。
+// `partBoxesOf` 是"命中框 / 画布虚线框"共用的那一条几何，与 `measureFig` 同源。
+import { describe, expect, it } from 'vitest';
+import { PrototypeSchema } from '../../contract/schema/index';
+import type { Prototype } from '../../contract/schema/prototype';
+import { measureFig } from '../../runtime/interpreters/fig';
+import { editPartOf, partBoxesOf } from '../../runtime/interpreters/fig-part';
+
+const parse = (raw: unknown): Extract<Prototype, { engine: 'fig' }> => {
+  const result = PrototypeSchema.safeParse(raw);
+  if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+  if (result.data.engine !== 'fig') throw new Error(`不是 fig 原型：${result.data.engine}`);
+  return result.data;
+};
+
+/** 一根朝 +x 的骨，部件 hand 挂在它下面（box 左上 (0,-10)，20×20）。 */
+const rigged = (ang = 0, bone = 'upper') =>
+  parse({
+    kind: 'arm',
+    engine: 'fig',
+    bones: [
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang, len: 120 },
+    ],
+    parts: [{ id: 'hand', bone, box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
+  });
+
+describe('editPartOf · 改盒', () => {
+  it('改 hand 的盒：新原型变、旧原型不动、还能过 schema', () => {
+    const before = rigged();
+    const after = parse(editPartOf(before, { k: 'box', part: 'hand', box: { x: 10, y: -20, w: 30, h: 40 } }));
+    expect(after.parts[0]?.box).toEqual({ x: 10, y: -20, w: 30, h: 40 });
+    expect(before.parts[0]?.box).toEqual({ x: 0, y: -10, w: 20, h: 20 });
+    // 骨一个数都不动：改形不改结构
+    expect(after.bones).toEqual(before.bones);
+  });
+
+  it('宽或高不为正就抛（退化成线的盒子量出来是 0，画面上像部件消失了）', () => {
+    expect(() => editPartOf(rigged(), { k: 'box', part: 'hand', box: { x: 0, y: 0, w: 0, h: 10 } })).toThrow(/宽高为正/);
+    expect(() => editPartOf(rigged(), { k: 'box', part: 'nope', box: { x: 0, y: 0, w: 1, h: 1 } })).toThrow(/没有部件/);
+  });
+});
+
+describe('editPartOf · 改圆角', () => {
+  it('矩形 + 圆角能改，0 也是合法值（方角）', () => {
+    const out = parse(editPartOf(rigged(), { k: 'radius', part: 'hand', radius: 0 }));
+    expect(out.parts[0]?.paint).toMatchObject({ type: 'shape', radius: 0 });
+  });
+
+  it('带 `path` 的画法没有圆角可改：明确抛，不静默写一个没用的字段', () => {
+    const pathy = parse({
+      kind: 'star',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        { id: 'star', bone: 'root', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', path: 'M0 0 L10 10 Z' } },
+      ],
+    });
+    expect(() => editPartOf(pathy, { k: 'radius', part: 'star', radius: 4 })).toThrow(/圆角/);
+    expect(() => editPartOf(rigged(), { k: 'radius', part: 'hand', radius: -1 })).toThrow(/圆角/);
+  });
+});
+
+describe('partBoxesOf · 世界盒', () => {
+  it('无骨件就是实例局部盒；挂骨后随骨走（转 90° 时宽高互换）', () => {
+    const flat = partBoxesOf(rigged(0), {})[0]!;
+    expect(flat).toEqual({ id: 'hand', box: { x: 0, y: -10, w: 20, h: 20 } });
+    const turned = partBoxesOf(rigged(90), {})[0]!;
+    // 绕骨原点转 90°：(x,y) → (-y,x)，局部 (0..20, -10..10) → 世界 (-10..10, 0..20)
+    expect(turned.box.w).toBeCloseTo(20, 6);
+    expect(turned.box.h).toBeCloseTo(20, 6);
+    expect(turned.box.x).toBeCloseTo(-10, 6);
+    expect(turned.box.y).toBeCloseTo(0, 6);
+  });
+
+  it('与 `measureFig` 同源：整张的盒 = 各部件盒的并集', () => {
+    const proto = rigged(30);
+    const only = partBoxesOf(proto, {})[0]!.box;
+    expect(measureFig(proto, {})).toEqual(only);
+  });
+});

@@ -8,6 +8,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { PaintDocks, PaintRail, PaintStage } from '../../host/paint/PaintChrome.tsx';
+import { PrototypeSchema } from '../../contract/schema/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,9 +55,11 @@ describe('绘画台', () => {
         width: 1280,
         height: 720,
         bone: null,
+        part: null,
         skeleton: false,
         onPick: () => undefined,
         onAng: () => undefined,
+        onPickPart: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-stage"]') as HTMLElement).textContent ?? '';
@@ -73,17 +76,62 @@ describe('绘画台', () => {
         node: null,
         tree: [],
         bone: null,
+        part: null,
         skeleton: false,
         onPick: () => undefined,
         onBone: () => undefined,
         onDeleteBone: () => undefined,
         onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-dock"]') as HTMLElement).textContent ?? '';
     expect(text).toContain('先选一份素材');
     expect(document.querySelector('[data-dock="rigtree"]')).toBeNull();
     expect(text).not.toContain('这一段');
+    unmount();
+  });
+
+  it('对象态选中部件：坞里能改宽，写回的是整盒（draw 的 shape 面板）', async () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'card',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'body', bone: 'root', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff', radius: 12 } }],
+    });
+    const boxes: { x: number; y: number; w: number; h: number }[] = [];
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: 'body',
+        skeleton: false,
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: (_part: string, box: { x: number; y: number; w: number; h: number }) => boxes.push(box),
+        onRadius: () => undefined,
+      }),
+    );
+    const width = document.querySelector('[data-testid="part-w"]') as HTMLInputElement;
+    expect(width.value).toBe('320');
+    await act(async () => {
+      // React 的 value tracker：直接赋值它认为"没变过"，要走原型上的 setter 才算一次输入
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setValue.call(width, '400');
+      width.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // 提交发生在离焦：React 19 的 onBlur 挂在 focusout 上；也要等上一拍的 draft 刷完
+    await act(async () => {
+      width.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(boxes.at(-1)).toEqual({ x: 0, y: 0, w: 400, h: 200 });
     unmount();
   });
 });

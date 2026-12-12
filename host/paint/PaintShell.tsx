@@ -9,12 +9,14 @@
 import { useEffect, useState } from 'react';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../app/state.ts';
+import type { SceneState } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useBoneDelete } from '../app/hooks/useBoneDelete.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
+import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PaintSide } from './PaintSide.tsx';
 import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
@@ -45,25 +47,42 @@ function PaintEarly() {
   );
 }
 
+/** 取数：当前素材、它的骨树、选中的骨、画布尺寸。`PaintBody` 只管把这几样交给四个块。 */
+function paintScene(state: SceneState, kind: string | null, bone: string | null) {
+  const scene = state.scene;
+  const first = scene?.prototypes.find((proto) => proto.engine === 'fig')?.kind ?? scene?.prototypes[0]?.kind ?? null;
+  const current = kind ?? first;
+  const found = scene === null || current === null ? null : findProto(scene, current);
+  const tree = found === null ? [] : boneTreeOf(found.proto);
+  return {
+    current,
+    found,
+    tree,
+    node: tree.find((item) => item.id === bone) ?? null,
+    total: scene?.prototypes.length ?? 0,
+    width: scene?.project.output.w ?? 1280,
+    height: scene?.project.output.h ?? 720,
+  };
+}
+
+/**
+ * 台面本体：状态都在这（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架）。
+ * 快捷键与按钮同源：Tab 轮转对象 / 骨架，Esc 放下选中的骨（draw 的 Tab / Esc，见 draw-interact §10）；
+ * 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
+ */
 function PaintBody() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   const [kind, setKind] = useState<string | null>(null);
   const [view, setView] = useState<PaintView>('assets');
   const [open, setOpen] = useState(true);
   const [bone, setBone] = useState<string | null>(null);
+  const [part, setPart] = useState<string | null>(null);
   // draw 进来是对象态（骨不显形）；要看骨、拖骨，切"骨架"。
   const [skeleton, setSkeleton] = useState(false);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
-  // 快捷键与按钮同源：Tab 轮转对象 / 骨架，Esc 放下选中的骨（draw 的 Tab / Esc，见 draw-interact §10）。
-  // 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
   usePaintKeys(skeleton, setSkeleton, setBone);
-  const scene = state.scene;
-  const first = scene?.prototypes.find((proto) => proto.engine === 'fig')?.kind ?? scene?.prototypes[0]?.kind ?? null;
-  const current = kind ?? first;
-  const found = scene === null || current === null ? null : findProto(scene, current);
-  const tree = found === null ? [] : boneTreeOf(found.proto);
-  const node = tree.find((item) => item.id === bone) ?? null;
+  const { current, found, tree, node, total, width, height } = paintScene(state, kind, bone);
   const actions = paintActions(current, bones, boneDrop, setBone);
 
   return (
@@ -73,6 +92,7 @@ function PaintBody() {
       data-state="ready"
       data-kind={current ?? ''}
       data-bone={bone ?? ''}
+      data-part={part ?? ''}
       data-mode={skeleton ? 'skeleton' : 'object'}
       data-side={open ? view : 'closed'}
       style={{ gridTemplateColumns: `152px ${open ? '260px' : '0px'} minmax(0, 1fr) 300px` }}
@@ -80,7 +100,7 @@ function PaintBody() {
       <PaintRail
         open={open}
         view={view}
-        count={scene?.prototypes.length ?? 0}
+        count={total}
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
       />
@@ -92,11 +112,13 @@ function PaintBody() {
       />
       <PaintStage
         found={found}
-        width={scene?.project.output.w ?? 1280}
-        height={scene?.project.output.h ?? 720}
+        width={width}
+        height={height}
         bone={bone}
+        part={part}
         skeleton={skeleton}
         onPick={setBone}
+        onPickPart={setPart}
         onAng={actions.onAng}
       />
       <PaintDocks
@@ -104,11 +126,15 @@ function PaintBody() {
         node={node}
         tree={tree}
         bone={bone}
+        part={part}
         skeleton={skeleton}
         onPick={setBone}
         onBone={actions.onBone}
         onDeleteBone={actions.onDeleteBone}
         onBindPart={actions.onBindPart}
+        onPickPart={setPart}
+        onBox={actions.onBox}
+        onRadius={actions.onRadius}
       />
       {open ? (
         <PaintSide
@@ -145,6 +171,12 @@ function paintActions(
     },
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
+    },
+    onBox: (part: string, box: Box): void => {
+      if (current !== null) void bones.edit(current, { k: 'box', part, box });
+    },
+    onRadius: (part: string, radius: number): void => {
+      if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
     },
   };
 }

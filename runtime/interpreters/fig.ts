@@ -14,73 +14,42 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
 import { addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
+// 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
+import { editPartOf, partBoxesOf } from './fig-part.ts';
+import type { PartEdit } from './fig-part.ts';
 import type { Frame, Pose } from './fig-frames.ts';
-
-/** 部件盒子的四角，经骨链变换后的世界坐标。 */
-function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
-  const { x, y, w, h } = part.box;
-  const raw: [number, number][] = [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
-  // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕 box 中心转"，
-  // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上（删骨解绑会写 `rot`）。
-  const rad = (part.rot ?? 0) * DEG;
-  const local =
-    rad === 0
-      ? raw
-      : (() => {
-          const cx = x + w / 2;
-          const cy = y + h / 2;
-          const cos = Math.cos(rad);
-          const sin = Math.sin(rad);
-          return raw.map(([px, py]): [number, number] => [
-            cx + (px - cx) * cos - (py - cy) * sin,
-            cy + (px - cx) * sin + (py - cy) * cos,
-          ]);
-        })();
-  const cos = Math.cos(frame.ang * DEG);
-  const sin = Math.sin(frame.ang * DEG);
-
-  return local.map(([lx, ly]) => {
-    const px = lx * unit;
-    const py = ly * unit;
-    return [frame.x + px * cos - py * sin, frame.y + px * sin + py * cos];
-  });
-}
 
 /**
  * 盒子 = 所有部件经骨链变换后的包围盒并集（H1-3 的 measure：刚体挂骨，不做蒙皮）。
  * 旋转后的部件取四角的外接轴对齐盒，不是原来的宽高。
  */
 export function measureFig(proto: FigProto, pose: Pose): Box {
-  const unit = proto.unit ?? 1;
-  const frames = framesOf(proto, pose);
-
+  const boxes = figPartBoxes(proto, pose);
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-
-  for (const part of proto.parts) {
-    const frame = frameOfPart(frames, part);
-    for (const [px, py] of cornersOf(part, frame, unit)) {
-      x0 = Math.min(x0, px);
-      y0 = Math.min(y0, py);
-      x1 = Math.max(x1, px);
-      y1 = Math.max(y1, py);
-    }
+  for (const { box } of boxes) {
+    x0 = Math.min(x0, box.x);
+    y0 = Math.min(y0, box.y);
+    x1 = Math.max(x1, box.x + box.w);
+    y1 = Math.max(y1, box.y + box.h);
   }
-
   if (!Number.isFinite(x0)) throw new Error(`原型 "${proto.kind}" 没有部件，量不出盒子`);
-  return {
-    x: round4(x0),
-    y: round4(y0),
-    w: round4(x1 - x0),
-    h: round4(y1 - y0),
-  };
+  return { x: round4(x0), y: round4(y0), w: round4(x1 - x0), h: round4(y1 - y0) };
+}
+
+/**
+ * 每个部件的世界包围盒（B8h，对象态"点中哪一块"与选中框用）。
+ *
+ * 与 `measureFig` 同一套帧解算，只是不取并集——两处各算一遍等于两条几何链，
+ * 画面上选中的框和量出来的盒子迟早会对不上。
+ */
+export function figPartBoxes(
+  proto: FigProto,
+  pose: Pose,
+): readonly { readonly id: string; readonly box: Box }[] {
+  return partBoxesOf(proto, pose);
 }
 
 /**
@@ -183,7 +152,13 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   | { readonly k: 'ang'; readonly bone: string; readonly ang: number }
   | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
-  | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null };
+  | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
+  /**
+   * 改部件"形"（B8h，draw 对象态的 `shape` 面板）：
+   * 盒 `box` 是**骨局部**坐标，`w/h` 必须为正（退化成线的盒子量出来是 0，看着像部件消失）；
+   * `radius` 只对"矩形 + 圆角"的画法有意义。两支都落在 `Part` 上，实现在 `fig-part.ts`。
+   */
+  | PartEdit;
 
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
@@ -231,6 +206,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
+  if (edit.k === 'box' || edit.k === 'radius') return { proto: editPartOf(proto, edit), bone: edit.part };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);

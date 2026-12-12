@@ -88,3 +88,36 @@ export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
 // 没有一个实例级的开关——部件挂在哪根骨，就跟着那根骨的姿态（`part.bone` 空 = 不跟，
 // 按实例局部画，等同 draw 的 `binds: null`）。`framesOf` 永远用全部姿态算，
 // "只给 upper 摆姿态"时 fore 照样被父骨带走——draw 的 `solve` 也是这样。
+/** 部件盒子的四角，经骨链变换后的世界坐标（从 `fig.ts` 挪来：它只吃帧与部件）。 */
+export function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
+  const { x, y, w, h } = part.box;
+  const raw: [number, number][] = [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ];
+  // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕 box 中心转"，
+  // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上（删骨解绑会写 `rot`）。
+  const rad = (part.rot ?? 0) * DEG;
+  const local =
+    rad === 0
+      ? raw
+      : (() => {
+          const cx = x + w / 2;
+          const cy = y + h / 2;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+          return raw.map(([px, py]): [number, number] => [
+            cx + (px - cx) * cos - (py - cy) * sin,
+            cy + (px - cx) * sin + (py - cy) * cos,
+          ]);
+        })();
+  const cos = Math.cos(frame.ang * DEG);
+  const sin = Math.sin(frame.ang * DEG);
+  return local.map(([lx, ly]) => {
+    const px = lx * unit;
+    const py = ly * unit;
+    return [frame.x + px * cos - py * sin, frame.y + px * sin + py * cos];
+  });
+}

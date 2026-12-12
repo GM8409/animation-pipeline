@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from 'react';
 import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { drawFig, measureFig } from '../../runtime/interpreters/fig.ts';
+import { drawFig, figPartBoxes, measureFig } from '../../runtime/interpreters/fig.ts';
+import type { Box } from '../../contract/types.ts';
 import { boneSticksOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
@@ -29,12 +30,15 @@ export interface PaintCanvasProps {
   readonly width: number;
   readonly height: number;
   readonly bone: string | null;
+  readonly part: string | null;
   readonly showBones: boolean;
   readonly onPick: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
+  /** 对象态点中一块部件（点空白 = null）。 */
+  readonly onPickPart: (part: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onAng }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, onPick, onAng, onPickPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -44,6 +48,7 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
   const viewRef = useRef<Viewport | null>(null);
   const fitRef = useRef<Fit | null>(null);
   const sticksRef = useRef<readonly Stick[]>([]);
+  const partsRef = useRef<readonly { readonly id: string; readonly box: Box }[]>([]);
   const angRef = useRef(onAng);
   angRef.current = onAng;
 
@@ -71,8 +76,11 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
     ctx.restore();
     const sticks = boneSticksOf(view, {});
     sticksRef.current = sticks;
+    const boxes = figPartBoxes(view, {});
+    partsRef.current = boxes;
     if (showBones) drawSticks(ctx, sticks, cam, bone);
-  }, [proto, width, height, bone, showBones, version]);
+    else if (part !== null) drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
+  }, [proto, width, height, bone, part, showBones, version]);
 
   // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
   useEffect(() => {
@@ -115,8 +123,18 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
     const point = localOf(event);
     const fit = fitRef.current;
     if (point === null || fit === null) return;
+    const cam = viewRef.current ?? fit;
+    if (!showBones) {
+      // 对象态：先看点中了哪一块（后画的在上面，所以倒序），点空白 = 放下选中并开始平移。
+      const hit = [...partsRef.current].reverse().find((item) => inBox(point, item.box)) ?? null;
+      onPickPart(hit === null ? null : hit.id);
+      if (hit !== null) return;
+      panRef.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     // 中键 = 平移；左键点空白也平移（draw 的对象态习惯），点到骨才是拖骨。
-    const id = showBones ? hitBone(sticksRef.current, point, 10 / (viewRef.current ?? fit).scale) : null;
+    const id = hitBone(sticksRef.current, point, 10 / cam.scale);
     if (event.button === 1 || id === null) {
       panRef.current = { x: event.clientX, y: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -200,4 +218,20 @@ function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam
 function round1(value: number): number {
   const wrapped = ((value % 360) + 360) % 360;
   return Math.round(wrapped * 10) / 10;
+}
+
+/** 点在不在部件盒里（盒是骨解算后的世界 AABB，与 `figPartBoxes` 同一条链）。 */
+function inBox(point: { x: number; y: number }, box: Box): boolean {
+  return point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h;
+}
+
+/** 对象态的选中框：虚线，不挡几何（draw 对象态选中一块形状时的观感）。 */
+function drawPartBox(ctx: CanvasRenderingContext2D, box: Box | null, cam: Viewport): void {
+  if (box === null) return;
+  ctx.save();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(box.x * cam.scale + cam.ox, box.y * cam.scale + cam.oy, box.w * cam.scale, box.h * cam.scale);
+  ctx.restore();
 }

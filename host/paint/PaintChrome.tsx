@@ -4,7 +4,10 @@
 // 取数留在壳里，落结果按块拆开。三段都只吃 props，不读 store。
 import { partBindsOf, parentChoicesOf } from '../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
+import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import { Field } from '../components/atoms/Field.tsx';
+import { NumberInput } from '../components/atoms/NumberInput.tsx';
 import { BonePanel } from '../app/docks/BonePanel.tsx';
 import { PartBinds } from '../app/docks/PartBinds.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
@@ -82,16 +85,20 @@ export function PaintStage({
   width,
   height,
   bone,
+  part,
   skeleton,
   onPick,
+  onPickPart,
   onAng,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
   readonly height: number;
   readonly bone: string | null;
+  readonly part: string | null;
   readonly skeleton: boolean;
   readonly onPick: (bone: string) => void;
+  readonly onPickPart: (part: string | null) => void;
   readonly onAng: (bone: string, ang: number) => void;
 }) {
   if (found === null) {
@@ -116,9 +123,11 @@ export function PaintStage({
         width={width}
         height={height}
         bone={bone}
+        part={part}
         showBones={skeleton}
         onPick={onPick}
         onAng={onAng}
+        onPickPart={onPickPart}
       />
     </main>
   );
@@ -168,22 +177,31 @@ export function PaintDocks({
   node,
   tree,
   bone,
+  part,
   skeleton,
   onPick,
   onBone,
   onDeleteBone,
   onBindPart,
+  onPickPart,
+  onBox,
+  onRadius,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
   readonly tree: readonly BoneNode[];
   readonly bone: string | null;
+  /** 对象态选中的部件（`null` = 没选）。 */
+  readonly part: string | null;
   readonly skeleton: boolean;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone: (bone: string) => void;
   readonly onBindPart: (part: string, bone: string | null) => void;
+  readonly onPickPart: (part: string | null) => void;
+  readonly onBox: (part: string, box: Box) => void;
+  readonly onRadius: (part: string, radius: number) => void;
 }) {
   if (found === null) {
     return (
@@ -198,17 +216,26 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : 'object'}>
       {skeleton ? null : (
-        <DockFrame id="shape" title="素材">
-          <p style={{ margin: '2px 0' }}>
-            {found.proto.kind}
-            <span className="badge">{found.proto.engine}</span>
-          </p>
-          <p className="muted" style={{ margin: '2px 0' }}>
-            部件 {parts.length} · 骨 {tree.length}
-          </p>
-          <p className="muted" style={{ margin: '2px 0' }}>
-            切到「骨架」看骨链、改结构、绑部件。
-          </p>
+        <DockFrame id="shape" title="部件">
+          <ul className="paint-list" data-testid="paint-part-list">
+            {found.proto.engine === 'fig'
+              ? found.proto.parts.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" data-testid={`dock-part-${item.id}`} data-on={item.id === part ? '1' : '0'} onClick={() => onPickPart(item.id)}>
+                      {item.id}
+                      <span className="badge">{item.paint.type}</span>
+                    </button>
+                  </li>
+                ))
+              : null}
+          </ul>
+          {part === null ? (
+            <p className="muted" style={{ margin: '6px 0 0' }}>
+              点画布上的一块部件（或上面一行）：改它的盒与圆角。
+            </p>
+          ) : (
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} />
+          )}
         </DockFrame>
       )}
       {skeleton ? (
@@ -259,6 +286,53 @@ export function PaintDocks({
         </DockFrame>
       ) : null}
     </aside>
+  );
+}
+
+/** 部件盒与圆角：draw 对象态"拖角缩放"的数值面（画布拖角是同一个 `{k:'box'}` 编辑）。 */
+function PartBox({
+  found,
+  part,
+  onBox,
+  onRadius,
+}: {
+  readonly found: { readonly proto: Prototype; readonly path: string };
+  readonly part: string;
+  readonly onBox: (part: string, box: Box) => void;
+  readonly onRadius: (part: string, radius: number) => void;
+}) {
+  if (found.proto.engine !== 'fig') return null;
+  const def = found.proto.parts.find((item) => item.id === part);
+  if (def === undefined) return null;
+  const box = def.box;
+  const paint = def.paint;
+  const radius = paint.type === 'shape' ? paint.radius : undefined;
+  const keys = ['x', 'y', 'w', 'h'] as const;
+  return (
+    <div data-testid="part-box" data-part={part} style={{ marginTop: 6 }}>
+      {keys.map((key) => (
+        <Field key={key} label={key}>
+          <NumberInput
+            label={`${part} ${key}`}
+            testId={`part-${key}`}
+            value={box[key]}
+            step={key === 'w' || key === 'h' ? 5 : 2}
+            min={key === 'w' || key === 'h' ? 1 : undefined}
+            onCommit={(next) =>
+              onBox(
+                part,
+                key === 'x' ? { ...box, x: next } : key === 'y' ? { ...box, y: next } : key === 'w' ? { ...box, w: next } : { ...box, h: next },
+              )
+            }
+          />
+        </Field>
+      ))}
+      {radius === undefined ? null : (
+        <Field label="圆角">
+          <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
+        </Field>
+      )}
+    </div>
   );
 }
 
