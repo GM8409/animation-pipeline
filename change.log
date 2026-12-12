@@ -1383,3 +1383,13 @@
 - `project.marks` 落点入口、删除实例的 `derive.from` 依赖校验、骨树滚动到可见，都还欠着。
 
 ---
+
+## #107 绘画台骨架姿态：FK / IK
+
+- `host/paint/paint-pose.ts`：`poseAfterDrag`（跨 ±180 的 FK 增量）、`ikChainFrom`（沿唯一子骨，分叉 / 叶端停）、`solvePoseTo`（16 轮 CCD，只回新的 pose 副本）。
+- `host/paint/usePaintIk.ts`：IK 链与开关只存会话；换素材清空，不写 `proto.json`。
+- `host/paint/PaintCanvas.tsx`：姿态命中骨关节——末端转自己、起点转父骨；`ikOn` 且拖链尾走 `solvePoseTo`。`paint-bone-hit.ts` 承接 `hitBoneJoint`，`paint-canvas-props.ts` 承接画布 props，`PaintCanvas` / `paint-geom` 回到尺寸门禁内。
+- `host/paint/SkeletonDocks.tsx`：姿态坞加链显示、「设为 IK 链 / 取消 IK / IK 开/关」。
+- 测试：`tests/host/paint-pose.test.ts` 3 条；`tests/host/paint.test.tsx` +1 条姿态坞 IK 控件。
+- 实测：FK 拖骨 `-119.1°`、IK 拖链尾 `-13.6°`，两次 `proto.json` 均未变；截图 `docs/shots/2026-12-12-paint-pose-fk.png`、`docs/shots/2026-12-12-paint-pose-ik.png`。
+- `npm run check`：80 文件 / 744 tests 全绿。
