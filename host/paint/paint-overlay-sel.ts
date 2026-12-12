@@ -22,7 +22,13 @@ export function drawObjectSelection(
     return;
   }
   const obb = part === null ? null : groupObbOf(view, [part]);
-  if (obb !== null) drawObbBox(ctx, obb, cam);
+  if (obb !== null) {
+    drawObbBox(ctx, obb, cam);
+    if (rotatableOf(view, [part!])) {
+      const handle = obbHandleOf(obb, cam);
+      drawRotateHandle(ctx, handle.top, handle.knob, handle.radius, cam);
+    }
+  }
   const handles = part === null ? null : partHandlesOf(view, part);
   if (handles !== null) drawHandles(ctx, handles.corners, cam);
 }

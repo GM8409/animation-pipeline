@@ -134,18 +134,38 @@ export function partFrameOf(proto: FigProto, partId: string): PartFrame | null {
 
 export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
   const part = proto.parts.find((item) => item.id === partId);
-  if (part === undefined || (part.rot ?? 0) !== 0) return null;
+  if (part === undefined) return null;
   const frame = partFrameOf(proto, partId);
   if (frame === null) return null;
   const { x, y, w, h } = part.box;
-  const corners = [
+  const rawCorners = [
     { x, y },
     { x: x + w, y },
     { x: x + w, y: y + h },
     { x, y: y + h },
-  ].map((point) => frame.toWorld(point));
+  ];
+  // 自转后的把手：draw 的 OBB 框。盒仍是轴对齐的（局部权威），只是画出来 / 命中时绕组支点转。
+  const rot = part.rot ?? 0;
+  const tick = (rot * Math.PI) / 180;
+  const cosR = Math.cos(tick);
+  const sinR = Math.sin(tick);
+  const [cx, cy] = part.pivot ?? [x + w / 2, y + h / 2];
+  const turned = rawCorners.map((point) => ({
+    x: cx + (point.x - cx) * cosR - (point.y - cy) * sinR,
+    y: cy + (point.x - cx) * sinR + (point.y - cy) * cosR,
+  }));
+  const corners = turned.map((point) => frame.toWorld(point));
   const toLocal = frame.toLocal;
   const toWorld = frame.toWorld;
+  // 拖角时指针先退回"没转"的局部系：固定角在局部不动，盒照旧改写；支点不动 → 画出来的固定角也不动。
+  const toRaw = (point: { readonly x: number; readonly y: number }): { x: number; y: number } => {
+    const local = frame.toLocal(point);
+    if (rot === 0) return local;
+    return {
+      x: cx + (local.x - cx) * cosR + (local.y - cy) * sinR,
+      y: cy - (local.x - cx) * sinR + (local.y - cy) * cosR,
+    };
+  };
   const shapePaint = part.paint.type === 'shape' ? part.paint : null;
   const raw = shapePaint !== null && shapePaint.path === undefined && shapePaint.points !== undefined ? shapePaint.points : null;
   const edges = shapePaint !== null && raw !== null ? shapeEdges(shapePaint) : null;
@@ -154,13 +174,14 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     corners,
     toLocal,
     toWorld,
-    points: raw === null ? null : raw.map(([px, py]) => toWorld({ x: px, y: py })),
-    local: raw,
-    edges,
-    faces,
+    // 自转后点编辑没有定义（`editableShapeOf` 也会拒）：只给对象态角柄。
+    points: raw === null || rot !== 0 ? null : raw.map(([px, py]) => toWorld({ x: px, y: py })),
+    local: rot === 0 ? raw : null,
+    edges: rot === 0 ? edges : null,
+    faces: rot === 0 ? faces : null,
     boxFrom: (index, point) => {
-      const fixed = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }][(index + 2) % 4]!;
-      const moving = toLocal(point);
+      const fixed = rawCorners[(index + 2) % 4]!;
+      const moving = toRaw(point);
       const x0 = Math.min(fixed.x, moving.x);
       const y0 = Math.min(fixed.y, moving.y);
       return {

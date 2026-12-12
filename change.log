@@ -19,6 +19,26 @@
 
 ---
 
+## #128 · 2026-12-13 · 对象多选阶段 C（二·续）：单块旋转柄 + 转过之后拖角缩放
+
+**做了什么**
+- `paint-geom.partHandlesOf` 对 `rot ≠ 0` 不再整个返回 null：`corners` 给出“绕支点转过的 OBB 四角”，`points / local / edges / faces` 仍为 null（点编辑不让进）。`boxFrom` 先把世界指针按 `-rot` 退回“没转”的局部系，再套原有角点拖盒算式——固定角回写后仍在原世界位置，支点不动。
+- 单选也画顶边旋转柄（`paint-overlay-sel` 用 `rotatableOf` 判）；`paint-canvas-down.rotateDown` 支持单选：一块时绕它自己的世界支点（`singlePivotOf`）转，多选仍绕组 OBB 中心。预览与落盘仍共用 `rotateAll`。
+- `box` 编辑补一条：宽高不变（纯平移）时把 `pivot` 一起搬，宽高变化（缩放）时保留支点 —— 对齐 draw 的 `instMove` / `instScale`，否则“转过 → 拖动”会绕旧支点漂移、“转过 → 缩放”会把支点挤跑。
+
+**为什么这么做**
+- draw 的 OBB 手柄就是“转过之后照样能拖四角改尺寸”，点编辑只在 `rot == 0` 给；我们照这个分：点编辑拒、尺寸编辑放。
+- 拖角只在局部系里算盒，是唯一不用把 OBB 旋转塞进盒模型的写法；世界指针退回局部后，原来的“固定角不动”自然成立，不需要第二套几何。
+
+**怎么验的**
+- 单测：`tests/host/paint-geom.test.ts` 把“rot 不给把手”改为“给转过角点、不给点编辑”，并新增“`rot=90` 时把世界指针退回局部系、盒扩到 30×20”的 `boxFrom` 断言；`paint-rotate.test.ts` 5 条不变。`npm run check`：84 文件 / 792 tests 全过；`check-size` / `check-layers` / `check-migrate` 全绿。
+- 实机（`projects/bones` 副本 `_grot-test`，writer 5182）：单选 upperArm → 出现旋转柄 → 拖 -32.7584° 落盘 `rot=-32.7584, pivot=[60,0]`，再拖右下角到 `w=137.3, h=51.3`，`rot/pivot` 原样不动、远端角未漂。截图 `docs/shots/2026-12-13-grot-single-handle.png`、`...-grot-single-rotated.png`、`...-grot-resize-dragging.png`、`...-grot-resize-done.png`。
+
+**下一步**
+- 组缩放（draw 组框 8 个方柄 + 批量盒算式）；批量绑定 / 解绑 / 多骨平移 / 多骨半径应用；多选时其余骨点亮。
+
+---
+
 ## #127 · 2026-12-13 · 对象多选阶段 C（二）：组旋转（pivot 落 schema、刚性转编辑、OBB 组框）
 
 **做了什么**

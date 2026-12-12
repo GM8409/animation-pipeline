@@ -7,7 +7,7 @@ import type { Viewport } from '../app/canvas/view.ts';
 import type { Box } from '../../contract/types.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
-import { angleAt, hitBone, partHandlesOf } from './paint-geom.ts';
+import { angleAt, hitBone, partFrameOf, partHandlesOf } from './paint-geom.ts';
 import { hitBoneJoint } from './paint-bone-hit.ts';
 import { addHitOf } from './paint-add.ts';
 import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
@@ -221,25 +221,37 @@ function downNoBones(options: CanvasDownOptions): void {
   options.capture();
 }
 
-/** 多选时的组旋转柄命中：柄在组 OBB 顶边中点外侧 24px，命中半径 10px。 */
+/** 对象态旋转柄命中：多选 = 组 OBB；单选 = 这块自己的 OBB。柄在顶边中点外侧 24px，半径 10px。 */
 function rotateDown(options: CanvasDownOptions): boolean {
-  const { event, point, cam, proto } = options;
-  if (!options.multi || event.button !== 0) return false;
-  const obb = groupObbOf(proto, options.parts);
-  if (obb === null || !rotatableOf(proto, options.parts)) return false;
+  const { event, point, cam, proto, part } = options;
+  if (event.button !== 0) return false;
+  const ids = options.parts.length > 1 ? options.parts : part === null || lockedPart(proto, part) || hiddenPart(proto, part) ? [] : [part];
+  if (ids.length === 0 || !rotatableOf(proto, ids)) return false;
+  const obb = groupObbOf(proto, ids);
+  if (obb === null) return false;
   const handle = obbHandleOf(obb, cam);
   if (Math.hypot(point.x - handle.knob.x, point.y - handle.knob.y) > 10 / cam.scale) return false;
-  const center = { x: obb.cx, y: obb.cy };
+  // 单块绕自己的支点转（draw 的 rotate 就是绕 pivot），整组绕组框中心转。
+  const center = ids.length > 1 ? { x: obb.cx, y: obb.cy } : singlePivotOf(proto, ids[0]!);
   options.rotateRef.current = {
     center,
     a0: angleAt(center, point),
-    ids: [...options.parts],
+    ids: [...ids],
     proto0: proto,
     da: 0,
     changed: false,
   };
   options.capture();
   return true;
+}
+
+/** 单块的世界支点：显式 `pivot` 优先，否则盒中心；读不到帧就退回盒中心。 */
+function singlePivotOf(proto: CanvasProto, id: string): Point {
+  const part = proto.parts.find((item) => item.id === id);
+  if (part === undefined) return { x: 0, y: 0 };
+  const center = part.pivot ?? [part.box.x + part.box.w / 2, part.box.y + part.box.h / 2];
+  const frame = partFrameOf(proto, id);
+  return frame === null ? { x: center[0]!, y: center[1]! } : frame.toWorld({ x: center[0]!, y: center[1]! });
 }
 
 function downBones(options: CanvasDownOptions): void {

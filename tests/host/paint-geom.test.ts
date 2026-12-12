@@ -56,8 +56,21 @@ describe('partHandlesOf · 把手', () => {
     expect(handles.corners[1]).toMatchObject({ x: 40, y: -20 });
   });
 
-  it('带 `rot` 的部件不给把手（拖斜边回写 x/y/w/h 只能靠猜）', () => {
-    expect(partHandlesOf(rig(0, { rot: 30 }), 'hand')).toBeNull();
+  it('带 `rot` 的部件给转过的角点，但不给点编辑（点集没有旋转后的定义）', () => {
+    const handles = partHandlesOf(rig(0, { rot: 30 }), 'hand')!;
+    expect(handles.points).toBeNull();
+    expect(handles.local).toBeNull();
+    // 盒 (0,-10,20,20) 绕盒中心 (10,0) 转 30°
+    const expected = [
+      { x: 6.3397, y: -13.6603 },
+      { x: 23.6603, y: -3.6603 },
+      { x: 13.6603, y: 13.6603 },
+      { x: -3.6603, y: 3.6603 },
+    ];
+    expected.forEach((point, i) => {
+      expect(handles.corners[i]!.x).toBeCloseTo(point.x, 3);
+      expect(handles.corners[i]!.y).toBeCloseTo(point.y, 3);
+    });
     expect(partHandlesOf(rig(), 'nope')).toBeNull();
   });
 
@@ -86,9 +99,9 @@ describe('partHandlesOf · 拖角', () => {
     expect(handles.boxFrom(2, { x: 0, y: -10 })).toEqual({ x: 0, y: -10, w: 1, h: 1 });
   });
 
-  it('骨转 90° 时指针换算回局部再改盒：世界里的点先减骨帧、再反转', () => {
-    const handles = partHandlesOf(rig(90), 'hand')!;
-    // 骨转 90°：局部 (60,40) 在世界是 (-40,60)。拖右下角到那里 = 盒扩到 60×50，左上不动。
-    expect(handles.boxFrom(2, { x: -40, y: 60 })).toEqual({ x: 0, y: -10, w: 60, h: 50 });
+  it('带 `rot` 时拖角：先把指针退回没转的局部系，固定角仍在原世界位置', () => {
+    const handles = partHandlesOf(rig(0, { rot: 90 }), 'hand')!;
+    // 右下角转后在 (0,10)；拖到它绕支点再转 90° 后的 (0,20)，局部退回去是 (30,10)，盒扩到 30×20。
+    expect(handles.boxFrom(2, { x: 0, y: 20 })).toEqual({ x: 0, y: -10, w: 30, h: 20 });
   });
 });
