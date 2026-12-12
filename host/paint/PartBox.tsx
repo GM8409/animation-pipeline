@@ -1,11 +1,13 @@
-// B8h · 部件盒与圆角的数值面（B8j 从 PaintChrome 按行数拆出，职责没变）
+// 实例属性：名称、盒、填色 + 填充 α、描边、线宽、平滑、点状态、删除。
 //
-// draw 对象态"拖角缩放"的数值入口；画布拖角是同一个 `{k:'box'}` 编辑（#081）。
+// draw 的 `shape` 坞还多「透明度」和「拆分」：透明度在 arch-1.7 是剪辑侧 `InstanceView.alpha`
+// 的事，素材页不设第二个权威；拆分要先有“拆出选中面”的编辑子态，暂不在对象态给假按钮。
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { Field } from '../components/atoms/Field.tsx';
 import { NumberInput } from '../components/atoms/NumberInput.tsx';
 import { TextInput } from '../components/atoms/TextInput.tsx';
+import { parseColor, toHex6, withAlpha } from './paint-color.ts';
 
 export interface PartStyle {
   readonly fill?: string | null;
@@ -14,18 +16,24 @@ export interface PartStyle {
   readonly tension?: number | null;
 }
 
+const pct = (value: number): string => `${Math.round(value * 100)}%`;
+
 export function PartBox({
   found,
   part,
   onBox,
   onRadius,
   onStyle,
+  onRename,
+  onDelete,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  readonly onRename: (part: string, name: string | null) => void;
+  readonly onDelete: (part: string) => void;
 }) {
   if (found.proto.engine !== 'fig') return null;
   const def = found.proto.parts.find((item) => item.id === part);
@@ -33,9 +41,24 @@ export function PartBox({
   const box = def.box;
   const paint = def.paint;
   const radius = paint.type === 'shape' ? paint.radius : undefined;
+  const shape = paint.type === 'shape' ? paint : null;
+  const fill = parseColor(shape?.fill) ?? parseColor('#e8e8ef')!;
+  const stroke = parseColor(shape?.stroke);
   const keys = ['x', 'y', 'w', 'h'] as const;
+  const tension = shape?.tension ?? 0;
+  const tensionPct = Math.round((tension / 1.6) * 50);
+  const faceCount = shape === null ? 0 : (shape.faces?.length ?? (shape.points !== undefined && shape.wires === undefined ? 1 : 0));
   return (
     <div data-testid="part-box" data-part={part} style={{ marginTop: 6 }}>
+      <Field label="名称">
+        <TextInput
+          label={`${part} 名称`}
+          testId="part-name"
+          value={def.name ?? null}
+          placeholder={part}
+          onCommit={(next) => onRename(part, next === null || next.trim() === '' ? null : next.trim())}
+        />
+      </Field>
       {keys.map((key) => (
         <Field key={key} label={key}>
           <NumberInput
@@ -58,22 +81,90 @@ export function PartBox({
           <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
         </Field>
       )}
-      {paint.type !== 'shape' ? null : (
+      {shape === null ? null : (
         <>
           <Field label="填色">
-            <TextInput label={`${part} 填色`} testId="part-fill" value={paint.fill ?? null} placeholder="空 = 默认" onCommit={(next) => onStyle(part, { fill: next })} />
+            <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="color"
+                data-testid="part-fill-color"
+                aria-label={`${part} 填色`}
+                value={toHex6(fill)}
+                onChange={(event) => onStyle(part, { fill: withAlpha(event.target.value, fill.a) })}
+                style={{ width: 34, height: 24, padding: 0, border: 'none', background: 'none' }}
+              />
+              <input
+                type="range"
+                data-testid="part-fill-alpha"
+                aria-label={`${part} 填充透明度`}
+                min={0}
+                max={100}
+                value={Math.round(fill.a * 100)}
+                onChange={(event) => onStyle(part, { fill: withAlpha(shape.fill, Number(event.target.value) / 100) })}
+                style={{ flex: 1 }}
+              />
+              <span className="muted" style={{ width: 38, textAlign: 'right' }}>
+                {pct(fill.a)}
+              </span>
+            </span>
           </Field>
           <Field label="描边">
-            <TextInput label={`${part} 描边`} testId="part-stroke" value={paint.stroke ?? null} placeholder="空 = 无" onCommit={(next) => onStyle(part, { stroke: next })} />
+            <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                data-testid="part-stroke-on"
+                aria-label={`${part} 描边开关`}
+                checked={stroke !== null}
+                onChange={(event) => onStyle(part, { stroke: event.target.checked ? withAlpha(shape.stroke ?? '#1c2431', stroke?.a ?? 1) : null })}
+              />
+              <input
+                type="color"
+                data-testid="part-stroke-color"
+                aria-label={`${part} 描边色`}
+                disabled={stroke === null}
+                value={toHex6(stroke ?? parseColor('#1c2431')!)}
+                onChange={(event) => onStyle(part, { stroke: withAlpha(event.target.value, stroke?.a ?? 1) })}
+                style={{ width: 34, height: 24, padding: 0, border: 'none', background: 'none' }}
+              />
+            </span>
           </Field>
           <Field label="线宽">
-            <NumberInput label={`${part} 线宽`} testId="part-line-width" value={paint.lineWidth ?? 1} step={0.5} min={0} onCommit={(next) => onStyle(part, { lineWidth: next })} />
+            <NumberInput
+              label={`${part} 线宽`}
+              testId="part-line-width"
+              value={shape.lineWidth ?? 1}
+              step={0.5}
+              min={0}
+              onCommit={(next) => onStyle(part, { lineWidth: next })}
+            />
           </Field>
-          {paint.points === undefined ? null : (
+          {shape.points === undefined ? null : (
             <Field label="平滑">
-              <NumberInput label={`${part} 平滑`} testId="part-tension" value={paint.tension ?? 0} step={0.1} min={0} onCommit={(next) => onStyle(part, { tension: next })} />
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  type="range"
+                  data-testid="part-tension"
+                  aria-label={`${part} 平滑`}
+                  min={0}
+                  max={50}
+                  value={tensionPct}
+                  onChange={(event) => onStyle(part, { tension: Number(((Number(event.target.value) / 50) * 1.6).toFixed(2)) })}
+                  style={{ flex: 1 }}
+                />
+                <span className="muted" style={{ width: 38, textAlign: 'right' }}>
+                  {tensionPct}%
+                </span>
+              </span>
             </Field>
           )}
+          <Field label="点状态">
+            <span className="muted" data-testid="part-point-status">
+              {shape.points?.length ?? 0} 点 · {faceCount} 面 · {shape.wires?.length ?? 0} 线
+            </span>
+          </Field>
+          <button type="button" data-testid="part-delete" style={{ width: '100%', marginTop: 6 }} onClick={() => onDelete(part)}>
+            删除选中实例
+          </button>
         </>
       )}
     </div>

@@ -72,6 +72,13 @@ export function paintActions(current: string | null, bones: BoneEditHandle, bone
     onStyle: (part: string, style: { fill?: string | null; stroke?: string | null; lineWidth?: number | null; tension?: number | null }): void => {
       if (current !== null) void bones.edit(current, { k: 'style', part, ...style });
     },
+    onRename: (part: string, name: string | null): void => {
+      if (current !== null) void bones.edit(current, { k: 'rename', part, name });
+    },
+    onDeletePart: (part: string): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'partDelete', part });
+    },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });
     },

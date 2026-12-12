@@ -281,5 +281,52 @@ describe('绘画台', () => {
     expect(boxes.at(-1)).toEqual({ x: 0, y: 0, w: 400, h: 200 });
     unmount();
   });
+
+  it('实例属性：名称 / 填充 α / 点状态 / 删除入口都在（透明度不冒充素材属性）', () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'card',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        {
+          id: 'body',
+          name: '卡片身体',
+          box: { x: 0, y: 0, w: 100, h: 100 },
+          paint: { type: 'shape', points: [[0, 0], [100, 0], [100, 100], [0, 100]], faces: [{ loop: [0, 1, 2, 3] }], fill: 'rgba(232,232,239,0.5)' },
+        },
+      ],
+    });
+    const deleted: string[] = [];
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: 'body',
+        skeleton: false,
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+        onDeletePart: (id) => deleted.push(id),
+      }),
+    );
+    expect((document.querySelector('[data-testid="part-name"]') as HTMLInputElement).value).toBe('卡片身体');
+    expect((document.querySelector('[data-testid="part-fill-alpha"]') as HTMLInputElement).value).toBe('50');
+    expect(document.querySelector('[data-testid="part-point-status"]')?.textContent).toContain('4 点 · 1 面 · 0 线');
+    expect(document.querySelector('[data-testid="part-stroke-on"]')).not.toBeNull();
+    act(() => {
+      (document.querySelector('[data-testid="part-delete"]') as HTMLButtonElement).click();
+    });
+    expect(deleted).toEqual(['body']);
+    // 整个面板没有「透明度」这个剪辑侧字段，避免两处 alpha 打架
+    expect(document.body.textContent).not.toContain('透明度');
+    unmount();
+  });
 });
 

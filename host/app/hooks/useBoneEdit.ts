@@ -147,6 +147,10 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已删部件 ${change.part} 的 ${change.faces.length} 个面（${ms} ms）`;
     case 'partAdd':
       return `已加部件 ${change.id} → ${change.box.w}×${change.box.h}（${ms} ms）`;
+    case 'rename':
+      return change.name === null ? `已清掉部件 ${change.part} 的别名（${ms} ms）` : `已把部件 ${change.part} 改名为「${change.name}」（${ms} ms）`;
+    case 'partDelete':
+      return `已删部件 ${change.part}（${ms} ms）`;
     case 'style':
       return `已改部件 ${change.part} 的画法（${ms} ms）`;
     case 'add':

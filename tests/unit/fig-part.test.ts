@@ -43,6 +43,31 @@ describe('editPartOf · 改盒', () => {
   });
 });
 
+describe('editPartOf · 别名与删除', () => {
+  it('改别名只动 name，不动 id / 骨 / 几何', () => {
+    const before = rigged();
+    const after = parse(editPartOf(before, { k: 'rename', part: 'hand', name: '右手' }));
+    expect(after.parts[0]?.name).toBe('右手');
+    expect(after.parts[0]?.id).toBe('hand');
+    expect(after.parts[0]?.box).toEqual(before.parts[0]?.box);
+    expect(after.bones).toEqual(before.bones);
+  });
+
+  it('别名清空用 null；空串与超 24 字拒', () => {
+    const named = parse(editPartOf(rigged(), { k: 'rename', part: 'hand', name: '右手' }));
+    const cleared = parse(editPartOf(named, { k: 'rename', part: 'hand', name: null }));
+    expect(cleared.parts[0]?.name).toBeUndefined();
+    expect(() => editPartOf(rigged(), { k: 'rename', part: 'hand', name: '   ' })).toThrow(/1–24/);
+    expect(() => editPartOf(rigged(), { k: 'rename', part: 'hand', name: 'x'.repeat(25) })).toThrow(/1–24/);
+  });
+
+  it('删部件：整块消失；空素材仍合法', () => {
+    const out = parse(editPartOf(rigged(), { k: 'partDelete', part: 'hand' }));
+    expect(out.parts).toEqual([]);
+    expect(() => editPartOf(rigged(), { k: 'partDelete', part: 'nope' })).toThrow(/没有部件/);
+  });
+});
+
 describe('editPartOf · 改圆角', () => {
   it('矩形 + 圆角能改，0 也是合法值（方角）', () => {
     const out = parse(editPartOf(rigged(), { k: 'radius', part: 'hand', radius: 0 }));

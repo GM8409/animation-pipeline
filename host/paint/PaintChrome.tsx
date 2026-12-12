@@ -250,6 +250,8 @@ export function PaintDocks({
   onBox,
   onRadius,
   onStyle,
+  onRename = () => undefined,
+  onDeletePart = () => undefined,
   onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
@@ -284,6 +286,8 @@ export function PaintDocks({
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  readonly onRename?: (part: string, name: string | null) => void;
+  readonly onDeletePart?: (part: string) => void;
 }) {
   if (found === null) {
     return (
@@ -323,7 +327,7 @@ export function PaintDocks({
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
-            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} />
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} />
           )}
         </DockFrame>
       )}

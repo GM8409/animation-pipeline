@@ -306,6 +306,12 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onBox={actions.onBox}
         onRadius={actions.onRadius}
         onStyle={actions.onStyle}
+        onRename={actions.onRename}
+        onDeletePart={(id) => {
+          void actions.onDeletePart(id).then((ok) => {
+            if (ok) setPart(null);
+          });
+        }}
         onHoleCut={() => {
           if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
           setEdges([]);

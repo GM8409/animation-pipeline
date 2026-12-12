@@ -68,10 +68,16 @@ export type PartEdit =
       readonly tension?: number | null;
     }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
-  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number };
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number }
+  /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
+  | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
+  /** 删整块部件（素材内的一个实例）；模型里点集 / 面 / 线随部件一起消失。 */
+  | { readonly k: 'partDelete'; readonly part: string };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
+  if (edit.k === 'rename') return renameOf(proto, edit);
+  if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
   if (edit.k === 'points') return setPointsOf(proto, edit);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
@@ -156,6 +162,32 @@ function styleOf(proto: FigProto, edit: Extract<PartEdit, { k: 'style' }>): FigP
   }
   const parts = proto.parts.map((part, i) => (i === index ? { ...part, paint } : part));
   return { ...proto, parts };
+}
+
+/** 改别名：只动 `name`，不碰 id（`part.bone`、撤销、测试都按 id 引用）。 */
+function renameOf(proto: FigProto, edit: Extract<PartEdit, { k: 'rename' }>): FigProto {
+  const index = proto.parts.findIndex((part) => part.id === edit.part);
+  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
+  const name = edit.name === null ? null : edit.name.trim();
+  if (name !== null && (name === '' || name.length > 24)) {
+    throw new Error('部件别名必须是 1–24 个字符；清空请传 null');
+  }
+  const parts = proto.parts.map((part, i) => {
+    if (i !== index) return part;
+    if (name === null) {
+      const next = { ...part };
+      delete next.name;
+      return next;
+    }
+    return { ...part, name };
+  });
+  return { ...proto, parts };
+}
+
+/** 删整块部件；允许删到最后一块（空素材是合法起点，画布会提示怎么建第一块）。 */
+function deletePartOf(proto: FigProto, partId: string): FigProto {
+  if (!proto.parts.some((part) => part.id === partId)) throw new Error(`原型里没有部件 "${partId}"`);
+  return { ...proto, parts: proto.parts.filter((part) => part.id !== partId) };
 }
 
 interface EditableShape {

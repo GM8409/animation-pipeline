@@ -213,6 +213,8 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'box' ||
     edit.k === 'radius' ||
     edit.k === 'style' ||
+    edit.k === 'rename' ||
+    edit.k === 'partDelete' ||
     edit.k === 'points' ||
     edit.k === 'pointAdd' ||
     edit.k === 'pointConnect' ||
