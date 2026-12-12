@@ -19,6 +19,31 @@
 
 ---
 
+## #109 · 2026-12-12 · 编辑·骨架：加子骨 / 删骨收进同一份草稿
+
+**做了什么**
+- 顶栏编辑子态补「骨架」按钮（`paint-sub-bone`），编辑骨架不再只能从姿态面板「进入骨架编辑」进。
+- 结构坞的「＋ 子骨」和「删骨」都走 `usePaintDraft.edit`：加出的 `bone3` 在草稿树里可见、可选中；删骨也基于草稿判断，有子骨时直接拒绝，不再出现“草稿里加了子骨、删父骨却写穿到磁盘”的分叉。
+- 删骨后选择落到父骨；没有父骨落到第一根骨。拒绝时保留原选中，并把理由显示在状态条。
+- 删掉绘画台里 `paintActions.onDeleteBone → useBoneDelete` 这条直写盘旁路；删骨只剩编辑草稿一条路。`paint-status` 不再读 `boneDrop.status`。
+- 草稿树覆盖时 `scene.node` 跟着草稿树重算，选中草稿里新加的骨不会再变成 `null`。
+
+**为什么这么做**
+- draw 的 `deleteBone` 在编辑骨架里是结构编辑的一部分，先看当前结构有没有子骨，再决定删不删；我们的加子骨已经进草稿，删骨却直写磁盘，等于同一份结构有两个真相。
+- 用户口径：删骨只解绑该骨上的部件、清掉包含它的 IK；有子骨直接拒绝；没有“重挂 / 换父”。这条已经和 `runtime/interpreters/fig-struct.ts:97 deleteBoneOf` 一致。
+
+**架构核对**：不抽 `lib/`；改动都在 `host/paint` 与既有 `BonePanel` 接口内；没有让剪辑页知道骨名绑定；实测用临时工程 `anim-create-test3`。
+
+**怎么验的**
+- 浏览器实测：`b2` 下加 `bone3` → 删 `b2` 被拒，状态条报 `骨 "b2" 还有子骨（bone3），先删子骨`，磁盘仍为 `bone1,b2`；删 `bone3` 后再删 `b2`，树只剩 `bone1`，磁盘在「完成」前仍为 `bone1,b2`；删掉当前选中的 `b2` 后选中自动落到 `bone1`。
+- 截图：`docs/shots/2026-12-12-paint-delete-parent-refused.png`、`docs/shots/2026-12-12-paint-delete-bones-draft.png`。
+- `npm run check`：80 文件 / 744 tests 全绿；`check-layers` / `check-size` / `check-migrate` 均通过。
+
+**下一步**
+- 顶栏补 draw 的「创建」入口；侧栏图层树与 `arch-1.6` 的扁平 `parts` 映射还需要单独拍板，暂不臆造 `layers`。
+
+---
+
 ## #106 · 2026-12-12 · 骨架三态入口：迁移表接进台面
 
 **做了什么**

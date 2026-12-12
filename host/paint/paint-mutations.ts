@@ -1,10 +1,9 @@
-// 绘画台的写盘动作：把"改哪份素材"补上后交给 `useBoneEdit` / `useBoneDelete`。
+// 绘画台的写盘动作：把"改哪份素材"补上后交给 `useBoneEdit`。
 // 从 `PaintShell.tsx` 切出来只为压 400 行硬线；只被绘画台用，剪辑页不 import。
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
-import type { BoneDeleteHandle } from '../app/hooks/useBoneDelete.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -29,18 +28,15 @@ export function nextEdges(
   return prev.filter((_, i) => i !== hit);
 }
 
-/** 写盘动作成一组：四个回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
-export function paintActions(current: string | null, bones: BoneEditHandle, boneDrop: BoneDeleteHandle, setBone: (bone: string | null) => void) {
+/** 写盘动作成一组：所有回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
+export function paintActions(current: string | null, bones: BoneEditHandle) {
   return {
     onAng: (id: string, ang: number): void => {
       if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang });
     },
-    onBone: (path: string, change: BoneEdit): void => {
-      if (current !== null) void bones.edit(current, change);
-    },
-    onDeleteBone: (id: string): void => {
-      if (current === null) return;
-      void boneDrop.remove(current, id).then(() => setBone(null));
+    onBone: (path: string, change: BoneEdit): Promise<boolean> | undefined => {
+      if (current === null) return undefined;
+      return bones.edit(current, change);
     },
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });

@@ -126,14 +126,12 @@ export function RigDock({
   tree,
   node,
   onBone,
-  onDeleteBone,
   onAddRoot,
 }: {
   readonly path: string;
   readonly tree: readonly BoneNode[];
   readonly node: BoneNode | null;
   readonly onBone: (path: string, change: BoneEdit) => void;
-  readonly onDeleteBone: (bone: string) => void;
   readonly onAddRoot?: () => void;
 }) {
   return (
@@ -158,7 +156,7 @@ export function RigDock({
           name={node.name}
           parent={parentChoicesOf(tree, node.id)}
           onBone={onBone}
-          onDeleteBone={(p, id) => onDeleteBone(id)}
+          onDeleteBone={(p, id) => onBone(p, { k: 'delete', bone: id })}
         />
       )}
     </DockFrame>

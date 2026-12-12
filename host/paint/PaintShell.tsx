@@ -7,7 +7,6 @@ import { sceneStore } from '../app/state.ts';
 import type { SceneState } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
-import { useBoneDelete } from '../app/hooks/useBoneDelete.ts';
 import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
@@ -110,7 +109,6 @@ function usePaintState() {
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
-  const boneDrop = useBoneDelete();
   const protoCreate = useProtoCreate();
   const pickPart = (next: string | null): void => {
     setPart(next);
@@ -142,10 +140,10 @@ function usePaintState() {
   }, setEditSub);
   const draft = usePaintDraft(pendingScene, mode, bones, () => setMode('object'));
   const scene = draft.proto !== null && draft.dirty && pendingScene.found !== null
-    ? { ...pendingScene, found: { ...pendingScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto) }
+    ? { ...pendingScene, found: { ...pendingScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto), node: boneTreeOf(draft.proto).find((item) => item.id === bone) ?? null }
     : pendingScene;
   const actionBones = { ...bones, edit: draft.edit };
-  const actions = paintActions(scene.current, actionBones, boneDrop, setBone);
+  const actions = paintActions(scene.current, actionBones);
   const bind = usePaintBind(actions.onBindPart, part, mode);
   const undo = usePaintUndo(draft, () => {
     setBone(null);
@@ -161,7 +159,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, setMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
@@ -169,7 +167,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, setPart, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
+  const { view, setView, open, setOpen, bone, part, setPart, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -212,7 +210,7 @@ function PaintBody() {
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick)} status={boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick)} status={draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint)))} />
     </div>
   );
 }
@@ -326,8 +324,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           setPoint2(null);
         }}
         onPick={setBone}
-        onBone={actions.onBone}
-        onDeleteBone={actions.onDeleteBone}
+        onBone={(path, change) => { const before = change.k === 'delete' ? scene.tree.find((item) => item.id === change.bone) : null; void actions.onBone(path, change)?.then((ok) => { if (ok === true && change.k === 'delete') setBone(before?.parent ?? scene.tree.find((item) => item.id !== change.bone)?.id ?? null); }); }}
         onBindPart={actions.onBindPart}
         onPickPart={setPart}
         onBox={actions.onBox}

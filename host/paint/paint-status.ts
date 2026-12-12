@@ -28,7 +28,6 @@ export function statusOf(paint: {
   readonly part: string | null;
   readonly editSub: PaintEditSub;
   readonly protoCreate: { readonly status?: string };
-  readonly boneDrop: { readonly status?: string };
   readonly bindPick?: boolean;
 }): string {
   if (paint.bindPick === true) return '对象 · 拾取骨 · 点骨架上的骨完成绑定';
@@ -50,5 +49,5 @@ export function statusOf(paint: {
         ? '编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线'
         : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
-  return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态';
+  return paint.protoCreate.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态';
 }

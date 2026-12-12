@@ -170,8 +170,11 @@ export function PaintToolbar({
               onClick={() => onSub(sub)}
             >
               {sub === 'point' ? '点' : sub === 'edge' ? '线' : '面'}
-            </button>
+          </button>
           ))}
+          <button type="button" data-testid="paint-sub-bone" data-on={editSub === 'bone' ? '1' : '0'} title="骨架结构：增删骨 / 换父" onClick={() => onSub('bone')}>
+            骨架
+          </button>
           <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
           <button type="button" data-testid="paint-done" disabled={!dirty} title="提交这一轮编辑" onClick={onDone}>
             完成
@@ -246,7 +249,7 @@ export function PaintDocks({
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
   onTool = () => undefined, onCreateOpt,
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
-  onAddMode, onConnect, onPick, onBone, onDeleteBone, onPickPart,
+  onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut,
 }: {
@@ -291,7 +294,6 @@ export function PaintDocks({
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
-  readonly onDeleteBone: (bone: string) => void;
   readonly onBindPart: (part: string, bone: string | null) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
@@ -349,7 +351,7 @@ export function PaintDocks({
       {edit && editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} /> : null}
       {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} pose={pose} ik={ik} ikOn={ikOn} onReset={onResetPose} onSetIk={onSetIk} onClearIk={onClearIk} onToggleIk={onToggleIk} onEnterBone={onEnterBone} /> : null}
       {edit && editSub === 'bone' ? (
-        <RigDock path={found.path} tree={tree} node={node} onBone={onBone} onDeleteBone={onDeleteBone} onAddRoot={onAddRoot} />
+        <RigDock path={found.path} tree={tree} node={node} onBone={onBone} onAddRoot={onAddRoot} />
       ) : null}
       {skeleton || edit ? null : (
         <CreateDock

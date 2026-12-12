@@ -26,6 +26,7 @@ export interface PaintDraftHandle {
   readonly proto: Prototype | null;
   readonly edit: BoneEditHandle['edit'];
   readonly dirty: boolean;
+  readonly status: string | undefined;
   readonly commit: () => void;
   readonly cancel: () => void;
   /** 丢掉当前素材的未提交草稿（例如骨架态刚写了一条根骨，草稿已过期）。 */
@@ -39,6 +40,7 @@ export function usePaintDraft(
   onExit: () => void,
 ): PaintDraftHandle {
   const [drafts, setDrafts] = useState<Record<string, PaintDraft>>({});
+  const [status, setStatus] = useState<string | undefined>(undefined);
   const id = base.current;
   const held = mode === 'edit' && id !== null ? drafts[id] : undefined;
 
@@ -57,14 +59,20 @@ export function usePaintDraft(
     if (mode !== 'edit') return bones.edit(target, change);
     const heldNow = drafts[target];
     if (heldNow === undefined) return Promise.resolve(false);
-    const out = editBoneOf(heldNow.proto, change);
-    if (out === null) return Promise.resolve(false);
-    setDrafts((prev) => {
-      const item = prev[target];
-      if (item === undefined) return prev;
-      return { ...prev, [target]: { proto: out.proto, dirty: true } };
-    });
-    return Promise.resolve(true);
+    try {
+      const out = editBoneOf(heldNow.proto, change);
+      if (out === null) return Promise.resolve(false);
+      setStatus(undefined);
+      setDrafts((prev) => {
+        const item = prev[target];
+        if (item === undefined) return prev;
+        return { ...prev, [target]: { proto: out.proto, dirty: true } };
+      });
+      return Promise.resolve(true);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+      return Promise.resolve(false);
+    }
   };
 
   const commit = (): void => {
@@ -73,6 +81,7 @@ export function usePaintDraft(
     if (heldNow === undefined) return;
     void bones.write(id, heldNow.proto).then((ok) => {
       if (!ok) return;
+      setStatus(undefined);
       setDrafts((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -84,6 +93,7 @@ export function usePaintDraft(
 
   const cancel = (): void => {
     if (id === null) return;
+    setStatus(undefined);
     setDrafts((prev) => {
       const next = { ...prev };
       delete next[id];
@@ -93,7 +103,7 @@ export function usePaintDraft(
   };
 
   const reset = (): void => {
-    if (id === null) return;
+    if (id === null) return; setStatus(undefined);
     setDrafts((prev) => {
       const next = { ...prev };
       delete next[id];
@@ -101,5 +111,5 @@ export function usePaintDraft(
     });
   };
 
-  return { proto: held?.proto ?? null, edit, dirty: held?.dirty ?? false, commit, cancel, reset };
+  return { proto: held?.proto ?? null, edit, dirty: held?.dirty ?? false, status, commit, cancel, reset };
 }
