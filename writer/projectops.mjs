@@ -80,7 +80,17 @@ export async function initProject(targetDir, options = {}) {
         id: 'body',
         bone: 'root',
         box: { x: 0, y: 0, w: 320, h: 200 },
-        paint: { type: 'shape', radius: 12, fill: '#e8e8ef' },
+        paint: {
+          type: 'shape',
+          points: [
+            [0, 0],
+            [320, 0],
+            [320, 200],
+            [0, 200],
+          ],
+          faces: [{ loop: [0, 1, 2, 3] }],
+          fill: '#e8e8ef',
+        },
       },
     ],
   };
