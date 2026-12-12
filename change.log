@@ -19,6 +19,30 @@
 
 ---
 
+## #092 · 2026-12-12 · 实例属性：填色 / 描边 / 线宽 / 平滑
+
+**做了什么**
+- 契约：`PartEdit` 加 `style`（`fill / stroke / lineWidth / tension`，`null` = 删键）；`BoneEdit` 放行，`editBoneOf` 分派到 `fig-part.ts`。
+- `fig-part.ts` `styleOf`：只对 `shape` 成立；线宽有限非负、平滑 0–1.6、空串拒；平滑必须有显式点集（schema 同一条线）。
+- 宿主：`paintActions.onStyle`；`PartBox` 增加填色 / 描边 / 线宽 / 平滑四个字段（平滑只在有 `points` 时出现）；对象态坞标题从「部件」改为「实例属性」（绘画态的实例就是部件，与剪辑侧“实例 = 整份素材”区分）。
+- `useBoneEdit` 状态句补 `style` 一支。
+
+**为什么这么做**
+- draw 对象态的实例面板就是“名称 / 填色 / α / 描边 / 线宽 / 平滑 / 透明度”；我们 schema 只有填色 / 描边 / 线宽 / 平滑四项（无 α / 透明度），先把**已有字段**接上，不摆假开关。
+- 平滑只对点集成立：紧凑矩形没有可采样点，写 `tension` 会被 schema 拒，所以入口也不出现。
+
+**怎么验的**
+- `npx tsc -p tsconfig.host.json --noEmit` 通过；`check-size` ok。
+- `npx vitest run tests/unit/fig-part.test.ts tests/host/paint.test.tsx` = **28 passed**（新增 3 条 style 测试：写入、`null` 删键、无点集 / 负线宽 / 空串 / 非图形拒绝）。
+- `npm run check` = **73 文件 / 693 测试** 全绿。
+- Playwright：选中 `part1` → 填色改 `#d94f3d` → 画布立即变红、盘上 `proto.json` 写 `"fill":"#d94f3d"`，状态句“已改部件 part1 的画法（44.8 ms）”；截图 `docs/shots/2026-12-12-paint-style.png`。
+
+**下一步**
+- UI-2b：编辑态把三合一 `EditPointDock` 拆成 `点属性 / 线属性 / 面属性` 三坞；骨架态拆 `骨架树 / 骨架结构 / 姿态 / 归点笔刷`。
+- α / 透明度、拆分部件、删部件仍未进 schema，等对应编辑落地再接。
+
+---
+
 ## #091 · 2026-12-12 · 素材页外壳对齐 draw（UI-1）
 
 **做了什么**
