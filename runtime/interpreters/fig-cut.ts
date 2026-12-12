@@ -5,6 +5,7 @@
 import type { Part } from '../../contract/schema/fig.ts';
 import { chainRings, pointInPoly, ringArea, segmentsCross } from './fig-poly.ts';
 import type { Pt } from './fig-poly.ts';
+import { connectPoints } from './fig-topo.ts';
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
 type Face = { readonly loop: number[]; readonly holes?: number[][] };
@@ -167,6 +168,93 @@ function rebuildWires(paint: ShapePaint, oldFaces: readonly Face[], finalFaces: 
   for (const [a, b] of paint.wires ?? []) addWire(a, b);
   for (const [a, b] of oldFaceEdges) addWire(a, b);
   return wires;
+}
+
+/** 弦是否完全落在面的可见区域内（共享端点的边不算相交，中点必须在面内且不在洞内）。 */
+function chordInsideFace(paint: ShapePaint, a: number, b: number, face: Face): boolean {
+  const points = paint.points ?? [];
+  const A = points[a];
+  const B = points[b];
+  if (A === undefined || B === undefined) return false;
+  const rings = [face.loop, ...(face.holes ?? [])];
+  for (const ring of rings) {
+    for (const [c, d] of ringEdgesOf(ring)) {
+      if (c === a || c === b || d === a || d === b) continue;
+      const pc = points[c];
+      const pd = points[d];
+      if (pc === undefined || pd === undefined) return false;
+      if (segmentsCross([A[0], A[1]], [B[0], B[1]], [pc[0], pc[1]], [pd[0], pd[1]])) return false;
+    }
+  }
+  const mid: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+  const outer = face.loop.map((i) => points[i]).filter((p): p is [number, number] => p !== undefined).map((p) => [p[0], p[1]] as Pt);
+  if (outer.length < 3 || !pointInPoly(mid, outer)) return false;
+  return !(face.holes ?? []).some((ring) => {
+    const poly = ring.map((i) => points[i]).filter((p): p is [number, number] => p !== undefined).map((p) => [p[0], p[1]] as Pt);
+    return poly.length >= 3 && pointInPoly(mid, poly);
+  });
+}
+
+/** 同一面外环上的两点把面切成两个面（draw `meshSplitFaceByChord`）；切不动原样返回。 */
+export function splitFaceByChord(paint: ShapePaint, a: number, b: number): { paint: ShapePaint; split: boolean } {
+  const points = paint.points ?? [];
+  if (a === b || points[a] === undefined || points[b] === undefined) return { paint, split: false };
+  const faces = paint.faces ?? [];
+  for (let fi = 0; fi < faces.length; fi += 1) {
+    const face = faces[fi]!;
+    const loop = face.loop;
+    let pa = loop.indexOf(a);
+    let pb = loop.indexOf(b);
+    if (pa < 0 || pb < 0) continue;
+    let endA = a;
+    let endB = b;
+    if (pa > pb) {
+      [pa, pb] = [pb, pa];
+      [endA, endB] = [endB, endA];
+    }
+    const arcA = loop.slice(pa, pb + 1);
+    const arcB = [...loop.slice(pb), ...loop.slice(0, pa + 1)];
+    if (arcA.length < 3 || arcB.length < 3) continue;
+    if (!chordInsideFace(paint, endA, endB, face)) continue;
+    const polyA = arcA.map((i) => points[i]).filter((p): p is [number, number] => p !== undefined).map((p) => [p[0], p[1]] as Pt);
+    const polyB = arcB.map((i) => points[i]).filter((p): p is [number, number] => p !== undefined).map((p) => [p[0], p[1]] as Pt);
+    const holesA: number[][] = [];
+    const holesB: number[][] = [];
+    let bad = false;
+    for (const hole of face.holes ?? []) {
+      let inA = 0;
+      let inB = 0;
+      for (const index of hole) {
+        const q = points[index];
+        if (q === undefined) continue;
+        if (pointInPoly([q[0], q[1]], polyA)) inA += 1;
+        if (pointInPoly([q[0], q[1]], polyB)) inB += 1;
+      }
+      if (inA > 0 && inB > 0) {
+        bad = true;
+        break;
+      }
+      if (inA > 0) holesA.push([...hole]);
+      else if (inB > 0) holesB.push([...hole]);
+      else {
+        bad = true;
+        break;
+      }
+    }
+    if (bad) continue;
+    const next = [...faces];
+    next.splice(fi, 1, { loop: arcA, holes: holesA }, { loop: arcB, holes: holesB });
+    const key = keyOf(endA, endB);
+    const wires = (paint.wires ?? []).filter(([x, y]) => keyOf(x, y) !== key);
+    return { paint: { ...paint, faces: next, ...(wires.length > 0 ? { wires } : {}) }, split: true };
+  }
+  return { paint, split: false };
+}
+
+/** 先连 wire，再尝试沿这条线切面；切不动就只留 wire（draw `edit.js:784-808`）。 */
+export function connectAndSplit(paint: ShapePaint, a: number, b: number): ShapePaint {
+  const wired = connectPoints(paint, a, b);
+  return splitFaceByChord(wired, a, b).paint;
 }
 
 /** 选中边围成单一闭合环后减面；环开口 / 分叉 / 多环都拒绝。 */

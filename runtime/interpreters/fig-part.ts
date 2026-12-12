@@ -8,8 +8,8 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
-import { cutByEdges } from './fig-cut.ts';
-import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
+import { connectAndSplit, cutByEdges } from './fig-cut.ts';
+import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
 import round4 from '../round.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
@@ -176,7 +176,7 @@ function topoOf(
     edit.k === 'pointAdd'
       ? addPoint(paint, edit.point)
       : edit.k === 'pointConnect'
-        ? connectPoints(paint, edit.a, edit.b)
+        ? connectAndSplit(paint, edit.a, edit.b)
         : edit.k === 'pointInsert'
         ? insertPointOnEdge(paint, edit.a, edit.b, edit.point)
         : edit.k === 'pointDelete'

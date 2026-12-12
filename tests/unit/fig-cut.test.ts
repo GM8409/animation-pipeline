@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
-import { cutByEdges } from '../../runtime/interpreters/fig-cut';
+import { cutByEdges, splitFaceByChord } from '../../runtime/interpreters/fig-cut';
 import { editPartOf } from '../../runtime/interpreters/fig-part';
 
 const parse = (raw: unknown): Extract<Prototype, { engine: 'fig' }> => {
@@ -49,6 +49,47 @@ const shapeOf = (proto: Extract<Prototype, { engine: 'fig' }>) => {
   if (paint?.type !== 'shape') throw new Error('不是 shape');
   return paint;
 };
+
+describe('splitFaceByChord · 同面外环连线切面', () => {
+  it('四角面的对角连线切成两个三角面，wire 被吸收', () => {
+    const before = square();
+    const { paint, split } = splitFaceByChord(shapeOf(before), 0, 2);
+    expect(split).toBe(true);
+    expect(paint.faces).toEqual([
+      { loop: [0, 1, 2], holes: [] },
+      { loop: [2, 3, 0], holes: [] },
+    ]);
+    expect(paint.wires ?? []).toEqual([]);
+  });
+
+  it('弦穿过洞就不切，面与 wire 原样', () => {
+    const before = square(
+      [
+        [40, 40],
+        [60, 40],
+        [60, 60],
+        [40, 60],
+      ],
+      [
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+      ],
+    );
+    const holed = parse(editPartOf(before, { k: 'holeCut', part: 'p', edges: [[4, 5], [5, 6], [6, 7], [7, 4]] }));
+    const paint = shapeOf(holed);
+    const out = splitFaceByChord(paint, 0, 2);
+    expect(out.split).toBe(false);
+    expect(out.paint.faces).toEqual(paint.faces);
+  });
+
+  it('两点不在同一面外环上就不切', () => {
+    const before = square([[50, 50]], [[0, 4]]);
+    const out = splitFaceByChord(shapeOf(before), 0, 4);
+    expect(out.split).toBe(false);
+  });
+});
 
 describe('cutFaceByLoop · 洞', () => {
   it('面内闭合环减成洞：外环不动、洞挂在同一个面上', () => {
