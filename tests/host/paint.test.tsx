@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { PaintDocks, PaintRail, PaintStage } from '../../host/paint/PaintChrome.tsx';
+import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from '../../host/paint/PaintChrome.tsx';
 import { PrototypeSchema } from '../../contract/schema/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -200,6 +200,38 @@ describe('绘画台', () => {
     const text = (document.querySelector('[data-dock="edit-edge"]') as HTMLElement).textContent ?? '';
     expect(text).toContain('增加中点');
     expect(text).not.toContain('面内加点');
+    unmount();
+  });
+
+  it('编辑事务：没改动时完成 / 取消置灰，改动后才可点', () => {
+    const hits: string[] = [];
+    const base = {
+      skeleton: false,
+      edit: true,
+      current: 'card',
+      part: 'body',
+      selected: 1,
+      editSub: 'point' as const,
+      onSub: () => undefined,
+      onSkeleton: () => undefined,
+      onEdit: () => undefined,
+      onFit: () => undefined,
+      onDone: () => hits.push('done'),
+      onCancel: () => hits.push('cancel'),
+    };
+    mount(createElement(PaintToolbar, { ...base, dirty: false }));
+    const done = document.querySelector('[data-testid="paint-done"]') as HTMLButtonElement;
+    const cancel = document.querySelector('[data-testid="paint-cancel"]') as HTMLButtonElement;
+    expect(done.disabled).toBe(true);
+    expect(cancel.disabled).toBe(true);
+    unmount();
+
+    mount(createElement(PaintToolbar, { ...base, dirty: true }));
+    act(() => {
+      (document.querySelector('[data-testid="paint-done"]') as HTMLButtonElement).click();
+      (document.querySelector('[data-testid="paint-cancel"]') as HTMLButtonElement).click();
+    });
+    expect(hits).toEqual(['done', 'cancel']);
     unmount();
   });
 

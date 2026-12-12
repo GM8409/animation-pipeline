@@ -10,10 +10,13 @@ import { commitProto } from '../commit-proto.ts';
 import { findProto } from '../lookup.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
+import type { Prototype } from '../../../contract/schema/prototype.ts';
 
 export interface BoneEditHandle {
   /** 改一根骨的结构。原型不是 fig 或找不到文件时返回 false，理由写进 `status`。 */
   readonly edit: (kind: string, change: BoneEdit) => Promise<boolean>;
+  /** 一次提交整份原型（绘画台的编辑事务「完成」）；写回后端校验过的那份。 */
+  readonly write: (kind: string, proto: Prototype) => Promise<boolean>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -62,7 +65,41 @@ export function useBoneEdit(): BoneEditHandle {
     }
   }, []);
 
-  return { edit, status, busy };
+  const write = useCallback(async (kind: string, proto: Prototype): Promise<boolean> => {
+    const state = sceneStore.get();
+    if (state.scene === null || state.root === null) return false;
+    const target = targetOf(state.root);
+    if (target === null) return false;
+    const found = findProto(state.scene, kind);
+    if (found === null) {
+      setStatus(`工程里没有原型 "${kind}"：原型表与磁盘不同步，先重开工程`);
+      return false;
+    }
+    setBusy(true);
+    try {
+      const result = await commitProto(target, found.path, proto, state.hashes[found.path]);
+      sceneStore.set((prev) => {
+        if (prev.scene === null) return prev;
+        const prototypes = prev.scene.prototypes.map((item) =>
+          item.kind === kind ? result.proto : item,
+        );
+        return {
+          ...prev,
+          scene: { ...prev.scene, prototypes },
+          hashes: { ...prev.hashes, [found.path]: result.hash },
+        };
+      });
+      setStatus(`已提交「${kind}」这一轮编辑（${result.ms} ms）`);
+      return true;
+    } catch (error) {
+      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { edit, write, status, busy };
 }
 
 /** 写盘之后的一句人话（按编辑种类分派；`bone` 是落下去的新骨 id）。 */

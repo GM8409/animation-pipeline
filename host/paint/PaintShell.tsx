@@ -16,7 +16,8 @@ import { useBoneDelete } from '../app/hooks/useBoneDelete.ts';
 import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
-import type { BoneEdit } from '../../runtime/bones.ts';
+import { usePaintDraft } from './usePaintDraft.ts';
+import { usePaintProject } from './usePaintProject.ts';
 import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
@@ -135,8 +136,13 @@ function usePaintState() {
     setRectTool(false);
     setAddMode(null);
   }, setEditSub);
-  const scene = paintScene(state, kind, bone);
-  const actions = paintActions(scene.current, bones, boneDrop, setBone);
+  const baseScene = paintScene(state, kind, bone);
+  const draft = usePaintDraft(baseScene, mode, bones, () => changeMode('object'));
+  const scene = draft.proto !== null && baseScene.found !== null
+    ? { ...baseScene, found: { ...baseScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto) }
+    : baseScene;
+  const actionBones = { ...bones, edit: draft.edit };
+  const actions = paintActions(scene.current, actionBones, boneDrop, setBone);
   /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
   useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
     if (kind === 'point') {
@@ -145,21 +151,8 @@ function usePaintState() {
     } else if (kind === 'edge') setEdges([]);
     else setFace(null);
   });
-  /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
-  const newProto = (): void => {
-    void protoCreate.create().then((made) => {
-      if (made === null) return;
-      setKind(made);
-      setBone(null);
-      pickPart(null);
-      changeMode('object');
-    });
-  };
-  const openProject = (next: string): void => {
-    sceneStore.set((prev) => ({ ...prev, root: next }));
-    setPicker(null);
-  };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel };
 }
 
 /**
@@ -168,9 +161,8 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, show, setShow, fitKey, fit, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
-  const { current, found, tree, node, total, width, height } = scene;
-  const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
+  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode } = paint;
+  const { current, total } = scene;
   return (
     <div
       className="shell"
@@ -202,48 +194,61 @@ function PaintBody() {
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
         onFit={fit}
+        dirty={draftDirty}
+        onDone={commitDraft}
+        onCancel={cancelDraft}
       />
-      <PaintStage
-        found={found}
-        width={width}
-        height={height}
-        bone={bone}
-        part={part}
-        skeleton={skeleton}
-        edit={edit}
-        editSub={editSub}
-        addMode={addMode}
-        point={point}
-        point2={point2}
-        edges={edges}
-        face={face}
-        rectTool={rectTool}
-        showGrid={show.grid}
-        showAxes={show.axes}
-        fitKey={fitKey}
-        onPick={setBone}
-        onPickPart={setPart}
-        onAng={actions.onAng}
-        onBox={actions.onBox}
-        onAddPart={addPart}
-        onPickPoint={setPoint}
-        onPickSecond={(index) => setPoint2(index)}
-        onAddPoint={(part, point) => {
-          actions.onAddPoint(part, point);
-          setPoint(pointCountOf(found, part));
-          setAddMode(null);
-        }}
-        onPickEdge={(edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive))}
-        onPickFace={setFace}
-        onPoints={actions.onPoints}
-        onInsertPoint={(part, a, b, point) => {
-          actions.onInsertPoint(part, a, b, point);
-          setPoint(a + 1);
-        }}
-      />
+      <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={statusOf(paint)} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : statusOf(paint)} />
     </div>
+  );
+}
+
+/** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
+function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
+  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, rectTool, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene } = paint;
+  const { found, width, height } = scene;
+  const addPart = makeAddPart(scene.current, found, paint.bones, setPart, paint.setRectTool);
+  return (
+    <PaintStage
+      found={found}
+      width={width}
+      height={height}
+      bone={bone}
+      part={part}
+      skeleton={skeleton}
+      edit={edit}
+      editSub={editSub}
+      addMode={addMode}
+      point={point}
+      point2={point2}
+      edges={edges}
+      face={face}
+      rectTool={rectTool}
+      showGrid={show.grid}
+      showAxes={show.axes}
+      fitKey={fitKey}
+      onPick={setBone}
+      onPickPart={setPart}
+      onAng={actions.onAng}
+      onBox={actions.onBox}
+      onAddPart={addPart}
+      onPickPoint={setPoint}
+      onPickSecond={(index) => setPoint2(index)}
+      onAddPoint={(part, point) => {
+        actions.onAddPoint(part, point);
+        setPoint(pointCountOf(found, part));
+        setAddMode(null);
+      }}
+      onPickEdge={(edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive))}
+      onPickFace={setFace}
+      onPoints={actions.onPoints}
+      onInsertPoint={(part, a, b, point) => {
+        actions.onInsertPoint(part, a, b, point);
+        setPoint(a + 1);
+      }}
+    />
   );
 }
 

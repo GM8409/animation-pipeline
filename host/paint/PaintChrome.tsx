@@ -117,6 +117,9 @@ export function PaintToolbar({
   onSkeleton,
   onEdit,
   onFit,
+  dirty,
+  onDone,
+  onCancel,
 }: {
   readonly skeleton: boolean;
   readonly edit: boolean;
@@ -129,6 +132,10 @@ export function PaintToolbar({
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
   readonly onFit: () => void;
+  /** 编辑草稿有没有改过：没改过时「完成 / 取消」置灰，同 draw。 */
+  readonly dirty: boolean;
+  readonly onDone: () => void;
+  readonly onCancel: () => void;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
@@ -157,6 +164,12 @@ export function PaintToolbar({
             </button>
           ))}
           <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
+          <button type="button" data-testid="paint-done" disabled={!dirty} title="提交这一轮编辑" onClick={onDone}>
+            完成
+          </button>
+          <button type="button" data-testid="paint-cancel" disabled={!dirty} title="回滚这一轮编辑" onClick={onCancel}>
+            取消
+          </button>
         </>
       ) : null}
       <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 线 / 面" onClick={() => undefined}>
