@@ -19,6 +19,34 @@
 
 ---
 
+## #091 · 2026-12-12 · 素材页外壳对齐 draw（UI-1）
+
+**做了什么**
+- 画布铺满 `.stage`：去掉 1920×1080 固定后备尺寸与 `height:auto`，后备像素按 `getBoundingClientRect()` 现读；侧栏收起/展开后由 `ResizeObserver` 重排，`fit` 仍按客户区算。
+- 顶栏按 draw 分组：`对象 / 编辑 / 骨架` + 分隔线 + `选择` + `素材 X`，右侧 `已选 N 项 / 适配`；顶栏单独「矩形」已移走。
+- 右坞加 `创建几何`（仅矩形可用）与 `显示 / 视图`（其他图层、坐标轴、网格、实色预览；前两项与实色预览暂禁用并注明原因）。
+- 底栏拆成左提示 + 右状态：`对象模式…` 提示与运行耗时/结果分居左右。
+- 滚轮 / 双击抽到 `paint-canvas-zoom.ts`，尺寸与重绘抽到 `paint-canvas-size.ts`；`PaintCanvas.tsx` 回到 400 行内，`usePaintState` 回到 80 行内。
+
+**为什么这么做**
+- 对齐 draw 的四层壳（左 rail、侧栏、画布、右坞、底栏），先把“画布只占左上角一块”的观感差距消掉，再谈坞内容。
+- `显示 / 视图` 是 draw 的 `dock-view` 四项，不是视口；网格 / 坐标轴只是绘制开关，`cx/cy/scale` 与 `pan` 仍是唯一视图状态，不引入相机。
+- 创建入口归右坞，符合 draw 把几何创建放在 `create` 坞、不占顶栏的做法。
+
+**怎么验的**
+- `npx tsc -p tsconfig.host.json --noEmit` 通过；`node tools/check-size.mjs` 输出 `[check-size] ok`。
+- `npx vitest run tests/host/paint.test.tsx tests/host/backdrop.test.ts` = **10 passed**。
+- `npm run check` = **73 文件 / 690 测试** 全绿。
+- Playwright（1400×900，临时工程 `%TEMP%\anim-mesh-test`）：画布 `688×836` 与 `.stage` 一致；收起侧栏后 `948×836`；关网格后只剩底色与坐标轴；点「适配」回 `688×836`。
+- 截图 `docs/shots/2026-12-12-paint-ui1-shell.png`、`...-paint-ui1-nogrid.png`。
+
+**下一步**
+- UI-2：对象态 `图层属性 / 实例属性`（名称、填色、α、描边、线宽、平滑、透明度、删除、拆分）、编辑态把三合一 `EditPointDock` 拆成点 / 线 / 面三坞、骨架态四坞。
+- UI-3：左 rail 与侧栏换成 draw 的 `新建素材 / 选择素材 / 图层管理器` 与五个标题菜单；`图层管理器` 是“素材 → 部件 / 骨”的树。
+- 画布后备尺寸未乘 `devicePixelRatio`，Retina 上略糊，待拍板。
+
+---
+
 ## #090 · 2026-12-12 · 连接两点 + 闭合环减面（洞 / 缺口 / 整圈删面）
 
 **做了什么**
