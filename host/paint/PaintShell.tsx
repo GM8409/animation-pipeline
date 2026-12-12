@@ -181,7 +181,7 @@ function PaintBody() {
       data-part={part ?? ''}
       data-mode={mode}
       data-side={open ? view : 'closed'}
-      style={{ gridTemplateColumns: `152px ${open ? '260px' : '0px'} minmax(0, 1fr) 300px` }}
+      style={{ gridTemplateColumns: `120px ${open ? '220px' : '0px'} minmax(0, 1fr) 300px` }}
     >
       <PaintRail
         open={open}
@@ -197,6 +197,8 @@ function PaintBody() {
         current={current}
         part={part}
         selected={(part === null ? 0 : 1) + (bone === null ? 0 : 1)}
+        editSub={editSub}
+        onSub={setEditSub}
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
         onFit={fit}
@@ -269,7 +271,6 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         show={show}
         onShow={setShow}
         onRect={setRectTool}
-        onSub={setEditSub}
         onAddMode={setAddMode}
         onConnect={(a, b) => {
           if (part !== null) actions.onConnect(part, a, b);

@@ -112,6 +112,8 @@ export function PaintToolbar({
   current,
   part,
   selected,
+  editSub,
+  onSub,
   onSkeleton,
   onEdit,
   onFit,
@@ -122,6 +124,8 @@ export function PaintToolbar({
   /** 选中的部件（绘画态的实例）：顶栏面包屑 `素材 · 部件`，照 draw 的「图层名 · 实例名」。 */
   readonly part: string | null;
   readonly selected: number;
+  readonly editSub: PaintEditSub;
+  readonly onSub: (next: PaintEditSub) => void;
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
   readonly onFit: () => void;
@@ -138,7 +142,24 @@ export function PaintToolbar({
         骨架
       </button>
       <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
-      <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 边 / 面" onClick={() => undefined}>
+      {edit ? (
+        <>
+          {(['point', 'edge', 'face'] as const).map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              data-testid={`paint-sub-${sub}`}
+              data-on={editSub === sub ? '1' : '0'}
+              title={sub === 'point' ? '点选择（1）：只有这里能拖点' : sub === 'edge' ? '线选择（2）' : '面选择（3）'}
+              onClick={() => onSub(sub)}
+            >
+              {sub === 'point' ? '点' : sub === 'edge' ? '线' : '面'}
+            </button>
+          ))}
+          <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
+        </>
+      ) : null}
+      <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 线 / 面" onClick={() => undefined}>
         选择
       </button>
       <span className="muted" style={{ marginLeft: 8 }} data-testid="paint-breadcrumb">
@@ -195,7 +216,6 @@ export function PaintDocks({
   show = { grid: true, axes: true, others: true, solid: false },
   onShow = () => undefined,
   onRect = () => undefined,
-  onSub,
   onAddMode,
   onConnect,
   onPick,
@@ -226,7 +246,6 @@ export function PaintDocks({
   readonly show?: PaintShow;
   readonly onShow?: (next: PaintShow) => void;
   readonly onRect?: (next: boolean) => void;
-  readonly onSub?: (next: PaintEditSub) => void;
   readonly onAddMode?: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
   readonly onHoleCut?: () => void;
@@ -253,7 +272,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onSub={onSub ?? (() => undefined)} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
       {skeleton || edit ? null : (
         <DockFrame id="shape" title="实例属性">

@@ -161,6 +161,48 @@ describe('绘画台', () => {
     unmount();
   });
 
+  it('编辑子态互斥：线态只出线属性坞，点属性不在', () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        {
+          id: 'body',
+          bone: 'root',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] },
+        },
+      ],
+    });
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/box/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: 'body',
+        skeleton: false,
+        edit: true,
+        editSub: 'edge',
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    expect(document.querySelector('[data-dock="edit-edge"]')).not.toBeNull();
+    expect(document.querySelector('[data-dock="edit-point"]')).toBeNull();
+    const text = (document.querySelector('[data-dock="edit-edge"]') as HTMLElement).textContent ?? '';
+    expect(text).toContain('增加中点');
+    expect(text).not.toContain('面内加点');
+    unmount();
+  });
+
   it('对象态选中部件：坞里能改宽，写回的是整盒（draw 的 shape 面板）', async () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',

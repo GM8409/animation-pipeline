@@ -15,7 +15,6 @@ export function EditPointDock({
   edges = [],
   face = null,
   addMode,
-  onSub,
   onAddMode,
   onConnect,
   onHoleCut,
@@ -28,7 +27,6 @@ export function EditPointDock({
   readonly edges?: readonly (readonly [number, number])[];
   readonly face?: number | null;
   readonly addMode: PaintAddMode | null;
-  readonly onSub: (next: PaintEditSub) => void;
   readonly onAddMode: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
   /** 选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）。 */
@@ -40,15 +38,9 @@ export function EditPointDock({
   const faces = shape?.faces?.length ?? 0;
   const turned = target !== undefined && (target.rot ?? 0) !== 0;
   const add = (mode: PaintAddMode): void => onAddMode(addMode === mode ? null : mode);
+  const title = editSub === 'point' ? '点属性' : editSub === 'edge' ? '线属性' : '面属性';
   return (
-    <DockFrame id="edit-point" title="编辑">
-      <div className="row" style={{ marginBottom: 6 }}>
-        {(['point', 'edge', 'face'] as const).map((sub) => (
-          <button key={sub} type="button" data-testid={`paint-sub-${sub}`} data-on={editSub === sub ? '1' : '0'} onClick={() => onSub(sub)}>
-            {sub === 'point' ? '点' : sub === 'edge' ? '边' : '面'}
-          </button>
-        ))}
-      </div>
+    <DockFrame id={`edit-${editSub}`} title={title}>
       {target === undefined ? (
         <p className="muted">先在对象态选一块部件，再切「编辑」。</p>
       ) : turned ? (

@@ -9,7 +9,7 @@ export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditS
     return editSub === 'point'
       ? '编辑模式：拖点移动；Shift 点第二个点可连接；双击边加点；1/2/3 切点线面。'
       : editSub === 'edge'
-        ? '编辑（边）：点边选中，Shift 加减选；闭合环可「删除内面」；Delete 删边。'
+        ? '编辑（线）：点线选中，Shift 加减选；闭合环可「删除内面」；Delete 删线。'
         : '编辑（面）：点面内选中；Delete 只删面，边界留成 wire。';
   }
   if (mode === 'skeleton') return '骨架模式：点骨选中；拖骨改静息角；Tab 回对象。';
@@ -37,7 +37,7 @@ export function statusOf(paint: {
     return sub === 'point'
       ? '编辑（点）：拖点移动 · Shift 点第二个点可连接 · 双击边加中点 · Delete 删选中点'
       : sub === 'edge'
-        ? '编辑（边）：点边选中 · Shift 加减选 · 成环后「删除内面」· Delete 删边'
+        ? '编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线'
         : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
   return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';
