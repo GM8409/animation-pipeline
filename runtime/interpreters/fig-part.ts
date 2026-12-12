@@ -7,6 +7,7 @@ import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
+import { meshBoxOf } from './fig-shape.ts';
 import round4 from '../round.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
@@ -36,11 +37,14 @@ export function partBoxesOf(
 export type PartEdit =
   | { readonly k: 'box'; readonly part: string; readonly box: Box }
   | { readonly k: 'radius'; readonly part: string; readonly radius: number }
+  /** 拖点：点集是几何权威，`box` 由新点集重算。这一版只允许同数量替换（增删点要重排面环）。 */
+  | { readonly k: 'points'; readonly part: string; readonly points: readonly (readonly [number, number])[] }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
   | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
+  if (edit.k === 'points') return setPointsOf(proto, edit);
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
   const target = proto.parts[index]!;
@@ -80,6 +84,42 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   }
   const parts = proto.parts.map((part, i) =>
     i === index ? { ...part, paint: { ...part.paint, radius: edit.radius } } : part,
+  );
+  return { ...proto, parts };
+}
+
+/**
+ * 拖点：替换点集，并从新点集重算 `box`（点集是几何权威，box 只是派生缓存）。
+ *
+ * 这一版只收**同数量**替换：点索引被 `faces/wires` 引用，增删点要同时重排面环
+ * （draw 的 `doc/remap.js` / `topo.js`），等拓扑操作接进来再放开。
+ * 有自转的部件也不收：`drawFig` 绕 `box` 中心转，点一动中心就动，整块会跟着漂；
+ * draw 有独立的 `pivot`，我们还没有这个字段。
+ */
+function setPointsOf(proto: FigProto, edit: { readonly part: string; readonly points: readonly (readonly [number, number])[] }): FigProto {
+  const index = proto.parts.findIndex((part) => part.id === edit.part);
+  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
+  const target = proto.parts[index]!;
+  if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
+    throw new Error(`部件 "${edit.part}" 没有可编辑的最终点集：先把紧凑矩形展开成 points`);
+  }
+  if ((target.rot ?? 0) !== 0) {
+    throw new Error(`部件 "${edit.part}" 带自转：点一动包围盒中心就动，先归零自转再拖点`);
+  }
+  if (edit.points.length !== target.paint.points.length) {
+    throw new Error(`点编辑暂不增删点（${target.paint.points.length} → ${edit.points.length}）：拓扑操作还没接`);
+  }
+  const points = edit.points.map(([x, y]): [number, number] => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('点的坐标必须是有限数');
+    return [round4(x), round4(y)];
+  });
+  const box = meshBoxOf(points);
+  if (!(box.w > 0) || !(box.h > 0)) {
+    throw new Error(`点集退化成零宽/零高（${box.w}×${box.h}）：盒必须宽高为正`);
+  }
+  const nextBox = { x: round4(box.x), y: round4(box.y), w: round4(box.w), h: round4(box.h) };
+  const parts = proto.parts.map((part, i) =>
+    i === index ? { ...part, box: nextBox, paint: { ...part.paint, points } } : part,
   );
   return { ...proto, parts };
 }

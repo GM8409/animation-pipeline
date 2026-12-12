@@ -60,6 +60,14 @@ describe('partHandlesOf · 把手', () => {
     expect(partHandlesOf(rig(0, { rot: 30 }), 'hand')).toBeNull();
     expect(partHandlesOf(rig(), 'nope')).toBeNull();
   });
+
+  it('显式点集同时给世界点与原始点：拖点用同一条骨帧变换', () => {
+    const paint = { type: 'shape', points: [[0, -10], [20, -10], [20, 10], [0, 10]], faces: [{ loop: [0, 1, 2, 3] }] };
+    const handles = partHandlesOf(rig(90, { paint }), 'hand')!;
+    expect(handles.local).toEqual(paint.points);
+    expect(handles.points?.[0]!.x).toBeCloseTo(10, 6);
+    expect(handles.points?.[0]!.y).toBeCloseTo(0, 6);
+  });
 });
 
 describe('partHandlesOf · 拖角', () => {

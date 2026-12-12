@@ -156,9 +156,10 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
   | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
   /**
-   * 改部件"形"（B8h，draw 对象态的 `shape` 面板）：
+   * 改部件"形"（B8h/B8k，draw 对象态的 `shape` 面板与编辑态拖点）：
    * 盒 `box` 是**骨局部**坐标，`w/h` 必须为正（退化成线的盒子量出来是 0，看着像部件消失）；
-   * `radius` 只对"矩形 + 圆角"的画法有意义。两支都落在 `Part` 上，实现在 `fig-part.ts`。
+   * `radius` 只对"矩形 + 圆角"的画法有意义；`points` 是显式点集的同数量替换，`box` 由它重算。
+   * 三支都落在 `Part` 上，实现在 `fig-part.ts`。
    */
   | PartEdit;
 
@@ -208,7 +209,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
-  if (edit.k === 'box' || edit.k === 'radius') return { proto: editPartOf(proto, edit), bone: edit.part };
+  if (edit.k === 'box' || edit.k === 'radius' || edit.k === 'points') return { proto: editPartOf(proto, edit), bone: edit.part };
   if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);

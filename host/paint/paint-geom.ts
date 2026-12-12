@@ -100,8 +100,14 @@ interface PartHandles {
   readonly corners: readonly { readonly x: number; readonly y: number }[];
   /** 世界点 → 这块部件的局部坐标（`toLocal` 的逆，含骨帧与 `unit`）。 */
   toLocal(point: { x: number; y: number }): { x: number; y: number };
+  /** 局部坐标 → 世界点：画点把手 / 预览时与 `toLocal` 用同一条变换。 */
+  toWorld(point: { readonly x: number; readonly y: number }): { x: number; y: number };
   /** 拖第 `index` 个角到 `point`：对角固定，宽高至少 1。 */
   boxFrom(index: number, point: { x: number; y: number }): Box;
+  /** 显式点集的世界坐标（没有最终点集 = null）；顺序 = `local` 下标。 */
+  readonly points: readonly { readonly x: number; readonly y: number }[] | null;
+  /** 原始点（骨局部），拖点时以它为快照。 */
+  readonly local: readonly (readonly [number, number])[] | null;
 }
 
 export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
@@ -128,9 +134,21 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     const dy = point.y - frame.y;
     return { x: (dx * cos + dy * sin) / unit, y: (-dx * sin + dy * cos) / unit };
   };
+  const toWorld = (point: { readonly x: number; readonly y: number }): { x: number; y: number } => {
+    const px = point.x * unit;
+    const py = point.y * unit;
+    return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
+  };
+  const raw =
+    part.paint.type === 'shape' && part.paint.path === undefined && part.paint.points !== undefined
+      ? part.paint.points
+      : null;
   return {
     corners,
     toLocal,
+    toWorld,
+    points: raw === null ? null : raw.map(([px, py]) => toWorld({ x: px, y: py })),
+    local: raw,
     boxFrom: (index, point) => {
       const fixed = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }][(index + 2) % 4]!;
       const moving = toLocal(point);

@@ -121,6 +121,47 @@ describe('绘画台', () => {
     unmount();
   });
 
+  it('编辑态坞只报点数与选中；不出现对象/骨架坞', () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        {
+          id: 'body',
+          bone: 'root',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] },
+        },
+      ],
+    });
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/box/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: 'body',
+        point: 0,
+        skeleton: false,
+        edit: true,
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+      }),
+    );
+    const dock = document.querySelector('[data-testid="paint-dock"]') as HTMLElement;
+    expect(dock.getAttribute('data-mode')).toBe('edit');
+    expect(dock.textContent).toContain('4 个点，已选第 1 个');
+    expect(dock.textContent).not.toContain('骨架树');
+    expect(document.querySelector('[data-dock="shape"]')).toBeNull();
+    unmount();
+  });
+
   it('对象态选中部件：坞里能改宽，写回的是整盒（draw 的 shape 面板）', async () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',

@@ -12,6 +12,7 @@ import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
+import { EditPointDock } from './EditPointDock.tsx';
 
 export type PaintView = 'assets' | 'layers';
 
@@ -121,12 +122,16 @@ export function PaintStage({
   bone,
   part,
   skeleton,
+  edit = false,
+  point = null,
   rectTool,
   onPick,
   onPickPart,
   onAng,
   onBox,
   onAddPart,
+  onPickPoint,
+  onPoints,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -134,12 +139,16 @@ export function PaintStage({
   readonly bone: string | null;
   readonly part: string | null;
   readonly skeleton: boolean;
+  readonly edit?: boolean;
+  readonly point?: number | null;
   readonly rectTool: boolean;
   readonly onPick: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onAddPart: (box: Box, bone: string | null) => void;
+  readonly onPickPoint?: (point: number | null) => void;
+  readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
 }) {
   if (found === null) {
     return (
@@ -173,36 +182,48 @@ export function PaintStage({
         bone={bone}
         part={part}
         showBones={skeleton}
+        edit={edit}
+        point={point}
         rectTool={rectTool}
         onPick={onPick}
         onAng={onAng}
         onPickPart={onPickPart}
         onBox={onBox}
         onAddPart={onAddPart}
+        onPickPoint={onPickPoint}
+        onPoints={onPoints}
       />
     </main>
   );
 }
 
-/** 工具条：对象 / 骨架（draw 的模式条在画布顶上）+ 当前素材 + 一句状态。 */export function PaintToolbar({
+/** 工具条：对象 / 编辑（点）/ 骨架（draw 的模式条在画布顶上）+ 当前素材 + 一句状态。 */
+export function PaintToolbar({
   skeleton,
+  edit,
   rectTool,
   current,
   status,
   onSkeleton,
+  onEdit,
   onRect,
 }: {
   readonly skeleton: boolean;
+  readonly edit: boolean;
   readonly rectTool: boolean;
   readonly current: string | null;
   readonly status: string;
   readonly onSkeleton: (next: boolean) => void;
+  readonly onEdit: (next: boolean) => void;
   readonly onRect: (next: boolean) => void;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
-      <button type="button" data-testid="paint-object" data-on={skeleton ? '0' : '1'} onClick={() => onSkeleton(false)}>
+      <button type="button" data-testid="paint-object" data-on={!skeleton && !edit ? '1' : '0'} onClick={() => onSkeleton(false)}>
         对象
+      </button>
+      <button type="button" data-testid="paint-edit" data-on={edit ? '1' : '0'} onClick={() => onEdit(!edit)}>
+        编辑（点）
       </button>
       <button type="button" data-testid="paint-skeleton" data-on={skeleton ? '1' : '0'} onClick={() => onSkeleton(true)}>
         骨架
@@ -211,7 +232,7 @@ export function PaintStage({
         type="button"
         data-testid="paint-rect"
         data-on={rectTool ? '1' : '0'}
-        disabled={skeleton}
+        disabled={skeleton || edit}
         title="矩形工具：在画布上拖一个框，抬手落一块四角一面的几何"
         onClick={() => onRect(!rectTool)}
       >
@@ -234,6 +255,7 @@ export function PaintStage({
  * draw 的同位块是 `aside.dock[data-dock]` 里按模式显示的 `rigtree` / `rig` / `pose` / `layer`。
  * 我们这一页只有素材，所以：
  *   · 对象态 → `shape`（这份素材的概览；形状属性还没做成可编的，先如实只读）
+ *   · 编辑态 → `edit-point`（点数 / 选中序号；画布上拖点）
  *   · 骨架态 → `rigtree`（骨架树）/ `rig`（骨结构）/ `bind`（部件绑定）三块拆开
  * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
@@ -244,6 +266,8 @@ export function PaintDocks({
   bone,
   part,
   skeleton,
+  edit = false,
+  point = null,
   onPick,
   onBone,
   onDeleteBone,
@@ -259,6 +283,8 @@ export function PaintDocks({
   /** 对象态选中的部件（`null` = 没选）。 */
   readonly part: string | null;
   readonly skeleton: boolean;
+  readonly edit?: boolean;
+  readonly point?: number | null;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -279,8 +305,9 @@ export function PaintDocks({
   }
   const parts = partBindsOf(found.proto);
   return (
-    <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : 'object'}>
-      {skeleton ? null : (
+    <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
+      {edit ? <EditPointDock found={found} part={part} point={point} /> : null}
+      {skeleton || edit ? null : (
         <DockFrame id="shape" title="部件">
           <ul className="paint-list" data-testid="paint-part-list">
             {found.proto.engine === 'fig'

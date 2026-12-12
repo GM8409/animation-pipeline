@@ -92,6 +92,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改部件 ${change.part} 的盒 → ${change.box.w}×${change.box.h}（${ms} ms）`;
     case 'radius':
       return `已改部件 ${change.part} 圆角 → ${change.radius}（${ms} ms）`;
+    case 'points':
+      return `已改部件 ${change.part} 的 ${change.points.length} 个点（${ms} ms）`;
     case 'partAdd':
       return `已加部件 ${change.id} → ${change.box.w}×${change.box.h}（${ms} ms）`;
     case 'add':

@@ -63,6 +63,47 @@ describe('editPartOf · 改圆角', () => {
   });
 });
 
+describe('editPartOf · 拖点', () => {
+  const square = () =>
+    parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        {
+          id: 'body',
+          bone: 'root',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] },
+        },
+      ],
+    });
+
+  it('挪一个点：点集换掉，box 跟着重算，面环不动', () => {
+    const after = parse(editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [30, 0], [20, 20], [0, 20]] }));
+    expect(after.parts[0]?.paint).toMatchObject({
+      type: 'shape',
+      points: [[0, 0], [30, 0], [20, 20], [0, 20]],
+      faces: [{ loop: [0, 1, 2, 3] }],
+    });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 30, h: 20 });
+  });
+
+  it('点数量变了就抛：增删点要重排 faces，这一版不做', () => {
+    expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20]] })).toThrow(/增删点/);
+  });
+
+  it('紧凑矩形没有可编辑点集；带自转的也不收（盒中心会漂）', () => {
+    expect(() => editPartOf(rigged(), { k: 'points', part: 'hand', points: [] })).toThrow(/最终点集/);
+    const turned = parse({ ...square(), parts: [{ ...square().parts[0]!, rot: 12 }] });
+    expect(() => editPartOf(turned, { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20], [0, 20]] })).toThrow(/自转/);
+  });
+
+  it('点退化成零宽/零高就抛：盒必须宽高为正', () => {
+    expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [0, 0], [0, 0], [0, 0]] })).toThrow(/零宽\/零高/);
+  });
+});
+
 describe('partBoxesOf · 世界盒', () => {
   it('无骨件就是实例局部盒；挂骨后随骨走（转 90° 时宽高互换）', () => {
     const flat = partBoxesOf(rigged(0), {})[0]!;
