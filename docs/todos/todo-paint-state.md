@@ -1,0 +1,345 @@
+# todo-paint-state · 绘画台状态判定清单
+
+> 状态：**清单（未实现）**，2026-12-12。
+> 目的：先把 draw 里散落在各处的状态判断收成一张表，再按这张表实现 `host/paint` 的策略层；不是把 draw 的 `if` 原样搬过来，更不是继续在 JSX 里加条件。
+> 基准：`E:\github\anim\apps\paint\src`（下称 draw）。
+> 目标：`E:\github\animation-pipeline\host\paint`。
+> 扫描口径：`rg "state\.(mode|sub|skTab|subMode)"` 在 draw 里命中 **395 处**。本清单不逐行抄 395 个判断，而是把所有**会改变可用性 / 选择 / 可见性 / 写盘 / 面板显隐**的判断按 8 组收全；每一组给出 draw 的代表位置与我们的落点。
+
+---
+
+## 0. 先给结论
+
+draw 的“状态”不是三个按钮，而是 **5 个可见面 + 1 个瞬态拾取面**：
+
+| 面 | draw 的叫法 | 谁在管 |
+|---|---|---|
+| 对象 | object | 创建几何、骨链、绑定、变换、组合、布尔 |
+| 编辑 · 点 / 线 / 面 | edit + sub point / edge / face | 几何内部编辑 |
+| 编辑 · 骨架 | edit + sub bone | 骨架结构、增删骨、影响范围、归点；**添加根骨只在这里、且只空骨架** |
+| 骨架 · 骨架树 | skeleton + skTab tree | 浏览层级、单骨选择、IK 设置 |
+| 骨架 · 姿态 | skeleton + skTab pose | FK / IK / 复位、看绑定效果；**不写结构** |
+| 拾取瞬态 | bindPick / facePick / extraPick | 绑定、拆面、换父骨的画布拾取 |
+
+四个关键结论：
+
+1. **创建面板的“骨”是对象态画骨链**，不是骨架态结构编辑。
+2. **`添加根骨` 只在编辑 · 骨架、且空骨架时出现**。draw 的 `#skAddRoot` 在 `rig` 面板里，handler 先守 `state.mode === 'edit' && state.sub === 'bone'`（`ui/skeletonPanel.js:99-100`），面板再守 `empty` / `inBone`（`rig/ui.js:188-193`）。
+3. **骨架态默认是姿态，不是结构**。draw 进入骨架态时设 `skTab:'pose'` / `subMode:'pose'`，关掉 `rig`，打开 `pose`（`modes.js:94-95, 111-120`）；空骨架在姿态面板里给「进入骨架编辑」（`index.html:565-568`），点它才 `setSub('bone')`。
+4. **绑定只归对象态**。`modeCapabilities.bind = object`（`modePolicy.js:32`），`bindOperationView` 第一句就是“绑定只在对象模式可用”（`operationPolicies.js:26`）；骨架态只读展示已绑定。
+
+我们的当前实现把 2、3 都做反了：`添加根骨` 在骨架态，骨架态还挂了可写的「部件绑定」。这张清单就是为了不再靠记忆修。
+
+---
+
+## 1. 状态轴（draw 的唯一真源）
+
+`doc/state.js:128-145` 把三态字段做成只读，写入只允许走 `setMode` / `setSub` / `setSkeletonTab` / `setModeFieldPatch`：
+
+| 字段 | 值 | 写入入口 | 说明 |
+|---|---|---|---|
+| `mode` | `object` / `edit` / `skeleton` | `setMode` | 三态互斥 |
+| `sub` | `point` / `edge` / `face` / `bone` | `setSub` | `doc/state.js:133` 注释只写了 point/edge/face，但 `setSub('bone')` 实际会把 `sub` 设成 `bone`；按实际行为记，不按注释 |
+| `skTab` | `tree` / `pose` | `setSkeletonTab` | 骨架态顶部两个按钮 |
+| `subMode` | `rig` / `pose` | `setSkeletonTab` / `openDock` | 与 `skTab` 高度重叠；实现时应只保留 `skTab`，由它派生 `subMode` |
+
+其余会参与判定的状态（不都是“模式”，但都会决定能不能做）：
+
+| 组 | 字段 | 作用 |
+|---|---|---|
+| 工具 | `tool`（select/create/brush/add）、`createKind`、`brushTool`、`eraserMode` | 同一面里换工具 |
+| 骨架会话 | `boneId`、`editBoneIds`、`weightBrush`、`weightMethod/Mode/Kind`、`weightShape/Sel/Hover`、`showBoneBuffer` | 结构 / 归点 / 姿态 |
+| 瞬态拾取 | `bindPick`、`bindHot`、`bindBoneHot`、`facePick`、`extraPick` | 画布点选的目标类型 |
+| 选择 | `layerId`、`shapeId`、`objSel.shapes`、`objSel.bones`、`selEdges`、`selFaces` | 当前选中 |
+| 草稿 / 待定 | `drafts`、`boneDraft`、`pendingRect`、`polyPts`、`bonePts`、`lastCreate`、`paintSession`、`stroke` | 未提交的编辑 |
+| 视口 / 显示 | `scale/cx/cy`、`editViewport`、`editResumeViews`、`showRef/showOthers/showGrid/solidView`、`field` | 画布与可见性 |
+| 工程能力 | 工程存在、骨架存在 / 为空、图层 locked/visible、实例类型 geo/paint/bone | 动作前置条件 |
+
+**收敛目标**：状态轴只保留 `mode`、`sub`、`skTab`、`tool` 四个源；`subMode` 由 `skTab` 派生；其余字段归入“输入”，不再各自参与分支。
+
+---
+
+## 2. 五个面的能力矩阵
+
+`Y` = 可用；`R` = 只读；`—` = 不可用；`空` = 仅空骨架可用。
+
+| 能力 | 对象 | 编辑 · 点/线/面 | 编辑 · 骨架 | 骨架 · 树 | 骨架 · 姿态 |
+|---|---|---|---|---|---|
+| 创建几何（矩形/圆/线/多边形） | Y | — | — | — | — |
+| 创建骨链（对象态创建面板） | Y | — | — | — | — |
+| 绑定 / 解绑 | Y | — | — | — | — |
+| 选择实例 | Y | Y（只当前实例） | — | — | — |
+| 选择骨 | Y | — | Y | Y | Y |
+| 改几何点 / 线 / 面 | — | Y | — | — | — |
+| 改骨架结构（父骨/骨长/静息角/删骨） | — | — | Y | — | — |
+| 添加根骨 | — | — | 空 | — | — |
+| 添加子骨 | — | — | Y | — | — |
+| 姿态 FK / IK / 复位 | — | — | — | — | Y |
+| 归点笔刷 | — | — | Y（单选一根骨且该骨有绑定几何） | — | — |
+| 已绑定列表 | — | — | R | R | R |
+| 可见实例 | 全部 | 当前实例 | 当前骨树已绑定 | 已绑定 | 已绑定 |
+| 撤销域 | 几何 / 工程 | 几何草稿 | 骨架草稿 | 骨架 | 姿态（单独） |
+
+draw 的来源：`modePolicy.js:26-41`（能力）、`modePolicy.js:98-115`（可见性）、`operationPolicies.js`（动作视图）、`modes.js:36-71`（编辑·骨架）、`modes.js:94-127`（骨架态）、`rig/ui.js:108-247`（骨架面板）。
+
+---
+
+## 3. 判定清单（按 draw 的散落位置收）
+
+### 3.1 状态迁移与清场（`modes.js`）
+
+| # | 条件 / 动作 | draw 的行为 | 位置 |
+|---|---|---|---|
+| M1 | `setMode('skeleton')` | 结束手绘、取消待定；编辑草稿 / 骨架草稿暂存；设 `mode=skeleton`、`editBoneIds=null`、`skTab=pose`、`subMode=pose`；清 `pose`、`bindPick`、`facePick`、`weight*`、`field`、`drag`；`tool=select`；清实例选择；没选骨就选第一根；关 `create/shape/brush/field/weight/rig/edit-*`，开 `pose` | `modes.js:77-127` |
+| M2 | `setMode('edit')` | 先过 `editView()`：没有可编辑目标直接拒绝；目标是骨 → `enterEditBone()`；目标是手绘实例 → 笔刷；几何实例 → 点/线/面 | `modes.js:130-176`、`interaction.js:15-60` |
+| M3 | `setMode('object')` | 从编辑回对象：提交 / 暂存当前草稿，清编辑选择，恢复实例视图 | `modes.js:180-207` |
+| M4 | `setSub('bone')` | 不在编辑态则进 `enterEditBone()`；在编辑态且原来不是骨架：暂存几何草稿、设 `sub=bone`、捕获 `editBoneIds`、开骨草稿、开 `rig`；`tool=select` | `modes.js:309-338` |
+| M5 | `setSub('point'/'edge'/'face')` | 从骨架子态退出：暂存骨草稿、清 `editBoneIds`；设子态；清选择；开对应 `edit-*` 面板 | `modes.js:340-362` |
+| M6 | `setSkeletonTab('tree'/'pose')` | 只在 `mode==='skeleton'` 生效；`tree → subMode=rig`、`pose → subMode=pose`；关 `weight`，开对应坞；清 `drag` / 笔刷 | `modes.js:366-380` |
+| M7 | `setTool(t)` | 骨架态只认 `select`；编辑·骨架只认 `select`；`create` 会强制回对象态；手绘实例的编辑态换非 `brush` 工具会回对象态；再点一次当前工具 = 退出 | `modes.js:249-288` |
+| M8 | Tab / Esc | Tab 只在对象↔编辑；Esc 优先级：换父骨拾取 → 绑定拾取 → 拆面 → extraPick → 骨架姿态回树 / 骨架回对象 → 清待定 | `interact/keys.js:59-107` |
+
+### 3.2 能力表与动作可用性（`modePolicy.js` / `operationPolicies.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| C1 | `bind` | 仅 `object` | `modePolicy.js:32` |
+| C2 | `create` | 仅 `object` | `modePolicy.js:33` |
+| C3 | `editShapes` | `edit && !editBone` | `modePolicy.js:34` |
+| C4 | `editBones` | `editBone` | `modePolicy.js:35` |
+| C5 | `weightBrush` | `editBone` | `modePolicy.js:36` |
+| C6 | `pose` | `skeleton && subMode==='pose'` | `modePolicy.js:37` |
+| C7 | `selectShapes` | `object` 或 `edit && !editBone` | `modePolicy.js:38` |
+| C8 | `selectBones` | `object`、`editBone`、`skeleton` | `modePolicy.js:39` |
+| C9 | `visibleShapes` | `spaceScope()`：对象 all / 编辑 active 或 tree / 骨架 bound | `modePolicy.js:40, 98-115` |
+| C10 | 绑定视图 | `!bind` → “绑定只在对象模式可用”；没有骨/实例/骨架各有原因；`direct` 只在骨和实例都选中 | `operationPolicies.js:19-62` |
+| C11 | 解绑视图 | `!bind` 或没选实例 → 禁用 | `operationPolicies.js:64-74` |
+| C12 | 创建视图 | 没工程 / 非对象 / 图层 locked → 禁用 | `operationPolicies.js:76-80` |
+| C13 | 对象删除 / 组合 / 解组 / 布尔 / 合并 / 换父骨 | 全部先守 `mode === 'object'`；再守选择数量、同层、未锁定、骨架存在 | `operationPolicies.js:97-219` |
+| C14 | 对象写操作 | `duplicateSelection`、`reorderSelection`、组合、布尔等在函数内部再守一次 `mode === 'object'` | `objects.js:117-126, 174-181, 215, 257, 318, 342, 365` |
+
+### 3.3 选择与可见性（`modePolicy.js` / `objsel.js` / `selection.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| V1 | `selectionScope` | 骨架态 `shapes='none'`、`bones='all'`；编辑几何 `shapes='active'`；对象 `shapes='all'` | `modePolicy.js:117-124` |
+| V2 | `spaceScope` | 编辑非骨架 `active`；编辑骨架 `tree`；骨架 `bound`；对象 `all` | `modePolicy.js:98-102` |
+| V3 | `shapeInSpace` | 先看 layer/shape 的 `visible`；`active` 只当前实例；`tree` 只看当前骨树绑定；`bound` 只看有 `bind/binds/wts` 的实例 | `modePolicy.js:104-115` |
+| V4 | 压暗 | 骨架 / 编辑骨架 `layerBaseDim=0.34`；编辑几何当前层 0.6、其它 0.18；对象非当前 0.34 / 当前实例 1 | `modePolicy.js:130-150` |
+| V5 | 绑定命中 | `bindable` 时跳过 locked 图层、`showOthers=false` 的非当前层 | `modePolicy.js:153-169` |
+| V6 | 对象态选择 | `objsel.js:106`：非 `object` 直接返回原选择，不做对象选择 | `objsel.js:106` |
+| V7 | 编辑切换实例 | 编辑态换层 / 换实例先 `suspendDraft(currentShape())`；非几何实例不进入点线面；进编辑开草稿 | `selection.js:90-132` |
+| V8 | 编辑骨架作用域 | 进入时锁 `editBoneIds`，按树实时展开；删空后退化为“不限制” | `modePolicy.js:56-88` |
+
+### 3.4 指针 / 键盘 / 拾取（`interact/*`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| P1 | 按下前置守卫顺序 | 定标 → 中键/空格平移 → 右键早退 → `bindPick` → `facePick` → `extraPick` → 模式路由 | `interact/pointerDown.js:82-105` |
+| P2 | 模式路由 | `skeleton`；`edit+bone` → skeleton；`tool==='brush'` → brush；`object+create` → create；`object` → object；其余 → edit | `interact/pointerDown.js:65-81` |
+| P3 | 骨架按下 | 归点笔刷优先；只认骨关节 / 骨段；骨架树只选择；骨架姿态拖 FK/IK；编辑骨架拖装配；实例不可选 | `interact/skeletonDrag.js:21-104` |
+| P4 | 编辑按下 | 按 `state.sub` 分点 / 线 / 面；`editDrag.js:157` 的 `EDIT_PICK[state.sub]` | `interact/editDrag.js` |
+| P5 | 双击提交 | 只在 `object + create`；骨链双击不算（两次单击就是起点/终点） | `interact/pointerDown.js:108-112` |
+| P6 | 键盘 | Ctrl+Z 先回退创建步；Tab 对象↔编辑；1/2/3 只在编辑；Esc 见 M8；Delete 走 `deleteSelection()` | `interact/keys.js:33-121` |
+| P7 | 光标 | `space/pan` 抓取；`bindPick/extraPick/facePick/weightBrush/tool` 各自 cursor | `inspector.js:301-310` |
+| P8 | 引力场 | 只在 `edit` 且 `state.field` 时渲染 / 生效 | `view/render.js:1623`；`ui/toolbar.js:33` |
+
+### 3.5 骨架 / 姿态 / 绑定（`rig/ui.js` / `ui/skeletonPanel.js` / `binding.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| B1 | 骨架树 / 姿态 tab | 只在骨架态；`tree` 选骨，`pose` 做姿态；`subMode` 随 tab 变 | `modes.js:366-380` |
+| B2 | 空骨架 | `skEmptyRig` 显示、`skPoseFields` 隐藏；空骨架在姿态面板给「进入骨架编辑」 | `rig/ui.js:120-121`；`index.html:565-568` |
+| B3 | 添加根骨 | `hidden = !empty`、`disabled = !inBone`；handler 再守 `edit && sub==='bone'` | `rig/ui.js:188-193`；`ui/skeletonPanel.js:99-112` |
+| B4 | 添加子骨 / 删骨 | `inBone && b` / `inBone && b`；handler 再守 `edit && sub==='bone'` | `rig/ui.js:192-193`；`ui/skeletonPanel.js:113-123` |
+| B5 | 父骨下拉 | 排除自己与后代；空骨架/无候选禁用 | `rig/ui.js:132-162` |
+| B6 | IK 设置 | 只在骨架树、单选骨；`skIkSet` 禁用于非树 / 无骨；`ikToggle/ikClear` 按链存在 | `rig/ui.js:198-215`；`ui/skeletonPanel.js:184` |
+| B7 | 复位姿态 | 只在 `state.pose` 非空时可用 | `rig/ui.js:194-197` |
+| B8 | 绑定 | 只有对象态；`beginBind` 先过 `bindView`；拾取目标按 `bindPick` 分骨/实例 | `binding.js:69-95`；`operationPolicies.js:26-31` |
+| B9 | 骨架已绑定 | 骨架面板只读展示已绑定，不提供“绑到”写入口 | `rig/ui.js:226-237`；`operationPolicies.js:26` |
+
+### 3.6 创建 / 草稿 / 写盘（`create.js` / `edit.js` / `history.js` / `command.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| D1 | 创建面板 | 只在对象态；创建工具会强制 `setMode('object')`；`createFinish/cancel` 由 `canAct` 决定 | `create.js:261-304` |
+| D2 | 创建提交 | 骨链至少 2 点、每段不短；矩形/圆/线/多边形各有最少点数；失败不落半截 | `create.js:400-466` |
+| D3 | 编辑会话 | 编辑骨架走 `boneDraft`，编辑几何走实例 `draft`；完成/取消分别提交/回滚；`editSession` 只在编辑态显示 | `edit.js:32-109`；`inspector.js:348-357` |
+| D4 | 撤销域 | 骨架草稿 / 几何草稿 / 工程栈三层；`undoBtn` 按当前域禁用 | `history.js:38-86`；`inspector.js:359-363` |
+| D5 | 命令策略 | 命令有 `policy` 先过策略；`project` 命令在 `edit` 态拒绝（先 commit/cancel）；按命令名分骨架/几何撤销面 | `command.js:1032-1065` |
+| D6 | 对象创建残留 | `lastCreate` 只在 `object` 渲染 | `view/render.js:1340` |
+
+### 3.7 坞 / 面板（`dockRegistry.js` / `inspector.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| U1 | 坞互斥 | 同组坞只开一个；`shape` 与 `selection` 互斥 | `dockRegistry.js:95-118` |
+| U2 | 骨架坞联动 | 开 `rigtree` → `skTab=tree, subMode=rig`；开 `pose` → `pose` | `dockRegistry.js:129-139` |
+| U3 | 结构坞 | 非骨架态开 `rig/weight`：若不在编辑骨架，先切 `edit+bone`；开 `weight` 时清笔刷 | `dockRegistry.js:140-157` |
+| U4 | 多骨选择 | 编辑骨架多选骨 → 关 `rig`、开 `selection`；回单骨 → 开 `rig` | `dockRegistry.js:67-84` |
+| U5 | 关闭坞 | 关 `weight/rig` 退笔刷；关 `field` 退引力场；关 `brush` 退手绘 | `dockRegistry.js:164-201` |
+| U6 | 工具条 | 对象 / 编辑 / 骨架三组按 `mode` 显隐；编辑骨架隐藏引力场、显示归点笔刷；手绘按钮在骨架 / 编辑骨架禁用 | `inspector.js:312-345` |
+| U7 | 编辑会话 | 骨架草稿 / 几何草稿决定完成/取消按钮 | `inspector.js:348-357` |
+| U8 | 约束 / 拆面 / 桥接字段 | 点/线/面字段按 `mode+sub` 禁用；`shapeDel` 只在对象态；`pointAddInside` 只在编辑点 | `inspector.js:88-217` |
+
+### 3.8 渲染 / 文案（`view/render.js`）
+
+| # | 判断 | 结果 | 位置 |
+|---|---|---|---|
+| R1 | 渲染计划 | 低层渲染函数不许出现 `state.mode` 分支，由 `renderPlan()` 统一决定上场 | `view/render.js:24-29` |
+| R2 | 编辑几何 | `editGeometry = mode==='edit'`；骨架 / 对象不画编辑点线面 | `view/render.js:57` |
+| R3 | 骨架视图 | `skeletonView = mode==='skeleton' || edit+bone`；`objectView`、`brushView` 分开 | `view/render.js:717-730` |
+| R4 | 姿态视图 | `poseView = mode==='skeleton' && skTab==='pose'` | `view/render.js:1237-1238` |
+| R5 | 状态行 | 对象 / 编辑（子态）/ 骨架（树/姿态）/ 编辑骨架分别拼状态 | `view/render.js:1653-1672` |
+| R6 | 选择高亮 | 编辑线 / 面高亮按 `state.sub`；非编辑不做 | `view/render.js:1387-1436` |
+
+---
+
+## 4. 扫描结果：draw 的散落点按文件归并
+
+| 文件 | 主要判断 | 收敛时搬什么 |
+|---|---|---|
+| `modes.js` | 模式迁移、工具守卫、子态、骨架 tab | 整套迁移表 → `transition()` |
+| `modePolicy.js` | 能力表、选择范围、可见性、压暗 | 直接变成 `capabilities` / `visibility` |
+| `operationPolicies.js` | 每个动作的 `enabled/reason/hint` | 直接变成 `actions` |
+| `interaction.js` | 编辑入口、绑定入口、归点笔刷可用性 | 并入 `actions` |
+| `inspector.js` | 工具组显隐、字段禁用、会话按钮、撤销按钮 | 全部改为读策略，不再自己算 |
+| `dockRegistry.js` | 坞互斥、骨架坞联动、多骨让位 | 坞注册表 + `openDock` 策略 |
+| `rig/ui.js` | 骨架面板的 empty / inBone / 树 / 姿态 | 面板只读策略 |
+| `ui/skeletonPanel.js` | 添加根骨 / 子骨 / 删骨 / IK 的 handler 双守 | 动作 handler 再守一次 |
+| `interact/pointerDown.js` | 前置守卫顺序、按下路由 | `routePointer()` |
+| `interact/skeletonDrag.js` | 骨架树 / 姿态 / 装配 / 笔刷分流 | `routeSkeletonDrag()` |
+| `interact/editDrag.js` | 点 / 线 / 面分流 | `routeEditDrag()` |
+| `interact/keys.js` | Tab / Esc / 1/2/3 / Delete | `routeKey()` |
+| `objects.js` | 复制 / 置顶 / 组合 / 布尔的对象态守卫 | 统一 `require(object)` |
+| `edit.js` | 编辑草稿域、点子态守卫 | 统一 `require(edit + sub)` |
+| `binding.js` | 绑定入口、拾取分流 | 统一 `require(object)` |
+| `paint.js` | 手绘只在编辑态、笔刷目标 | 统一 `require(edit + paint)` |
+| `selection.js` | 编辑换实例先暂存草稿 | 迁移副作用，进 `transition()` |
+| `history.js` | 骨架域 / 几何域 / 工程域 | `undoDomainOf()` |
+| `view/render.js` | 渲染计划、状态行、编辑高亮 | 只读策略，不在低层分支 |
+| `command.js` | 命令策略、编辑态拒绝工程命令 | 命令 dispatcher 统一守 |
+| `view/layers.js` | 侧栏图层树的编辑态联动 | 侧栏单独拍板 |
+
+---
+
+## 5. 收敛设计（`host/paint` 内部，不抽 `lib/`）
+
+### 5.1 一个纯函数策略
+
+新增 `host/paint/paint-policy.ts`（名字可改，位置必须在 `host/paint`）：
+
+```ts
+type PaintMode = 'object' | 'edit' | 'skeleton';
+type PaintEditSub = 'point' | 'edge' | 'face' | 'bone';
+type SkeletonTab = 'tree' | 'pose';
+type PaintSurface = 'object' | 'edit-shape' | 'edit-bone' | 'skeleton-tree' | 'skeleton-pose';
+
+interface PaintPolicyInput {
+  mode: PaintMode;
+  editSub: PaintEditSub;
+  skeletonTab: SkeletonTab;
+  tool: 'select' | 'create' | 'brush' | 'add';
+  hasProject: boolean;
+  hasSkeleton: boolean;
+  boneCount: number;
+  selectedBone: string | null;
+  selectedPart: string | null;
+  partLocked: boolean;
+  pending: boolean;
+}
+
+interface PaintPolicy {
+  surface: PaintSurface;
+  capabilities: {
+    create: boolean;
+    bind: boolean;
+    editGeometry: boolean;
+    editRig: boolean;
+    pose: boolean;
+    weight: boolean;
+    selectShapes: 'all' | 'active' | 'none';
+    selectBones: boolean;
+    visibleShapes: 'all' | 'active' | 'tree' | 'bound';
+  };
+  actions: Record<PaintActionId, { enabled: boolean; reason: string; hidden?: boolean }>;
+}
+```
+
+原则：
+
+1. **surface 只由 `mode + editSub + skeletonTab` 算**，不在组件里拼。
+2. **actions 是唯一的按钮可用性来源**；UI 只读 `enabled/reason/hidden`。
+3. **handler 也读同一张表**；UI 隐藏不等于 handler 不守。
+4. `subMode` 不单独存在，`skeletonTab==='pose' ? 'pose' : 'rig'` 派生。
+5. `editSub='bone'` 是一个正式子态，不再用 `skeleton` 布尔代替。
+6. 任何直接写 `mode/sub/skeletonTab` 的地方都收进 `transition()`。
+
+### 5.2 迁移表（不是 if 链）
+
+`setMode` / `setSub` / `setSkeletonTab` 只查一张表：
+
+| 从 | 到 | 副作用 |
+|---|---|---|
+| object | edit-shape | 校验可编辑实例；暂存旧草稿；开草稿；开对应 edit 坞 |
+| object | edit-bone | 校验骨架存在；选第一根骨；捕获 `editBoneIds`；开骨草稿；开 `rig` |
+| object | skeleton-pose | 清实例选择；选第一根骨；清 pose；开 `pose` |
+| edit-shape | object | 暂存几何草稿；清编辑选择 |
+| edit-shape | edit-bone | 暂存几何草稿；捕获骨树；开骨草稿；开 `rig` |
+| edit-bone | edit-shape | 暂存骨草稿；清 `editBoneIds`；开 edit 坞 |
+| edit-bone | skeleton-pose | 暂存骨草稿；清 `editBoneIds`；开 `pose` |
+| skeleton-* | object | 复位姿态；清骨选择；回对象 |
+| skeleton-pose | skeleton-tree | 只切 tab，不动草稿 |
+| skeleton-tree | skeleton-pose | 只切 tab，不动草稿 |
+
+### 5.3 测试矩阵
+
+`tests/host/paint-policy.test.ts` 至少覆盖：
+
+- 5 个 surface × 12 个 action 的 `enabled/reason`；
+- `surfaceOf()` 的 5×子态组合；
+- `addRoot` 只在 `edit-bone && boneCount===0`；
+- `bind` 只在 `object`；
+- `visibleShapes` 在 skeleton 为 `bound`，edit-bone 为 `tree`，edit-shape 为 `active`；
+- 迁移表每个 from/to 的副作用（清选择、关坞、草稿域）；
+- UI 与 handler 读同一张表：同一 action 在 UI 和 dispatcher 得到同一 `enabled`。
+
+不写固定坐标、不依赖夹具几何；只测状态与策略。
+
+---
+
+## 6. 我们当前的差距（按这张表逐条对）
+
+| # | 当前实现 | draw 的口径 | 处理 |
+|---|---|---|---|
+| G1 | `PaintEditSub` 只有 point/edge/face | 还有 bone | 加 `bone`，编辑骨架不再借 `skeleton` 布尔 |
+| G2 | `skeleton` 一个布尔同时管树、结构、绑定、姿态 | 骨架态 = 树/姿态；结构在编辑骨架 | 拆 `skeletonTab` + `editSub='bone'` |
+| G3 | `paint-add-root` 在骨架结构坞，`node===null` 就显示 | 只在编辑骨架、空骨架显示，handler 双守 | 移到编辑骨架；条件 `boneCount===0` |
+| G4 | 骨架态「部件绑定」有「绑到 bone1」写按钮 | 绑定只在对象态；骨架只读展示 | 删写入口；只读列表 |
+| G5 | 骨架态拖骨直接写 `ang`（静息角） | 骨架姿态是临时 pose，不改结构；改静息角在编辑骨架 | 骨架姿态只写 pose；结构编辑回编辑骨架 |
+| G6 | 画布 `showBones` 就画骨，未分树/姿态/结构 | 三个面各自的可见性与可拖性不同 | 按 policy 传 `surface`，画布只执行 |
+| G7 | 骨架态仍画全部部件 | 骨架只看 `bound`；编辑骨架看当前骨树 | 加可见性输入，不只 `showBones` |
+| G8 | 工具条「选择」永远可用，无 disabledReason | 每个动作有可用性 / 原因 | 全部读 `actions` |
+| G9 | `changeMode` 只清 create/pending，不清 part/绑定 | 迁移表统一清场 | 收进 `transition()` |
+| G10 | 侧栏是平铺部件列表 | draw 是图层树 + 每行锚定/锁定/隐藏 | **等 layer 映射拍板**；不拿现状当“不变” |
+
+---
+
+## 7. 实施顺序
+
+1. **只写策略与测试**：`paint-policy.ts` + `paint-policy.test.ts`，不接 UI；先把 5×12 矩阵钉死。
+2. **接状态轴**：`mode` / `editSub` / `skeletonTab` 收进 `transition()`；`subMode` 删除，改派生。
+3. **接动作**：工具条、坞、画布、键盘全部读 `actions`；handler 同表再守。
+4. **挪入口**：`添加根骨` → 编辑骨架空骨架；绑定 → 只对象态；骨架姿态 → 只 pose。
+5. **接可见性**：骨架 `bound`、编辑骨架 `tree`、编辑几何 `active`；画布只按传入的 surface 画。
+6. **最后才动侧栏**：先定 `FigProto.parts` 扁平模型怎么映射 draw 的 layer 树；文档没写就单独拍板，不在策略层里臆造。
+
+---
+
+## 8. 架构核对
+
+- 不抽 `lib/`；`paint-policy.ts` 留在 `host/paint`，只被本页引用。
+- 不把 draw 的 395 个 `if` 原样搬来；只搬“判定结果”，不搬“判定位置”。
+- 不改 `projects/`，实测仍用临时工程。
+- 侧栏“图层树”与 `arch-1.6` 的扁平 `parts` 存在未决冲突；本清单只把它标成 G10，不在状态策略里顺手造 `layers`。
+- 每个新测试只测状态 / 策略，不用固定坐标或夹具几何反推需求。
