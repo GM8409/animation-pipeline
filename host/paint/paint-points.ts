@@ -36,8 +36,8 @@ function closestOnSeg(
   return [a[0] + dx * t, a[1] + dy * t];
 }
 
-/** 编辑态的子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
-export type PaintEditSub = 'point' | 'edge' | 'face';
+/** 编辑态的子态：点 / 边 / 面 / 骨架结构（draw 的编辑态是四选一的指针）。 */
+export type PaintEditSub = 'point' | 'edge' | 'face' | 'bone';
 
 /** 加点：面内孤立点 / 边中点 / 边自由点（draw 的 edgeAddMode 加 inside）。 */
 export type PaintAddMode = 'inside' | 'mid' | 'free';
