@@ -8,6 +8,7 @@ import type { Viewport } from '../app/canvas/view.ts';
 import { boneLocalPointOf } from './paint-geom.ts';
 import { partFromDrag, partFromPoints } from './paint-create.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import type { CreateSource } from './paint-pending.ts';
 import { drawRectPreview } from './paint-overlay.ts';
 import { drawEllipsePreview, drawPolyPreview } from './paint-create-overlay.ts';
 
@@ -16,11 +17,11 @@ interface CreateHookOptions {
   readonly bone: string | null;
   readonly createTool: PaintCreateTool | null;
   readonly createOpts: CreateOptions;
-  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
+  readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
   readonly repaint: () => void;
 }
 
-export function usePaintCreate({ proto, bone, createTool, createOpts, onAddPart, repaint }: CreateHookOptions) {
+export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, repaint }: CreateHookOptions) {
   const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
   const polyRef = useRef<{ points: { x: number; y: number }[]; hover: { x: number; y: number } | null } | null>(null);
 
@@ -28,10 +29,11 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onAddPart,
     if (createTool !== 'line' && createTool !== 'poly') return;
     const pending = polyRef.current;
     if (pending === null) return;
-    const made = partFromPoints(createTool, pending.points.map(({ x, y }) => [x, y] as const), createOpts);
+    const source = { tool: createTool, points: pending.points.map(({ x, y }) => [x, y] as const) } as const;
+    const made = partFromPoints(createTool, source.points, createOpts);
     if (made === null) return;
     polyRef.current = null;
-    onAddPart(made, bone);
+    onDraftPart(made, bone, source);
     repaint();
   };
   const cancel = (): void => {
@@ -78,7 +80,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onAddPart,
         const a = boneLocalPointOf(proto, bone, rect.a);
         const b = boneLocalPointOf(proto, bone, rect.b);
         const made = partFromDrag(createTool, [a.x, a.y], [b.x, b.y], createOpts);
-        if (made !== null) onAddPart(made, bone);
+        if (made !== null) onDraftPart(made, bone, { tool: createTool, a: [a.x, a.y], b: [b.x, b.y] });
       }
       rectRef.current = null;
       repaint();

@@ -83,7 +83,7 @@ describe('绘画台', () => {
         onAng: () => undefined,
         onPickPart: () => undefined,
         onBox: () => undefined,
-        onAddPart: () => undefined,
+        onDraftPart: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-stage"]') as HTMLElement).textContent ?? '';
@@ -326,6 +326,45 @@ describe('绘画台', () => {
     expect(deleted).toEqual(['body']);
     // 整个面板没有「透明度」这个剪辑侧字段，避免两处 alpha 打架
     expect(document.body.textContent).not.toContain('透明度');
+    unmount();
+  });
+
+  it('创建待定：只有创建坞的完成 / 取消，不露出实例属性', () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'card',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'body', box: { x: 0, y: 0, w: 100, h: 100 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    let done = 0;
+    let cancel = 0;
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: 'body',
+        skeleton: false,
+        hasPending: true,
+        pendingName: '矩形 1',
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+        onFinishCreate: () => { done += 1; },
+        onCancelCreate: () => { cancel += 1; },
+      }),
+    );
+    expect(document.querySelector('[data-testid="part-box"]')).toBeNull();
+    expect(document.body.textContent).toContain('已生成「矩形 1」');
+    act(() => { (document.querySelector('[data-testid="paint-create-done"]') as HTMLButtonElement).click(); });
+    act(() => { (document.querySelector('[data-testid="paint-create-cancel"]') as HTMLButtonElement).click(); });
+    expect({ done, cancel }).toEqual({ done: 1, cancel: 1 });
     unmount();
   });
 });

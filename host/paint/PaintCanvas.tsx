@@ -24,6 +24,7 @@ import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawS
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import type { CreateSource } from './paint-pending.ts';
 import { usePaintCreate } from './paint-canvas-create.ts';
 import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-geom.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
@@ -80,10 +81,10 @@ export interface PaintCanvasProps {
   /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
   readonly onBox: (part: string, box: Box) => void;
   /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
-  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
+  readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -107,7 +108,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     viewRef.current = null;
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
-  const create = usePaintCreate({ proto, bone, createTool, createOpts, onAddPart, repaint });
+  const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, repaint });
 
   useEffect(() => {
     setCursor(addMode === null ? 'grab' : 'crosshair');

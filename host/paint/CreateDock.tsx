@@ -105,11 +105,19 @@ export function CreateDock({
   createOpts = {},
   onTool,
   onOpt,
+  hasPending = false,
+  pendingName = null,
+  onFinish = () => undefined,
+  onCancel = () => undefined,
 }: {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
   readonly onTool: (tool: PaintCreateTool | null) => void;
   readonly onOpt?: (next: CreateOptions) => void;
+  readonly hasPending?: boolean;
+  readonly pendingName?: string | null;
+  readonly onFinish?: () => void;
+  readonly onCancel?: () => void;
 }) {
   return (
     <DockFrame id="create" title="创建几何">
@@ -120,7 +128,7 @@ export function CreateDock({
             type="button"
             data-testid={tool === 'rect' ? 'paint-rect' : `paint-create-${tool}`}
             data-on={createTool === tool ? '1' : '0'}
-            disabled={tool === 'bone'}
+            disabled={tool === 'bone' || hasPending}
             title={NOTES[tool]}
             onClick={() => onTool(createTool === tool ? null : tool)}
           >
@@ -129,9 +137,25 @@ export function CreateDock({
         ))}
       </div>
       {createTool !== null && onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
-      <p className="muted" style={{ margin: '4px 0 0' }}>
-        {createTool === null ? '选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。' : NOTES[createTool]}
-      </p>
+      {hasPending ? (
+        <>
+          <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
+            <button type="button" data-testid="paint-create-done" style={{ flex: 1 }} onClick={onFinish}>
+              完成
+            </button>
+            <button type="button" data-testid="paint-create-cancel" style={{ flex: 1 }} onClick={onCancel}>
+              取消
+            </button>
+          </div>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            已生成「{pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。
+          </p>
+        </>
+      ) : (
+        <p className="muted" style={{ margin: '4px 0 0' }}>
+          {createTool === null ? '选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。' : NOTES[createTool]}
+        </p>
+      )}
     </DockFrame>
   );
 }

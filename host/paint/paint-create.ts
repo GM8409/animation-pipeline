@@ -34,6 +34,7 @@ export interface NewShapePart {
   readonly fill?: string | null;
   /** 描边色；`null` = 不描边。线默认给浅色，否则深色描边在深底画布上看不见。 */
   readonly stroke?: string | null;
+  readonly tension?: number;
 }
 
 export const CREATE_LABELS: Record<PaintCreateTool, string> = {
@@ -176,7 +177,7 @@ export function partFromDrag(
     const points = filletPoints(base, true, opts.fillet ?? 0, opts.segs ?? 4);
     const derived = boxOfPoints(points);
     if (derived === null) return null;
-    return { box: derived, points, faces: [{ loop: points.map((_, i) => i) }], name: '矩形' };
+    return { box: derived, points, faces: [{ loop: points.map((_, i) => i) }], name: '矩形', fill: '#e8e8ef', stroke: '#1c2431' };
   }
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
@@ -188,7 +189,7 @@ export function partFromDrag(
   }
   const derived = boxOfPoints(points);
   if (derived === null) return null;
-  return { box: derived, points, faces: [{ loop: points.map((_, i) => i) }], name: '圆形' };
+  return { box: derived, points, faces: [{ loop: points.map((_, i) => i) }], name: '圆形', fill: '#e8e8ef', stroke: '#1c2431' };
 }
 
 /** 逐点类（线 / 多边形）；线少于 2 点、多边形少于 3 点返回 null。 */
@@ -217,5 +218,5 @@ export function partFromPoints(
     const wires = points.slice(1).map((_, i) => [i, i + 1] as const);
     return { box, points, wires, name: '线', fill: null, stroke: '#cfd9e8' };
   }
-  return { box, points, faces: [{ loop: points.map((_, i) => i) }], name: '多边形' };
+  return { box, points, faces: [{ loop: points.map((_, i) => i) }], name: '多边形', fill: '#e8e8ef', stroke: '#1c2431' };
 }

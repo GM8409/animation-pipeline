@@ -221,38 +221,15 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
  * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
 export function PaintDocks({
-  found,
-  node,
-  tree,
-  bone,
-  part,
-  skeleton,
-  edit = false,
-  editSub = 'point',
-  addMode = null,
-  point = null,
-  point2 = null,
-  edges = [],
-  face = null,
-  createTool = null,
-  createOpts,
-  show = { grid: true, axes: true, others: true, solid: false },
-  onShow = () => undefined,
-  onTool = () => undefined,
-  onCreateOpt,
-  onAddMode,
-  onConnect,
-  onPick,
-  onBone,
-  onDeleteBone,
-  onBindPart,
-  onPickPart,
-  onBox,
-  onRadius,
-  onStyle,
-  onRename = () => undefined,
-  onDeletePart = () => undefined,
-  onHoleCut,
+  found, node, tree, bone, part, skeleton,
+  edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
+  createTool = null, createOpts,
+  show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
+  onTool = () => undefined, onCreateOpt,
+  hasPending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
+  onAddMode, onConnect, onPick, onBone, onDeleteBone, onBindPart, onPickPart,
+  onBox, onRadius, onStyle,
+  onRename = () => undefined, onDeletePart = () => undefined, onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -274,6 +251,10 @@ export function PaintDocks({
   readonly onShow?: (next: PaintShow) => void;
   readonly onTool?: (tool: PaintCreateTool | null) => void;
   readonly onCreateOpt?: (next: CreateOptions) => void;
+  readonly hasPending?: boolean;
+  readonly pendingName?: string | null;
+  readonly onFinishCreate?: () => void;
+  readonly onCancelCreate?: () => void;
   readonly onAddMode?: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
   readonly onHoleCut?: () => void;
@@ -304,7 +285,7 @@ export function PaintDocks({
       {edit ? (
         <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
-      {skeleton || edit ? null : (
+      {skeleton || edit || hasPending ? null : (
         <DockFrame id="shape" title="实例属性">
           <ul className="paint-list" data-testid="paint-part-list">
             {found.proto.engine === 'fig'
@@ -378,7 +359,18 @@ export function PaintDocks({
           <PartBinds parts={parts} bone={node === null ? null : node.id} path={found.path} onBindPart={(_path, part, next) => onBindPart(part, next)} />
         </DockFrame>
       ) : null}
-      {skeleton || edit ? null : <CreateDock createTool={createTool} createOpts={createOpts} onTool={onTool} onOpt={onCreateOpt} />}
+      {skeleton || edit ? null : (
+        <CreateDock
+          createTool={createTool}
+          createOpts={createOpts}
+          onTool={onTool}
+          onOpt={onCreateOpt}
+          hasPending={hasPending}
+          pendingName={pendingName}
+          onFinish={onFinishCreate}
+          onCancel={onCancelCreate}
+        />
+      )}
       {edit ? null : <ViewDock show={show} onShow={onShow} />}
     </aside>
   );

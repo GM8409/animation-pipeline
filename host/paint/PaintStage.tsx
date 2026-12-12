@@ -7,6 +7,7 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import type { CreateSource } from './paint-pending.ts';
 
 export function PaintStage({
   found,
@@ -31,7 +32,7 @@ export function PaintStage({
   onPickPart,
   onAng,
   onBox,
-  onAddPart,
+  onDraftPart,
   onPickPoint,
   onPickSecond,
   onAddPoint,
@@ -62,7 +63,7 @@ export function PaintStage({
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
-  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
+  readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
@@ -119,7 +120,7 @@ export function PaintStage({
         onAng={onAng}
         onPickPart={onPickPart}
         onBox={onBox}
-        onAddPart={onAddPart}
+        onDraftPart={onDraftPart}
         onPickPoint={onPickPoint}
         onPickSecond={onPickSecond}
         onAddPoint={onAddPoint}
