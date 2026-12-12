@@ -19,6 +19,27 @@
 
 ---
 
+## #131 · 2026-12-13 · 对象多选阶段 C（五）：批量绑 / 解绑（boneAll 原子）
+
+**做了什么**
+- `BoneEdit` 新增 `boneAll`：对选中集逐块 `bindPartOf` 一次落盘，任何一块抛（例如已绑在别的骨上）整批不写；`figEdit` 早期分支接住，`bone` 返回目标骨。
+- 顶栏「绑定」不再只绑单块：`usePaintBind` 收 `selParts + part`，进入拾取后点一根骨，把**选中集里所有部件**绑上去（draw 的 `selBindBtn` 同一入口）。
+- 选中坞新增「解绑选中（N）」：一次 `boneAll` + `bone: null`，几何按世界位置保持；按钮的可用性 / 原因复用 `policy.actions.unbind`。
+- 单块绑定入口（`onBindPart`）保留，侧栏 / 画布单选用它。
+
+**为什么这么做**
+- draw 在选中面板上就是「绑定 = 多选一起绑、解绑 = 多选一起解」；逐块发 N 次 HTTP 会写一半，批量必须是**一次编辑**。
+- 单骨规则不变：一块只能绑一根骨，绑第二根仍抛“暂不支持绑定多骨”；批量里有一块违规就整批拒绝并给出原因，不静默跳过。
+
+**怎么验的**
+- 单测：`tests/unit/bind.test.ts` 新增 2 条（两块一次绑到同一根骨；其中一块已绑别骨时整批抛 + 解绑后同一 pose 下外观不变）。`npm run check`：85 文件 / 802 tests 全绿，`check-size / check-layers / check-migrate` 全绿。
+- 实机（`projects/bones` 副本 `_gbind-test`，writer 5182）：选两块 → 选中坞出现「解绑选中（2）」→ 点击后两块 `bone` 一起消失、`foreArm.box` 由骨局部 `0,-11` 换成实例局部 `120,-11`（世界位置不变）；再点顶栏「绑定」→ 点 `upper` 骨 → 两块都写成 `bone: "upper"`、盒一格未动，画面无跳变。截图 `docs/shots/2026-12-13-gbind-sel.png`、`...-gbind-unbound.png`、`...-gbind-picking.png`、`...-gbind-bound.png`。
+
+**下一步**
+- 多骨选择（骨架态 Shift 加选多根骨）、多骨平移 / 多骨半径应用、多选时其余骨点亮；这是骨架态进入“多选”的第一块，先按 draw 实测再改。
+
+---
+
 ## #130 · 2026-12-13 · 对象多选阶段 C（四）：单选 8 柄（边中柄 = 单轴拉伸）
 
 **做了什么**

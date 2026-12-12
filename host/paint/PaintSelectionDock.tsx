@@ -13,6 +13,8 @@ export function PaintSelectionDock({
   onRemovePart,
   onRemoveBone,
   onDeleteSelected,
+  onUnbind,
+  unbindReason,
   onClear,
 }: {
   readonly found: Found;
@@ -22,6 +24,9 @@ export function PaintSelectionDock({
   readonly onRemoveBone: (id: string) => void;
   /** 删除选中的实例（逐块提交；骨不在这里删，删骨走骨架结构）。 */
   readonly onDeleteSelected: () => void;
+  /** 解绑选中实例（一次 `boneAll` 原子提交）。 */
+  readonly onUnbind: () => void;
+  readonly unbindReason: string;
   readonly onClear: () => void;
 }) {
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
@@ -65,6 +70,18 @@ export function PaintSelectionDock({
       {parts.length === 0 ? null : (
         <button type="button" data-testid="paint-selection-delete" style={{ marginTop: 6, width: '100%' }} onClick={onDeleteSelected}>
           删除选中实例（{parts.length}）
+        </button>
+      )}
+      {parts.length === 0 ? null : (
+        <button
+          type="button"
+          data-testid="paint-selection-unbind"
+          style={{ marginTop: 6, width: '100%' }}
+          title={unbindReason}
+          disabled={unbindReason !== ''}
+          onClick={onUnbind}
+        >
+          解绑选中（{parts.length}）
         </button>
       )}
     </DockFrame>

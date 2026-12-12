@@ -1,13 +1,15 @@
-// 对象态绑定拾取：点「绑定」，下一次点骨把选中部件挂上去。
+// 对象态绑定拾取：点「绑定」，下一次点骨把**选中集里所有部件**挂上去（draw 的 selBindBtn 同一入口）。
 import { useEffect, useState } from 'react';
 
 export function usePaintBind(
-  bind: (part: string, bone: string) => void,
+  bind: (parts: readonly string[], bone: string) => void,
+  selParts: readonly string[],
   part: string | null,
   mode: 'object' | 'edit' | 'skeleton',
 ) {
+  const parts = selParts.length > 0 ? selParts : part === null ? [] : [part];
   const [on, setOn] = useState(false);
-  useEffect(() => { setOn(false); }, [mode, part]);
+  useEffect(() => { setOn(false); }, [mode, parts.join(',')]);
   useEffect(() => {
     if (!on) return undefined;
     const off = (event: KeyboardEvent): void => { if (event.key === 'Escape') setOn(false); };
@@ -18,7 +20,7 @@ export function usePaintBind(
     on,
     toggle: (): void => setOn((prev) => !prev),
     pick: (bone: string): void => {
-      if (part !== null) bind(part, bone);
+      if (parts.length > 0) bind(parts, bone);
       setOn(false);
     },
   };

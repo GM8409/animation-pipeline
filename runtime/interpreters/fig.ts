@@ -152,6 +152,11 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
    */
   | { readonly k: 'bone'; readonly part: string; readonly bone: string | null }
   /**
+   * 批量绑 / 解绑（对象多选）：一次 `boneAll`，逐块 `bindPartOf`，任何一块失败整批不写
+   * （例如其中一块已绑在别的骨上 —— 单骨绑定规则见 `bindPartOf`）。
+   */
+  | { readonly k: 'boneAll'; readonly parts: readonly string[]; readonly bone: string | null }
+  /**
    * 加一根根骨（F6，draw 的 `#skAddRoot`）：`bones: []` 是合法态，但"显式创建第一根骨"这条路
    * 之前没有入口——删光骨之后这份素材就永远是空骨架。
    */
@@ -219,6 +224,10 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     return { proto: out.proto, bone: out.layer ?? '' };
   }
   if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
+  if (edit.k === 'boneAll') {
+    const next = edit.parts.reduce((out, id) => bindPartOf(out, id, edit.bone).proto, proto);
+    return { proto: next, bone: edit.bone ?? '' };
+  }
   if (edit.k === 'root') return addRootOf(proto);
   if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });

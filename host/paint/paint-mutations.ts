@@ -50,6 +50,11 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
     },
+    /** 批量绑 / 解绑：一次 `boneAll` 原子提交。 */
+    onBindParts: (parts: readonly string[], next: string | null): void => {
+      if (current === null || parts.length === 0) return;
+      void bones.edit(current, { k: 'boneAll', parts, bone: next });
+    },
     ...partActions(current, bones),
   };
 }

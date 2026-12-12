@@ -114,6 +114,24 @@ describe('bindPartOf：绑 / 解绑不改外观（draw 的 bind 不改变外观�
     // 子骨变长不挪部件：部件挂在 b 的原点，不是末端
     expect(measureFig(longer, {}).w).toBeGreaterThan(0);
   });
+
+  it('boneAll：一次把选中集全绑到同一根骨；任何一块已绑别骨 → 整批不写', () => {
+    const p = arm();
+    const out = figEdit(proto({ ...p, parts: p.parts.map(({ bone: _bone, ...part }) => part) }), {
+      k: 'boneAll',
+      parts: ['p1', 'p2'],
+      bone: 'b',
+    });
+    expect(out.proto.parts.map((part) => part.bone)).toEqual(['b', 'b']);
+    expect(() => figEdit(p, { k: 'boneAll', parts: ['p1', 'p2'], bone: 'a' })).toThrow(/暂不支持绑定多骨/);
+  });
+
+  it('boneAll 解绑：两块一起摘掉，几何仍按世界位置保持', () => {
+    const p = arm();
+    const out = figEdit(p, { k: 'boneAll', parts: ['p2'], bone: null });
+    expect(out.proto.parts.find((part) => part.id === 'p2')?.bone).toBeUndefined();
+    expect(measureFig(out.proto, { b: 45 })).toEqual(measureFig(out.proto, {}));
+  });
 });
 
 describe('素材侧的绑定事实（宿主只看到 id 与骨名）', () => {

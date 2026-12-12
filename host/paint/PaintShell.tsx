@@ -160,7 +160,7 @@ function usePaintState() {
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones);
   const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
-  const bind = usePaintBind(actions.onBindPart, part, mode);
+  const bind = usePaintBind(actions.onBindParts, selParts, part, mode);
   const undo = usePaintUndo(draft, () => {
     setBone(null);
     setPart(null);
@@ -297,9 +297,9 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, layer, setLayer, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
+  const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, layer, setLayer, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, policy, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
   const { found, tree, node } = scene;
-  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onDeleteSelected={() => { void actions.onDeleteParts(selParts).then((ok) => { if (ok) clearSelection(); }); }} onClear={clearSelection} /> : null;
+  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onDeleteSelected={() => { void actions.onDeleteParts(selParts).then((ok) => { if (ok) clearSelection(); }); }} onUnbind={() => { void actions.onBindParts(selParts, null); }} unbindReason={policy.actions.unbind.reason} onClear={clearSelection} /> : null;
   return (
     <>
       <PaintDocks
