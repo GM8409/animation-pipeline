@@ -176,7 +176,7 @@ draw 的**几何实例**是 **points + faces**。这决定了：
 - **`box` 不全局删，但有 `points` 时只能当派生缓存**。`assertFig` 现在校验 `box` 必须等于点集包围盒；`media`/`text` 仍以 `box` 为权威；无点刚体只有 `box` 这一层范围。
 - **圆角与平滑分开**。圆角是编辑期改数据（插点）；平滑是实例态渲染算法（`tension`，不回写）。`paint.radius` 只保留给"没有 points 的紧凑矩形"，渲染前由 `fig-shape.ts` 展开；有 points 时 schema 直接拒绝 radius。
 - **`box` 存一份派生值**，但由 `assertFig` 校验、写路径（改盒/换绑）同时重算点集，不允许漂移。
-- **半径迁移**：card / badge / arm 三份项目数据已把 `radius` 展开成点（32/24 点一面）；新工程 init 仍写紧凑矩形，拖框新建已直接写四点一面。
+- **半径迁移**：card / badge / arm 三份项目数据已把 `radius` 展开成点（32/24 点一面）；`initProject` 与拖框新建都直接写四点一面，新数据不再用 `radius`。
 
 **还没做（第 3 步）：**
 
