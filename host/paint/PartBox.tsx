@@ -5,17 +5,27 @@ import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { Field } from '../components/atoms/Field.tsx';
 import { NumberInput } from '../components/atoms/NumberInput.tsx';
+import { TextInput } from '../components/atoms/TextInput.tsx';
+
+export interface PartStyle {
+  readonly fill?: string | null;
+  readonly stroke?: string | null;
+  readonly lineWidth?: number | null;
+  readonly tension?: number | null;
+}
 
 export function PartBox({
   found,
   part,
   onBox,
   onRadius,
+  onStyle,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
+  readonly onStyle: (part: string, style: PartStyle) => void;
 }) {
   if (found.proto.engine !== 'fig') return null;
   const def = found.proto.parts.find((item) => item.id === part);
@@ -47,6 +57,24 @@ export function PartBox({
         <Field label="圆角">
           <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
         </Field>
+      )}
+      {paint.type !== 'shape' ? null : (
+        <>
+          <Field label="填色">
+            <TextInput label={`${part} 填色`} testId="part-fill" value={paint.fill ?? null} placeholder="空 = 默认" onCommit={(next) => onStyle(part, { fill: next })} />
+          </Field>
+          <Field label="描边">
+            <TextInput label={`${part} 描边`} testId="part-stroke" value={paint.stroke ?? null} placeholder="空 = 无" onCommit={(next) => onStyle(part, { stroke: next })} />
+          </Field>
+          <Field label="线宽">
+            <NumberInput label={`${part} 线宽`} testId="part-line-width" value={paint.lineWidth ?? 1} step={0.5} min={0} onCommit={(next) => onStyle(part, { lineWidth: next })} />
+          </Field>
+          {paint.points === undefined ? null : (
+            <Field label="平滑">
+              <NumberInput label={`${part} 平滑`} testId="part-tension" value={paint.tension ?? 0} step={0.1} min={0} onCommit={(next) => onStyle(part, { tension: next })} />
+            </Field>
+          )}
+        </>
       )}
     </div>
   );

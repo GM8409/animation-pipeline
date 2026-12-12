@@ -283,6 +283,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onPickPart={setPart}
         onBox={actions.onBox}
         onRadius={actions.onRadius}
+        onStyle={actions.onStyle}
         onHoleCut={() => {
           if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
           setEdges([]);

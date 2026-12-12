@@ -212,6 +212,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (
     edit.k === 'box' ||
     edit.k === 'radius' ||
+    edit.k === 'style' ||
     edit.k === 'points' ||
     edit.k === 'pointAdd' ||
     edit.k === 'pointConnect' ||

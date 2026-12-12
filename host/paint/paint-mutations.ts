@@ -70,6 +70,9 @@ export function paintActions(current: string | null, bones: BoneEditHandle, bone
     onRadius: (part: string, radius: number): void => {
       if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
     },
+    onStyle: (part: string, style: { fill?: string | null; stroke?: string | null; lineWidth?: number | null; tension?: number | null }): void => {
+      if (current !== null) void bones.edit(current, { k: 'style', part, ...style });
+    },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });
     },

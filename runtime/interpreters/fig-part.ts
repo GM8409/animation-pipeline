@@ -55,12 +55,25 @@ export type PartEdit =
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
   | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
+  /**
+   * 调画法（draw 实例属性坞的 填色 / 描边 / 线宽 / 平滑）：`null` = 删掉这一项、回到默认。
+   * `tension` 只在有显式点集时成立（schema 同一条线）；线宽必须有限非负。
+   */
+  | {
+      readonly k: 'style';
+      readonly part: string;
+      readonly fill?: string | null;
+      readonly stroke?: string | null;
+      readonly lineWidth?: number | null;
+      readonly tension?: number | null;
+    }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
   | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'points') return setPointsOf(proto, edit);
+  if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
   }
@@ -108,6 +121,42 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
 }
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
+
+/** 画法的四项：填色 / 描边 / 线宽 / 平滑；`null` 删键。只对 shape 成立（text/path 各有自己的字段）。 */
+function styleOf(proto: FigProto, edit: Extract<PartEdit, { k: 'style' }>): FigProto {
+  const index = proto.parts.findIndex((part) => part.id === edit.part);
+  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
+  const target = proto.parts[index]!;
+  if (target.paint.type !== 'shape') throw new Error(`部件 "${edit.part}" 不是图形画法：填色 / 描边只对图形有意义`);
+  const paint: ShapePaint = { ...target.paint };
+  const color = (key: 'fill' | 'stroke', value: string | null | undefined): void => {
+    if (value === undefined) return;
+    if (value === null) {
+      delete paint[key];
+      return;
+    }
+    if (value.trim() === '') throw new Error(`${key} 不能为空串；清空请传 null`);
+    paint[key] = value;
+  };
+  color('fill', edit.fill);
+  color('stroke', edit.stroke);
+  if (edit.lineWidth !== undefined) {
+    if (edit.lineWidth === null) delete paint.lineWidth;
+    else if (!Number.isFinite(edit.lineWidth) || edit.lineWidth < 0) throw new Error(`线宽必须有限非负，收到 ${edit.lineWidth}`);
+    else paint.lineWidth = edit.lineWidth;
+  }
+  if (edit.tension !== undefined) {
+    if (edit.tension === null) delete paint.tension;
+    else if (!Number.isFinite(edit.tension) || edit.tension < 0 || edit.tension > 1.6) {
+      throw new Error(`平滑强度必须在 0–1.6，收到 ${edit.tension}`);
+    } else paint.tension = edit.tension;
+  }
+  if (paint.tension !== undefined && paint.points === undefined) {
+    throw new Error(`部件 "${edit.part}" 没有显式点集：平滑只对点集成立`);
+  }
+  const parts = proto.parts.map((part, i) => (i === index ? { ...part, paint } : part));
+  return { ...proto, parts };
+}
 
 interface EditableShape {
   readonly index: number;

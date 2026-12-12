@@ -112,6 +112,7 @@ describe('绘画台', () => {
         onPickPart: () => undefined,
         onBox: () => undefined,
         onRadius: () => undefined,
+        onStyle: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-dock"]') as HTMLElement).textContent ?? '';
@@ -152,6 +153,7 @@ describe('绘画台', () => {
         onPickPart: () => undefined,
         onBox: () => undefined,
         onRadius: () => undefined,
+        onStyle: () => undefined,
       }),
     );
     const dock = document.querySelector('[data-testid="paint-dock"]') as HTMLElement;
@@ -185,6 +187,7 @@ describe('绘画台', () => {
         onPickPart: () => undefined,
         onBox: (_part: string, box: { x: number; y: number; w: number; h: number }) => boxes.push(box),
         onRadius: () => undefined,
+        onStyle: () => undefined,
       }),
     );
     const width = document.querySelector('[data-testid="part-w"]') as HTMLInputElement;
@@ -205,3 +208,4 @@ describe('绘画台', () => {
     unmount();
   });
 });
+

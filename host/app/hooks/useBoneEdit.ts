@@ -110,6 +110,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已删部件 ${change.part} 的 ${change.faces.length} 个面（${ms} ms）`;
     case 'partAdd':
       return `已加部件 ${change.id} → ${change.box.w}×${change.box.h}（${ms} ms）`;
+    case 'style':
+      return `已改部件 ${change.part} 的画法（${ms} ms）`;
     case 'add':
       return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
   }

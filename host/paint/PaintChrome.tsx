@@ -12,6 +12,7 @@ import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
+import type { PartStyle } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
 import { CreateDock } from './CreateDock.tsx';
 import { ViewDock } from './ViewDock.tsx';
@@ -213,6 +214,7 @@ export function PaintDocks({
   onPickPart,
   onBox,
   onRadius,
+  onStyle,
   onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
@@ -245,6 +247,7 @@ export function PaintDocks({
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
+  readonly onStyle: (part: string, style: PartStyle) => void;
 }) {
   if (found === null) {
     return (
@@ -262,7 +265,7 @@ export function PaintDocks({
         <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onSub={onSub ?? (() => undefined)} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
       {skeleton || edit ? null : (
-        <DockFrame id="shape" title="部件">
+        <DockFrame id="shape" title="实例属性">
           <ul className="paint-list" data-testid="paint-part-list">
             {found.proto.engine === 'fig'
               ? found.proto.parts.map((item) => (
@@ -284,7 +287,7 @@ export function PaintDocks({
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
-            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} />
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} />
           )}
         </DockFrame>
       )}

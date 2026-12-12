@@ -63,6 +63,52 @@ describe('editPartOf · 改圆角', () => {
   });
 });
 
+describe('editPartOf · 画法四项', () => {
+  const square = () =>
+    parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [
+        {
+          id: 'body',
+          bone: 'root',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] },
+        },
+      ],
+    });
+
+  it('填色 / 描边 / 线宽 / 平滑都能写，旧原型不动', () => {
+    const before = square();
+    const out = parse(editPartOf(before, { k: 'style', part: 'body', fill: '#123456', stroke: '#abcdef', lineWidth: 2, tension: 0.8 }));
+    expect(out.parts[0]?.paint).toMatchObject({ fill: '#123456', stroke: '#abcdef', lineWidth: 2, tension: 0.8 });
+    expect(before.parts[0]?.paint).toMatchObject({ type: 'shape' });
+    expect((before.parts[0]?.paint as { fill?: string }).fill).toBeUndefined();
+  });
+
+  it('`null` 是删键，不是写空串', () => {
+    const withStyle = parse(editPartOf(square(), { k: 'style', part: 'body', fill: '#123456', tension: 0.8 }));
+    const out = parse(editPartOf(withStyle, { k: 'style', part: 'body', fill: null, tension: null }));
+    const paint = out.parts[0]?.paint as { fill?: string; tension?: number };
+    expect(paint.fill).toBeUndefined();
+    expect(paint.tension).toBeUndefined();
+  });
+
+  it('没点集就没有平滑；线宽 / 空串 / 非图形都明确拒', () => {
+    expect(() => editPartOf(rigged(), { k: 'style', part: 'hand', tension: 0.5 })).toThrow(/显式点集/);
+    expect(() => editPartOf(square(), { k: 'style', part: 'body', lineWidth: -1 })).toThrow(/线宽/);
+    expect(() => editPartOf(square(), { k: 'style', part: 'body', fill: '' })).toThrow(/空串/);
+    const texty = parse({
+      kind: 'label',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'label', bone: 'root', box: { x: 0, y: 0, w: 20, h: 10 }, paint: { type: 'text', text: 'hi', fontSize: 12 } }],
+    });
+    expect(() => editPartOf(texty, { k: 'style', part: 'label', fill: '#fff' })).toThrow(/不是图形画法/);
+  });
+});
+
 describe('editPartOf · 拖点', () => {
   const square = () =>
     parse({
