@@ -158,7 +158,7 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 3. **`part.bone` 若给出必须存在**：指向本原型 `bones` 里的 id；为空 = 该部件不吃骨变换。（2026-12-11：原文是"必须存在"。）
 4. **`socket.bone` 必须存在**，且 `bone`/`part`/`socket` 的 id 各自唯一。
 
-**`box` 与固有尺寸谁说了算，按画法分支**：`shape` 带 `path` 时坐标即骨局部，`box` 是派生包围盒；`media` 由 `box` 定位与缩放（`fit` 决定是否保持比例）；`text` 由 `box` 定排版区。一刀切会错在 `path` 上——它没有"固有像素"这回事。
+**`box` 与几何谁说了算，按画法分支**：`shape` 有 `points` 时**点集是几何权威**，`box` 必须是这组点的包围盒（`assertFig` 校验，不允许两个尺寸来源）；没有 `points` 的紧凑矩形允许 `box + radius`，渲染前由 `fig-shape.ts` 展开成点（仍然只走 mesh 一条路）；`path` 坐标即骨局部，`box` 是派生包围盒；`media` 由 `box` 定位与缩放（`fit` 决定是否保持比例）；`text` 由 `box` 定排版区。一刀切会错在 `path` 和 `media` 上——它们没有可索引的点。
 
 ---
 
@@ -168,8 +168,9 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 | 原来的 CardSpec | 现在落点 |
 |---|---|
-| `w / h` | `part.box`（**尺寸只有这一处**，paint 里不再重复写宽高） |
-| `r` | `paint: { type:'shape', radius }` |
+| `w / h` | `part.box`（**`points` 存在时它是派生包围盒，不是第二尺寸来源**） |
+| `points / faces / wires` | 几何实例的点集与面（可带洞）、不闭合线；`box` 由点集派生 |
+| `r` | 创建/编辑期把圆角点写进 `points`；没有 `points` 的紧凑矩形仍可写 `radius`（渲染前展开） |
 | `fill / stroke / lineWidth` | `paint` 的同名键 |
 | `text / fontSize / align` | `paint: { type:'text', text, fontSize, align }` |
 

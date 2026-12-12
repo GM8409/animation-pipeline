@@ -19,6 +19,40 @@
 
 ---
 
+## #085 · 2026-12-12 · 几何实例的 `points + faces` 最小闭环（拖框建矩形 / evenodd / 盒派生 / 换绑跟着走）
+
+**做了什么**
+- `contract/schema/fig.ts`：`ShapePaintShape` 加 `points / faces / wires / tension`；`points` 与 `path`、`radius` 互斥，`faces/wires/tension` 必须有 `points`；面/洞/线索引越界指到具体位置。
+- `assertFig` 加 `assertPartBox`：有 `points` 时 `box` 必须等于点集包围盒（`1e-6` 容差）——`box` 是派生缓存，不是第二权威。
+- `contract/types.ts`：`Raster` 加 `mesh(points, faces, wires, paint)`；面按 `evenodd` 填，`stroke` 有值才描边。
+- `runtime/interpreters/fig-shape.ts`（新）：几何唯一入口。`shapeMeshOf` 把显式点集 / `box+radius` 紧凑写法统一成点集；`tension` 只在渲染期用 `fillet` 加密（不回写）；洞与共享顶点保持尖角；`shapePointsOf` 给 `measure`/选中框吃同一份点。
+- `runtime/interpreters/fig-frames.ts`：`cornersOf` 改吃 `shapePointsOf`，几何实例的量盒/把手不再只认盒四角。
+- `runtime/interpreters/fig.ts`：shape 的 `paintPart` 改走 `raster.mesh`；`path` 画法保留原分支；`box+radius` 也走 mesh。
+- `runtime/interpreters/fig-part.ts`：`PartEdit` 加 `{k:'partAdd'}`（四角四点 + 一个面，默认填 `#e8e8ef`、描 `#1c2431`）；`box` 编辑对显式点集做"旧盒 → 新盒"仿射缩放，点集和盒一起变。
+- `runtime/interpreters/fig-struct.ts`：`rebind` 对有 `points` 的部件同时变换点集、从点集重算 `box`，`rot` 保持原值（点已经转过，不能再加一遍）；删骨/换绑的世界坐标因此不动。
+- `host/components/canvas/raster2d.ts`：`paintMesh` 照 draw 的 `drawMeshBody`：逐面 `evenodd`、洞、共享顶点、无填无描时给可见轮廓、wires 单独描。
+- `host/paint/PaintCanvas.tsx`：加「矩形」工具（`rectTool`）：对象态拖框、屏幕虚线预览、抬手用 `boneLocalBoxOf` 换算到当前骨局部并 `onAddPart`；拖角预览改走 `editPartOf`，点集跟着缩放。
+- `host/paint/paint-geom.ts`：加 `boneLocalBoxOf`（世界两点 → 骨局部正盒），与 `partHandlesOf.toLocal` 同一条逆变换。
+- `host/paint/PaintChrome.tsx` / `PaintShell.tsx`：工具条加「矩形」；空白素材不再只放一句"没有入口"，直接给画布 + 拖框入口；建完自动选中新部件；Esc 退出矩形工具。
+- `host/app/hooks/useBoneEdit.ts`：`describe` 认识 `partAdd`（"已加部件 part1 → 216×144"）。
+- 项目数据：`projects/demo/prototypes/card`、`badge`、`projects/bones/prototypes/arm` 的 `radius` 已展开成点集（card 32 点、badge 24 点、arm 24 点各一面）。
+- 文档：`arch-1.6` H2.2/H3 改口"有 points 时点集权威、box 派生；没有 points 才可写 box+radius"；调查文档 §9/§10 标第 1 步完成。
+
+**为什么这么做**
+- draw 的几何实例是 `points + faces`，不是 box+纯色；没有点/面就没有"编辑"可编辑的对象，也画不出洞与组合形状。
+- 圆角与平滑分开：圆角是创建/编辑期写进点的数据；`tension` 只是渲染期算法。`paint.radius` 仅留给没有点的紧凑矩形，避免又变成"box 第二权威"。
+- `box` 不给全局删：`media/text` 仍以它为权威；几何实例的 `box` 只作派生缓存并由 schema 校验，写路径同时重算点集，防止"画在这里、框在那里"。
+- 拖框创建必须落在"将要绑的那根骨"的局部坐标里，否则一换姿态就整体漂走；`boneLocalBoxOf` 与选中把手共用同一条逆变换。
+
+**怎么验的**
+- `npm run check`：**69 files / 637 tests** 全过（两 tsc、check-layers、check-size、check-migrate、vitest）。
+- 新增 `tests/unit/fig-shape.test.ts` 15 条：四点自动一面、box+radius 展开、洞、tension 不回写、wires、text 无 mesh、改盒仿射、换绑世界坐标不动、partAdd、id/骨校验、schema 互斥与越界。
+- playwright（临时工程 `%TEMP%\anim-mesh-test`，writer 5181）：点「矩形」在 card 上拖 216.3×144.2 的框，落盘 `part1`，`paint.points` 四点、`faces:[{loop:[0,1,2,3]}]`，状态栏"已加部件 part1 → 216.3×144.2（32.3 ms）"；截图 `docs/shots/2026-12-12-paint-rect-create.png`。
+- 迁移后的 card 截图 `docs/shots/2026-12-12-paint-mesh-card.png`：外观与迁移前一致（32 点圆角一面，fill 不变）。
+- 已知边界：`initProject` 仍写紧凑 `box+radius`（渲染前展开成点），没有在 init 里生成圆角点；点/边/面编辑、洞、圆/多边形创建仍在第 3 步。
+
+---
+
 ## #084 · 2026-12-12 · 调查口径按三点订正 + 绘画台视口装饰对齐 draw（底色 / 网格 / 坐标轴 / 适配留白）
 
 **做了什么**

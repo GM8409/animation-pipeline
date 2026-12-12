@@ -170,29 +170,32 @@ draw 的**几何实例**是 **points + faces**。这决定了：
 
 ## 9. 口径已定 / 还剩什么
 
-**已由文档定下（不再待拍板）：**
+**已经定下并落地的：**
 
 - **mesh 只做几何实例**。程序化实例/图形是无点刚体，不进 mesh，不迁移。
-- **`box` 不全局删**。`shape`（有点集）→ 点集权威、`box` 派生；`media`/`text` → `box` 权威；无点刚体 → `box` 是唯一范围（如果有）。
-- **圆角与平滑分开**。圆角是编辑期改数据（插点）；平滑是实例态渲染算法（`tension`，不回写）。`paint.radius` 若保留，只是创建期参数，产物必须是点；不能再用 canvas `roundRect` 冒充数据圆角。
+- **`box` 不全局删，但有 `points` 时只能当派生缓存**。`assertFig` 现在校验 `box` 必须等于点集包围盒；`media`/`text` 仍以 `box` 为权威；无点刚体只有 `box` 这一层范围。
+- **圆角与平滑分开**。圆角是编辑期改数据（插点）；平滑是实例态渲染算法（`tension`，不回写）。`paint.radius` 只保留给"没有 points 的紧凑矩形"，渲染前由 `fig-shape.ts` 展开；有 points 时 schema 直接拒绝 radius。
+- **`box` 存一份派生值**，但由 `assertFig` 校验、写路径（改盒/换绑）同时重算点集，不允许漂移。
+- **半径迁移**：card / badge / arm 三份项目数据已把 `radius` 展开成点（32/24 点一面）；新工程 init 仍写紧凑矩形，拖框新建已直接写四点一面。
 
-**真正还没定的（实现层，不是语义层）：**
+**还没做（第 3 步）：**
 
-- `box` 在 schema 里是"存一份派生值"还是"完全不存、每帧从点集算"？倾向前者只作缓存、并在校验里要求与点集一致；但这会多一处可漂移的副本，也可以先不存。
-- 现有 `radius` 数据的迁移方式：导入/加载期展开成点，还是在第一次编辑时展开。
+- 点/边/面编辑、洞、合并/分割、圆/多边形创建。现在只能建矩形、整块缩放、绑定/解绑。
 
-## 10. 从哪开始（建议，按依赖与可回退排序）
+## 10. 从哪开始（按依赖与可回退排序）
 
 **第 0 步（已完成，不动契约）：视口装饰对齐。**
 - 底色 `#12151b`、坐标轴（红 x / 蓝 y / 原点）、`fit` 的 `pad=0.22`，均照 draw。
 - 网格：draw 的两档是 `0.02 / 0.1`（5 倍关系），在它的单位制里主格约 44px；我们的原型单位是像素量级，照抄会一格都看不见。所以保留**两档 5 倍 + 9px 跳过 + 世界锚点**，按当前缩放从 1/2/5 阶梯里挑主格，使主格保持四十来像素（实测 3.75 缩放下是 `2 / 10`，draw 的 440 缩放下仍是 `0.02 / 0.1`）。实现在 `host/paint/backdrop.ts`，单测 `tests/host/backdrop.test.ts`。
 - 这些是**视口装饰，不进文档**（`doc/state.js:91-97`），改的是宿主画布，不改 `proto.json`、不改 `measure`、不碰剪辑。截图：`docs/shots/2026-12-12-paint-grid-axes.png`。
-- `rect` 的描边还没补（`raster2d.ts` 现在只有 fill）；它需要和"面/环"一起做，放到第 1 步。
 
-**第 1 步（契约）：几何实例的 `points + faces` 最小闭环。**
-- 只做"矩形四点一面"：创建（拖框）→ 渲染（evenodd + 描边）→ `measure` 按点集 → 选中/拖角。
-- 圆角在创建时把点写进 `points`；`tension` 先不做滑杆，字段留着。
-- 迁移现有 `box` 矩形与 `radius` 数据；`media`/`text` 原样。
+**第 1 步（已完成）：几何实例的 `points + faces` 最小闭环。**
+- 契约：`ShapePaintShape` 加 `points / faces / wires / tension`；有 points 时 `box` 是派生盒（schema 校验）；`points` 与 `radius`、`path` 互斥。
+- 运行时：`runtime/interpreters/fig-shape.ts` 是几何唯一入口——点集（或 box+radius 展开）→ 面（可带洞）→ `tension` 只在渲染期平滑；`measure`/选中框吃同一份点。`raster.mesh` 按 evenodd 填充、有 `stroke` 才描边。
+- 宿主：`PaintCanvas` 的「矩形」工具在对象态拖框，抬手落一块**四角四点 + 一个面**；`editPartOf({k:'partAdd'})` 生成并绑到当前骨。改盒/换绑/删骨都会把点集和 `box` 一起换参照系（`fig-part.ts` / `fig-struct.ts`）。
+- 数据：card / badge / arm 迁移成显式点集；`media`/`text` 原样；新工程 init 仍是紧凑矩形（渲染同样走 mesh）。
+- 测试：`tests/unit/fig-shape.test.ts`（15 条：点/面/洞/平滑/盒派生/换绑/新建/schema 互斥）；全量 `69 files / 637 tests`。
+- 截图：`docs/shots/2026-12-12-paint-mesh-card.png`（迁移后的 card）、`2026-12-12-paint-rect-create.png`（拖框新建 part1，216×144，四角一面）。
 
 **第 2 步：调色板 token、alpha/压暗/实色预览、fill/line 面板。**
 - 这些挂在"面/环"和工程调色板上，等第 1 步的几何稳定后再做，避免面板先长在盒子上、之后又搬一次。
