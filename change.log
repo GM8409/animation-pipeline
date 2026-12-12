@@ -39,9 +39,10 @@
 - `npm run check`：`tsc` 两套 + `check-layers` + `check-size` + `check-migrate` 全过；`vitest` **82/83 文件、774/775 tests 通过**，唯一红的是 `tests/integration/dispatch.test.ts` 的"热往返中位数 < 100ms"，样本 `61.5 / 101.5 / 111.3 / 172.1 / 63.5`，整轮并行跑时机器的 environment 占 87%，属负载噪声；单跑该文件 **63.9ms 通过**。
 - 新增 `tests/unit/fig-weight.test.ts` 8 条：点状态统计、关系过滤、层隐藏、add/remove/zero、半径命中与吸附、范围补丁、`bindPartOf` 铺 1/N 基线、解绑清关系。
 - 实机（`projects/bones` 的 arm，`upper` 骨 32 点）：编辑 · 骨架出归点坞，统计"单 32 / 空 0"；移除模式刷三笔后"单 16 / 空 16"，off 点显示红叉，「取消」由 disabled 变可用；取消后 `proto.json` 无 `wts/binds` 变更，`git status projects/bones` 为空。截图 `docs/shots/2026-12-13-paint-weight-brush.png`、`...-paint-weight-off.png`、`...-paint-weight-stroke.png`、`...-paint-weight-cancel.png`。
+- 实机多骨（临时工程 `_weight-multi`，22 点长条，前 11 点 `upper` 1、后 11 点 `upper .4 + fore .6`）：选 `upper` 统计"单 11 / 多 11"，multi 点画出外圈与骨数 `2`；选 `fore` 同样 22 点、11/11。截图 `docs/shots/2026-12-13-paint-weight-multi-upper.png`、`...-multi-fore.png`。临时工程测完删除，未进库。
 
 **下一步**
-- 多骨 `multi` 只被单测覆盖，尚未在实机画面上看过"骨数 + 主骨外圈"的观感。
+- 多骨 `multi` 的观感已实机看过：外圈 + 骨数在 720p 下偏小，是否加粗等后续统一调。
 - 骨架态（`skeleton + pose`）还没有缓冲 / 前置轮廓，draw 在骨架态也画，待搬。
 - `weightMethod: range / manual` 没做成常驻状态；当前是"归点笔刷"与"应用范围权重"两个入口。
 - `rangePatchesOf` 只对可见且 `usesBone` 的部件生效，draw 会写隐藏层，是否对齐未定。
