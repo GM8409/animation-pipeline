@@ -143,6 +143,27 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     expect(() => FigProtoShape.parse(next)).not.toThrow();
   });
 
+  it('新建线：给点集和 wires 就照用，不给面、填色为空，盒按点算', () => {
+    const proto = protoOf(partOf(square));
+    const next = editPartOf(proto, {
+      k: 'partAdd',
+      id: 'line1',
+      points: [[0, 0], [50, 0], [100, 10]],
+      wires: [[0, 1], [1, 2]],
+      box: { x: 0, y: 0, w: 100, h: 10 },
+      fill: null,
+      bone: null,
+    });
+    const added = next.parts[1]!;
+    if (added.paint.type !== 'shape') throw new Error('画法变了');
+    expect(added.paint.points).toHaveLength(3);
+    expect(added.paint.wires).toEqual([[0, 1], [1, 2]]);
+    expect(added.paint.faces).toBeUndefined();
+    expect(added.paint.fill).toBeUndefined();
+    expect(added.box).toEqual({ x: 0, y: 0, w: 100, h: 10 });
+    expect(() => FigProtoShape.parse(next)).not.toThrow();
+  });
+
   it('新建矩形：id 重复 / 骨不存在都拒', () => {
     const proto = protoOf(partOf(square));
     expect(() => editPartOf(proto, { k: 'partAdd', id: 'p', box: { x: 0, y: 0, w: 10, h: 10 }, bone: null })).toThrow('已经存在');

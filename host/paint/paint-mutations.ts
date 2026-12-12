@@ -5,31 +5,30 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
 import type { BoneDeleteHandle } from '../app/hooks/useBoneDelete.ts';
+import type { NewShapePart } from './paint-create.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
-/** 这块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
+/** 一块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
 export function pointCountOf(found: Found, part: string): number {
   if (found === null || found.proto.engine !== 'fig') return 0;
   const target = found.proto.parts.find((item) => item.id === part);
   return target?.paint.type === 'shape' ? (target.paint.points?.length ?? 0) : 0;
 }
 
-/** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块并退出工具。 */
+/** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块；工具不退出（draw 同此）。 */
 export function makeAddPart(
   current: string | null,
   found: Found,
   bones: BoneEditHandle,
   setPart: (part: string | null) => void,
-  setRectTool: (on: boolean) => void,
-): (box: Box, boneId: string | null) => void {
-  return (box, boneId) => {
+): (part: NewShapePart, boneId: string | null) => void {
+  return (part, boneId) => {
     if (current === null || found === null || found.proto.engine !== 'fig') return;
     const id = nextPartId(found.proto.parts.map((item) => item.id));
-    void bones.edit(current, { k: 'partAdd', id, box, bone: boneId }).then((ok) => {
-      if (!ok) return;
-      setPart(id);
-      setRectTool(false);
+    const named = part.name === undefined ? part : { ...part, name: nextNameOf(found.proto.parts, part.name) };
+    void bones.edit(current, { k: 'partAdd', id, bone: boneId, ...named }).then((ok) => {
+      if (ok) setPart(id);
     });
   };
 }
@@ -107,4 +106,13 @@ function nextPartId(ids: readonly string[]): string {
     const id = `part${n}`;
     if (!taken.has(id)) return id;
   }
+}
+
+/** 按前缀编号（draw `nextName`）：工程里已有两个「圆形」时，下一块叫「圆形 3」。 */
+function nextNameOf(parts: readonly { readonly name?: string }[], prefix: string): string {
+  let n = 1;
+  for (const part of parts) {
+    if (part.name !== undefined && part.name.indexOf(prefix) === 0) n += 1;
+  }
+  return `${prefix} ${n}`;
 }

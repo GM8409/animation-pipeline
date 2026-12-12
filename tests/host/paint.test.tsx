@@ -78,7 +78,7 @@ describe('绘画台', () => {
         bone: null,
         part: null,
         skeleton: false,
-        rectTool: false,
+        createTool: null,
         onPick: () => undefined,
         onAng: () => undefined,
         onPickPart: () => undefined,

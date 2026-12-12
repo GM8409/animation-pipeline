@@ -26,6 +26,8 @@ import { PaintSide } from './PaintSide.tsx';
 import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
+import { CREATE_DEFAULTS } from './paint-create.ts';
 import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
 import { hintOf, statusOf } from './paint-status.ts';
@@ -110,7 +112,9 @@ function usePaintState() {
   const [mode, setMode] = useState<PaintMode>('object');
   const skeleton = mode === 'skeleton';
   const edit = mode === 'edit';
-  const [rectTool, setRectTool] = useState(false);
+  const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
+  const [createOpts, setCreateOpts] = useState(CREATE_DEFAULTS);
+  const setCreateOpt = (tool: PaintCreateTool, next: CreateOptions): void => setCreateOpts((prev) => ({ ...prev, [tool]: { ...prev[tool], ...next } }));
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
@@ -123,7 +127,7 @@ function usePaintState() {
     setEdges([]);
     setFace(null);
     setAddMode(null);
-    if (next !== 'object') setRectTool(false);
+    if (next !== 'object') setCreateTool(null);
   };
   const pickPart = (next: string | null): void => {
     setPart(next);
@@ -134,7 +138,7 @@ function usePaintState() {
     setAddMode(null);
   };
   usePaintKeys(mode, changeMode, setBone, () => {
-    setRectTool(false);
+    setCreateTool(null);
     setAddMode(null);
   }, setEditSub);
   const baseScene = paintScene(state, kind, bone);
@@ -158,7 +162,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy };
 }
 
 /**
@@ -215,9 +219,9 @@ function PaintBody() {
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, rectTool, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene } = paint;
+  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene } = paint;
   const { found, width, height } = scene;
-  const addPart = makeAddPart(scene.current, found, paint.bones, setPart, paint.setRectTool);
+  const addPart = makeAddPart(scene.current, found, paint.bones, setPart);
   return (
     <PaintStage
       found={found}
@@ -233,7 +237,8 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       point2={point2}
       edges={edges}
       face={face}
-      rectTool={rectTool}
+      createTool={createTool}
+      createOpts={createTool === null ? {} : createOpts[createTool]}
       showGrid={show.grid}
       showAxes={show.axes}
       fitKey={fitKey}
@@ -262,7 +267,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, rectTool, setRectTool, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -280,10 +285,14 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         point2={point2}
         edges={edges}
         face={face}
-        rectTool={rectTool}
+        createTool={createTool}
+        createOpts={createTool === null ? {} : createOpts[createTool]}
         show={show}
         onShow={setShow}
-        onRect={setRectTool}
+        onTool={setCreateTool}
+        onCreateOpt={(next) => {
+          if (createTool !== null) setCreateOpt(createTool, next);
+        }}
         onAddMode={setAddMode}
         onConnect={(a, b) => {
           if (part !== null) actions.onConnect(part, a, b);

@@ -6,6 +6,7 @@ import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 
 export function PaintStage({
   found,
@@ -21,7 +22,8 @@ export function PaintStage({
   point2 = null,
   edges = null,
   face = null,
-  rectTool,
+  createTool,
+  createOpts = {},
   showGrid = true,
   showAxes = true,
   fitKey = 0,
@@ -51,7 +53,8 @@ export function PaintStage({
   readonly point2?: number | null;
   readonly edges?: readonly (readonly [number, number])[] | null;
   readonly face?: number | null;
-  readonly rectTool: boolean;
+  readonly createTool: PaintCreateTool | null;
+  readonly createOpts?: CreateOptions;
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
   readonly fitKey?: number;
@@ -59,7 +62,7 @@ export function PaintStage({
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
-  readonly onAddPart: (box: Box, bone: string | null) => void;
+  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
@@ -89,7 +92,7 @@ export function PaintStage({
     <main className="stage" data-testid="paint-stage" data-blank={blank ? '1' : undefined} style={blank ? { position: 'relative' } : undefined}>
       {blank ? (
         <p className="empty" style={{ position: 'absolute', left: 12, top: 12, pointerEvents: 'none' }}>
-          「{found.proto.kind}」是空白素材：对象态点工具条「矩形」，在画布上拖一个框；骨架态可以加根骨。
+          「{found.proto.kind}」是空白素材：对象态在右坞「创建几何」里选矩形，在画布上拖一个框；骨架态可以加根骨。
         </p>
       ) : null}
       <PaintCanvas
@@ -107,7 +110,8 @@ export function PaintStage({
         point2={point2}
         edges={edges}
         face={face}
-        rectTool={rectTool}
+        createTool={createTool}
+        createOpts={createOpts}
         showGrid={showGrid}
         showAxes={showAxes}
         fitKey={fitKey}

@@ -1,0 +1,122 @@
+// 创建几何的指针会话：拖框（矩形 / 圆形）与逐点（线 / 多边形）。
+//
+// 从 `PaintCanvas.tsx` 切出来只为两件事：文件不顶 400 行；创建状态（已点下的点）
+// 与选择 / 拖点 / 拖骨这些编辑状态分开，换工具时能整块丢掉。
+import { useEffect, useRef } from 'react';
+import type { Prototype } from '../../contract/schema/prototype.ts';
+import type { Viewport } from '../app/canvas/view.ts';
+import { boneLocalPointOf } from './paint-geom.ts';
+import { partFromDrag, partFromPoints } from './paint-create.ts';
+import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import { drawRectPreview } from './paint-overlay.ts';
+import { drawEllipsePreview, drawPolyPreview } from './paint-create-overlay.ts';
+
+interface CreateHookOptions {
+  readonly proto: Extract<Prototype, { engine: 'fig' }>;
+  readonly bone: string | null;
+  readonly createTool: PaintCreateTool | null;
+  readonly createOpts: CreateOptions;
+  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
+  readonly repaint: () => void;
+}
+
+export function usePaintCreate({ proto, bone, createTool, createOpts, onAddPart, repaint }: CreateHookOptions) {
+  const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
+  const polyRef = useRef<{ points: { x: number; y: number }[]; hover: { x: number; y: number } | null } | null>(null);
+
+  const finish = (): void => {
+    if (createTool !== 'line' && createTool !== 'poly') return;
+    const pending = polyRef.current;
+    if (pending === null) return;
+    const made = partFromPoints(createTool, pending.points.map(({ x, y }) => [x, y] as const), createOpts);
+    if (made === null) return;
+    polyRef.current = null;
+    onAddPart(made, bone);
+    repaint();
+  };
+  const cancel = (): void => {
+    polyRef.current = null;
+    rectRef.current = null;
+    repaint();
+  };
+  /** 指针按下：拖框类开框，逐点类追加一个点；返回 true 表示这指针归创建工具。 */
+  const down = (point: { x: number; y: number }): boolean => {
+    if (createTool === 'rect' || createTool === 'circle') {
+      rectRef.current = { a: point, b: point, moved: false };
+      return true;
+    }
+    if (createTool === 'line' || createTool === 'poly') {
+      const local = boneLocalPointOf(proto, bone, point);
+      const pending = polyRef.current;
+      if (pending === null) polyRef.current = { points: [local], hover: local };
+      else polyRef.current = { points: [...pending.points, local], hover: local };
+      repaint();
+      return true;
+    }
+    return false;
+  };
+  /** 指针移动：拖框更尺寸 / 逐点更悬停预览；返回 true 时不走平移与命中。 */
+  const move = (point: { x: number; y: number }): boolean => {
+    const rect = rectRef.current;
+    if (rect !== null) {
+      rectRef.current = { ...rect, b: point, moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2 };
+      repaint();
+      return true;
+    }
+    if ((createTool === 'line' || createTool === 'poly') && polyRef.current !== null) {
+      polyRef.current = { ...polyRef.current, hover: boneLocalPointOf(proto, bone, point) };
+      repaint();
+      return true;
+    }
+    return false;
+  };
+  /** 指针抬起：拖框类落一次部件；逐点类只等回车 / 双击，不在抬手时收尾。 */
+  const up = (): boolean => {
+    const rect = rectRef.current;
+    if (rect !== null) {
+      if (rect.moved && (createTool === 'rect' || createTool === 'circle')) {
+        const a = boneLocalPointOf(proto, bone, rect.a);
+        const b = boneLocalPointOf(proto, bone, rect.b);
+        const made = partFromDrag(createTool, [a.x, a.y], [b.x, b.y], createOpts);
+        if (made !== null) onAddPart(made, bone);
+      }
+      rectRef.current = null;
+      repaint();
+      return true;
+    }
+    if (createTool === 'line' || createTool === 'poly') return true;
+    return false;
+  };
+  const preview = (ctx: CanvasRenderingContext2D, cam: Viewport): void => {
+    const rect = rectRef.current;
+    if (rect !== null) {
+      if (createTool === 'circle') drawEllipsePreview(ctx, rect.a, rect.b, cam);
+      else drawRectPreview(ctx, rect.a, rect.b, cam);
+    }
+    const poly = polyRef.current;
+    if (poly !== null && poly.points.length > 0) {
+      drawPolyPreview(ctx, [...poly.points, ...(poly.hover === null ? [] : [poly.hover])], createTool === 'poly', cam);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (createTool !== 'line' && createTool !== 'poly') return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finish();
+      } else if (event.key === 'Escape') {
+        cancel();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [createTool, bone, proto]);
+  useEffect(() => {
+    polyRef.current = null;
+    rectRef.current = null;
+    repaint();
+  }, [createTool]);
+
+  return { down, move, up, finish, cancel, preview };
+}

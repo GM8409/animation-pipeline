@@ -18,6 +18,7 @@ import { CreateDock } from './CreateDock.tsx';
 import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
 
 export type PaintView = 'assets' | 'layers';
 
@@ -233,10 +234,12 @@ export function PaintDocks({
   point2 = null,
   edges = [],
   face = null,
-  rectTool = false,
+  createTool = null,
+  createOpts,
   show = { grid: true, axes: true, others: true, solid: false },
   onShow = () => undefined,
-  onRect = () => undefined,
+  onTool = () => undefined,
+  onCreateOpt,
   onAddMode,
   onConnect,
   onPick,
@@ -263,10 +266,12 @@ export function PaintDocks({
   readonly point2?: number | null;
   readonly edges?: readonly (readonly [number, number])[];
   readonly face?: number | null;
-  readonly rectTool?: boolean;
+  readonly createTool?: PaintCreateTool | null;
+  readonly createOpts?: CreateOptions;
   readonly show?: PaintShow;
   readonly onShow?: (next: PaintShow) => void;
-  readonly onRect?: (next: boolean) => void;
+  readonly onTool?: (tool: PaintCreateTool | null) => void;
+  readonly onCreateOpt?: (next: CreateOptions) => void;
   readonly onAddMode?: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
   readonly onHoleCut?: () => void;
@@ -369,8 +374,8 @@ export function PaintDocks({
           <PartBinds parts={parts} bone={node === null ? null : node.id} path={found.path} onBindPart={(_path, part, next) => onBindPart(part, next)} />
         </DockFrame>
       ) : null}
-      {skeleton || edit ? null : <CreateDock rectTool={rectTool} onRect={onRect} />}
-      <ViewDock show={show} onShow={onShow} />
+      {skeleton || edit ? null : <CreateDock createTool={createTool} createOpts={createOpts} onTool={onTool} onOpt={onCreateOpt} />}
+      {edit ? null : <ViewDock show={show} onShow={onShow} />}
     </aside>
   );
 }

@@ -68,7 +68,7 @@ export type PartEdit =
       readonly tension?: number | null;
     }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
-  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null };
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
@@ -239,9 +239,26 @@ function topoOf(
 }
 
 /** 新建一块矩形：四角 + 一个面，`box` 是它的骨局部包围盒。 */
-function addPartOf(proto: FigProto, edit: { readonly id: string; readonly box: Box; readonly bone: string | null }): FigProto {
+function addPartOf(
+  proto: FigProto,
+  edit: {
+    readonly id: string;
+    readonly box: Box;
+    readonly bone: string | null;
+    readonly points?: readonly (readonly [number, number])[];
+    readonly faces?: readonly { readonly loop: readonly number[] }[];
+    readonly wires?: readonly (readonly [number, number])[];
+    readonly name?: string;
+    readonly fill?: string | null;
+    readonly stroke?: string | null;
+    readonly tension?: number;
+  },
+): FigProto {
   if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
     throw new Error(`新部件盒必须宽高为正，收到 ${edit.box.w}×${edit.box.h}`);
+  }
+  if (edit.points !== undefined && edit.points.length < 2) {
+    throw new Error(`新部件至少要 2 个点，收到 ${edit.points.length}`);
   }
   if (proto.parts.some((part) => part.id === edit.id)) {
     throw new Error(`部件 id "${edit.id}" 已经存在`);
@@ -250,23 +267,28 @@ function addPartOf(proto: FigProto, edit: { readonly id: string; readonly box: B
     throw new Error(`原型里没有骨 "${edit.bone}"`);
   }
   const { x, y, w, h } = edit.box;
-  const points: [number, number][] = [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
+  const points: [number, number][] = edit.points === undefined
+    ? [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+    : edit.points.map(([px, py]) => [px, py]);
+  const faces: { loop: number[] }[] | undefined = edit.faces === undefined
+    ? (edit.wires === undefined ? [{ loop: points.map((_, i) => i) }] : undefined)
+    : edit.faces.map((face) => ({ loop: [...face.loop] }));
+  const wires: [number, number][] | undefined = edit.wires === undefined
+    ? undefined
+    : edit.wires.map(([a, b]) => [a, b]);
   const part: Part = {
     id: edit.id,
-    name: `矩形 ${proto.parts.length + 1}`,
+    name: edit.name ?? `矩形 ${proto.parts.length + 1}`,
     ...(edit.bone === null ? {} : { bone: edit.bone }),
     box: edit.box,
     paint: {
       type: 'shape',
       points,
-      faces: [{ loop: [0, 1, 2, 3] }],
-      fill: '#e8e8ef',
-      stroke: '#1c2431',
+      ...(faces === undefined ? {} : { faces }),
+      ...(wires === undefined ? {} : { wires }),
+      ...(edit.tension === undefined ? {} : { tension: edit.tension }),
+      ...(edit.fill === null ? {} : { fill: edit.fill === undefined ? '#e8e8ef' : edit.fill }),
+      ...(edit.stroke === null ? {} : { stroke: edit.stroke ?? '#1c2431' }),
       lineWidth: 1,
     },
   };

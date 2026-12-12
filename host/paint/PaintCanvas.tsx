@@ -16,13 +16,15 @@ import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
 import { panBy } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
-import { angleAt, boneLocalBoxOf, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
+import { angleAt, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
 import { addHitOf } from './paint-add.ts';
 import { drawBackdrop } from './backdrop.ts';
-import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawRectPreview, drawSticks } from './paint-overlay.ts';
+import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawSticks } from './paint-overlay.ts';
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import { usePaintCreate } from './paint-canvas-create.ts';
 import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-geom.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { useCanvasVersion } from './paint-canvas-size.ts';
@@ -50,8 +52,9 @@ export interface PaintCanvasProps {
   /** 选中的边（可多条，闭合环 → 挖洞）与面（faces 下标）。 */
   readonly edges?: readonly (readonly [number, number])[] | null;
   readonly face?: number | null;
-  /** 矩形工具：对象态在画布上拖一个框，抬手就落一块四角一面的几何。 */
-  readonly rectTool: boolean;
+  /** 创建几何：矩形 / 圆形拖框；线 / 多边形逐点点击。 */
+  readonly createTool: PaintCreateTool | null;
+  readonly createOpts?: CreateOptions;
   /** 显示 / 视图：网格与坐标轴是"人此刻怎么看"，只活在这一层。 */
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
@@ -76,11 +79,11 @@ export interface PaintCanvasProps {
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
   readonly onBox: (part: string, box: Box) => void;
-  /** 矩形工具抬手：`box` 已换算到 `bone` 的局部坐标（`bone` 空 = 世界局部）。 */
-  readonly onAddPart: (box: Box, bone: string | null) => void;
+  /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
+  readonly onAddPart: (part: NewShapePart, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, rectTool, showGrid = true, showAxes = true, fitKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -88,8 +91,6 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
   const panRef = useRef<{ x: number; y: number } | null>(null);
   /** 拖角预览：`box` 是这一块的局部盒，抬 pointer 才落盘。 */
   const resizeRef = useRef<{ part: string; index: number; box: Box; changed: boolean } | null>(null);
-  /** 矩形工具：世界坐标的两个角；`moved` 用来区分"点一下"和"真拖了"。 */
-  const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
   /** 拖点预览：点集是这一块的骨局部快照，抬 pointer 才落盘。 */
   const pointPreviewRef = useRef<{ part: string; points: readonly (readonly [number, number])[] } | null>(null);
   const pointDragRef = useRef<{ part: string; index: number; start: { x: number; y: number }; points0: readonly (readonly [number, number])[]; changed: boolean } | null>(null);
@@ -106,6 +107,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     viewRef.current = null;
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
+  const create = usePaintCreate({ proto, bone, createTool, createOpts, onAddPart, repaint });
 
   useEffect(() => {
     setCursor(addMode === null ? 'grab' : 'crosshair');
@@ -162,8 +164,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
     const handles = part === null ? null : partHandlesOf(view, part);
     if (handles !== null) drawHandles(ctx, handles.corners, cam);
-    const pending = rectRef.current;
-    if (pending !== null) drawRectPreview(ctx, pending.a, pending.b, cam);
+    create.preview(ctx, cam);
   }, [proto, width, height, bone, part, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes]);
 
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
@@ -183,8 +184,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (point === null || fit === null) return;
     const cam = viewRef.current ?? fit;
     if (!showBones) {
-      if (rectTool) {
-        rectRef.current = { a: point, b: point, moved: false };
+      if (create.down(point)) {
         event.currentTarget.setPointerCapture(event.pointerId);
         return;
       }
@@ -254,13 +254,9 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
   };
 
   const move = (event: React.PointerEvent<HTMLCanvasElement>): void => {
-    const rect = rectRef.current;
-    if (rect !== null) {
+    if (createTool !== null) {
       const point = localOf(event);
-      if (point === null) return;
-      rectRef.current = { ...rect, b: point, moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2 };
-      repaint();
-      return;
+      if (point !== null && create.move(point)) return;
     }
     const pan = panRef.current;
     if (pan !== null) {
@@ -311,7 +307,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       if (cam === null) return;
       const handles = part !== null && !showBones ? partHandlesOf(proto, part) : null;
       const onCorner = handles !== null && point !== null && hitHandle(handles.corners, point, 12 / cam.scale) >= 0;
-      setCursor(showBones ? 'crosshair' : rectTool ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
+      setCursor(showBones ? 'crosshair' : createTool !== null ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
       return;
     }
     if (point === null) return;
@@ -322,13 +318,15 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
 
   const up = (): void => {
     panRef.current = null;
-    const rect = rectRef.current;
+    if (createTool !== null && create.up()) {
+      repaint();
+      return;
+    }
     const drag = dragRef.current;
     const over = overrideRef.current;
     const resize = resizeRef.current;
     const pointDrag = pointDragRef.current;
     const pointPreview = pointPreviewRef.current;
-    rectRef.current = null;
     dragRef.current = null;
     overrideRef.current = null;
     resizeRef.current = null;
@@ -338,11 +336,6 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       if (pointDrag.changed && pointPreview !== null && pointPreview.part === pointDrag.part) {
         onPoints?.(pointDrag.part, pointPreview.points);
       }
-      repaint();
-      return;
-    }
-    if (rect !== null) {
-      if (rect.moved) onAddPart(boneLocalBoxOf(proto, bone, rect.a, rect.b), bone);
       repaint();
       return;
     }
@@ -356,6 +349,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
 
   /** 双击边：屏幕 8px 内取最近边，在两端中点插一个点（draw 默认 edgeAddMode='mid'）。 */
   const dbl = (event: MouseEvent<HTMLCanvasElement>): void => {
+    if (createTool === 'line' || createTool === 'poly') {
+      create.finish();
+      return;
+    }
     if (!edit || editSub !== 'point' || part === null) return;
     const cam = viewRef.current ?? fitRef.current;
     const local = localOf(event);
@@ -378,6 +375,12 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       onPointerUp={up}
       onPointerCancel={up}
       onDoubleClick={dbl}
+      onContextMenu={(event) => {
+        if (createTool === 'line' || createTool === 'poly') {
+          event.preventDefault();
+          create.finish();
+        }
+      }}
       style={{ width: '100%', height: '100%', display: 'block', cursor, touchAction: 'none' }}
     />
   );

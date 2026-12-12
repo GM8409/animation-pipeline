@@ -1,6 +1,8 @@
 // 绘画台工具条那句状态：只挑需要的字段，不读 store。
 // 从 `PaintShell.tsx` 切出来只为压 400 行硬线。
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { PaintCreateTool } from './paint-create.ts';
+import { CREATE_LABELS } from './paint-create.ts';
 
 /** 左下提示条：比状态句更长的一句操作提示（draw 的 hint）。 */
 export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null): string {
@@ -17,7 +19,7 @@ export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditS
 }
 
 export function statusOf(paint: {
-  readonly rectTool: boolean;
+  readonly createTool: PaintCreateTool | null;
   readonly bones: { readonly status?: string };
   readonly edit: boolean;
   readonly addMode: PaintAddMode | null;
@@ -26,7 +28,10 @@ export function statusOf(paint: {
   readonly protoCreate: { readonly status?: string };
   readonly boneDrop: { readonly status?: string };
 }): string {
-  if (paint.rectTool) return '矩形工具：在画布上拖一个框，抬手落部件（Esc / 再点「矩形」退出）';
+  if (paint.createTool !== null) {
+    if (paint.createTool === 'rect' || paint.createTool === 'circle') return `${CREATE_LABELS[paint.createTool]}工具：在画布上拖框创建；再点类型或 Esc 退出`;
+    return `${CREATE_LABELS[paint.createTool]}工具：逐点点击；回车 / 右键 / 双击结束`;
+  }
   if (paint.bones.status !== undefined) return paint.bones.status;
   if (paint.edit) {
     if (paint.addMode === 'inside') return '面内加点：在面内部（洞外）点一下；Esc / 再点按钮退出';
