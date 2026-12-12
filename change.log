@@ -19,6 +19,30 @@
 
 ---
 
+## #103 · 2026-12-12 · 骨架结构：空骨架「添加根骨」
+
+**做了什么**
+- 骨架态「骨架结构」坞在没有选中骨时不再只给一句 hint：空骨架直接摆说明和「添加根骨」按钮；点击走 `BoneEdit.root`，新根骨落盘后自动选中，面板切到骨长 / 静息角 / 骨名 / 父骨 / 子骨 / 删骨。
+- `usePaintState` 新增 `addRoot`：用 `editResult` 拿回落盘后的骨 id，再 `setBone`，避免“加了骨但面板还停在空骨架”。
+
+**为什么这么做**
+- 运行时早就有 `BoneEdit.root`（F6，draw 的 `#skAddRoot` / `addRootBone`），但素材页只有空提示，没有入口；`bones: []` 本来是合法态，缺入口会让删光骨后的素材永远没有骨架。
+- draw 的空骨架流程是先进入骨架编辑，再点「添加根骨」；我们的骨架态本身就是那个编辑面，所以把「添加根骨」直接放在结构坞，少一层没有信息量的中转。
+
+**架构核对**：根骨只写 `proto.json` 的 `bones`，不进 clip、不进实例；仍走 `BoneEdit` 的单一写盘路径，没有新状态源，也没有抽 `lib/`。
+
+**怎么验的**
+- 单元：`tests/host/paint.test.tsx` 新增 1 条，空骨架结构坞的「添加根骨」回传 `{k:'root'}`。
+- draw 对照（`pw/draw-add-root2.mjs`）：空骨架先出现「进入骨架编辑」，再点 `#skAddRoot`，骨数 0 → 1；截图 `docs/shots/draw/2026-12-12-draw-add-root.png`。
+- 素材页（临时工程 `%TEMP%\anim-create-test3`，`pw/paint-add-root.mjs`）：骨架态点「添加根骨」后 `proto.json` 落 `bone1`，画布选中新骨、结构坞显示 `bone1` 的骨长 60 / 静息角 90；截图 `docs/shots/2026-12-12-paint-add-root.png`。
+- `npm run check`：见下条输出。
+
+**下一步**
+- 侧栏图层树仍待拍板（arch-1.6 扁平 parts vs arch-4 G1 侧栏不变）。
+- 骨架面板的「＋ 子骨 / 删骨 / 父骨」已有 UI 与运行时入口；剩余是画布上的姿态 / 绑定手感细校。
+
+---
+
 ## #102 · 2026-12-12 · 创建几何：任意折点骨链
 
 **做了什么**
