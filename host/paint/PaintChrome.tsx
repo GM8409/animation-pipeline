@@ -91,7 +91,7 @@ export function PaintRail({
       >
         图层（部件与骨）
       </button>
-      <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：从本工程拿素材，排实例与时间轴">
+      <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：把本工程的素材排成片子">
         剪辑 →
       </a>
       <button type="button" data-testid="paint-new" title="新建工程：顺手建好第一份素材（一个工程一套骨）" onClick={onNew}>
