@@ -408,6 +408,7 @@ describe('绘画台', () => {
   it('空骨架的骨架结构坞能点「添加根骨」，走 root 编辑', () => {
     const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
     const calls: [string, unknown][] = [];
+    let entered = 0;
     mount(
       createElement(PaintDocks, {
         found: { proto, path: 'prototypes/card/proto.json' },
@@ -416,6 +417,35 @@ describe('绘画台', () => {
         bone: null,
         part: null,
         skeleton: true,
+        skeletonTab: 'pose',
+        onEnterBone: () => { entered += 1; },
+        onPick: () => undefined,
+        onBone: (path, change) => calls.push([path, change]),
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    expect(document.querySelector('[data-testid="paint-add-root"]')).toBeNull();
+    const enter = document.querySelector('[data-testid="paint-enter-bone"]') as HTMLButtonElement | null;
+    expect(enter).not.toBeNull();
+    act(() => { enter?.click(); });
+    expect(entered).toBe(1);
+    unmount();
+
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: null,
+        skeleton: false,
+        edit: true,
+        editSub: 'bone',
         onPick: () => undefined,
         onBone: (path, change) => calls.push([path, change]),
         onDeleteBone: () => undefined,

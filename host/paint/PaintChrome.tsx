@@ -2,13 +2,11 @@
 //
 // 从 `PaintShell.tsx` 拆出来的理由与剪辑页一样（`check-size` 的函数 80 行硬线）：
 // 取数留在壳里，落结果按块拆开。三段都只吃 props，不读 store。
-import { partBindsOf, parentChoicesOf } from '../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { BonePanel } from '../app/docks/BonePanel.tsx';
-import { PartBinds } from '../app/docks/PartBinds.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
+import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './SkeletonDocks.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
@@ -217,17 +215,19 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
  * 我们这一页只有素材，所以：
  *   · 对象态 → `shape`（这份素材的概览；形状属性还没做成可编的，先如实只读）
  *   · 编辑态 → `edit-point`（点数 / 选中序号；画布上拖点）
- *   · 骨架态 → `rigtree`（骨架树）/ `rig`（骨结构）/ `bind`（部件绑定）三块拆开
+ *   · 骨架态 → `rigtree`（骨架树）/ `pose`（姿态），tab 切；不写结构、不写绑定
+ *   · 编辑·骨架 → `rig`（骨架结构；添加根骨只在空骨架这里）
  * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
 export function PaintDocks({
   found, node, tree, bone, part, skeleton,
   edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
+  skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
   onTool = () => undefined, onCreateOpt,
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
-  onAddMode, onConnect, onPick, onBone, onDeleteBone, onBindPart, onPickPart,
+  onAddMode, onConnect, onPick, onBone, onDeleteBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut,
 }: {
@@ -240,6 +240,9 @@ export function PaintDocks({
   readonly skeleton: boolean;
   readonly edit?: boolean;
   readonly editSub?: PaintEditSub;
+  readonly skeletonTab?: 'tree' | 'pose';
+  readonly onSkeletonTab?: (next: 'tree' | 'pose') => void;
+  readonly onEnterBone?: () => void;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
@@ -281,10 +284,9 @@ export function PaintDocks({
       </aside>
     );
   }
-  const parts = partBindsOf(found.proto);
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
-      {edit ? (
+      {edit && editSub !== 'bone' ? (
         <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
       {skeleton || edit || hasPending ? null : (
@@ -303,7 +305,7 @@ export function PaintDocks({
           </ul>
           {found.proto.engine === 'fig' && found.proto.parts.length === 0 ? (
             <p className="muted" style={{ margin: '6px 0 0' }}>
-              空白素材：没有部件可改。加骨在骨架态；加部件属绘画工具组，未做。
+              空白素材：没有部件可改。加骨在骨架姿态「进入骨架编辑」；加部件属绘画工具组，未做。
             </p>
           ) : part === null ? (
             <p className="muted" style={{ margin: '6px 0 0' }}>
@@ -314,57 +316,14 @@ export function PaintDocks({
           )}
         </DockFrame>
       )}
-      {skeleton ? (
-        <DockFrame id="rigtree" title="骨架树">
-          {tree.length === 0 ? <p className="muted">这份素材还没有骨</p> : null}
-          <ul className="paint-list" data-testid="paint-bones">
-            {tree.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  data-testid={`paint-bone-${item.id}`}
-                  data-on={item.id === bone ? '1' : '0'}
-                  style={{ paddingLeft: 6 + item.depth * 12 }}
-                  title={`${item.id}｜长 ${Math.round(item.len)}｜静息角 ${Math.round(item.ang)}°`}
-                  onClick={() => onPick(item.id)}
-                >
-                  {item.name === null ? item.id : `${item.name}（${item.id}）`}
-                  <span className="badge">{Math.round(item.len)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </DockFrame>
+      {skeleton ? <SkeletonTabs tab={skeletonTab} onTab={onSkeletonTab} /> : null}
+      {skeleton && skeletonTab === 'tree' ? (
+        <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} />
       ) : null}
-      {skeleton ? (
-        <DockFrame id="rig" title="骨架结构">
-          {node === null ? (
-            <div>
-              <p className="muted">空骨架：点「添加根骨」创建第一条独立骨；骨架可以没有主骨，也可以有多根根骨。</p>
-              <button type="button" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(found.path, { k: 'root' }) : onAddRoot())}>
-                添加根骨
-              </button>
-            </div>
-          ) : (
-            <BonePanel
-              clip={null}
-              bone={node.id}
-              onEdit={() => undefined}
-              path={found.path}
-              len={node.len}
-              restAng={node.ang}
-              name={node.name}
-              parent={parentChoicesOf(tree, node.id)}
-              onBone={onBone}
-              onDeleteBone={(path, id) => onDeleteBone(id)}
-            />
-          )}
-        </DockFrame>
-      ) : null}
-      {skeleton ? (
-        <DockFrame id="bind" title="部件绑定">
-          <PartBinds parts={parts} bone={node === null ? null : node.id} path={found.path} onBindPart={(_path, part, next) => onBindPart(part, next)} />
-        </DockFrame>
+      {edit && editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} /> : null}
+      {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} onEnterBone={onEnterBone} /> : null}
+      {edit && editSub === 'bone' ? (
+        <RigDock path={found.path} tree={tree} node={node} onBone={onBone} onDeleteBone={onDeleteBone} onAddRoot={onAddRoot} />
       ) : null}
       {skeleton || edit ? null : (
         <CreateDock

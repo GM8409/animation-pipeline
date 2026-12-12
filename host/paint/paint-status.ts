@@ -8,13 +8,14 @@ import { CREATE_LABELS } from './paint-create.ts';
 export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null): string {
   if (addMode !== null) return '加点中：Esc 退出；落点后自动选中新点。';
   if (mode === 'edit') {
+    if (editSub === 'bone') return '编辑·骨架：选骨改静息角 / 骨长 / 父骨；Tab 回对象。';
     return editSub === 'point'
       ? '编辑模式：拖点移动；Shift 点第二个点可连接；双击边加点；1/2/3 切点线面。'
       : editSub === 'edge'
         ? '编辑（线）：点线选中，Shift 加减选；闭合环可「删除内面」；Delete 删线。'
         : '编辑（面）：点面内选中；Delete 只删面，边界留成 wire。';
   }
-  if (mode === 'skeleton') return '骨架模式：点骨选中；拖骨改静息角；Tab 回对象。';
+  if (mode === 'skeleton') return '骨架模式：点骨选中；骨架树 / 姿态切 tab；进入骨架编辑才改结构。';
   return '对象模式：点部件选中；拖四角改盒；滚轮缩放，空白拖平移，双击适配。';
 }
 
@@ -37,6 +38,7 @@ export function statusOf(paint: {
     if (paint.addMode === 'inside') return '面内加点：在面内部（洞外）点一下；Esc / 再点按钮退出';
     if (paint.addMode === 'mid') return '增加中点：靠近边点一下；Esc / 再点按钮退出';
     if (paint.addMode === 'free') return '自由加点：靠近边、在点击处加一个点；Esc / 再点按钮退出';
+    if (paint.editSub === 'bone') return '编辑·骨架：改静息角 / 骨长 / 父骨；添加根骨只在空骨架';
     if (paint.part === null) return '编辑：先在对象态选一块部件，再在画布上点 / 拖它的点、边、面';
     const sub = paint.editSub;
     return sub === 'point'
@@ -45,5 +47,5 @@ export function statusOf(paint: {
         ? '编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线'
         : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
-  return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';
+  return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态';
 }

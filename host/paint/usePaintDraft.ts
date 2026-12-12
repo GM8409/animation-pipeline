@@ -28,6 +28,8 @@ export interface PaintDraftHandle {
   readonly dirty: boolean;
   readonly commit: () => void;
   readonly cancel: () => void;
+  /** 丢掉当前素材的未提交草稿（例如骨架态刚写了一条根骨，草稿已过期）。 */
+  readonly reset: () => void;
 }
 
 export function usePaintDraft(
@@ -90,5 +92,14 @@ export function usePaintDraft(
     onExit();
   };
 
-  return { proto: held?.proto ?? null, edit, dirty: held?.dirty ?? false, commit, cancel };
+  const reset = (): void => {
+    if (id === null) return;
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+
+  return { proto: held?.proto ?? null, edit, dirty: held?.dirty ?? false, commit, cancel, reset };
 }

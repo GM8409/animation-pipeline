@@ -101,7 +101,7 @@ export function PaintStage({
     <main className="stage" data-testid="paint-stage" data-blank={blank ? '1' : undefined} style={blank ? { position: 'relative' } : undefined}>
       {blank ? (
         <p className="empty" style={{ position: 'absolute', left: 12, top: 12, pointerEvents: 'none' }}>
-          「{found.proto.kind}」是空白素材：对象态在右坞「创建几何」里选矩形，在画布上拖一个框；骨架态可以加根骨。
+          「{found.proto.kind}」是空白素材：对象态在右坞「创建几何」里选矩形，在画布上拖一个框；骨在骨架姿态「进入骨架编辑」里加。
         </p>
       ) : null}
       <PaintCanvas
@@ -111,7 +111,8 @@ export function PaintStage({
         height={height}
         bone={bone}
         part={part}
-        showBones={skeleton}
+        showBones={skeleton || (edit && editSub === 'bone')}
+        boneEdit={edit && editSub === 'bone'}
         edit={edit}
         editSub={editSub}
         addMode={addMode}

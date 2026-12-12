@@ -1,9 +1,7 @@
 // B8e / B8g · 绘画台的画布：只画**一份素材的静息态**，没有时间轴、没有实例、没有入场
 //
-// 与 `app/CanvasArea.tsx` 的边界：那边是编排（帧 / 实例 / 三态 / 播放），这边是绘画台
-// （一份 proto + 一根骨）。两页共用的是 `runtime/interpreters/fig.ts` 的口径，不是壳。
-// 拖骨只改 `ang`（静息角）：姿态是剪辑侧 `pose:<骨>` 的事，绘画台写了就等于替剪辑做主。
-// 视图只活在会话里（不落盘、不进 proto）：滚轮缩放、中键 / 空白拖平移、双击适配。
+// 与 `app/CanvasArea.tsx` 的边界：那边编排，这边只画一份 proto + 一根骨；共用 runtime 口径，不共壳。
+// 只有编辑·骨架能拖骨改静息角；视图只活在会话里（缩放 / 平移 / 双击适配）。
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
@@ -41,6 +39,7 @@ export interface PaintCanvasProps {
   readonly bone: string | null;
   readonly part: string | null;
   readonly showBones: boolean;
+  readonly boneEdit?: boolean;
   /** 编辑态：只对**选中部件**的显式点集给点把手；点一下选中、拖动预览，抬手落一次盘。 */
   readonly edit?: boolean;
   /** 编辑子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
@@ -91,7 +90,7 @@ export interface PaintCanvasProps {
   /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
 }
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, boneEdit = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -260,6 +259,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       return;
     }
     onPick(id);
+    if (!boneEdit) return;
     const stick = sticksRef.current.find((item) => item.id === id);
     if (stick === undefined) return;
     dragRef.current = { bone: id, joint: { x: stick.x1, y: stick.y1 } };

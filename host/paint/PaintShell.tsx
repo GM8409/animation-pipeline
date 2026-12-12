@@ -29,6 +29,7 @@ import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { PaintCreateTool } from './paint-create.ts';
 import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
+import { usePaintMode } from './usePaintMode.ts';
 import { hintOf, statusOf } from './paint-status.ts';
 import { nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
@@ -96,23 +97,16 @@ function usePaintState() {
   const [point, setPoint] = useState<number | null>(null);
   /** Shift 选中的第二个点：与 `point` 一起构成"连接两点"。 */
   const [point2, setPoint2] = useState<number | null>(null);
-  /** 编辑态子态：点 / 边 / 面；切子态就清掉旧选择（序号体系不同，不能沿用）。 */
-  const [editSub, setEditSubRaw] = useState<PaintEditSub>('point');
   const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
   const [face, setFace] = useState<number | null>(null);
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
-  const setEditSub = (next: PaintEditSub): void => {
-    setEditSubRaw(next);
+  const clearEditSelection = (): void => {
     setPoint(null);
     setPoint2(null);
     setEdges([]);
     setFace(null);
     setAddMode(null);
   };
-  /** draw 的三态：对象 / 编辑（点）/ 骨架；Tab 在对象↔编辑之间跳，Esc 逐级退。 */
-  const [mode, setMode] = useState<PaintMode>('object');
-  const skeleton = mode === 'skeleton';
-  const edit = mode === 'edit';
   const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
@@ -121,29 +115,32 @@ function usePaintState() {
   const protoCreate = useProtoCreate();
   const pickPart = (next: string | null): void => {
     setPart(next);
-    setPoint(null);
-    setPoint2(null); setEdges([]); setFace(null); setAddMode(null);
+    clearEditSelection();
   };
   const baseScene = paintScene(state, kind, bone);
   const createSession = usePaintCreateSession(baseScene, bones, part, pickPart);
   const boneChain = usePaintBoneChain(bones, baseScene, setBone);
   const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending } = createSession;
-  const changeMode = (next: PaintMode): void => {
-    setMode(next);
-    setPoint(null);
-    setPoint2(null); setEdges([]); setFace(null); setAddMode(null);
-    if (next !== 'object') {
-      setCreateTool(null);
-      cancelPending();
-    }
-  };
-  usePaintKeys(mode, changeMode, setBone, () => {
+  const modeState = usePaintMode({
+    tree: baseScene.tree,
+    bone,
+    setBone,
+    clearPart: () => pickPart(null),
+    clearEditSelection,
+    cancelPending,
+    cancelBoneChain: boneChain.cancel,
+    setCreateTool,
+  });
+  const { mode, editSub, skeletonTab, setMode, setEditSub, setSkeletonTab } = modeState;
+  const skeleton = mode === 'skeleton';
+  const edit = mode === 'edit';
+  usePaintKeys(mode, setMode, setBone, () => {
     setCreateTool(null);
     cancelPending();
     setAddMode(null);
   }, setEditSub);
-  const draft = usePaintDraft(pendingScene, mode, bones, () => changeMode('object'));
-  const scene = draft.proto !== null && pendingScene.found !== null
+  const draft = usePaintDraft(pendingScene, mode, bones, () => setMode('object'));
+  const scene = draft.proto !== null && draft.dirty && pendingScene.found !== null
     ? { ...pendingScene, found: { ...pendingScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto) }
     : pendingScene;
   const actionBones = { ...bones, edit: draft.edit };
@@ -151,7 +148,7 @@ function usePaintState() {
   const undo = usePaintUndo(draft, () => {
     setBone(null);
     pickPart(null);
-    changeMode('object');
+    setMode('object');
   });
   /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
   useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
@@ -161,8 +158,8 @@ function usePaintState() {
     } else if (kind === 'edge') setEdges([]);
     else setFace(null);
   });
-  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: boneChain.addRoot };
+  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, setMode, setPicker);
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 
 /**
@@ -270,7 +267,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain, addRoot } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, skeletonTab, setSkeletonTab, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain, addRoot } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -283,6 +280,9 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         skeleton={skeleton}
         edit={edit}
         editSub={editSub}
+        skeletonTab={skeletonTab}
+        onSkeletonTab={setSkeletonTab}
+        onEnterBone={() => setEditSub('bone')}
         addMode={addMode}
         point={point}
         point2={point2}
