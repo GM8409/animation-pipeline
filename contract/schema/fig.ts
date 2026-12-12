@@ -5,9 +5,8 @@
 // 只要它们不越过那条边界，"骨架语义错了"的代价就是改这一个文件加一份样例，
 // 而不是重写变换链。隔离靠这条边界，不靠自觉。
 import { z } from 'zod';
-import { PoseParamsSchema } from './verbs.ts';
 import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
-import { LayerShape, assertLayers } from './fig-layer.ts';
+import { LayerShape } from './fig-layer.ts';
 
 const Num = z.number().finite();
 const Vec2 = z.tuple([Num, Num]);
@@ -58,6 +57,14 @@ const BoneShape = z
  * 于是"这张卡多宽"有了两处答案，两者不一致时谁也说不清谁是权威。
  * `path` 是例外：它自带坐标，此时 box 是它的派生包围盒。
  */
+/** 逐点权重的一格：骨 id + 正权重；同一数组内已归一（和 ≈ 1）。 */
+const WeightShape = z
+  .object({
+    bone: IdSchema,
+    w: Num.positive('权重要大于 0'),
+  })
+  .strict();
+
 const ShapePaintShape = z
   .object({
     type: z.literal('shape'),
@@ -197,7 +204,8 @@ const PartShape = z
      * 挂在哪根骨上（可空）。**空 = 部件按实例局部坐标画**，不吃任何骨变换——draw 里
      * `shape.binds: null` 的实例就是这条路。给了就必须是本原型 bones 里的 id。
      *
-     * 语义是"该部件全部顶点权重 1、绑这一根骨"（`wts` 的退化形式），不是"骨属于这个部件"。
+     * 语义是"点集写在这一根骨的静息局部坐标里；没有 `wts` 时全部顶点权重 1、绑这一根骨"。
+     * 有 `wts` 时它仍是基准帧，权重表决定每个点实际跟哪些骨。
      *
      * **绑定落点（2026-12-12 定，替换 arch-1.6:53 的旧口径）**：这就是 draw 的 `shape.binds`，
      * 是**素材**的事实，只写在 `proto.json` 里。剪辑侧（clip / `InstanceView` / `appear.params`）
@@ -206,6 +214,18 @@ const PartShape = z
      * 全程不知道视频剪辑存在；剪辑时若还要动骨架结构，说明素材根本没装好。
      */
     bone: IdSchema.optional(),
+    /**
+     * 这个部件的点集能受哪些骨影响（draw 的 `shape.binds`）。对称多对多：没有主从，
+     * 只要骨在表里，就能把该骨权重刷到点上。`bone` 仍是**坐标基准帧**：
+     * 点集 / box 写在这个骨的静息局部坐标里；`binds` 只决定"还能跟谁动"。
+     */
+    binds: z.array(IdSchema).optional(),
+    /**
+     * 逐点权重（draw 的 `shape.wts`）：与 `paint.points` 同长，`null` = 该点无权重（姿态里静止）。
+     * 有权重的点按 `sum(w * rigidAt(rest[bone] → now[bone])) `变形；没有这一项时退回
+     * `bone` 的"全部顶点权重 1"。
+     */
+    wts: z.array(z.array(WeightShape).min(1).nullable()).optional(),
     /** 骨局部矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
     box: BoxSchema,
     /**
@@ -287,111 +307,3 @@ export type FigSpec = z.infer<typeof FigSpecSchema>;
 /** 姿态：`{ 骨id: 增量度 }`。与 draw 的 `state.pose` 同形（增量、度、不落盘到原型）。 */
 export const PoseSchema = z.record(IdSchema, z.number().finite());
 
-/** 给 superRefine 用的最小上下文，不依赖 zod 的内部类型。 */
-interface RefineCtx {
-  addIssue(issue: { code: 'custom'; path: (string | number)[]; message: string }): void;
-}
-
-/**
- * H2.2 的四条校验。它们不是约定：这些数据一旦合法，B4 的骨链变换与 B5 的编译
- * 就会拿到无法解释的输入（父骨在后、part 指向不存在的骨）。
- *
- * **口径变更（B8d1，2026-12-11）**：旧口径是"根骨只能有一根，且必须是 bones[0]"。
- * 废掉的理由是 draw 的换父骨支持"回根"（`test_reparent_keeps_world_pose_and_follows_parent` 里
- * `_reparent(page,'armR',None)` 断言成功、属性面板的父骨下拉有 "" 这一项）——一个素材可以是
- * **多棵独立的骨架**（森林）。旧检查会把 draw 合法的数据判成非法，等于语义上比 draw 少一条。
- */
-/** 有显式点集时，`box` 只能是派生缓存：它必须就是这组点的包围盒。 */
-function assertPartBox(part: Part, index: number, ctx: RefineCtx): void {
-  if (part.paint.type !== 'shape' || part.paint.points === undefined) return;
-  const xs = part.paint.points.map(([x]) => x);
-  const ys = part.paint.points.map(([, y]) => y);
-  const bounded = {
-    x: Math.min(...xs),
-    y: Math.min(...ys),
-    w: Math.max(...xs) - Math.min(...xs),
-    h: Math.max(...ys) - Math.min(...ys),
-  };
-  const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6;
-  if (near(part.box.x, bounded.x) && near(part.box.y, bounded.y) && near(part.box.w, bounded.w) && near(part.box.h, bounded.h)) {
-    return;
-  }
-  ctx.addIssue({
-    code: 'custom',
-    path: ['parts', index, 'box'],
-    message: `box 必须等于 points 的包围盒：points 是 ${JSON.stringify(bounded)}，box 是 ${JSON.stringify(part.box)}`,
-  });
-}
-
-export function assertFig(proto: FigProto, ctx: RefineCtx): void {
-  const boneIds = new Set<string>();
-
-  proto.bones.forEach((bone, i) => {
-    if (i === 0) {
-      if (bone.parent !== null) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['bones', 0, 'parent'],
-          message: '第一根骨必须是根骨（parent 为 null）',
-        });
-      }
-    } else if (bone.parent !== null && !boneIds.has(bone.parent)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['bones', i, 'parent'],
-        message: `父骨 "${bone.parent}" 必须排在它前面（骨按根到叶的顺序写）`,
-      });
-    }
-    if (boneIds.has(bone.id)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['bones', i, 'id'],
-        message: `骨 id "${bone.id}" 重复`,
-      });
-    }
-    // 能力表里一根骨一条 `pose:<骨 id>`（arch-1.6 H2.2），冲突粒度也要从 action 名里解析骨名
-    // （todo-3 前置发现 3）。骨 id 里一旦有 `:`，`pose:a:b` 就分不清是骨 `a:b` 还是骨 `a`。
-    if (bone.id.includes(':')) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['bones', i, 'id'],
-        message: `骨 id "${bone.id}" 不许含 ":"：能力名是 "pose:<骨 id>"，冒号会让人分不清边界`,
-      });
-    }
-    boneIds.add(bone.id);
-  });
-
-  const partIds = new Set<string>();
-  assertLayers(proto, ctx);
-  proto.parts.forEach((part, i) => {
-    // `bone` 可空（无骨原型）；给了就必须真的存在——挂到一根不存在的骨上，
-    // 运行时只能静默画在原点，那是"看起来对、其实错了"的一类。
-    if (part.bone !== undefined && !boneIds.has(part.bone)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['parts', i, 'bone'],
-        message: `部件挂的骨 "${part.bone}" 不存在`,
-      });
-    }
-    if (partIds.has(part.id)) {
-      ctx.addIssue({ code: 'custom', path: ['parts', i, 'id'], message: `部件 id "${part.id}" 重复` });
-    }
-    partIds.add(part.id);
-    assertPartBox(part, i, ctx);
-  });
-
-  const socketIds = new Set<string>();
-  for (const [i, socket] of (proto.sockets ?? []).entries()) {
-    if (!boneIds.has(socket.bone)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['sockets', i, 'bone'],
-        message: `挂点所在的骨 "${socket.bone}" 不存在`,
-      });
-    }
-    if (socketIds.has(socket.id)) {
-      ctx.addIssue({ code: 'custom', path: ['sockets', i, 'id'], message: `挂点 id "${socket.id}" 重复` });
-    }
-    socketIds.add(socket.id);
-  }
-}

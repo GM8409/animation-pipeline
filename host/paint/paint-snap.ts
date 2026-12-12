@@ -4,7 +4,7 @@
 // 换成屏幕点；`shapekit.js:250` 用 9px 屏幕容差找最近。这里保留同一口径，只把
 // "屏幕距离"换算成当前的骨局部距离，避免把相机缩放带进创建事件。
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { cornersOf, frameOfPart, framesOf } from '../../runtime/interpreters/fig-frames.ts';
+import { partPointsInSpaceOf, skinFramesOf } from '../../runtime/interpreters/fig-skin.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 
@@ -16,13 +16,12 @@ export interface SnapPoint {
 /** 所有能吸附的世界点：有显式 `points` 的几何实例才算，紧凑 box 矩形不参与。 */
 export function snapPointsOf(proto: FigProto): SnapPoint[] {
   const unit = proto.unit ?? 1;
-  const frames = framesOf(proto, {});
+  const skin = skinFramesOf(proto, {});
   const out: SnapPoint[] = [];
   for (const part of proto.parts) {
     const paint = part.paint;
     if (paint.type !== 'shape' || paint.points === undefined || paint.path !== undefined) continue;
-    const frame = frameOfPart(frames, part);
-    for (const [x, y] of cornersOf(part, frame, unit)) out.push({ x, y });
+    for (const [x, y] of partPointsInSpaceOf(part, skin, unit)) out.push({ x, y });
   }
   return out;
 }

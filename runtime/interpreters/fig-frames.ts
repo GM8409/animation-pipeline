@@ -74,7 +74,7 @@ export function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
 export const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0 };
 
 /** 部件 → 它该用的帧。挂骨就必须有那根骨；没挂就是零点帧。 */
-export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
+export function frameOfPart(frames: ReadonlyMap<string, Frame>, part: Part): Frame {
   if (part.bone === undefined) return IDENTITY_FRAME;
   const frame = frames.get(part.bone);
   if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);

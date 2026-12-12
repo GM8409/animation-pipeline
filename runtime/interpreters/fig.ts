@@ -15,7 +15,8 @@ import type { LayerEdit } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
-import { shapeMeshOf } from './fig-shape.ts';
+import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
+import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
@@ -230,6 +231,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'rename' ||
     edit.k === 'partDelete' ||
     edit.k === 'points' ||
+    edit.k === 'weights' ||
     edit.k === 'pointAdd' ||
     edit.k === 'pointConnect' ||
     edit.k === 'pointInsert' ||
@@ -280,56 +282,6 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   return { proto: { ...proto, bones }, bone: id };
 }
 
-/** 画一个部件：已经处在它的骨局部坐标系里，只按画法分派。`label` 是实例级文案（content 组）。 */
-function paintPart(part: Part, raster: Raster, label: string | undefined): void {
-  const paint = part.paint;
-  const box = part.box;
-
-  switch (paint.type) {
-    case 'shape':
-      if (paint.path !== undefined) {
-        raster.path(paint.path, {
-          fill: paint.fill,
-          stroke: paint.stroke,
-          lineWidth: paint.lineWidth,
-        });
-        return;
-      }
-      // 几何实例只有一条路：点集 → 面 evenodd。box+radius 也在 `shapeMeshOf` 里先展开成点。
-      {
-        const mesh = shapeMeshOf(part);
-        if (mesh === null) return;
-        raster.mesh(mesh.points, mesh.faces, mesh.wires, {
-          fill: paint.fill ?? '#000000',
-          stroke: paint.stroke,
-          lineWidth: paint.lineWidth,
-        });
-      }
-      return;
-    case 'text': {
-      // 实例级文案（`type` 写的 content）优先；没写就用原型自己的（静态文案）。
-      // `undefined` 与 `''` 是两件事：前者"没覆盖"，后者"明确画空"。
-      const text = label ?? paint.text;
-      if (text === '') return;
-      const anchorX =
-        paint.align === 'center'
-          ? box.x + box.w / 2
-          : paint.align === 'right'
-            ? box.x + box.w
-            : box.x;
-      raster.text(text, anchorX, box.y + box.h / 2, {
-        align: paint.align ?? 'left',
-        font: `${paint.fontSize}px sans-serif`,
-        color: paint.fill ?? '#000000',
-      });
-      return;
-    }
-    default:
-      // media 在 createFig 就被拒了；走到这里说明有人绕过了那份检查。
-      throw new Error(`部件 "${part.id}" 是 media 画法：B1 的 fig 解释器拿不到像素`);
-  }
-}
-
 /** 在实例原点 `at` 上画出整只原型。原点只由 position 组决定，与姿态无关（H3 / D6）。 */
 export function drawFig(
   proto: FigProto,
@@ -340,11 +292,27 @@ export function drawFig(
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
+  const skin = skinFramesOf(proto, pose);
 
   raster.save();
   raster.translate(at.x, at.y);
 
   for (const part of orderedPartsOf(proto)) {
+    // 只有出现逐点权重 / 多骨绑定才走蒙皮：单骨、无权重仍按旧的单帧变换画，
+    // 栅格调用顺序与已有产物不变。
+    const skinned = part.wts !== undefined || (part.binds?.length ?? 0) > 1;
+    if (skinned && part.paint.type === 'shape' && part.paint.path === undefined) {
+      const mesh = skinMeshOf(part, skin, unit);
+      if (mesh === null) continue;
+      const paint = part.paint;
+      raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+        fill: paint.fill ?? '#000000',
+        stroke: paint.stroke,
+        // 原来在 `scale(unit)` 下画，线宽也是原型单位；点已经乘过 unit，这里跟着乘。
+        lineWidth: (paint.lineWidth ?? 1) * unit,
+      });
+      continue;
+    }
     const frame = frameOfPart(frames, part);
 
     raster.save();
@@ -360,7 +328,7 @@ export function drawFig(
       raster.rotate(rot * DEG);
       raster.translate(-cx, -cy);
     }
-    paintPart(part, raster, label);
+    paintFramePart(part, raster, label);
     raster.restore();
   }
 

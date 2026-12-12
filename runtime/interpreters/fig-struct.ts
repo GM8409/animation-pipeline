@@ -6,6 +6,7 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import round4 from '../round.ts';
 import { DEG, IDENTITY_FRAME, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
+import { normalizeWeights } from './fig-skin.ts';
 
 /**
  * 换父骨（B8d1）：改 `parent`，**保住世界姿态**——骨自己与它的末端在世界里一格都不动。
@@ -99,8 +100,37 @@ export function deleteBoneOf(proto: FigProto, boneId: string): FigProto {
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   const kids = proto.bones.filter((item) => item.parent === boneId);
   if (kids.length > 0) throw new Error(`骨 "${boneId}" 还有子骨（${kids.map((k) => k.id).join('、')}），先删子骨`);
-  const parts = proto.parts.map((part) => (part.bone === boneId ? rebind(proto, part, null) : part));
+  const parts = proto.parts.map((part) => {
+    if (part.bone === boneId) return rebind(proto, part, null);
+    return dropBoneWeights(part, boneId);
+  });
   return { ...proto, bones: proto.bones.filter((item) => item.id !== boneId), parts };
+}
+
+/** 删骨 / 解绑关系：把该骨从 `binds` 与 `wts` 同步摘掉，剩余权重重新归一。 */
+function dropBoneWeights(part: Part, boneId: string): Part {
+  const binds = part.binds?.filter((id) => id !== boneId);
+  const hadBinds = part.binds !== undefined && binds !== undefined && binds.length !== part.binds.length;
+  let wts = part.wts;
+  let changed = hadBinds;
+  if (wts !== undefined) {
+    let any = false;
+    wts = wts.map((weights) => {
+      if (weights === null) return null;
+      const kept = normalizeWeights(weights.filter((weight) => weight.bone !== boneId));
+      if (kept.length !== weights.length) changed = true;
+      if (kept.length > 0) any = true;
+      return kept.length > 0 ? kept : null;
+    });
+    if (!any) wts = undefined;
+  }
+  if (!changed) return part;
+  const next: Part = { ...part };
+  if (binds === undefined || binds.length === 0) delete next.binds;
+  else next.binds = binds;
+  if (wts === undefined) delete next.wts;
+  else next.wts = wts;
+  return next;
 }
 
 /**
@@ -124,7 +154,14 @@ export function bindPartOf(
     throw new Error(`原型里没有骨 "${boneId}"`);
   }
   if ((part.bone ?? null) === boneId) return { proto, bone: boneId ?? '' };
-  const parts = proto.parts.map((item) => (item.id === partId ? rebind(proto, item, boneId) : item));
+  const parts = proto.parts.map((item) => {
+    if (item.id !== partId) return item;
+    const next = rebind(proto, item, boneId);
+    // 换基准骨等于换坐标系：旧权重表按旧骨写，留着会把点按不存在的参照系变形。
+    // 单骨绑定先只留关系；第一次刷权重时再按 draw 的 rigidWeightsOf 铺全刚体基线。
+    if (next.paint.type !== 'shape' || next.paint.path !== undefined || next.paint.points === undefined) return next;
+    return boneId === null ? next : { ...next, binds: [boneId] };
+  });
   return { proto: { ...proto, parts }, bone: boneId ?? '' };
 }
 
@@ -274,7 +311,7 @@ function rebind(proto: FigProto, part: Part, boneId: string | null): Part {
   const ny = cx * Math.sin(delta) + cy * Math.cos(delta) + ty;
   const rot = round6((part.rot ?? 0) + (from.ang - to.ang));
 
-  const { bone: _dropped, rot: _rot, ...rest0 } = part;
+  const { bone: _dropped, binds: _binds, wts: _wts, rot: _rot, ...rest0 } = part;
 
   // 有最终点集：点集和 box 必须一起换参照系。只改 box 不改点，会立刻变成
   // "画在旧骨那里、选中框在新骨这里"；点集做过与 box 同一个仿射后，box 再从点集派生。

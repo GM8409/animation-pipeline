@@ -6,7 +6,8 @@
 // 口径变更见 change.log #008。
 import { z } from 'zod';
 import { RelPathSchema } from './primitives.ts';
-import { FigProtoShape, assertFig } from './fig.ts';
+import { FigProtoShape } from './fig.ts';
+import { assertFig } from './fig-assert.ts';
 
 /**
  * 程序化原型（H5）：画法是一份工程里的脚本。

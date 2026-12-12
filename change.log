@@ -19,6 +19,31 @@
 
 ---
 
+## #117 · 2026-12-13 · 逐点权重底座：`binds / wts` + 多骨蒙皮
+
+**做了什么**
+- 契约：`Part` 新增 `binds?: string[]` 与 `wts?: ({bone,w}[] | null)[]`，与 draw 的 `shape.binds / shape.wts` 同义；`wts` 与 `paint.points` 同长、每点归一到 1、权重骨必须在 `binds` 里。`bone` 保留为**坐标基准帧**，没有 `wts` 时仍是"全部顶点权重 1"的退化形式。
+- 校验从 `contract/schema/fig.ts` 切到 `fig-assert.ts`（schema 文件顶到 400 行硬线）；`PartEdit` 新增 `weights`，`setWeightsOf` 整表替换、空表归 `null`、权重骨并进 `binds`。
+- 新 `runtime/interpreters/fig-skin.ts`：`rest[bone] → now[bone]` 的 `rigidAt` 按 `w` 混合；点先按 `part.rot` 转、乘 unit、落到 `bone` 的静息世界；`null` 点保持静止；`tension` 在蒙皮**之后**平滑。
+- `drawFig` 对 `wts` / 多骨绑定走蒙皮 mesh；单骨无权重仍走旧的单帧变换（栅格调用顺序不变）。`figPartBoxes` / `paint-snap` 与 `drawFig` 吃同一份点，避免"画在这里、框在那里"。
+- 删骨同步摘 `binds / wts`：删基准骨走原 `rebind`（旧权重整表丢弃），删其它绑定骨逐点摘掉并重新归一；`bindPartOf` 换基准骨时也丢掉旧权重表。
+- 非 mesh 的 `paintFramePart` 切到 `fig-paint.ts`，`fig.ts` 从 416 行压回 400 以内。
+
+**为什么这么做**
+- draw 的刷点不是"实例一个权重数"，是逐点权重表；不先把变换链做成多骨混合，画笔刷完画面不会动。
+- 蒙皮必须和平滑同源：先蒙皮再平滑，平滑生成的新点才不用去查原始点权重。
+- `box` 与吸附如果继续按单帧算，姿态一变就会和画面错位；三处必须同一份点。
+
+**怎么验的**
+- `npm run check`：`tsc` 两套 + `check-layers` + `check-size` + `check-migrate` + `vitest`；**82 文件 / 767 tests 全绿**。
+- 新增 `tests/unit/fig-skin.test.ts` 8 条：多骨左右半边、权重各半、tension 顺序、量盒同源、编辑归一 / 长度 / 多骨无 wts 拒绝。
+- 实机截 draw 归点笔刷：`docs/shots/draw/2026-12-13-draw-weight-brush.png`；机制逐条落在 `docs/reviews/2026-12-13-draw-weight-brush-render.md`。
+
+**下一步**
+- 笔刷 UI 未接：weight 坞、点状态 / 缓冲区 / 前置轮廓叠加层、按下 / 拖动 / 抬手、空刷不留撤销步。先落只读叠加层，再接写入。
+
+---
+
 ## #116 · 2026-12-13 · 骨架「＋子骨 / 删骨」接策略
 
 **做了什么**

@@ -29,6 +29,17 @@ export function shapePointsOf(part: Part): readonly MeshPoint[] {
 
 /** 面/线 + 点集；不是几何实例（text/media/path）返回 null。 */
 export function shapeMeshOf(part: Part): ShapeMesh | null {
+  const raw = shapeMeshRawOf(part);
+  if (raw === null) return null;
+  const tension = part.paint.type === 'shape' ? (part.paint.tension ?? 0) : 0;
+  return tension > 0 ? smoothMesh(raw, tension) : raw;
+}
+
+/**
+ * 未平滑的点集 / 面 / 线。蒙皮必须在平滑之前做：先按原始点索引取权重，
+ * 再把变形后的点交给 `smoothMesh`；否则平滑出来的新点没有权重可查。
+ */
+export function shapeMeshRawOf(part: Part): ShapeMesh | null {
   const paint = part.paint;
   if (paint.type !== 'shape' || paint.path !== undefined) return null;
   const points = paint.points === undefined ? rectPoints(part.box, paint.radius ?? 0) : paint.points.map(([x, y]): MeshPoint => [x, y]);
@@ -40,8 +51,11 @@ export function shapeMeshOf(part: Part): ShapeMesh | null {
       : wires.length > 0
         ? []
         : [{ loop: points.map((_, index) => index) }];
-  const mesh: ShapeMesh = { points, faces: rawFaces, wires };
-  const tension = paint.tension ?? 0;
+  return { points, faces: rawFaces, wires };
+}
+
+/** 只做渲染期平滑，不回写点集；蒙皮后的点集也走这一份。 */
+export function smoothShapeMesh(mesh: ShapeMesh, tension: number): ShapeMesh {
   return tension > 0 ? smoothMesh(mesh, tension) : mesh;
 }
 

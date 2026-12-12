@@ -148,6 +148,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改部件 ${change.part} 圆角 → ${change.radius}（${ms} ms）`;
     case 'points':
       return `已改部件 ${change.part} 的 ${change.points.length} 个点（${ms} ms）`;
+    case 'weights':
+      return `已改部件 ${change.part} 的逐点权重（${ms} ms）`;
     case 'pointAdd':
       return `已在部件 ${change.part} 内加一个点（${ms} ms）`;
     case 'pointConnect':

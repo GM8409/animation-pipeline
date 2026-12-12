@@ -6,9 +6,10 @@
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
-import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
+import { normalizeWeights, partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
+import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges } from './fig-cut.ts';
 import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
 import round4 from '../round.ts';
@@ -19,14 +20,14 @@ export function partBoxesOf(
   pose: Pose,
 ): readonly { readonly id: string; readonly box: Box }[] {
   const unit = proto.unit ?? 1;
-  const frames = framesOf(proto, pose);
+  const skin = skinFramesOf(proto, pose);
   return orderedPartsOf(proto).map((part) => {
-    const frame = frameOfPart(frames, part);
+    // 有逐点权重时不能再按单帧取外接盒：`partPointsInSpaceOf` 与 `drawFig` 吃同一份点。
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
-    for (const [px, py] of cornersOf(part, frame, unit)) {
+    for (const [px, py] of partPointsInSpaceOf(part, skin, unit)) {
       x0 = Math.min(x0, px);
       y0 = Math.min(y0, py);
       x1 = Math.max(x1, px);
@@ -42,6 +43,17 @@ export type PartEdit =
   | { readonly k: 'radius'; readonly part: string; readonly radius: number }
   /** 拖点：点集是几何权威，`box` 由新点集重算。这一版只允许同数量替换（增删点要重排面环）。 */
   | { readonly k: 'points'; readonly part: string; readonly points: readonly (readonly [number, number])[] }
+  /**
+   * 整表替换逐点权重（draw 的 `shape.wts`）：与 `paint.points` 同长，`null` = 该点静止。
+   * `binds` 缺省时沿用部件现有的关系，并把权重里出现的骨并进去；显式给就整表替换。
+   * 蒙皮在同一份点上做，改权重不改点集，所以 `box` 不重算。
+   */
+  | {
+      readonly k: 'weights';
+      readonly part: string;
+      readonly wts: readonly (readonly Weight[] | null)[];
+      readonly binds?: readonly string[];
+    }
   /** 在已有边上插一个点；共享这条边的面环 / 洞环 / wire 一起重排。 */
   | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
   /** 闭合环挖洞 / 切缺口：环边必须是已有边（面边 + wire）。 */
@@ -80,6 +92,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'rename') return renameOf(proto, edit);
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
   if (edit.k === 'points') return setPointsOf(proto, edit);
+  if (edit.k === 'weights') return setWeightsOf(proto, edit);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
@@ -239,6 +252,45 @@ function setPointsOf(proto: FigProto, edit: { readonly part: string; readonly po
     return [round4(x), round4(y)];
   });
   return withShapeOf(proto, index, { ...paint, points });
+}
+
+/** 整表替换逐点权重；空数组归成 `null`，权重归一，关系表与权重骨对齐。 */
+function setWeightsOf(
+  proto: FigProto,
+  edit: { readonly part: string; readonly wts: readonly (readonly Weight[] | null)[]; readonly binds?: readonly string[] },
+): FigProto {
+  const index = proto.parts.findIndex((part) => part.id === edit.part);
+  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
+  const target = proto.parts[index]!;
+  if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
+    throw new Error(`部件 "${edit.part}" 没有显式点集：权重只对几何实例成立`);
+  }
+  if (edit.wts.length !== target.paint.points.length) {
+    throw new Error(`权重表必须与点集同长（${edit.wts.length} ≠ ${target.paint.points.length}）`);
+  }
+  const wts = edit.wts.map((weights) => {
+    if (weights === null) return null;
+    const normalized = normalizeWeights(weights);
+    if (normalized.length === 0) return null;
+    for (const weight of normalized) {
+      if (!proto.bones.some((bone) => bone.id === weight.bone)) throw new Error(`权重骨 "${weight.bone}" 不存在`);
+    }
+    return normalized;
+  });
+  const used = wts.flatMap((weights) => weights ?? []).map((weight) => weight.bone);
+  const binds = [...new Set([...(edit.binds ?? target.binds ?? []), ...used])];
+  for (const bone of binds) {
+    if (!proto.bones.some((item) => item.id === bone)) throw new Error(`绑定骨 "${bone}" 不存在`);
+  }
+  for (const bone of used) {
+    if (!binds.includes(bone)) throw new Error(`权重骨 "${bone}" 不在 binds 里`);
+  }
+  const next: Part = { ...target, wts };
+  if (binds.length === 0) delete next.binds;
+  else next.binds = binds;
+  if (wts.every((weights) => weights === null)) delete next.wts;
+  const parts = proto.parts.map((part, i) => (i === index ? next : part));
+  return { ...proto, parts };
 }
 
 /** 加点 / 删点 / 删边 / 删面：索引重排在 fig-topo，写回仍由 `withShapeOf` 统一重算盒。 */
