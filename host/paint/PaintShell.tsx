@@ -189,14 +189,13 @@ function PaintBody() {
         count={total}
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
-        onNew={() => setPicker('new')}
         onNewProto={newProto}
-        onOpen={() => setPicker('open')}
       />
       <PaintToolbar
         skeleton={skeleton}
         edit={edit}
         current={current}
+        part={part}
         selected={(part === null ? 0 : 1) + (bone === null ? 0 : 1)}
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
@@ -300,6 +299,8 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
             setPart(null);
           }}
           onNewProto={newProto}
+          onNewProject={() => setPicker('new')}
+          onOpenProject={() => setPicker('open')}
         />
       ) : null}
       {picker === null ? null : (

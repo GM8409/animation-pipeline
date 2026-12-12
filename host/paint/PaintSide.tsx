@@ -14,6 +14,8 @@ export function PaintSide({
   view,
   onPick,
   onNewProto,
+  onNewProject,
+  onOpenProject,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
@@ -21,11 +23,14 @@ export function PaintSide({
   readonly onPick: (kind: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
   readonly onNewProto: () => void;
+  /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
+  readonly onNewProject: () => void;
+  readonly onOpenProject: () => void;
 }) {
   return (
     <section className="side" data-testid="paint-side" data-view={view}>
       {view === 'assets' ? (
-        <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} />
+        <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} onNewProject={onNewProject} onOpenProject={onOpenProject} />
       ) : (
         <Layers state={state} kind={kind} />
       )}
@@ -39,11 +44,15 @@ function Assets({
   kind,
   onPick,
   onNewProto,
+  onNewProject,
+  onOpenProject,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
   readonly onPick: (kind: string) => void;
   readonly onNewProto: () => void;
+  readonly onNewProject: () => void;
+  readonly onOpenProject: () => void;
 }) {
   const scene = state.scene;
   return (
@@ -69,6 +78,14 @@ function Assets({
       <p className="muted" style={{ margin: 0 }} data-testid="paint-project">
         {state.root ?? '—'}
       </p>
+      <div className="row" style={{ marginTop: 6 }}>
+        <button type="button" data-testid="paint-new" title="新建工程：开一个空工程（再自己建素材）" onClick={onNewProject}>
+          新建工程
+        </button>
+        <button type="button" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpenProject}>
+          打开…
+        </button>
+      </div>
     </>
   );
 }

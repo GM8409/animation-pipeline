@@ -46,31 +46,33 @@ export function PaintPicker({
   );
 }
 
-/** 左侧竖条：新建 / 素材 / 图层 / 剪辑→ / 打开… / 收起（draw 的 `aside.rail` 不带模式键）。 */
+/** 左侧竖条：照 draw 只留 新建素材 / 选择素材 / 图层管理器 / 收起；工程动作归侧栏。 */
 export function PaintRail({
   open,
   view,
   count,
   onView,
   onToggle,
-  onNew,
   onNewProto,
-  onOpen,
 }: {
   readonly open: boolean;
   readonly view: PaintView;
   readonly count: number;
   readonly onView: (next: PaintView) => void;
   readonly onToggle: () => void;
-  /** 新建工程 = 建一份素材（draw 的 `railNew`）。 */
-  readonly onNew: () => void;
   /** 在这个工程里**再**建一份空白素材（一份素材一张骨，不是给现有素材加骨）。 */
   readonly onNewProto: () => void;
-  readonly onOpen: () => void;
 }) {
   return (
     <nav className="rail" aria-label="面板" data-testid="paint-rail">
-      <div className="rail-title">素材</div>
+      <button
+        type="button"
+        data-testid="paint-new-proto"
+        title="新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
+        onClick={onNewProto}
+      >
+        ＋ 新建素材
+      </button>
       <button
         type="button"
         data-testid="paint-assets"
@@ -82,33 +84,19 @@ export function PaintRail({
       </button>
       <button
         type="button"
-        data-testid="paint-new-proto"
-        title="新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
-        onClick={onNewProto}
-      >
-        ＋ 新建素材
-      </button>
-      <button
-        type="button"
         data-testid="paint-layers"
         data-on={open && view === 'layers' ? '1' : '0'}
         title="图层管理器：这份素材的部件与骨"
         onClick={() => onView('layers')}
       >
-        图层（部件与骨）
+        图层管理器
       </button>
+      <span className="rail-gap" />
       <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：把本工程的素材排成片子">
         剪辑 →
       </a>
-      <button type="button" data-testid="paint-new" title="新建工程：顺手建好第一份素材（一个工程一套骨）" onClick={onNew}>
-        新建…
-      </button>
-      <button type="button" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpen}>
-        打开…
-      </button>
-      <span className="rail-gap" />
       <button type="button" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
-        {open ? '⟨ 收起' : '⟩ 展开'}
+        {open ? '‹' : '›'}
       </button>
     </nav>
   );
@@ -122,6 +110,7 @@ export function PaintToolbar({
   skeleton,
   edit,
   current,
+  part,
   selected,
   onSkeleton,
   onEdit,
@@ -130,6 +119,8 @@ export function PaintToolbar({
   readonly skeleton: boolean;
   readonly edit: boolean;
   readonly current: string | null;
+  /** 选中的部件（绘画态的实例）：顶栏面包屑 `素材 · 部件`，照 draw 的「图层名 · 实例名」。 */
+  readonly part: string | null;
   readonly selected: number;
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
@@ -150,8 +141,8 @@ export function PaintToolbar({
       <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 边 / 面" onClick={() => undefined}>
         选择
       </button>
-      <span className="muted" style={{ marginLeft: 8 }}>
-        {current === null ? '没有素材' : `素材 ${current}`}
+      <span className="muted" style={{ marginLeft: 8 }} data-testid="paint-breadcrumb">
+        {current === null ? '没有素材' : part === null ? current : `${current} · ${part}`}
       </span>
       <span className="toolbar-gap" />
       <span className="muted" data-testid="paint-selected">
