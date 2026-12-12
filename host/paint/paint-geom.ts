@@ -3,6 +3,7 @@
 // 与 `canvas/view.ts` 分开：那边管"编排时人怎么看片子"（缩放/平移/命中实例），
 // 这边只有一份 **static** 适配——素材没有时间轴，画布永远停在静息态。
 import type { Box } from '../../contract/types.ts';
+import { shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { boneSticksOf, boneTreeOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
@@ -108,6 +109,8 @@ interface PartHandles {
   readonly points: readonly { readonly x: number; readonly y: number }[] | null;
   /** 原始点（骨局部），拖点时以它为快照。 */
   readonly local: readonly (readonly [number, number])[] | null;
+  /** 面环 / 洞环 / wire 的无向边（没有最终点集 = null）；给"双击边加点"做命中。 */
+  readonly edges: readonly (readonly [number, number])[] | null;
 }
 
 export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
@@ -139,16 +142,16 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     const py = point.y * unit;
     return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
   };
-  const raw =
-    part.paint.type === 'shape' && part.paint.path === undefined && part.paint.points !== undefined
-      ? part.paint.points
-      : null;
+  const shapePaint = part.paint.type === 'shape' ? part.paint : null;
+  const raw = shapePaint !== null && shapePaint.path === undefined && shapePaint.points !== undefined ? shapePaint.points : null;
+  const edges = shapePaint !== null && raw !== null ? shapeEdges(shapePaint) : null;
   return {
     corners,
     toLocal,
     toWorld,
     points: raw === null ? null : raw.map(([px, py]) => toWorld({ x: px, y: py })),
     local: raw,
+    edges,
     boxFrom: (index, point) => {
       const fixed = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }][(index + 2) % 4]!;
       const moving = toLocal(point);

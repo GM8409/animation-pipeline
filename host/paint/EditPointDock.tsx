@@ -31,7 +31,7 @@ export function EditPointDock({
             {target.name ?? target.id}：{count} 个点{point === null ? '' : `，已选第 ${point + 1} 个`}
           </p>
           <p className="muted" style={{ margin: 0 }}>
-            拖点移动；加点 / 删点 / 边 / 面还没接。
+            拖点移动；双击边加中点；Delete 删选中点。边 / 面选择、洞、合并 / 分割还没接。
           </p>
         </>
       )}

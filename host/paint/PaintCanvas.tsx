@@ -8,7 +8,7 @@
 //
 // B8g（F11 第 5 步）：视图三件事与 draw 对齐——滚轮以指针为锚缩放、中键/空白拖平移、
 // 双击回到"适配素材"。视图只活在会话里（不落盘、不进 proto）。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
@@ -24,7 +24,7 @@ import { angleAt, boneLocalBoxOf, fitOf, hitBone, parentWorldAng, partHandlesOf,
 import type { Fit } from './paint-geom.ts';
 import { drawBackdrop } from './backdrop.ts';
 import { drawHandles, drawPartBox, drawPoints, drawRectPreview, drawSticks } from './paint-overlay.ts';
-import { hitPoint, movedPoint } from './paint-points.ts';
+import { hitEdge, hitPoint, movedPoint } from './paint-points.ts';
 
 /** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
@@ -49,13 +49,15 @@ export interface PaintCanvasProps {
   readonly onPickPoint?: (point: number | null) => void;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
+  /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */
+  readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
   readonly onBox: (part: string, box: Box) => void;
   /** 矩形工具抬手：`box` 已换算到 `bone` 的局部坐标（`bone` 空 = 世界局部）。 */
   readonly onAddPart: (box: Box, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, point = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onPoints, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, point = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const [cursor, setCursor] = useState('grab');
@@ -140,6 +142,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       setVersion((value) => value + 1);
     };
     const double = (): void => {
+      // 编辑态的双击归"边上加点"（React 的 onDoubleClick），不把视图打回适配。
+      if (edit) return;
       viewRef.current = null;
       setVersion((value) => value + 1);
     };
@@ -149,10 +153,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('dblclick', double);
     };
-  }, []);
+  }, [edit]);
 
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
-  const localOf = (event: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } | null => {
+  const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => {
     const el = ref.current;
     const fit = fitRef.current;
     if (el === null || fit === null) return null;
@@ -315,6 +319,21 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (drag !== null && over !== null && over.bone === drag.bone) angRef.current(drag.bone, over.ang);
   };
 
+  /** 双击边：屏幕 8px 内取最近边，在两端中点插一个点（draw 默认 edgeAddMode='mid'）。 */
+  const dbl = (event: MouseEvent<HTMLCanvasElement>): void => {
+    if (!edit || part === null) return;
+    const cam = viewRef.current ?? fitRef.current;
+    const local = localOf(event);
+    if (cam === null || local === null) return;
+    const handles = partHandlesOf(proto, part);
+    if (handles === null || handles.local === null || handles.edges === null) return;
+    const hit = hitEdge(handles.local, handles.edges, local, 8 / cam.scale);
+    if (hit === null) return;
+    const a = handles.local[hit.a]!;
+    const b = handles.local[hit.b]!;
+    onInsertPoint?.(part, hit.a, hit.b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  };
+
   return (
     <canvas
       ref={ref}
@@ -323,6 +342,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onDoubleClick={dbl}
       style={{ width: '100%', height: 'auto', display: 'block', cursor, touchAction: 'none' }}
     />
   );

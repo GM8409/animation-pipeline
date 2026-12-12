@@ -108,6 +108,20 @@ function usePaintState() {
   usePaintKeys(mode, changeMode, setBone, () => setRectTool(false));
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
+  /** 编辑态删点：Delete / Backspace；输入框里不抢键。 */
+  useEffect(() => {
+    if (mode !== 'edit' || part === null || point === null) return;
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code !== 'Delete' && event.code !== 'Backspace') return;
+      event.preventDefault();
+      actions.onDeletePoint(part, point);
+      setPoint(null);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [mode, part, point, actions]);
   /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
   const newProto = (): void => {
     void protoCreate.create().then((made) => {
@@ -151,7 +165,7 @@ function statusOf(paint: ReturnType<typeof usePaintState>): string {
   if (paint.edit) {
     return paint.part === null
       ? '编辑（点）：先在对象态选一块部件，再拖它的点'
-      : '编辑（点）：拖点移动；点空白放下选中（增删点 / 边 / 面还没接）';
+      : '编辑（点）：拖点移动 · 双击边加中点 · Delete 删选中点（边/面选择、洞、合并分割还没接）';
   }
   return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';
 }
@@ -214,6 +228,10 @@ function PaintBody() {
         onAddPart={addPart}
         onPickPoint={setPoint}
         onPoints={actions.onPoints}
+        onInsertPoint={(part, a, b, point) => {
+          actions.onInsertPoint(part, a, b, point);
+          setPoint(a + 1);
+        }}
       />
       <PaintRight paint={paint} />
     </div>
@@ -292,6 +310,12 @@ function paintActions(
     },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });
+    },
+    onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
+      if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
+    },
+    onDeletePoint: (part: string, index: number): void => {
+      if (current !== null) void bones.edit(current, { k: 'pointDelete', part, index });
     },
   };
 }

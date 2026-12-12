@@ -132,6 +132,7 @@ export function PaintStage({
   onAddPart,
   onPickPoint,
   onPoints,
+  onInsertPoint,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -149,6 +150,7 @@ export function PaintStage({
   readonly onAddPart: (box: Box, bone: string | null) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
+  readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
 }) {
   if (found === null) {
     return (
@@ -192,6 +194,7 @@ export function PaintStage({
         onAddPart={onAddPart}
         onPickPoint={onPickPoint}
         onPoints={onPoints}
+        onInsertPoint={onInsertPoint}
       />
     </main>
   );

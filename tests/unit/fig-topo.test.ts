@@ -1,0 +1,86 @@
+// B8l · 拓扑最小闭环：边上加点 / 删点后的索引重排
+//
+// 对齐 draw `doc/topo.js`：点表是唯一索引空间，插点后所有面环 / 洞环 / wire 一起
+// `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
+import { describe, expect, it } from 'vitest';
+import type { Part } from '../../contract/schema/fig.ts';
+import { deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+
+type Shape = Extract<Part['paint'], { type: 'shape' }>;
+
+const square = (over: Partial<Shape> = {}): Shape => ({
+  type: 'shape',
+  points: [[0, 0], [20, 0], [20, 20], [0, 20]],
+  faces: [{ loop: [0, 1, 2, 3] }],
+  ...over,
+});
+
+describe('shapeEdges', () => {
+  it('面环 / 洞环 / wire 的边去重；反向同一条只算一次', () => {
+    const shape = square({
+      faces: [{ loop: [0, 1, 2, 3], holes: [[4, 5, 6]] }],
+      points: [[0, 0], [20, 0], [20, 20], [0, 20], [5, 5], [10, 5], [10, 10]],
+      wires: [[0, 1], [3, 0]],
+    });
+    const edges = shapeEdges(shape).map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`);
+    expect(edges).toContain('0-1');
+    expect(edges).toContain('4-5');
+    expect(edges.filter((edge) => edge === '0-1')).toHaveLength(1);
+  });
+});
+
+describe('insertPointOnEdge', () => {
+  it('在 0-1 上插点：点表插入 1，环变成 0-新-旧1-2-3', () => {
+    const next = insertPointOnEdge(square(), 0, 1, [10, 0]);
+    expect(next.points).toEqual([[0, 0], [10, 0], [20, 0], [20, 20], [0, 20]]);
+    expect(next.faces?.[0]?.loop).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('共享边：两个面环都插同一个新索引', () => {
+    const shape = square({ faces: [{ loop: [0, 1, 2] }, { loop: [0, 3, 1] }] });
+    const next = insertPointOnEdge(shape, 0, 1, [10, 0]);
+    expect(next.faces?.[0]?.loop).toEqual([0, 1, 2, 3]);
+    expect(next.faces?.[1]?.loop).toEqual([0, 4, 2, 1]);
+  });
+
+  it('wire 边：拆成两段，方向保留', () => {
+    const next = insertPointOnEdge(square({ faces: [], wires: [[0, 1]] }), 0, 1, [10, 0]);
+    expect(next.wires).toEqual([[0, 1], [1, 2]]);
+  });
+
+  it('没有这条边 / 端点相同就抛，不许静默插到别处', () => {
+    expect(() => insertPointOnEdge(square(), 0, 2, [10, 10])).toThrow(/没有边/);
+    expect(() => insertPointOnEdge(square(), 0, 0, [10, 10])).toThrow(/端点必须不同/);
+  });
+});
+
+describe('deletePoint', () => {
+  it('删方形的右上点：环缩成三角形，索引重排', () => {
+    const next = deletePoint(square(), 1);
+    expect(next.points).toEqual([[0, 0], [20, 20], [0, 20]]);
+    expect(next.faces?.[0]?.loop).toEqual([0, 1, 2]);
+  });
+
+  it('删三角形一个点：面破环，剩下那条边降级 wire', () => {
+    const shape = square({ points: [[0, 0], [20, 0], [0, 20]], faces: [{ loop: [0, 1, 2] }] });
+    const next = deletePoint(shape, 2);
+    expect(next.points).toEqual([[0, 0], [20, 0]]);
+    expect(next.faces).toEqual([]);
+    expect(next.wires).toEqual([[0, 1]]);
+  });
+
+  it('删洞环上的点：洞环少于 3 点就解除，面保留', () => {
+    const shape = square({
+      points: [[0, 0], [20, 0], [20, 20], [0, 20], [5, 5], [10, 5], [10, 10]],
+      faces: [{ loop: [0, 1, 2, 3], holes: [[4, 5, 6]] }],
+    });
+    const next = deletePoint(shape, 6);
+    expect(next.faces?.[0]).toEqual({ loop: [0, 1, 2, 3] });
+  });
+
+  it('剩不到两个点 / 索引越界就抛', () => {
+    const line = square({ points: [[0, 0], [20, 0]], faces: [] });
+    expect(() => deletePoint(line, 0)).toThrow(/不足 2 个/);
+    expect(() => deletePoint(square(), 9)).toThrow(/不在/);
+  });
+});

@@ -1,6 +1,6 @@
 // B8k · 编辑态的点命中：屏幕 8px 内取最近的点；拖动只改被选中的那个
 import { describe, expect, it } from 'vitest';
-import { hitPoint, movedPoint } from '../../host/paint/paint-points.ts';
+import { hitEdge, hitPoint, movedPoint } from '../../host/paint/paint-points.ts';
 
 const square = [
   { x: 0, y: 0 },
@@ -18,6 +18,24 @@ describe('hitPoint', () => {
   it('都不在容差内 = -1；容差边界算命中', () => {
     expect(hitPoint(square, { x: 10, y: 10 }, 3)).toBe(-1);
     expect(hitPoint(square, { x: 0, y: 3 }, 3)).toBe(0);
+  });
+});
+
+describe('hitEdge', () => {
+  const points = [[0, 0], [20, 0], [20, 20], [0, 20]] as const;
+  const edges = [[0, 1], [1, 2], [2, 3], [3, 0]] as const;
+
+  it('取容差内最近的边，落点是线段上的投影', () => {
+    const hit = hitEdge(points, edges, { x: 10, y: 2 }, 4);
+    expect(hit).toMatchObject({ a: 0, b: 1 });
+    expect(hit?.point[0]).toBeCloseTo(10, 6);
+    expect(hit?.point[1]).toBeCloseTo(0, 6);
+  });
+
+  it('都不在容差内 = null；端点附近取投影到端点', () => {
+    expect(hitEdge(points, edges, { x: 10, y: 10 }, 3)).toBeNull();
+    const hit = hitEdge(points, edges, { x: -1, y: 0 }, 4);
+    expect(hit?.point).toEqual([0, 0]);
   });
 });
 

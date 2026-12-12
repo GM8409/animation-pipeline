@@ -21,3 +21,47 @@ export function hitPoint(points: readonly { readonly x: number; readonly y: numb
 export function movedPoint(points: readonly (readonly [number, number])[], index: number, dx: number, dy: number): [number, number][] {
   return points.map(([x, y], i): [number, number] => (i === index ? [x + dx, y + dy] : [x, y]));
 }
+
+/** 点到线段的最近点；退化线段（两端重合）返回端点。 */
+function closestOnSeg(
+  point: { readonly x: number; readonly y: number },
+  a: readonly [number, number],
+  b: readonly [number, number],
+): [number, number] {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return [a[0], a[1]];
+  const t = Math.max(0, Math.min(1, ((point.x - a[0]) * dx + (point.y - a[1]) * dy) / len2));
+  return [a[0] + dx * t, a[1] + dy * t];
+}
+
+export interface EdgeHit {
+  readonly a: number;
+  readonly b: number;
+  /** 落点（骨局部）——自由加点时直接用它，中点模式取两端平均。 */
+  readonly point: [number, number];
+}
+
+/** 最近的边；`tol` 是素材局部单位（画布传 8 / scale），都没有 = null。 */
+export function hitEdge(
+  points: readonly (readonly [number, number])[],
+  edges: readonly (readonly [number, number])[],
+  point: { readonly x: number; readonly y: number },
+  tol: number,
+): EdgeHit | null {
+  let best: EdgeHit | null = null;
+  let bestD = tol;
+  for (const [a, b] of edges) {
+    const pa = points[a];
+    const pb = points[b];
+    if (pa === undefined || pb === undefined) continue;
+    const cp = closestOnSeg(point, pa, pb);
+    const d = Math.hypot(cp[0] - point.x, cp[1] - point.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = { a, b, point: cp };
+    }
+  }
+  return best;
+}

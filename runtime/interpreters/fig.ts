@@ -209,7 +209,9 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
-  if (edit.k === 'box' || edit.k === 'radius' || edit.k === 'points') return { proto: editPartOf(proto, edit), bone: edit.part };
+  if (edit.k === 'box' || edit.k === 'radius' || edit.k === 'points' || edit.k === 'pointInsert' || edit.k === 'pointDelete') {
+    return { proto: editPartOf(proto, edit), bone: edit.part };
+  }
   if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);

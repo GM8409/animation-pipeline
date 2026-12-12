@@ -89,8 +89,8 @@ describe('editPartOf · 拖点', () => {
     expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 30, h: 20 });
   });
 
-  it('点数量变了就抛：增删点要重排 faces，这一版不做', () => {
-    expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20]] })).toThrow(/增删点/);
+  it('点数量变了就抛：增删点走拓扑操作', () => {
+    expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20]] })).toThrow(/加点\/删点/);
   });
 
   it('紧凑矩形没有可编辑点集；带自转的也不收（盒中心会漂）', () => {
@@ -101,6 +101,31 @@ describe('editPartOf · 拖点', () => {
 
   it('点退化成零宽/零高就抛：盒必须宽高为正', () => {
     expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [0, 0], [0, 0], [0, 0]] })).toThrow(/零宽\/零高/);
+  });
+
+  it('边上加点：点表 +1，面环插入新索引，盒不变', () => {
+    const after = parse(editPartOf(square(), { k: 'pointInsert', part: 'body', a: 0, b: 1, point: [10, 0] }));
+    expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [10, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3, 4] }] });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
+  it('删点：点表 -1，面环重排，盒从剩余点重算', () => {
+    const after = parse(editPartOf(square(), { k: 'pointDelete', part: 'body', index: 1 }));
+    expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2] }] });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
+  it('删掉唯一的凸点：盒收缩到剩余点', () => {
+    const shape = parse({
+      ...square(),
+      parts: [{ ...square().parts[0]!, box: { x: 0, y: 0, w: 40, h: 20 }, paint: { type: 'shape', points: [[0, 0], [40, 0], [20, 10], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] } }],
+    });
+    const after = parse(editPartOf(shape, { k: 'pointDelete', part: 'body', index: 1 }));
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
+  it('加点找不到边：明确抛', () => {
+    expect(() => editPartOf(square(), { k: 'pointInsert', part: 'body', a: 0, b: 2, point: [10, 10] })).toThrow(/没有边/);
   });
 });
 
