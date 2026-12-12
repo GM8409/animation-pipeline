@@ -3,8 +3,9 @@
 // 点表是唯一索引空间（draw `doc/topo.js` 的 `insertPointRaw` / `linkPointOnEdge` /
 // `meshDeletePoints`）。这一版只做两支：
 //   · `insertPointOnEdge`：在已有边（面环 / 洞环 / wire）上插一个点，所有引用一起重排；
+//   · `addPoint`：面内自由加点，追加孤立点（不挂任何环，等"连接两点"再连线）；
 //   · `deletePoint`：删一个点，环自动接上，少于 3 点的面破环并把剩余边降级成 wire。
-// 改点 / 建面 / 洞 / 合并分割还没有；它们要一起进编辑事务，不能这里顺手长。
+// 洞的交互入口 / 合并分割还没有；它们要一起进编辑事务，不能这里顺手长。
 import type { Part } from '../../contract/schema/fig.ts';
 import round4 from '../round.ts';
 
@@ -39,6 +40,14 @@ export function shapeEdges(paint: ShapePaint): Edge[] {
   }
   for (const [a, b] of paint.wires ?? []) add(a, b);
   return out;
+}
+
+/** 面内自由加点：追加一个**不属于任何环 / wire** 的孤立点，返回新索引（点表末尾）。 */
+export function addPoint(paint: ShapePaint, point: readonly [number, number]): ShapePaint {
+  const points = paint.points;
+  if (points === undefined) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
+  if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) throw new Error('新点坐标必须是有限数');
+  return { ...paint, points: [...points.map((p) => [p[0], p[1]] as [number, number]), [round4(point[0]), round4(point[1])]] };
 }
 
 /** 在边 (a,b) 上插一个点；共享这条边的所有面环 / 洞环 / wire 一起插入索引。 */

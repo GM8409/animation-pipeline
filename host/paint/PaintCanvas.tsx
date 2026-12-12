@@ -22,10 +22,11 @@ import { panBy, zoomAt } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import { angleAt, boneLocalBoxOf, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
+import { addHitOf } from './paint-add.ts';
 import { drawBackdrop } from './backdrop.ts';
 import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawRectPreview, drawSticks } from './paint-overlay.ts';
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
-import type { PaintEditSub } from './paint-points.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-geom.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 
@@ -43,6 +44,8 @@ export interface PaintCanvasProps {
   readonly edit?: boolean;
   /** 编辑子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
   readonly editSub?: PaintEditSub;
+  /** 加点工具：非空时左键 = 加点（面内 / 边中点 / 边自由点），不做选择。 */
+  readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   /** 选中的边（两个端点序号，无向）与面（faces 下标）。 */
   readonly edge?: readonly [number, number] | null;
@@ -55,6 +58,8 @@ export interface PaintCanvasProps {
   readonly onPickPart: (part: string | null) => void;
   /** 编辑态点中一个点（点空白 = null）。 */
   readonly onPickPoint?: (point: number | null) => void;
+  /** 面内自由加点：落点已是骨局部。 */
+  readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   /** 编辑态点中一条边 / 一个面（点空白 = null）。 */
   readonly onPickEdge?: (edge: [number, number] | null) => void;
   readonly onPickFace?: (face: number | null) => void;
@@ -68,7 +73,7 @@ export interface PaintCanvasProps {
   readonly onAddPart: (box: Box, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', point = null, edge = null, face = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, edge = null, face = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const [cursor, setCursor] = useState('grab');
@@ -91,6 +96,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
   angRef.current = onAng;
   const boxRef = useRef(onBox);
   boxRef.current = onBox;
+
+  useEffect(() => {
+    setCursor(addMode === null ? 'grab' : 'crosshair');
+  }, [addMode]);
 
   useEffect(() => {
     const el = ref.current;
@@ -196,7 +205,16 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       }
       if (edit) {
         const handles = part === null ? null : partHandlesOf(proto, part);
-        if (handles === null || handles.points === null || handles.local === null) return;
+        if (handles === null) return;
+        if (addMode !== null) {
+          if (handles.local === null) return;
+          const hit = addHitOf(handles, point, 8 / cam.scale, addMode);
+          if (hit === null) return;
+          if (hit.kind === 'inside') onAddPoint?.(part!, hit.point);
+          else onInsertPoint?.(part!, hit.a, hit.b, hit.point);
+          return;
+        }
+        if (handles.points === null || handles.local === null) return;
         if (editSub === 'edge') {
           const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, 8 / cam.scale);
           onPickEdge?.(hit === null ? null : [hit.a, hit.b]);
@@ -296,7 +314,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
         const handles = part === null ? null : partHandlesOf(proto, part);
         const cam = viewRef.current ?? fitRef.current;
         const over = handles !== null && handles.points !== null && point !== null && cam !== null && hitPoint(handles.points, point, 9 / cam.scale) >= 0;
-        setCursor(over ? 'pointer' : 'default');
+        setCursor(addMode !== null ? 'crosshair' : over ? 'pointer' : 'default');
         return;
       }
       // 只在没拖的时候换光标：拖到一半光标跳来跳去会让人以为抓丢了。

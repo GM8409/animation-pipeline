@@ -23,9 +23,10 @@ import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './PaintSide.tsx';
 import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
-import type { PaintEditSub } from './paint-points.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
+import { statusOf } from './paint-status.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -89,11 +90,14 @@ function usePaintState() {
   const [editSub, setEditSubRaw] = useState<PaintEditSub>('point');
   const [edge, setEdge] = useState<[number, number] | null>(null);
   const [face, setFace] = useState<number | null>(null);
+  /** 加点工具：面内 / 边中点 / 边自由点；非空时画布左键只加点，不做选择。 */
+  const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
   const setEditSub = (next: PaintEditSub): void => {
     setEditSubRaw(next);
     setPoint(null);
     setEdge(null);
     setFace(null);
+    setAddMode(null);
   };
   /** draw 的三态：对象 / 编辑（点）/ 骨架；Tab 在对象↔编辑之间跳，Esc 逐级退。 */
   const [mode, setMode] = useState<PaintMode>('object');
@@ -111,6 +115,7 @@ function usePaintState() {
     setPoint(null);
     setEdge(null);
     setFace(null);
+    setAddMode(null);
     if (next !== 'object') setRectTool(false);
   };
   const pickPart = (next: string | null): void => {
@@ -118,8 +123,12 @@ function usePaintState() {
     setPoint(null);
     setEdge(null);
     setFace(null);
+    setAddMode(null);
   };
-  usePaintKeys(mode, changeMode, setBone, () => setRectTool(false), setEditSub);
+  usePaintKeys(mode, changeMode, setBone, () => {
+    setRectTool(false);
+    setAddMode(null);
+  }, setEditSub);
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
   /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
@@ -142,7 +151,14 @@ function usePaintState() {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+}
+
+/** 这块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
+function pointCountOf(found: ReturnType<typeof usePaintState>['scene']['found'], part: string): number {
+  if (found === null || found.proto.engine !== 'fig') return 0;
+  const target = found.proto.parts.find((item) => item.id === part);
+  return target?.paint.type === 'shape' ? (target.paint.points?.length ?? 0) : 0;
 }
 
 /** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块并退出工具。 */
@@ -164,29 +180,13 @@ function makeAddPart(
   };
 }
 
-/** 工具条那一句：工具态优先，其次写盘状态，最后是通用操作提示。 */
-function statusOf(paint: ReturnType<typeof usePaintState>): string {
-  if (paint.rectTool) return '矩形工具：在画布上拖一个框，抬手落部件（Esc / 再点「矩形」退出）';
-  if (paint.bones.status !== undefined) return paint.bones.status;
-  if (paint.edit) {
-    if (paint.part === null) return '编辑：先在对象态选一块部件，再在画布上点 / 拖它的点、边、面';
-    const sub = paint.editSub;
-    return sub === 'point'
-      ? '编辑（点）：拖点移动 · 双击边加中点 · Delete 删选中点（1/2/3 切点/边/面）'
-      : sub === 'edge'
-        ? '编辑（边）：点边选中 · Delete 删边（面退成 wire，点保留）'
-        : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
-  }
-  return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';
-}
-
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
  * 快捷键与按钮同源：Tab 对象↔编辑，Esc 逐级退，1 进编辑（draw 的 Tab / Esc / 1/2/3，见 draw-interact §10）。
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
   const { current, found, tree, node, total, width, height } = scene;
   const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
   return (
@@ -230,6 +230,7 @@ function PaintBody() {
         skeleton={skeleton}
         edit={edit}
         editSub={editSub}
+        addMode={addMode}
         point={point}
         edge={edge}
         face={face}
@@ -240,6 +241,11 @@ function PaintBody() {
         onBox={actions.onBox}
         onAddPart={addPart}
         onPickPoint={setPoint}
+        onAddPoint={(part, point) => {
+          actions.onAddPoint(part, point);
+          setPoint(pointCountOf(found, part));
+          setAddMode(null);
+        }}
         onPickEdge={setEdge}
         onPickFace={setFace}
         onPoints={actions.onPoints}
@@ -255,7 +261,7 @@ function PaintBody() {
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, editSub, edge, face, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { state, kind, view, open, picker, bone, part, point, editSub, edge, face, addMode, setAddMode, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -268,10 +274,12 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         skeleton={skeleton}
         edit={edit}
         editSub={editSub}
+        addMode={addMode}
         point={point}
         edge={edge}
         face={face}
         onSub={setEditSub}
+        onAddMode={setAddMode}
         onPick={setBone}
         onBone={actions.onBone}
         onDeleteBone={actions.onDeleteBone}
@@ -361,6 +369,9 @@ function paintActions(
     },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });
+    },
+    onAddPoint: (part: string, point: readonly [number, number]): void => {
+      if (current !== null) void bones.edit(current, { k: 'pointAdd', part, point });
     },
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });

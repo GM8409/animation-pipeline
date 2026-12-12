@@ -4,7 +4,7 @@
 // `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 
 type Shape = Extract<Part['paint'], { type: 'shape' }>;
 
@@ -51,6 +51,22 @@ describe('insertPointOnEdge', () => {
   it('没有这条边 / 端点相同就抛，不许静默插到别处', () => {
     expect(() => insertPointOnEdge(square(), 0, 2, [10, 10])).toThrow(/没有边/);
     expect(() => insertPointOnEdge(square(), 0, 0, [10, 10])).toThrow(/端点必须不同/);
+  });
+});
+
+describe('addPoint', () => {
+  it('面内加点：只往点表末尾追加孤立点，面环 / wire 不动', () => {
+    const next = addPoint(square(), [10, 10]);
+    expect(next.points).toEqual([[0, 0], [20, 0], [20, 20], [0, 20], [10, 10]]);
+    expect(next.faces).toEqual([{ loop: [0, 1, 2, 3] }]);
+    expect(next.wires).toBeUndefined();
+  });
+
+  it('新点坐标四舍五入到 4 位；没有点集 / 非有限数就抛', () => {
+    expect(addPoint(square(), [1.234567, 2])['points']?.at(-1)).toEqual([1.2346, 2]);
+    const noPoints = { type: 'shape' as const, radius: 4 };
+    expect(() => addPoint(noPoints, [0, 0])).toThrow(/没有最终点集/);
+    expect(() => addPoint(square(), [Number.NaN, 0])).toThrow(/有限数/);
   });
 });
 

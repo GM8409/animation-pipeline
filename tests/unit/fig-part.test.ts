@@ -124,6 +124,12 @@ describe('editPartOf · 拖点', () => {
     expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
   });
 
+  it('面内加点：点表 +1，面环不动，盒不变', () => {
+    const after = parse(editPartOf(square(), { k: 'pointAdd', part: 'body', point: [10, 10] }));
+    expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 0], [20, 20], [0, 20], [10, 10]], faces: [{ loop: [0, 1, 2, 3] }] });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
   it('删边：面销毁、边消失，剩余边降成 wire；点与盒不动', () => {
     const after = parse(editPartOf(square(), { k: 'edgeDelete', part: 'body', edges: [[0, 1]] }));
     expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [], wires: [[1, 2], [2, 3], [3, 0]] });

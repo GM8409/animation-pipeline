@@ -5,7 +5,7 @@
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
-import type { PaintEditSub } from './paint-points.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
 export function PaintStage({
   found,
@@ -16,6 +16,7 @@ export function PaintStage({
   skeleton,
   edit = false,
   editSub = 'point',
+  addMode = null,
   point = null,
   edge = null,
   face = null,
@@ -26,6 +27,7 @@ export function PaintStage({
   onBox,
   onAddPart,
   onPickPoint,
+  onAddPoint,
   onPoints,
   onInsertPoint,
   onPickEdge,
@@ -39,6 +41,7 @@ export function PaintStage({
   readonly skeleton: boolean;
   readonly edit?: boolean;
   readonly editSub?: PaintEditSub;
+  readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly edge?: readonly [number, number] | null;
   readonly face?: number | null;
@@ -49,6 +52,7 @@ export function PaintStage({
   readonly onAng: (bone: string, ang: number) => void;
   readonly onAddPart: (box: Box, bone: string | null) => void;
   readonly onPickPoint?: (point: number | null) => void;
+  readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null) => void;
@@ -88,6 +92,7 @@ export function PaintStage({
         showBones={skeleton}
         edit={edit}
         editSub={editSub}
+        addMode={addMode}
         point={point}
         edge={edge}
         face={face}
@@ -98,6 +103,7 @@ export function PaintStage({
         onBox={onBox}
         onAddPart={onAddPart}
         onPickPoint={onPickPoint}
+        onAddPoint={onAddPoint}
         onPoints={onPoints}
         onInsertPoint={onInsertPoint}
         onPickEdge={onPickEdge}

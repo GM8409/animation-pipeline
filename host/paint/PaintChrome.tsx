@@ -13,7 +13,7 @@ import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
-import type { PaintEditSub } from './paint-points.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
 export type PaintView = 'assets' | 'layers';
 
@@ -184,10 +184,12 @@ export function PaintDocks({
   skeleton,
   edit = false,
   editSub = 'point',
+  addMode = null,
   point = null,
   edge = null,
   face = null,
   onSub,
+  onAddMode,
   onPick,
   onBone,
   onDeleteBone,
@@ -205,10 +207,12 @@ export function PaintDocks({
   readonly skeleton: boolean;
   readonly edit?: boolean;
   readonly editSub?: PaintEditSub;
+  readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly edge?: readonly [number, number] | null;
   readonly face?: number | null;
   readonly onSub?: (next: PaintEditSub) => void;
+  readonly onAddMode?: (next: PaintAddMode | null) => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -231,7 +235,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit ? (
-        <EditPointDock found={found} part={part} point={point} editSub={editSub} edge={edge} face={face} onSub={onSub ?? (() => undefined)} />
+        <EditPointDock found={found} part={part} point={point} editSub={editSub} edge={edge} face={face} addMode={addMode} onSub={onSub ?? (() => undefined)} onAddMode={onAddMode ?? (() => undefined)} />
       ) : null}
       {skeleton || edit ? null : (
         <DockFrame id="shape" title="部件">

@@ -39,6 +39,14 @@ function closestOnSeg(
 /** 编辑态的子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
 export type PaintEditSub = 'point' | 'edge' | 'face';
 
+/** 加点：面内孤立点 / 边中点 / 边自由点（draw 的 edgeAddMode 加 inside）。 */
+export type PaintAddMode = 'inside' | 'mid' | 'free';
+
+/** 一次"加点"命中的结果：落点已经换算到骨局部。 */
+export type PaintAddHit =
+  | { readonly kind: 'inside'; readonly point: [number, number] }
+  | { readonly kind: 'edge'; readonly a: number; readonly b: number; readonly point: [number, number] };
+
 export interface EdgeHit {
   readonly a: number;
   readonly b: number;
