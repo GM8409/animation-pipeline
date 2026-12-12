@@ -19,6 +19,38 @@
 
 ---
 
+## #087 · 2026-12-12 · 编辑态第二段：双击边加中点 / Delete 删点（拓扑重排）
+
+**做了什么**
+- `runtime/interpreters/fig-topo.ts`（新）：点表是唯一索引空间的拓扑最小层。
+  - `shapeEdges`：面环 / 洞环 / wire 的无向边去重，供画布做“靠近哪条边”的命中。
+  - `insertPointOnEdge`：在边 `(a,b)` 上插一个点，`pos=a+1`；所有面环 / 洞环 / wire 里引用 `>=pos` 的索引一起后移，含这条边的环 / wire 再在 `a` 后插入新索引（照 draw `insertPointRaw` / `linkPointOnEdge`）。
+  - `deletePoint`：删一个点、按 remap 修环；少于 3 点的面破环，剩余边降级成 wire；洞环破掉只解除洞标记（照 draw，不自行补 wire）。
+- `runtime/interpreters/fig-part.ts`：`PartEdit` 加 `pointInsert` / `pointDelete`；抽 `editableShapeOf`（显式点集、无自转）与 `withShapeOf`（写回 + 从新点集重算 `box`），拖点也走同一支。
+- `runtime/interpreters/fig.ts`：`figEdit` 分派这两支；`useBoneEdit.describe` 加“已在边 a-b 上加点 / 已删第 N 个点”。
+- `host/paint/paint-geom.ts`：`PartHandles` 多带 `edges`（面/洞/wire 的局部边），与 `points/local` 同一条变换来源。
+- `host/paint/paint-points.ts`：加 `hitEdge`（8px 内最近边的投影点），与 `hitPoint` 共用同一套局部坐标。
+- `host/paint/PaintCanvas.tsx`：编辑态双击边 → 取两端中点 → `onInsertPoint`；编辑态的 `dblclick` 不再触发“视图回适配”。
+- `host/paint/PaintShell.tsx`：编辑态 Delete / Backspace → `pointDelete` 选中点；插入后选中新点 `a+1`；工具条与点坞改成“拖点 / 双击边加中点 / Delete 删点”。
+
+**为什么这么做**
+- draw 的加点默认是 `edgeAddMode:'mid'`（`doc/state.js:44`），双击边取中点是最不容易点歪的一版；自由落点、边选择、面选择都还没接。
+- 插点 / 删点必须同时重排 `faces/wires`，否则“点表变了、面还指着旧索引”会在下一次渲染直接画错；这一层只做索引，不碰撤销 / 画布 / DOM。
+- 删点会把破环的面降级成 wire，保留可见轮廓；这是 draw `meshDeletePoints` 的既有行为，不是我们发明的“删点就消失”。
+
+**怎么验的**
+- `npm run check`：**71 文件 / 661 tests** 全过（tsc×2、layers、size、migrate、vitest）。
+- `tests/unit/fig-topo.test.ts`（新）9 条：边去重、0-1 插点、共享边两面同插、wire 拆分、找不到边抛；删方形角点、删三角形破环成 wire、删洞环点、越界/剩不到两点抛。
+- `tests/unit/fig-part.test.ts` +4 条：`pointInsert` 点表 +1/环插索引/盒不变；`pointDelete` 点表 -1/环重排/盒重算；删唯一凸点盒收缩；无这条边抛。
+- `tests/host/paint-points.test.ts` +2 条：`hitEdge` 投影落点、容差与端点。
+- playwright（临时工程 `%TEMP%\anim-mesh-test`，writer 5181）：编辑态双击 `part1` 的 0-1 边中点 → 状态栏“已在边 0-1 上加点（20.8 ms）”，点数 4→5、选中第 2 个；再 Delete → “已删部件 part1 的第 2 个点”，点数回 4。另删一个角点 → 点数 3、面变成三角形，盒仍包住剩余点。截图 `docs/shots/2026-12-12-paint-point-insert.png`、`2026-12-12-paint-point-delete.png`。
+
+**下一步**
+- 边 / 面选择态、自由落点加点、面内加点、洞、合并 / 分割、圆 / 多边形创建。
+- 这些多步拓扑操作必须先进“编辑事务（草稿 → commit/cancel → 合成一步撤销）”；现在仍是“一次操作 = 一次写盘 + 一级 `.bak`”。
+
+---
+
 ## #086 · 2026-12-12 · 编辑态第一段：选点 + 拖点（点集是权威，`box` 跟着重算）
 
 **做了什么**
