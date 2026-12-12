@@ -1,8 +1,7 @@
 // 创建几何坞：draw 的 `dock-create`（线 / 矩形 / 圆形 / 多边形 / 骨）。
 //
-// 对象态可用；矩形 / 圆形拖框，线 / 多边形逐点点击，回车 / 双击收尾。
+// 对象态可用；矩形 / 圆形拖框，线 / 多边形逐点点击，骨链逐点画；回车 / 双击收尾。
 // 选项只决定“点集怎么生成”：圆角是创建期切角，不是实例态的平滑算法。
-// 骨链创建还没接：运行时 `BoneEdit.add` 只能挂到父骨末端，任意折点需要先扩创建契约。
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { CREATE_LABELS } from './paint-create.ts';
 import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
@@ -14,7 +13,7 @@ const NOTES: Record<PaintCreateTool, string> = {
   rect: '矩形：在画布上拖框，抬手落四角一面；工具不退出，可接着拖。',
   circle: '圆形：在画布上拖框，按顶点数落一圈；不自动圆滑。',
   poly: '多边形：逐点点击，吸附附近点；首点可吸附闭合，回车 / 右键 / 双击结束。',
-  bone: '骨链创建还没接：当前运行时只能把新骨挂到父骨末端。',
+  bone: '骨：连续点击画骨链，第一点设起点，之后每击增加一个折点；完成 / 回车整链创建，取消 / Esc 放弃。',
 };
 
 function Slider({
@@ -117,6 +116,7 @@ export function CreateDock({
   onTool,
   onOpt,
   hasPending = false,
+  bonePending = false,
   pendingName = null,
   onFinish = () => undefined,
   onCancel = () => undefined,
@@ -126,6 +126,8 @@ export function CreateDock({
   readonly onTool: (tool: PaintCreateTool | null) => void;
   readonly onOpt?: (next: CreateOptions) => void;
   readonly hasPending?: boolean;
+  /** 骨链已经点了至少一个点：亮「完成 / 取消」，但没有实例可删除。 */
+  readonly bonePending?: boolean;
   readonly pendingName?: string | null;
   readonly onFinish?: () => void;
   readonly onCancel?: () => void;
@@ -139,7 +141,7 @@ export function CreateDock({
             type="button"
             data-testid={tool === 'rect' ? 'paint-rect' : `paint-create-${tool}`}
             data-on={createTool === tool ? '1' : '0'}
-            disabled={tool === 'bone' || hasPending}
+            disabled={hasPending}
             title={NOTES[tool]}
             onClick={() => onTool(createTool === tool ? null : tool)}
           >
@@ -148,7 +150,7 @@ export function CreateDock({
         ))}
       </div>
       {createTool !== null && onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
-      {hasPending ? (
+      {hasPending || bonePending ? (
         <>
           <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
             <button type="button" data-testid="paint-create-done" style={{ flex: 1 }} onClick={onFinish}>
@@ -159,7 +161,9 @@ export function CreateDock({
             </button>
           </div>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            已生成「{pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。
+            {bonePending
+              ? '正在创建骨链：继续点击增加折点；点「完成」整链落盘，点「取消」放弃。'
+              : `已生成「${pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。`}
           </p>
         </>
       ) : (

@@ -51,6 +51,34 @@ describe('加根骨（F6，draw 的 `#skAddRoot`）', () => {
   });
 });
 
+describe('骨链一次创建（draw 的 `createBoneChain`）', () => {
+  it('首段是根骨、后续每段挂父骨末端，世界折点与输入一致', () => {
+    const out = figEdit(proto([]), { k: 'chain', points: [[0, 0], [10, 0], [10, 10]] });
+    expect(out.bone).toBe('bone1');
+    expect(out.proto.bones).toEqual([
+      { id: 'bone1', parent: null, x: 0, y: 0, ang: 0, len: 10 },
+      { id: 'bone2', parent: 'bone1', x: 10, y: 0, ang: 90, len: 10 },
+    ]);
+    const rest = framesOf(out.proto, {});
+    expect(rest.get('bone2')).toMatchObject({ x: 10, y: 0, ang: 90 });
+    expect(FigProtoShape.safeParse(out.proto).success).toBe(true);
+  });
+
+  it('任一段太短 / 点数不足：整链拒，不写半截', () => {
+    expect(() => figEdit(proto([]), { k: 'chain', points: [[0, 0]] })).toThrow(/至少/);
+    expect(() => figEdit(proto([]), { k: 'chain', points: [[0, 0], [0.01, 0], [10, 0]] })).toThrow(/太近/);
+  });
+
+  it('已有骨树时追加一条链：旧骨与部件都不动', () => {
+    const before = framesOf(two(), {});
+    const out = figEdit(two(), { k: 'chain', points: [[20, 20], [20, 40]] });
+    expect(out.proto.bones).toHaveLength(3);
+    const after = framesOf(out.proto, {});
+    expect(after.get('arm')).toEqual(before.get('arm'));
+    expect(FigProtoShape.safeParse(out.proto).success).toBe(true);
+  });
+});
+
 describe('静息角 / 骨名（F7，draw 的 `#skAng` 与 `boneNameInp`）', () => {
   it('改静息角：本骨的世界角跟着变，子骨存的是相对偏移所以一起转', () => {
     const out = figEdit(two(), { k: 'ang', bone: 'arm', ang: 90 });

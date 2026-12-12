@@ -28,11 +28,15 @@ export function PaintStage({
   showGrid = true,
   showAxes = true,
   fitKey = 0,
+  finishKey = 0,
+  cancelKey = 0,
   onPick,
   onPickPart,
   onAng,
   onBox,
   onDraftPart,
+  onDraftBone,
+  onBoneDraft,
   onPickPoint,
   onPickSecond,
   onAddPoint,
@@ -59,11 +63,15 @@ export function PaintStage({
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
   readonly fitKey?: number;
+  readonly finishKey?: number;
+  readonly cancelKey?: number;
   readonly onPick: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
+  readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
+  readonly onBoneDraft?: (count: number) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
@@ -116,11 +124,15 @@ export function PaintStage({
         showGrid={showGrid}
         showAxes={showAxes}
         fitKey={fitKey}
+        finishKey={finishKey}
+        cancelKey={cancelKey}
         onPick={onPick}
         onAng={onAng}
         onPickPart={onPickPart}
         onBox={onBox}
         onDraftPart={onDraftPart}
+        onDraftBone={onDraftBone}
+        onBoneDraft={onBoneDraft}
         onPickPoint={onPickPoint}
         onPickSecond={onPickSecond}
         onAddPoint={onAddPoint}

@@ -15,6 +15,8 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 export interface BoneEditHandle {
   /** 改一根骨的结构。原型不是 fig 或找不到文件时返回 false，理由写进 `status`。 */
   readonly edit: (kind: string, change: BoneEdit) => Promise<boolean>;
+  /** 同 `edit`，但把落盘后被选中的骨 id 一起交回（建链要知道首骨）。 */
+  readonly editResult: (kind: string, change: BoneEdit) => Promise<{ ok: boolean; bone: string | null }>;
   /** 一次提交整份原型（绘画台的编辑事务「完成」）；写回后端校验过的那份。 */
   readonly write: (kind: string, proto: Prototype) => Promise<boolean>;
   readonly status: string | undefined;
@@ -25,20 +27,20 @@ export function useBoneEdit(): BoneEditHandle {
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
-  const edit = useCallback(async (kind: string, change: BoneEdit): Promise<boolean> => {
+  const editResult = useCallback(async (kind: string, change: BoneEdit): Promise<{ ok: boolean; bone: string | null }> => {
     const state = sceneStore.get();
-    if (state.scene === null || state.root === null) return false;
+    if (state.scene === null || state.root === null) return { ok: false, bone: null };
     const target = targetOf(state.root);
-    if (target === null) return false;
+    if (target === null) return { ok: false, bone: null };
     const found = findProto(state.scene, kind);
     if (found === null) {
       setStatus(`工程里没有原型 "${kind}"：原型表与磁盘不同步，先重开工程`);
-      return false;
+      return { ok: false, bone: null };
     }
     const out = editBoneOf(found.proto, change);
     if (out === null) {
       setStatus(`${kind} 不是 fig 原型：没有骨可改`);
-      return false;
+      return { ok: false, bone: null };
     }
 
     setBusy(true);
@@ -56,16 +58,31 @@ export function useBoneEdit(): BoneEditHandle {
         };
       });
       setStatus(describe(change, out.bone, result.ms));
-      return true;
+      return { ok: true, bone: out.bone };
     } catch (error) {
       setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
-      return false;
+      return { ok: false, bone: null };
     } finally {
       setBusy(false);
     }
   }, []);
 
-  const write = useCallback(async (kind: string, proto: Prototype): Promise<boolean> => {
+  const edit = useCallback(
+    async (kind: string, change: BoneEdit): Promise<boolean> => (await editResult(kind, change)).ok,
+    [editResult],
+  );
+
+  const write = useProtoWrite(setStatus, setBusy);
+
+  return { edit, editResult, write, status, busy };
+}
+
+/** 整份原型的提交（编辑事务「完成」）：从当前 scene 取路径与 hash，写回后替换那一份。 */
+function useProtoWrite(
+  setStatus: (value: string | undefined) => void,
+  setBusy: (value: boolean) => void,
+): (kind: string, proto: Prototype) => Promise<boolean> {
+  return useCallback(async (kind: string, proto: Prototype): Promise<boolean> => {
     const state = sceneStore.get();
     if (state.scene === null || state.root === null) return false;
     const target = targetOf(state.root);
@@ -97,9 +114,7 @@ export function useBoneEdit(): BoneEditHandle {
     } finally {
       setBusy(false);
     }
-  }, []);
-
-  return { edit, write, status, busy };
+  }, [setStatus, setBusy]);
 }
 
 /** 写盘之后的一句人话（按编辑种类分派；`bone` 是落下去的新骨 id）。 */
@@ -119,6 +134,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
         : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${ms} ms）`;
     case 'root':
       return `已加根骨 ${bone}（竖直、默认长度，${ms} ms）`;
+    case 'chain':
+      return `已建 ${change.points.length - 1} 节骨链，起点 ${bone}（${ms} ms）`;
     case 'ang':
       return `已改 ${change.bone} 静息角 → ${change.ang}°（${ms} ms）`;
     case 'name':

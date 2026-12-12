@@ -14,7 +14,7 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
 import { shapeMeshOf } from './fig-shape.ts';
-import { addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
+import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
 import type { PartEdit } from './fig-part.ts';
@@ -121,6 +121,11 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
 /** 改骨长 / 加子骨 / 换父骨 / 拖末端：四条都是"结构"，落 proto.json，不落 clip。 */export type BoneEdit =
   | { readonly k: 'len'; readonly bone: string; readonly len: number }
   | { readonly k: 'add'; readonly parent: string; readonly len?: number }
+  /**
+   * 一次建一整条骨链（draw `createBoneChain`）：点是**原型局部**折点，首点起点、
+   * 后续每段成为上一段的子骨；整条链一次校验、一次落盘，避免写一半。
+   */
+  | { readonly k: 'chain'; readonly points: readonly (readonly [number, number])[] }
   | { readonly k: 'parent'; readonly bone: string; readonly parent: string | null }
   /**
    * 拖末端（B8d3，draw 的 `test_drag_bone_end_changes_length_and_undo`）：
@@ -203,6 +208,7 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
   if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
   if (edit.k === 'root') return addRootOf(proto);
+  if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
   if (edit.k === 'name') return setAttrsOf(proto, edit.bone, { name: edit.name });
   if (edit.k === 'parentAll') return reparentAllOf(proto, edit.bones, edit.parent);

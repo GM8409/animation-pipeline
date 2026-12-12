@@ -3,6 +3,7 @@
 // 三件事只在"改骨架"时发生：换父骨（保世界姿态 + 环检测）、按树序重排、拖末端改 ang/len。
 // 与"怎么画"分开读——这里不碰 raster，只算坐标与角度。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
+import round4 from '../round.ts';
 import { DEG, IDENTITY_FRAME, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 
@@ -50,7 +51,7 @@ export function reparentOf(proto: FigProto, boneId: string, parentId: string | n
  * 环在 `reparentOf` 里已经拦掉；这里假设输入是一棵树，只负责把"父先于子"这条
  * `assertFig` 的硬要求重新摆正，不改任何数值。
  */
-export function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
+function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
   const children = new Map<string, FigProto['bones'][number][]>();
   const roots: FigProto['bones'][number][] = [];
   for (const bone of bones) {
@@ -157,6 +158,53 @@ export function addRootOf(proto: FigProto, at?: { readonly x: number; readonly y
   const y = at?.y ?? Math.floor(n / 4) * 24;
   const born = { id: nextBoneId(proto), parent: null, x, y, ang: 90, len: ROOT_LEN };
   return { proto: { ...proto, bones: inTreeOrder([...proto.bones, born]) }, bone: born.id };
+}
+
+/**
+ * 一次建一整条骨链（draw `rig/bone.js:291-317` 的 `createBoneChain`）。
+ *
+ * 为什么不是 UI 连续调 `add`：`add` 只会在父骨末端长一节、角度为 0，折点方向与
+ * 逐段长度都无处可放；而且一次链要作为**一个原子编辑**落盘，不能写一半。
+ * 规则照 draw：点数 <2 或任一段 <0.02 直接拒绝；首段成为根骨（起点 x/y + 世界角），
+ * 后续每段是父骨的子骨（`x = 父长, y = 0`，`ang` 存相对父骨的世界角差）。
+ */
+export function addChainOf(
+  proto: FigProto,
+  points: readonly (readonly [number, number])[],
+): { proto: FigProto; bone: string } {
+  if (points.length < 2) throw new Error('骨链至少要有两个点');
+  const bones = [...proto.bones];
+  let parent: string | null = null;
+  let first = '';
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const len = round4(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    if (!(len >= 0.02)) throw new Error('骨链相邻两点距离太近（< 0.02）');
+    const worldAng = round4((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI);
+    const id = nextBoneId({ ...proto, bones });
+    const born: FigProto['bones'][number] =
+      parent === null
+        ? { id, parent: null, x: round4(a[0]), y: round4(a[1]), ang: worldAng, len }
+        : {
+            id,
+            parent,
+            x: bones.find((bone) => bone.id === parent)!.len,
+            y: 0,
+            ang: round4(normDeg(worldAng - framesOf({ ...proto, bones }, undefined).get(parent)!.ang)),
+            len,
+          };
+    bones.push(born);
+    if (parent === null) first = id;
+    parent = id;
+  }
+  return { proto: { ...proto, bones: inTreeOrder(bones) }, bone: first };
+}
+
+/** 相对角归一到 [-180, 180)；只为了不让 180 与 -180 因加法顺序变成两个数。 */
+function normDeg(deg: number): number {
+  const out = (((deg + 180) % 360) + 360) % 360 - 180;
+  return out === -180 ? 180 : out;
 }
 
 /**

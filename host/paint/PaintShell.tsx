@@ -32,6 +32,7 @@ import type { PaintMode } from './paint-keys.ts';
 import { hintOf, statusOf } from './paint-status.ts';
 import { nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
+import { usePaintBoneChain } from './usePaintBoneChain.ts';
 import type { PaintShow } from './ViewDock.tsx';
 import { usePaintDisplay } from './paint-display.ts';
 
@@ -125,6 +126,7 @@ function usePaintState() {
   };
   const baseScene = paintScene(state, kind, bone);
   const createSession = usePaintCreateSession(baseScene, bones, part, pickPart);
+  const boneChain = usePaintBoneChain(bones, baseScene, setBone);
   const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending } = createSession;
   const changeMode = (next: PaintMode): void => {
     setMode(next);
@@ -160,7 +162,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain };
 }
 
 /**
@@ -169,7 +171,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending } = paint;
+  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -210,14 +212,14 @@ function PaintBody() {
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
     </div>
   );
 }
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending } = paint;
+  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain } = paint;
   const { found, width, height } = scene;
   return (
     <PaintStage
@@ -239,11 +241,15 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       showGrid={show.grid}
       showAxes={show.axes}
       fitKey={fitKey}
+      finishKey={boneChain.finishKey}
+      cancelKey={boneChain.cancelKey}
       onPick={setBone}
       onPickPart={setPart}
       onAng={actions.onAng}
       onBox={actions.onBox}
       onDraftPart={beginPending}
+      onDraftBone={boneChain.draft}
+      onBoneDraft={boneChain.onCount}
       onPickPoint={setPoint}
       onPickSecond={(index) => setPoint2(index)}
       onAddPoint={(part, point) => {
@@ -264,7 +270,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -285,9 +291,10 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         createTool={createTool}
         createOpts={createTool === null ? {} : createOpts[createTool]}
         hasPending={pending !== null}
+        bonePending={boneChain.count > 0}
         pendingName={pending?.part.name ?? null}
-        onFinishCreate={commitPending}
-        onCancelCreate={cancelPending}
+        onFinishCreate={boneChain.count > 0 ? boneChain.finish : commitPending}
+        onCancelCreate={boneChain.count > 0 ? boneChain.cancel : cancelPending}
         show={show}
         onShow={setShow}
         onTool={setCreateTool}

@@ -12,7 +12,7 @@ import { partFromDrag, partFromPoints } from './paint-create.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
 import { drawRectPreview } from './paint-overlay.ts';
-import { drawEllipsePreview, drawPolyPreview, drawSnapMark } from './paint-create-overlay.ts';
+import { drawBonePreview, drawEllipsePreview, drawPolyPreview, drawSnapMark } from './paint-create-overlay.ts';
 
 interface CreateHookOptions {
   readonly proto: Extract<Prototype, { engine: 'fig' }>;
@@ -20,10 +20,14 @@ interface CreateHookOptions {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts: CreateOptions;
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
+  /** 骨链完成：一次交出原型局部折点，由宿主走 `BoneEdit.chain`。 */
+  readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
+  /** 骨链待定点数（0 = 没有待定链），给创建坞亮「完成 / 取消」。 */
+  readonly onBoneDraft?: (count: number) => void;
   readonly repaint: () => void;
 }
 
-export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, repaint }: CreateHookOptions) {
+export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint }: CreateHookOptions) {
   const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
   const polyRef = useRef<{
     points: { x: number; y: number }[];
@@ -53,6 +57,16 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
 
 
   const finish = (): void => {
+    if (createTool === 'bone') {
+      const pending = polyRef.current;
+      if (pending === null || pending.points.length < 2) return;
+      const points = pending.points.map(({ x, y }) => [x, y] as const);
+      polyRef.current = null;
+      onBoneDraft?.(0);
+      onDraftBone?.(points);
+      repaint();
+      return;
+    }
     if (createTool !== 'line' && createTool !== 'poly') return;
     const pending = polyRef.current;
     if (pending === null) return;
@@ -66,12 +80,23 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
   const cancel = (): void => {
     polyRef.current = null;
     rectRef.current = null;
+    onBoneDraft?.(0);
     repaint();
   };
   /** 指针按下：拖框类开框，逐点类追加一个点；返回 true 表示这指针归创建工具。 */
   const down = (point: { x: number; y: number }, tol: number): boolean => {
     if (createTool === 'rect' || createTool === 'circle') {
       rectRef.current = { a: point, b: point, moved: false };
+      return true;
+    }
+    if (createTool === 'bone') {
+      // 新骨链是骨架级操作：点落**原型局部**，不跟着当前选中的骨走。
+      const local = boneLocalPointOf(proto, null, point);
+      const pending = polyRef.current;
+      const points = pending === null ? [local] : [...pending.points, local];
+      polyRef.current = { points, hover: local, snap: null };
+      onBoneDraft?.(points.length);
+      repaint();
       return true;
     }
     if (createTool === 'line' || createTool === 'poly') {
@@ -100,8 +125,8 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
       return true;
     }
     const pending = polyRef.current;
-    if ((createTool === 'line' || createTool === 'poly') && pending !== null) {
-      const local = boneLocalPointOf(proto, bone, point);
+    if ((createTool === 'bone' || createTool === 'line' || createTool === 'poly') && pending !== null) {
+      const local = boneLocalPointOf(proto, createTool === 'bone' ? null : bone, point);
       const hit = createTool === 'poly' ? snapLocal(local, pending.points[0] ?? null, tol) : null;
       polyRef.current = { ...pending, hover: hit?.point ?? local, snap: hit?.point ?? null };
       repaint();
@@ -123,7 +148,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
       repaint();
       return true;
     }
-    if (createTool === 'line' || createTool === 'poly') return true;
+    if (createTool === 'bone' || createTool === 'line' || createTool === 'poly') return true;
     return false;
   };
   const preview = (ctx: CanvasRenderingContext2D, cam: Viewport): void => {
@@ -134,14 +159,18 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     }
     const poly = polyRef.current;
     if (poly !== null && poly.points.length > 0) {
-      drawPolyPreview(ctx, [...poly.points, ...(poly.hover === null ? [] : [poly.hover])], createTool === 'poly', cam);
+      if (createTool === 'bone') {
+        drawBonePreview(ctx, [...poly.points, ...(poly.hover === null ? [] : [poly.hover])], cam);
+      } else {
+        drawPolyPreview(ctx, [...poly.points, ...(poly.hover === null ? [] : [poly.hover])], createTool === 'poly', cam);
+      }
       if (poly.snap !== null) drawSnapMark(ctx, poly.snap, cam);
     }
   };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (createTool !== 'line' && createTool !== 'poly') return;
+      if (createTool !== 'bone' && createTool !== 'line' && createTool !== 'poly') return;
       if (event.key === 'Enter') {
         event.preventDefault();
         finish();
@@ -155,6 +184,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
   useEffect(() => {
     polyRef.current = null;
     rectRef.current = null;
+    onBoneDraft?.(0);
     repaint();
   }, [createTool]);
 

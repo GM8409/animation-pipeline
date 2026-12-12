@@ -226,7 +226,7 @@ export function PaintDocks({
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
   onTool = () => undefined, onCreateOpt,
-  hasPending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
+  hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onDeleteBone, onBindPart, onPickPart,
   onBox, onRadius, onStyle,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut,
@@ -252,6 +252,7 @@ export function PaintDocks({
   readonly onTool?: (tool: PaintCreateTool | null) => void;
   readonly onCreateOpt?: (next: CreateOptions) => void;
   readonly hasPending?: boolean;
+  readonly bonePending?: boolean;
   readonly pendingName?: string | null;
   readonly onFinishCreate?: () => void;
   readonly onCancelCreate?: () => void;
@@ -366,6 +367,7 @@ export function PaintDocks({
           onTool={onTool}
           onOpt={onCreateOpt}
           hasPending={hasPending}
+          bonePending={bonePending}
           pendingName={pendingName}
           onFinish={onFinishCreate}
           onCancel={onCancelCreate}

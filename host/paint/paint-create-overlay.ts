@@ -47,6 +47,35 @@ export function drawPolyPreview(
   ctx.restore();
 }
 
+/** 骨链预览：draw `render.js:1450-1465` 的橙色虚线 + 白点，末点用悬停点当活头。 */
+export function drawBonePreview(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { readonly x: number; readonly y: number }[],
+  cam: Viewport,
+): void {
+  if (points.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = '#ffce6e';
+  ctx.fillStyle = '#fff';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  points.forEach((point, i) => {
+    const x = point.x * cam.scale + cam.ox;
+    const y = point.y * cam.scale + cam.oy;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const point of points) {
+    ctx.beginPath();
+    ctx.arc(point.x * cam.scale + cam.ox, point.y * cam.scale + cam.oy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** 吸附指示：draw `render.js:1552` 的 7px 空心圆，颜色同为 `#ffce6e`。 */
 export function drawSnapMark(
   ctx: CanvasRenderingContext2D,
