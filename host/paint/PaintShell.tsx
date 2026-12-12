@@ -6,7 +6,7 @@
 //
 // 素材 = 本工程里的一份原型（`proto.json`）。draw 一份工程只有一份素材、一套骨；
 // 这里的"一工程多素材"由**选择**解决，不是把多份素材塞进同一张骨——每份素材自己一张骨。
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
@@ -14,6 +14,7 @@ import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useBoneDelete } from '../app/hooks/useBoneDelete.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
+import type { BoneEdit } from '../../runtime/bones.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PaintSide } from './PaintSide.tsx';
 import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
@@ -54,13 +55,16 @@ function PaintBody() {
   const [skeleton, setSkeleton] = useState(false);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
+  // 快捷键与按钮同源：Tab 轮转对象 / 骨架，Esc 放下选中的骨（draw 的 Tab / Esc，见 draw-interact §10）。
+  // 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
+  usePaintKeys(skeleton, setSkeleton, setBone);
   const scene = state.scene;
   const first = scene?.prototypes.find((proto) => proto.engine === 'fig')?.kind ?? scene?.prototypes[0]?.kind ?? null;
   const current = kind ?? first;
   const found = scene === null || current === null ? null : findProto(scene, current);
   const tree = found === null ? [] : boneTreeOf(found.proto);
   const node = tree.find((item) => item.id === bone) ?? null;
-  const status = boneDrop.status ?? bones.status ?? '拖骨改静息角；部件与绑定在下面的骨坞';
+  const actions = paintActions(current, bones, boneDrop, setBone);
 
   return (
     <div
@@ -80,7 +84,12 @@ function PaintBody() {
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
       />
-      <PaintToolbar skeleton={skeleton} current={current} status={status} onSkeleton={setSkeleton} />
+      <PaintToolbar
+        skeleton={skeleton}
+        current={current}
+        status={boneDrop.status ?? bones.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角'}
+        onSkeleton={setSkeleton}
+      />
       <PaintStage
         found={found}
         width={scene?.project.output.w ?? 1280}
@@ -88,7 +97,7 @@ function PaintBody() {
         bone={bone}
         skeleton={skeleton}
         onPick={setBone}
-        onAng={(id, ang) => { if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang }); }}
+        onAng={actions.onAng}
       />
       <PaintDocks
         found={found}
@@ -97,16 +106,9 @@ function PaintBody() {
         bone={bone}
         skeleton={skeleton}
         onPick={setBone}
-        onBone={(path, change) => {
-          if (current !== null) void bones.edit(current, change);
-        }}
-        onDeleteBone={(id) => {
-          if (current === null) return;
-          void boneDrop.remove(current, id).then(() => setBone(null));
-        }}
-        onBindPart={(part, next) => {
-          if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
-        }}
+        onBone={actions.onBone}
+        onDeleteBone={actions.onDeleteBone}
+        onBindPart={actions.onBindPart}
       />
       {open ? (
         <PaintSide
@@ -121,4 +123,50 @@ function PaintBody() {
       ) : null}
     </div>
   );
+}
+
+/** 写盘动作成一组：四个回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
+function paintActions(
+  current: string | null,
+  bones: ReturnType<typeof useBoneEdit>,
+  boneDrop: ReturnType<typeof useBoneDelete>,
+  setBone: (bone: string | null) => void,
+) {
+  return {
+    onAng: (id: string, ang: number): void => {
+      if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang });
+    },
+    onBone: (path: string, change: BoneEdit): void => {
+      if (current !== null) void bones.edit(current, change);
+    },
+    onDeleteBone: (id: string): void => {
+      if (current === null) return;
+      void boneDrop.remove(current, id).then(() => setBone(null));
+    },
+    onBindPart: (part: string, next: string | null): void => {
+      if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
+    },
+  };
+}
+
+/** Tab 轮转两态、Esc 放骨。输入框里不抢键（与剪辑页 `useKeys` 同一条判据）。 */
+function usePaintKeys(
+  skeleton: boolean,
+  setSkeleton: (next: boolean) => void,
+  setBone: (bone: string | null) => void,
+): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code === 'Tab') {
+        event.preventDefault();
+        setSkeleton(!skeleton);
+        return;
+      }
+      if (event.code === 'Escape') setBone(null);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [skeleton, setSkeleton, setBone]);
 }

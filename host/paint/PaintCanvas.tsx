@@ -1,26 +1,30 @@
-// B8e · 绘画台的画布：只画**一份素材的静息态**，没有时间轴、没有实例、没有入场
+// B8e / B8g · 绘画台的画布：只画**一份素材的静息态**，没有时间轴、没有实例、没有入场
 //
 // 与 `app/CanvasArea.tsx` 的边界：那边是编排（帧 / 实例 / 三态 / 播放），这边是绘画台
 // （一份 proto + 一根骨）。两页共用的是 `runtime/interpreters/fig.ts` 的口径，不是壳。
 //
 // 拖骨只改 `ang`（静息角）：素材里没有"姿态"这回事——姿态是剪辑侧 `pose:<骨>` 的事，
 // 绘画台写了它就等于替剪辑做主（用户第 4 次讲的职责线）。
+//
+// B8g（F11 第 5 步）：视图三件事与 draw 对齐——滚轮以指针为锚缩放、中键/空白拖平移、
+// 双击回到"适配素材"。视图只活在会话里（不落盘、不进 proto）。
 import { useEffect, useRef, useState } from 'react';
 import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-
-/** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
-type FigProto = Extract<Prototype, { engine: 'fig' }>;
 import { drawFig, measureFig } from '../../runtime/interpreters/fig.ts';
 import { boneSticksOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
+import { panBy, zoomAt } from '../app/canvas/view.ts';
+import type { Viewport } from '../app/canvas/view.ts';
 import { angleAt, fitOf, hitBone, parentWorldAng, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
 
+/** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
+type FigProto = Extract<Prototype, { engine: 'fig' }>;
+
 export interface PaintCanvasProps {
-  /** 只有 fig 素材能上台面：code 素材没有部件与骨，绘画台不画它（由壳先挡一层）。 */
   readonly proto: FigProto;
   readonly width: number;
   readonly height: number;
@@ -35,6 +39,9 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
   const [version, setVersion] = useState(0);
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
   const dragRef = useRef<{ bone: string; joint: { x: number; y: number } } | null>(null);
+  const panRef = useRef<{ x: number; y: number } | null>(null);
+  /** `null` = 用"适配素材"那一份；一旦缩放/平移过就换成自己的值。 */
+  const viewRef = useRef<Viewport | null>(null);
   const fitRef = useRef<Fit | null>(null);
   const sticksRef = useRef<readonly Stick[]>([]);
   const angRef = useRef(onAng);
@@ -55,16 +62,43 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
     const box = measureFig(view, {});
     const fit = fitOf(box, width, height);
     fitRef.current = fit;
+    const cam = viewRef.current ?? fit;
     const raster: Raster = contextRaster(ctx);
     ctx.save();
-    ctx.translate(fit.ox, fit.oy);
-    ctx.scale(fit.scale, fit.scale);
+    ctx.translate(cam.ox, cam.oy);
+    ctx.scale(cam.scale, cam.scale);
     drawFig(view, {}, raster, world(0, 0));
     ctx.restore();
     const sticks = boneSticksOf(view, {});
     sticksRef.current = sticks;
-    if (showBones) drawSticks(ctx, sticks, fit, bone);
+    if (showBones) drawSticks(ctx, sticks, cam, bone);
   }, [proto, width, height, bone, showBones, version]);
+
+  // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    const wheel = (event: WheelEvent): void => {
+      const fit = fitRef.current;
+      if (fit === null) return;
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const px = ((event.clientX - rect.left) * el.width) / rect.width;
+      const py = ((event.clientY - rect.top) * el.height) / rect.height;
+      viewRef.current = zoomAt(viewRef.current ?? fit, event.deltaY < 0 ? 1.1 : 1 / 1.1, px, py);
+      setVersion((value) => value + 1);
+    };
+    const double = (): void => {
+      viewRef.current = null;
+      setVersion((value) => value + 1);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('dblclick', double);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('dblclick', double);
+    };
+  }, []);
 
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } | null => {
@@ -74,16 +108,20 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
     const rect = el.getBoundingClientRect();
     const x = ((event.clientX - rect.left) * el.width) / rect.width;
     const y = ((event.clientY - rect.top) * el.height) / rect.height;
-    return toLocal(x, y, fit);
+    return toLocal(x, y, viewRef.current ?? fit);
   };
 
   const down = (event: React.PointerEvent<HTMLCanvasElement>): void => {
-    if (!showBones) return;
     const point = localOf(event);
     const fit = fitRef.current;
     if (point === null || fit === null) return;
-    const id = hitBone(sticksRef.current, point, 10 / fit.scale);
-    if (id === null) return;
+    // 中键 = 平移；左键点空白也平移（draw 的对象态习惯），点到骨才是拖骨。
+    const id = showBones ? hitBone(sticksRef.current, point, 10 / (viewRef.current ?? fit).scale) : null;
+    if (event.button === 1 || id === null) {
+      panRef.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     onPick(id);
     const stick = sticksRef.current.find((item) => item.id === id);
     if (stick === undefined) return;
@@ -92,6 +130,19 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
   };
 
   const move = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    const pan = panRef.current;
+    if (pan !== null) {
+      const el = ref.current;
+      const fit = fitRef.current;
+      if (el === null || fit === null) return;
+      const rect = el.getBoundingClientRect();
+      const dx = ((event.clientX - pan.x) * el.width) / rect.width;
+      const dy = ((event.clientY - pan.y) * el.height) / rect.height;
+      viewRef.current = panBy(viewRef.current ?? fit, dx, dy);
+      panRef.current = { x: event.clientX, y: event.clientY };
+      setVersion((value) => value + 1);
+      return;
+    }
     const drag = dragRef.current;
     if (drag === null) return;
     const point = localOf(event);
@@ -102,6 +153,7 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
   };
 
   const up = (): void => {
+    panRef.current = null;
     const drag = dragRef.current;
     const over = overrideRef.current;
     dragRef.current = null;
@@ -117,19 +169,19 @@ export function PaintCanvas({ proto, width, height, bone, showBones, onPick, onA
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      style={{ width: '100%', height: 'auto', display: 'block', cursor: showBones ? 'crosshair' : 'default', touchAction: 'none' }}
+      style={{ width: '100%', height: 'auto', display: 'block', cursor: showBones ? 'crosshair' : 'grab', touchAction: 'none' }}
     />
   );
 }
 
 /** 骨链叠在素材上：选中那根加粗变亮（draw 骨架态里"选中的骨"就是这个观感）。 */
-function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], fit: Fit, bone: string | null): void {
+function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam: Viewport, bone: string | null): void {
   for (const stick of sticks) {
     const on = stick.id === bone;
-    const x1 = stick.x1 * fit.scale + fit.ox;
-    const y1 = stick.y1 * fit.scale + fit.oy;
-    const x2 = stick.x2 * fit.scale + fit.ox;
-    const y2 = stick.y2 * fit.scale + fit.oy;
+    const x1 = stick.x1 * cam.scale + cam.ox;
+    const y1 = stick.y1 * cam.scale + cam.oy;
+    const x2 = stick.x2 * cam.scale + cam.ox;
+    const y2 = stick.y2 * cam.scale + cam.oy;
     ctx.beginPath();
     ctx.strokeStyle = on ? '#ffd166' : '#39d98a';
     // 画布内部分辨率是工程输出尺寸（这里 1920×1080），显示时被 CSS 缩到几百像素：

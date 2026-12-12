@@ -19,6 +19,31 @@
 
 ---
 
+## #079 · 2026-12-12 · F11 第 5 步：绘画台的缩放 / 平移 / 双击适配 / Tab 切态
+
+**做了什么**
+- `host/paint/PaintCanvas.tsx` 接上 `host/app/canvas/view.ts` 的视图三件套（`zoomAt` / `panBy` / 适配）：
+  - 滚轮以指针为锚缩放（`passive: false` 的原生监听，拦得住页面滚动）；
+  - 中键拖动 = 平移；左键点在空白处也平移（点中骨才是拖骨，draw 的对象态习惯）；
+  - 双击 = 回到"适配素材"（`viewRef = null`，重算 `fitOf`）。
+  - 视图只活在会话里：不落盘、不进 `proto.json`，与剪辑页的"视图不是镜头"同一条。
+- `PaintShell.tsx` 加 `usePaintKeys`：Tab 在对象 / 骨架之间轮转、Esc 放下选中的骨；输入框里不抢键（与剪辑页 `useKeys` 同一条判据）。**只有两态**是诚实的——"编辑"还没有可编的几何。
+- 写盘回调收成一组 `paintActions`（onAng / onBone / onDeleteBone / onBindPart），`PaintBody` 从 85 行降到 80 行以内（`check-size` 的函数硬线）。
+- 工具条的状态文案改成操作提示："滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角"。
+
+**为什么这么做**
+- draw 的画布本来就是这套：滚轮缩放、双击适配、Tab 切态（`web/index.html` 的 `modeObject/modeEdit/modeSkeleton` 都写着 Tab）。第 5 步只补"人怎么看"，不动数据与素材语义，先做它成本最低、也最能让后面看骨时顺手。
+- 不做第三态但有快捷键的两态轮转，是"能力没到就不放按钮"的同一条：Tab 在两态之间轮，等编辑态有几何了再加第三站。
+
+**怎么验的**
+- `npm run check`：`64 files / 596 tests` 全过。中途红过一次 `tests/integration/open-flow.test.tsx`（`dir-demo` 的 `data-project` 读成 undefined），单跑该文件 2 条全过、重跑全量也全过——是并行负载下的抖动（与本轮改动无关，`dispatch.test` 早前也报过同类）。
+- 实测（playwright + Edge，1440×900）：滚轮 600 后画面放大（`docs/shots/2026-12-12-paint-zoom.png`）；双击后 `data-mode=object`、Tab 后 `data-mode=skeleton`（`-paint-tab.png`）。
+
+**下一步**
+- 4a：素材的"形"要有可编辑的几何真值（path → 点 / 边 / 面），之后才开编辑态与工具组。
+
+---
+
 ## #078 · 2026-12-12 · F11 第 3 步：坞挪到右侧、按模式切、骨架拆成三块
 
 **做了什么**
