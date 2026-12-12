@@ -19,6 +19,31 @@
 
 ---
 
+## #119 · 2026-12-13 · 骨架姿态的缓冲区 / 前置轮廓
+
+**做了什么**
+- `host/paint/paint-weight-overlay.ts` 拆出 `drawWeightMarks`（骨缓冲 + 前置轮廓），`drawWeightOverlay` 改为先调它再画骨 / 点；两块从此可被姿态单独复用。
+- `PaintCanvas`：骨架姿态（`skeleton + pose`）在 `drawSticks` 之后调 `drawWeightMarks`。只画缓冲与静止点环，不画点状态、不画刷圈；缓冲仍取当前骨的 `wtR` 与静息骨段（`boneSticksOf(proto, {})`）。
+- `SkeletonPoseDock` 新增「显示缓冲区 / 前置轮廓」两个复选框（`paint-pose-buffer`、`paint-pose-preoutline`），与编辑 · 骨架的归点坞共用 `usePaintWeight` 的 `showBuffer / showPreOutline`，切面不重置。
+- `PaintDocks` / `PaintShell` 透传这四个字段，没新增第二份开关状态。
+
+**为什么这么做**
+- draw 的 `drawWeightOverlay` 对 `edit+bone` 与 `skeleton+pose` 都执行，只是 `!boneEdit` 时在点状态前 return；缓冲区与前置轮廓本就不该只在编辑面出现。原实现把整块叠在 `boneEdit` 分支里，姿态下什么都没有。
+- draw 的「显示缓冲区」在骨架面板的权重区，和影响半径同块；放姿态坞而不是另造一个全局开关，位置和语义都对得上。
+- 姿态只做检查，不能借叠加层点到权重；所以这里只搬 `drawWeightMarks`，不搬 `drawWeightPoints`。
+
+**怎么验的**
+- `npm run check`：`tsc` 两套 + `check-layers` + `check-size` + `check-migrate` 全过；83 文件 / 776 tests 全绿。
+- 实机（临时工程 `_pose-marks`，`upper.wtR = 45`）：骨架 → 骨架树选 `upper` → 姿态，默认两个开关都开，画布出现 45 单位的胶囊与两端虚线圆、部件静止点环；取消「显示缓冲区」后胶囊消失、前置轮廓仍在；无 console 报错。截图 `docs/shots/2026-12-13-paint-pose-buffer.png`、`...-paint-pose-buffer-off.png`。临时工程测完删除。
+- `tests/host/paint.test.tsx` 新增 1 条：姿态坞两开关默认都开，点「显示缓冲区」回传 `false`；该文件 15 条全绿。
+- `check-size` / `check-layers` / `tsc -p tsconfig.host.json` 通过。
+
+**下一步**
+- 前置轮廓在零姿态时与部件边重合，只有摆过姿态才看得出“变形前”；要不要在姿态坞加一句提示，待定。
+- 骨架姿态还没有 draw 的 `weightMethod: 范围 / 手动` 与影响半径输入，当前只能在编辑 · 骨架里改 `wtR`。
+
+---
+
 ## #118 · 2026-12-13 · 归点笔刷：点状态 / 缓冲 / 刷圈 / 权重坞
 
 **做了什么**

@@ -20,6 +20,7 @@ import { addHitOf } from './paint-add.ts';
 import { poseAfterDrag, solvePoseTo } from './paint-pose.ts';
 import { drawBackdrop } from './backdrop.ts';
 import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawSticks } from './paint-overlay.ts';
+import { drawWeightMarks } from './paint-weight-overlay.ts';
 import { canvasDoubleClick, drawWeightLayer } from './paint-canvas-draw.ts';
 import { canvasPointerDown } from './paint-canvas-down.ts';
 import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';
@@ -135,6 +136,19 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
         ctx.restore();
       } else {
         drawSticks(ctx, sticks, cam, bone);
+        // 骨架态（姿态）只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
+        if (poseMode && weight !== null) {
+          drawWeightMarks(ctx, {
+            view: weight.view,
+            cam,
+            tree,
+            bone,
+            unit: view.unit ?? 1,
+            showBuffer: weight.showBuffer,
+            showPreOutline: weight.showPreOutline,
+            restStick: boneSticksOf(view, {}).find((item) => item.id === bone) ?? null,
+          });
+        }
       }
       // 建骨是对象态的画法：骨链预览要压在骨链上，不能因为画了骨就提前收笔。
       create.preview(ctx, cam);

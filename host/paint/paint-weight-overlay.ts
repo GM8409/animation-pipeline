@@ -185,14 +185,28 @@ export function drawWeightPoints(ctx: CanvasRenderingContext2D, options: WeightO
   }
 }
 
-/** 完整叠加层：缓冲区 / 前置轮廓 / 骨架压暗 / 点。 */
-export function drawWeightOverlay(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], options: WeightOverlayOptions): void {
-  const { tree, bone, unit, cam, showBuffer, showPreOutline, view } = options;
-  if (bone !== null) {
+/** 只画骨缓冲与前置轮廓：骨架态（姿态）用它，不叠点状态。 */
+export function drawWeightMarks(ctx: CanvasRenderingContext2D, options: {
+  readonly view: WeightView;
+  readonly cam: Viewport;
+  readonly tree: readonly BoneNode[];
+  readonly bone: string | null;
+  readonly unit: number;
+  readonly showBuffer: boolean;
+  readonly showPreOutline: boolean;
+  readonly restStick: Stick | null;
+}): void {
+  const { view, cam, tree, bone, unit, showBuffer, showPreOutline } = options;
+  if (bone !== null && showBuffer) {
     const node = tree.find((item) => item.id === bone) ?? null;
-    if (showBuffer) drawBoneBuffer(ctx, options.restStick, node?.wtR ?? 0, unit, cam);
+    drawBoneBuffer(ctx, options.restStick, node?.wtR ?? 0, unit, cam);
   }
   if (showPreOutline) drawPreOutlines(ctx, view, cam);
-  drawWeightSticks(ctx, sticks, cam, bone);
+}
+
+/** 完整叠加层：缓冲区 / 前置轮廓 / 骨架压暗 / 点。 */
+export function drawWeightOverlay(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], options: WeightOverlayOptions): void {
+  drawWeightMarks(ctx, options);
+  drawWeightSticks(ctx, sticks, options.cam, options.bone);
   drawWeightPoints(ctx, options);
 }

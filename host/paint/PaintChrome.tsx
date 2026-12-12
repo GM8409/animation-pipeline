@@ -247,6 +247,7 @@ export function PaintDocks({
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   pose = {}, onResetPose = () => undefined,
   weightDock = null,
+  weightMarks = { showBuffer: true, showPreOutline: true, onShowBuffer: () => undefined, onShowPreOutline: () => undefined },
   ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
@@ -275,6 +276,13 @@ export function PaintDocks({
   readonly onResetPose?: () => void;
   /** 编辑 · 骨架的归点坞；由 `PaintShell` 组装，避免这里再长一段 props。 */
   readonly weightDock?: ReactNode;
+  /** 骨架姿态的缓冲 / 前置轮廓开关；与归点坞共用同一份会话状态。 */
+  readonly weightMarks?: {
+    readonly showBuffer: boolean;
+    readonly showPreOutline: boolean;
+    readonly onShowBuffer: (next: boolean) => void;
+    readonly onShowPreOutline: (next: boolean) => void;
+  };
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
   readonly onSetIk?: () => void;
@@ -358,7 +366,7 @@ export function PaintDocks({
         <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} />
       ) : null}
       {edit && editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} /> : null}
-      {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} pose={pose} ik={ik} ikOn={ikOn} onReset={onResetPose} onSetIk={onSetIk} onClearIk={onClearIk} onToggleIk={onToggleIk} onEnterBone={onEnterBone} /> : null}
+      {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} pose={pose} ik={ik} ikOn={ikOn} showBuffer={weightMarks.showBuffer} showPreOutline={weightMarks.showPreOutline} onShowBuffer={weightMarks.onShowBuffer} onShowPreOutline={weightMarks.onShowPreOutline} onReset={onResetPose} onSetIk={onSetIk} onClearIk={onClearIk} onToggleIk={onToggleIk} onEnterBone={onEnterBone} /> : null}
       {edit && editSub === 'bone' ? (
         <RigDock
           path={found.path}

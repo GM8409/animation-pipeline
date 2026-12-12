@@ -504,5 +504,44 @@ describe('绘画台', () => {
     expect({ set, toggle, clear }).toEqual({ set: 1, toggle: 1, clear: 1 });
     unmount();
   });
+
+  it('骨架姿态给缓冲 / 前置轮廓开关，默认都开', () => {
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const tree = [
+      { id: 'a', parent: null, depth: 0, len: 60, ang: 90, name: null },
+      { id: 'b', parent: 'a', depth: 1, len: 60, ang: 0, name: null },
+    ];
+    const seen: boolean[] = [];
+    mount(
+      createElement(PaintDocks, { policy: dockPolicy,
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: tree[0]!,
+        tree,
+        bone: 'a',
+        part: null,
+        skeleton: true,
+        skeletonTab: 'pose',
+        weightMarks: {
+          showBuffer: true,
+          showPreOutline: true,
+          onShowBuffer: (next) => { seen.push(next); },
+          onShowPreOutline: () => undefined,
+        },
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    const buffer = document.querySelector('[data-testid="paint-pose-buffer"]') as HTMLInputElement;
+    const outline = document.querySelector('[data-testid="paint-pose-preoutline"]') as HTMLInputElement;
+    expect([buffer.checked, outline.checked]).toEqual([true, true]);
+    act(() => { buffer.click(); });
+    expect(seen).toEqual([false]);
+    unmount();
+  });
 });
 

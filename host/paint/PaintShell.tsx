@@ -314,6 +314,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         ik={ik}
         ikOn={ikOn}
         weightDock={<PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} />}
+        weightMarks={{ showBuffer: weight.showBuffer, showPreOutline: weight.showPreOutline, onShowBuffer: weight.setShowBuffer, onShowPreOutline: weight.setShowPreOutline }}
         onResetPose={resetPose}
         onSetIk={setIkChain}
         onClearIk={clearIk}

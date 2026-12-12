@@ -65,6 +65,10 @@ export function SkeletonPoseDock({
   pose,
   ik,
   ikOn,
+  showBuffer,
+  showPreOutline,
+  onShowBuffer,
+  onShowPreOutline,
   onReset,
   onSetIk,
   onClearIk,
@@ -76,6 +80,10 @@ export function SkeletonPoseDock({
   readonly pose: Readonly<Record<string, number>>;
   readonly ik: readonly string[] | null;
   readonly ikOn: boolean;
+  readonly showBuffer: boolean;
+  readonly showPreOutline: boolean;
+  readonly onShowBuffer: (next: boolean) => void;
+  readonly onShowPreOutline: (next: boolean) => void;
   readonly onReset: () => void;
   readonly onSetIk: () => void;
   readonly onClearIk: () => void;
@@ -114,6 +122,14 @@ export function SkeletonPoseDock({
           链：{ik.join(' → ')}
         </p>
       )}
+      <label className="row">
+        <span>显示缓冲区</span>
+        <input type="checkbox" data-testid="paint-pose-buffer" checked={showBuffer} onChange={(event) => onShowBuffer(event.target.checked)} />
+      </label>
+      <label className="row">
+        <span>前置轮廓</span>
+        <input type="checkbox" data-testid="paint-pose-preoutline" checked={showPreOutline} onChange={(event) => onShowPreOutline(event.target.checked)} />
+      </label>
       <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
         进入骨架编辑
       </button>
