@@ -19,14 +19,46 @@
 
 ---
 
-## #082 · 2026-12-12 · 新建工程 = 建第一份素材（`init` 顺手建并登记）+ 绘画台补"新建…/打开…"
+## #083 · 2026-12-12 · 已有工程里新建素材（`POST /proto`，空白 fig）+ 两个入口 + 订正"新建工程 = 建素材"
+
+**做了什么**
+- `contract/schema/fig.ts`：`parts` 去掉 `.min(1)`，**空白素材（0 骨 0 部件）合法**。旧约束"fig 至少要有一个部件，否则量不出盒子"作废——约束挪进 `measureFig`。
+- `runtime/interpreters/fig.ts`：`measureFig` 对 0 部件返回 `{x:0,y:0,w:0,h:0}`，不再抛 `没有部件，量不出盒子`。
+- `writer/projectops.mjs` 新增 `createProto(root,{kind?})`：自动编号 `proto1`、`proto2`…（从 1 起取最小空号，跳过已占用），写 `prototypes/<kind>/proto.json` = `{kind,engine:'fig',unit:1,bones:[],parts:[]}`，并把路径追加进 `project.json.prototypes`。两份文档先各自过 schema 再落盘；`proto.json` 走 `writeDoc`（新建无旧版，不造 `.bak`），`project.json` 也走 `writeDoc`（原子写 + `.bak`）；登记失败 `rm` 掉刚建的目录，不留"存在但未登记"。
+- `writer/server.mjs`：`POST /proto`（工程层，要 `X-Project-Root`），body `{kind?}`。
+- `host/store/dispatch.ts`：`createProto(target, kind?)` 一条命令，失败把 writer 的 errors 原样抛成 `SceneError`。
+- `host/paint/useProtoCreate.ts`：建完**整份重读** `/scene`（登记表/素材列表/hash 三者同源），返回新素材名。
+- 两个入口同一动作：竖条 **＋ 新建素材**（`paint-new-proto`）、素材面板标题右侧 **＋**（`paint-add-proto`）；建完自动选中新素材。
+- 空白素材的画布如实说明（0 骨 0 部件；加骨在骨架态；加部件属 draw 工具组、未搬），不假装能画。`PaintPicker` 注释、`PaintStage` 空态、`PaintDocks` 部件坞同步改口。
+- `arch-5` I9：把我 #082 写错的"新建工程 = 建第一份素材"改回"顺手建一份、只是省一步"，并写明 `arch-4:30` 是"一工程 = 多素材 + 多 clip"；路由表工程层补 `/proto`。
+
+**为什么这么做**
+- draw 的工程与素材是同一件事，是因为它**一个工程只有一份素材**；我们不是。把这条反推成"我们新建工程 = 建素材 / 一个工程一个素材"是读错参照（用户当场纠正两次）。正确口径：新建工程可以顺手建一份（省一步），已有工程里一定可以再建素材。
+- 空白素材必须合法，否则"新建素材"建出来就是一份读不回来的工程（`parts.min(1)` + `measureFig` 抛错）。空盒子是诚实的表达：画布空着，实例在片子里占一个点。
+- 登记与建文件必须在 writer 里一次做完：客户端拼两个 `op`，中间失败就是"存在但未登记 / 登记但不存在"（arch-2 E13 第 4 条）。
+- 命名不猜用户意图：缺省只自动编号；要指定名字就传 `kind`，重名 409。
+
+**怎么验的**
+- `npm run check`：**67 files / 618 tests** 全过（两 tsc、check-layers、check-size、check-migrate、vitest）。
+- 新增 `tests/projectops/proto.test.ts` 5 条：自动编号 + 空白 fig + 登记 + `.bak` 有无 / 连续两份 = `proto1`、`proto2` / 指定名重名 409 且磁盘不动 / 目录已有东西 409 不覆盖 / 走 HTTP `POST /proto`。
+- `tests/unit/fig.test.ts` 加 1 条：空白 proto 过 schema、`measureFig` = `0×0`。
+- `tests/host/paint.test.tsx`：竖条用例加"＋ 新建素材"按钮命中（`['new','proto','open']`）。
+- 实测（playwright + Edge，1440×900，临时复制的 demo + writer 5182）：竖条 ＋ → `proto1`、面板 ＋ → `proto2`，`GET /scene` 的 `project.prototypes` 从 4 条变 6 条；截图 `docs/shots/2026-12-12-paint-add-proto.png`。临时工程在 `%TEMP%\anim-proto`，没动仓库里的 `projects/`。
+
+**下一步**
+- "加部件"入口还没做（draw 的点 / 边 / 面工具组，F11 第 4 步）：空白素材目前建得出、画不进；先有它，新建素材才算闭环。
+- 素材改名 / 删除没有入口；`protoN` 只从 1 找空号，不复用已删的号。
+
+---
+
+## #082 · 2026-12-12 · 新建工程顺手建第一份素材（`init` 建并登记）+ 绘画台补"新建…/打开…"
 
 **做了什么**
 - `writer/projectops.mjs` 的 `initProject`：除了 `project.json` / `clips/intro.json`，写出 `prototypes/<id>/proto.json`（一根根骨 + 一个挂在它下面的 320×200 圆角矩形，`kind` 与工程同名），并把这条路径登记进 `project.json.prototypes`。骨架自检加一项 `PrototypeSchema`——`init` 写出一份读不回来的素材，比 `init` 失败更贵。
 - `ProjectModal` 加 `initialMode`：从竖条"新建…"进来直接停在新建页；缺省仍是打开。
 - 绘画台竖条补 **新建…**（draw 的 `railNew`）与真正可用的 **打开…**：两者都打开同一个路径面板（`PaintPicker`，盖在页面上）。没有工程时的 `PaintEarly` 也从"URL 带 ?root= 的死说明"改成同一个路径面板——此前在绘画台点"打开…"会走到一页只能读不能点的提示。
 - 换工程后 `PaintBody` 用 `key={root}` 重建：上一份素材的选中骨 / 部件 / 视图不会带到新工程里。
-- 台账口径：`arch-5` I9 第 6 条补"新建工程 = 建第一份素材"，写明登记是同一步、以及为什么不登记会落进"存在但未登记"的报错态。
+- 台账口径：`arch-5` I9 第 6 条补"新建工程顺手建第一份素材"，写明登记是同一步、以及为什么不登记会落进"存在但未登记"的报错态。**旧口径"新建工程 = 建素材 / 一工程一素材"作废**（架构里从来没有这条，`arch-4:30` 明文是"一工程多素材"；订正见 #083）。
 
 **为什么这么做**
 - draw 的工程与素材是同一件事（一工程一套骨、一张画布），它的 `railNew` 就是"建素材"。我们没有理由把这两步拆成两个入口，更没有理由让 `init` 产出一个"有段、没有素材"的半成品工程——那正是架构里要报错的状态。

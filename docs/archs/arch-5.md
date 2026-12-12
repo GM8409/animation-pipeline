@@ -242,16 +242,19 @@ resolveProject(argv) → { root, out, allow[], fsRoot }   // 全部 realpath 过
 
 四种模式共用同一套"这个目录能不能用"的判断（空 / 已有工程 / 无权限 / 出 `--fs-root`），所以面板只有一个，不是四个对话框。
 
-**新建工程 = 建第一份素材（2026-12-12 落地）。** draw 里一个工程就是一份素材（一套骨、一张画布），所以 `POST /init` 除了 `project.json` / `clips/intro.json`，还顺手写出 `prototypes/<id>/proto.json` 并把 `prototypes/<id>/proto.json` 登记进 `project.json.prototypes`。素材内容只保证"能开工"：一根根骨 + 一个挂在它下面的矩形（形状与数值都可改），`kind` 与工程同名。不登记会落进"存在但未登记"的报错态（arch-2 E13 第 4 条），所以建工程与建第一份素材是同一步，不是两个入口。
+**新建工程顺手建一份素材（2026-12-12 落地，B8j 订正口径）。** draw 里一个工程就是一份素材（一套骨、一张画布）；我们不是——`arch-4` 第 30 行那条是"一个工程 = 多个素材 + 多个 clip → 一部片"。所以 `POST /init` 写的 `prototypes/<id>/proto.json` **只是省一步**：让新建完的工程能直接画，不等于"工程 = 素材"，也不等于"一个工程只能有一份素材"。
+
+- 已有工程里加素材走 `POST /proto`（B8j）：自动编号 `proto1`、`proto2`…（跳过已占用的名字），写一份**空白 fig**（0 骨 0 部件）并把路径追加进 `project.json.prototypes`。登记与建文件在 writer 里一次做完：落一半就是"存在但未登记"（arch-2 E13 第 4 条）。`parts` 因此允许为空，空白素材量出 0×0 盒（`measureFig`），不是"读不回来的工程"。
+- 素材是**自足**的：每份素材自己一张骨，剪辑侧只认素材给的接口，不回头改骨架（用户第 4 次讲的职责线）。
 
 **7. 路由分两层，永远别混。**
 
 | 层 | 路由 | 碰什么 | 进撤销 |
 |---|---|---|---|
 | 文档层 | `GET /scene` · `POST /op` · `POST /undo` | 工程内的文档 | 进（`.bak`） |
-| 工程层 | `GET /fs` · `POST /init` · `POST /export` | 目录：列、建、写产物 | **不进** |
+| 工程层 | `GET /fs` · `POST /init` · `POST /proto` · `POST /export` | 目录：列、建工程、建素材、写产物 | **不进** |
 
-工程层三条共同约束：realpath + 在 `--fs-root` 内、不缓存、不返回文件内容（`/fs` 只返目录名与"有没有 project.json"）。
+工程层四条共同约束（`/proto` 多一条：它写的那半份 `project.json` 仍走 `writeDoc`，所以有 `.bak`，但不进撤销）：realpath + 在 `--fs-root` 内、不缓存、不返回文件内容（`/fs` 只返目录名与"有没有 project.json"）。
 
 **工程层永远不许写进 `op`。** `op` 只承载一整份文档（A14 / arch-1.7 D9），把 init / export 塞进去，就会让"撤销一次导出"变成合法操作——那条一旦成立，撤销链里就有了一半文件一半目录的东西。
 
