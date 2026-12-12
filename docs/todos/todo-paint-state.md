@@ -18,7 +18,8 @@
 - 层操作已接：新增 / 复制 / 删除（最后一层拒绝，删除带 confirm）/ 拖拽整层排序 / 显隐 / 锁定 / 把新部件落到当前层。锁定层在画布上不参与命中、侧栏部件行禁用、不能新建部件；点击层行只选层，展开 / 收起走独立 caret。旧 proto 在第一次层操作或 `partAdd` 时把老部件补到默认层，不丢部件。
 - 层改名 / 过滤 / 部件眼已落（2026-12-13）：层名双击 inline rename（Enter / blur 保存、Esc / 空名取消）；侧栏 `筛选图层` 按层名过滤，过滤时只显示层行；每个部件行独立眼写 `part.visible`，隐藏 part 不渲染、不命中、不画把手，但仍在树里。浏览器实测磁盘 `body.visible === false`，截图 `docs/shots/2026-12-13-paint-part-hidden.png`。
 - 职责分离补丁（2026-12-12）：素材页竖条删掉「剪辑 →」出口，剪辑页竖条删掉「← 素材」出口；两个入口只共享工程，不在页面上互链。测试改成反方向守：`tests/host/paint.test.tsx` / `tests/host/rail.test.tsx` 断言两边都没有去对方页面的链接。
-- 未做：`paintPolicy` 对层按钮的 `enabled/reason`、归点笔刷、旧 proto 的一次性写回迁移。
+- 层按钮已接策略（2026-12-13）：`paintLayerActions` 统一给 `layerAdd / layerDup / layerDelete / layerRename / layerVisible / layerLock` 的 `enabled / reason`，`PaintLayers` 只读结果，不再在内联 `disabled` 里算层数。
+- 未做：顶栏绑定 / 创建 / 删除与骨架加子骨 / 删骨仍有内联条件，尚未全量读 `paintPolicy`；归点笔刷、旧 proto 的一次性写回迁移。
 
 
 ---

@@ -15,6 +15,8 @@ function input(overrides: Partial<PaintPolicyInput> = {}): PaintPolicyInput {
     selection: { shapes: 0, bones: 0 },
     partLocked: false,
     selectedBoneBound: false,
+    layerCount: 1,
+    hasActiveLayer: true,
     ...overrides,
   };
 }
@@ -189,11 +191,34 @@ describe('绘画台状态策略', () => {
     expect(edit.actions.deleteSelection.visible).toBe(false);
   });
 
+  it('层按钮：没工程 / 没当前层 / 只剩一层各有状态，不只靠 disabled 猜', () => {
+    const ok = paintPolicy(input({ layerCount: 2 })).actions;
+    expect(ok.layerAdd).toMatchObject({ enabled: true, reason: '' });
+    expect(ok.layerDup.enabled).toBe(true);
+    expect(ok.layerDelete).toMatchObject({ enabled: true, reason: '' });
+    expect(ok.layerRename.enabled).toBe(true);
+    expect(ok.layerVisible.enabled).toBe(true);
+    expect(ok.layerLock.enabled).toBe(true);
+
+    const last = paintPolicy(input({ layerCount: 1 })).actions;
+    expect(last.layerDelete.enabled).toBe(false);
+    expect(last.layerDelete.reason).toContain('至少保留一层');
+
+    const noActive = paintPolicy(input({ hasActiveLayer: false })).actions;
+    expect(noActive.layerDup.enabled).toBe(false);
+    expect(noActive.layerDup.reason).toContain('先选一层');
+
+    const noProject = paintPolicy(input({ hasProject: false, layerCount: 0, hasActiveLayer: false })).actions;
+    expect(noProject.layerAdd.enabled).toBe(false);
+    expect(noProject.layerDelete.reason).toContain('没有工程');
+  });
+
   it('策略返回完整的动作键，不在当前面的动作保持不可用', () => {
     const policy = paintPolicy(input({ mode: 'edit', editSub: 'bone' }));
     expect(Object.keys(policy.actions).sort()).toEqual([
       'addChild', 'addRoot', 'bind', 'createBoneChain', 'createShape', 'deleteBone',
       'deleteSelection', 'editGeometry', 'editRig', 'pose', 'unbind', 'weight',
+      'layerAdd', 'layerDup', 'layerDelete', 'layerRename', 'layerVisible', 'layerLock',
     ].sort());
     for (const action of Object.values(policy.actions)) expect(action.enabled).toBeTypeOf('boolean');
   });

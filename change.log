@@ -19,6 +19,26 @@
 
 ---
 
+## #113 · 2026-12-13 · 层按钮接状态策略（enabled / reason）
+
+**做了什么**
+- `host/paint/paint-policy.ts`：`PaintActionId` 增加 `layerAdd / layerDup / layerDelete / layerRename / layerVisible / layerLock`；层动作抽成 `paintLayerActions`，`paintPolicy` 也把它并进 `actions`。
+- `host/paint/PaintLayers.tsx`：新增 / 复制 / 删除的 `disabled` 与 `title` 改读策略；不再在 JSX 里手写 `layers.length <= 1`、`active === null`。
+- `tests/host/paint-policy.test.ts`：补层按钮状态（没工程 / 没当前层 / 只剩一层）。
+
+**为什么这么做**
+- 这是 `todo-paint-state` 里“UI 一定随状态自动变灰，不散落判断”的第一块；层按钮以前就是典型的 JSX 内联条件。
+- 策略只产 `enabled / reason`，动作仍由 `PaintLayers` 调 `onLayerAdd / onLayerDup / onLayerDelete`，没有多一条写路径。
+
+**怎么验的**
+- 浏览器（临时工程，单层）：`paint-layer-add` 可点、`paint-layer-dup` 可点、`paint-layer-del` 禁用且 `title="至少保留一层"`。
+- 单元：`tests/host/paint-policy.test.ts` 11 条全绿；`tsc` 两套、`check-size` 全绿。
+
+**下一步**
+- 同一张表继续接顶栏的绑定 / 创建 / 删除与骨架的加子骨 / 删骨；目前这些仍各有内联条件。
+
+---
+
 ## #112 · 2026-12-13 · 层改名 / 过滤 / 部件独立显隐
 
 **做了什么**

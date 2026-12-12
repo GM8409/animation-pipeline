@@ -7,6 +7,7 @@ import type { SceneState } from '../app/state.ts';
 import { partBindsOf } from '../../runtime/bones.ts';
 import { layersOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
 import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
+import { paintLayerActions } from './paint-policy.ts';
 
 type Layer = ReturnType<typeof layersOf>[number];
 import { findProto } from '../app/lookup.ts';
@@ -48,6 +49,7 @@ export function PaintLayers({
   const shown = query === '' ? layers : layers.filter((layer) => (layer.name ?? layer.id).toLowerCase().includes(query));
   const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
   const active = currentLayer ?? layers[0]?.id ?? null;
+  const layerActions = paintLayerActions({ hasProject: proto !== null, layerCount: layers.length, hasActiveLayer: active !== null });
   const moveLayer = (source: string, target: string, above: boolean): void => {
     if (source === target) return;
     const without = layers.map((item) => item.id).filter((id) => id !== source);
@@ -78,13 +80,13 @@ export function PaintLayers({
         {shown.length === 0 ? <li className="muted">{query === '' ? '这份素材没有层' : `没有匹配「${filter.trim()}」的图层`}</li> : null}
       </ul>
       <div className="layer-tools" data-testid="paint-layer-tools">
-        <button type="button" data-testid="paint-layer-add" title="新增图层" disabled={proto === null} onClick={onLayerAdd}>
+        <button type="button" data-testid="paint-layer-add" title={layerActions.layerAdd.reason || '新增图层'} disabled={!layerActions.layerAdd.enabled} onClick={onLayerAdd}>
           ＋ 新增图层
         </button>
-        <button type="button" data-testid="paint-layer-dup" disabled={active === null} onClick={() => active !== null && onLayerDup(active)}>
+        <button type="button" data-testid="paint-layer-dup" title={layerActions.layerDup.reason || '复制当前图层'} disabled={!layerActions.layerDup.enabled} onClick={() => active !== null && onLayerDup(active)}>
           复制
         </button>
-        <button type="button" data-testid="paint-layer-del" disabled={layers.length <= 1 || active === null} onClick={() => {
+        <button type="button" data-testid="paint-layer-del" title={layerActions.layerDelete.reason || '删除当前图层'} disabled={!layerActions.layerDelete.enabled} onClick={() => {
           const target = layers.find((item) => item.id === active);
           if (target !== undefined && confirm(`删除图层「${target.name ?? target.id}」及其里的部件？`)) onLayerDelete(target.id);
         }}>

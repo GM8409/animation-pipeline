@@ -22,9 +22,16 @@ export const PAINT_ACTION_IDS = [
   'pose',
   'weight',
   'deleteSelection',
+  'layerAdd',
+  'layerDup',
+  'layerDelete',
+  'layerRename',
+  'layerVisible',
+  'layerLock',
 ] as const;
 
 export type PaintActionId = (typeof PAINT_ACTION_IDS)[number];
+export type PaintLayerActionId = 'layerAdd' | 'layerDup' | 'layerDelete' | 'layerRename' | 'layerVisible' | 'layerLock';
 
 export interface PaintSelection {
   readonly shapes: number;
@@ -44,6 +51,10 @@ export interface PaintPolicyInput {
   readonly partLocked: boolean;
   /** 当前选中的那根骨是否有可归点的绑定几何（weight 用）。 */
   readonly selectedBoneBound: boolean;
+  /** 这份素材的层数；没有素材时为 0。 */
+  readonly layerCount: number;
+  /** 当前有可操作的层（层数组非空；会话没点层时默认第一层）。 */
+  readonly hasActiveLayer: boolean;
 }
 
 export interface PaintActionState {
@@ -100,6 +111,26 @@ function capsOf(surface: PaintSurface): PaintCapabilities {
 
 function act(visible: boolean, enabled: boolean, reason: string): PaintActionState {
   return { visible, enabled: visible && enabled, reason: visible && enabled ? '' : reason };
+}
+
+/** 层按钮只由工程 / 层数 / 当前层决定；与绘画面无关，所以单独成函数给侧栏复用。 */
+export function paintLayerActions(
+  input: Pick<PaintPolicyInput, 'hasProject' | 'layerCount' | 'hasActiveLayer'>,
+): Record<PaintLayerActionId, PaintActionState> {
+  const noProject = input.hasProject ? '' : '当前没有工程';
+  const noLayer = input.hasActiveLayer ? '' : '先选一层';
+  return {
+    layerAdd: act(input.hasProject, input.hasProject, noProject),
+    layerDup: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再复制'),
+    layerDelete: act(
+      input.hasProject,
+      input.hasProject && input.hasActiveLayer && input.layerCount > 1,
+      noProject !== '' ? noProject : (input.hasActiveLayer ? '至少保留一层' : noLayer + '再删除'),
+    ),
+    layerRename: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再改名'),
+    layerVisible: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再显隐'),
+    layerLock: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再锁定'),
+  };
 }
 
 function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<PaintActionId, PaintActionState> {
@@ -170,6 +201,7 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
         : (selected === 0 ? '先选择要删除的实例或骨'
           : (input.partLocked ? '选中实例所在图层已锁定，请先解锁' : '当前选择不可删除')),
     ),
+    ...paintLayerActions(input),
   };
 }
 
