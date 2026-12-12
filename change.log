@@ -19,6 +19,35 @@
 
 ---
 
+## #100 · 2026-12-12 · 创建事务：待定实例 → 完成 / 取消
+
+**做了什么**
+- 新增 `usePaintCreateSession`：拖完 / 点完只把部件放进 React 的 `pending`，合进当前原型给画布 / 侧栏看，**不写 `proto.json`**；「完成」才发 `partAdd`，「取消」直接丢（撤销栈不留空记录）。
+- 创建坞在待定期间显示「完成 / 取消」+ draw 同款说明；类型按钮置灰，选项滑杆仍可调，改了就用同一组原始点重算待定件。
+- 创建期默认填色 / 描边写进 `NewShapePart`，待定件与完成后的部件同色（否则待定是黑块、完成后突然变白）；绘制时选项已生效。
+- `partOfPending` / `withPendingPart` / `rebuildPending` 收进 `paint-pending.ts`；待定件带 `material`，切到别的素材就不合进当前原型，完成也只写回它出生的那份素材。
+- 状态行在待定时固定成「已生成「矩形 1」 · 未保存（完成才写盘）」；对象态实例属性坞在待定期间不出现，避免“还没提交就能改属性”的假入口。
+- 顺带把 `PaintDocks` 的 props 解构压行，`usePaintState` 回到 80 行内；新增文件 `paint-pending.ts`、`usePaintCreateSession.ts`。
+
+**为什么这么做**
+- draw 的创建是事务：`#createFinish / #createCancel` 在拖完后才亮，`取消` 删除刚生成的实例，选项实时作用在它身上（实测见下）。我们原来抬手即写盘，取消只能靠撤销。
+- 待定件不写盘，才能保证“取消”不留 `.bak` / 撤销步；这比“先写再删”更接近 draw 的“未保存”语义。
+- 待定件只活在宿主里，剪辑页读 scene 永远看不到它；素材页的职责边界不变。
+
+**怎么验的**
+- 单元：`tests/host/paint-pending.test.ts` 3 条（id / 前缀名、合并不改原数组、选项重算保名）；`paint.test` 11 条（新增待定坞只出完成 / 取消、不露实例属性）。
+- 浏览器（临时工程 `%TEMP%\anim-pending-test`，`pw/pending.mjs`）：拖矩形后 scene 仍只有 body、待定件渲染成白块；把圆角拉到 25% 待定件实时变圆角、scene 仍无新部件；点「取消」待定件消失、scene 不变；再拖一块点「完成」后 scene 出现 `part1 · 矩形 1 · 24 点`。
+- 截图：`docs/shots/2026-12-12-paint-create-pending.png`（待定 + 完成/取消）、`...-pending-fillet.png`（选项实时生效）、`...-create-finished.png`（完成后实例属性）。
+- draw 对照：`docs/shots/draw/2026-12-12-draw-create-pending.png`、`...-create-cancelled.png`；draw 提示原文“已生成「矩形 2」，这里的选项会实时作用于它；点「取消」删除这个实例”。
+- `npm run check`：**76 文件 / 714 passed**；tsc×2 / layers / size / migrate 全绿。
+
+**下一步**
+- 多边形点吸附（`snap`）仍未接：要拿屏幕容差找附近点 / 首点闭合。
+- 骨创建仍禁用：`BoneEdit.add` 只支持挂父骨末端，任意折点要先扩骨创建契约。
+- 侧栏目前仍是“素材 → 部件”平铺；draw 的“图层 → 实例”是否映射到部件分组，需先对齐 arch-1.6 的扁平 parts 与 arch-4 G1 的“侧栏不变”。
+
+---
+
 ## #099 · 2026-12-12 · 实例属性：名称 / 颜色 + 填充 α / 描边 / 线宽 / 平滑 / 点状态 / 删除
 
 **做了什么**
