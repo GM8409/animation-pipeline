@@ -50,7 +50,7 @@ function Assets({
   const scene = state.scene;
   return (
     <>
-      <h2>素材</h2>
+      <h2>选择素材</h2>
       <ul className="paint-list" data-testid="paint-assets-list">
         {(scene?.prototypes ?? []).map((proto) => (
           <li key={proto.kind}>
@@ -61,12 +61,9 @@ function Assets({
         ))}
         {(scene?.prototypes.length ?? 0) === 0 ? <li className="muted">这个工程还没有素材</li> : null}
       </ul>
-      <h2>工程</h2>
+      <h2>所属工程</h2>
       <p className="muted" style={{ margin: 0 }} data-testid="paint-project">
-        {scene?.project.title ?? '—'}
-      </p>
-      <p className="muted" style={{ margin: 0 }}>
-        {state.root}
+        {state.root ?? '—'}
       </p>
     </>
   );

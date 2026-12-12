@@ -69,7 +69,7 @@ export function SidePanel({
             })}
           </ul>
 
-          <h2>素材</h2>
+          <h2>从工程引入素材（点一下 = 在本段造一个实例）</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} data-testid="proto-list">
             {(scene?.prototypes ?? []).map((proto) => (
               <button

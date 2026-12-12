@@ -29,16 +29,16 @@ export function Rail({
   return (
     <nav className="rail" aria-label="面板" data-testid="rail">
       <div className="rail-title">
-        <span>剪辑</span>
+        <span>剪辑 · 排片子</span>
       </div>
       <button
         type="button"
         data-testid="rail-projects"
         data-on={open && view === 'projects' ? '1' : '0'}
-        title="素材列表：这一部片用到的原型"
+        title="段与素材：这一部片的段，以及从工程引入素材造实例"
         onClick={() => onView('projects')}
       >
-        素材 <span className="rail-count">{count}</span>
+        段与素材 <span className="rail-count">{count}</span>
       </button>
       <button
         type="button"
@@ -47,7 +47,7 @@ export function Rail({
         title="图层管理器：这一段的实例与组合"
         onClick={() => onView('layers')}
       >
-        图层
+        图层（本段实例）
       </button>
       <button type="button" data-testid="rail-open" title="打开另一个工程（回到目录选择）" onClick={onOpen}>
         打开…

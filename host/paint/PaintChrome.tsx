@@ -28,15 +28,15 @@ export function PaintRail({
 }) {
   return (
     <nav className="rail" aria-label="面板" data-testid="paint-rail">
-      <div className="rail-title">绘画台</div>
+      <div className="rail-title">绘画台 · 画素材</div>
       <button
         type="button"
         data-testid="paint-assets"
         data-on={open && view === 'assets' ? '1' : '0'}
-        title="素材：这一部片用到的原型（一份素材一张骨）"
+        title="选择素材：这一部片用到的原型（一份素材一张骨）"
         onClick={() => onView('assets')}
       >
-        素材 <span className="rail-count">{count}</span>
+        选择素材 <span className="rail-count">{count}</span>
       </button>
       <button
         type="button"
@@ -45,7 +45,7 @@ export function PaintRail({
         title="图层管理器：这份素材的部件与骨"
         onClick={() => onView('layers')}
       >
-        图层
+        图层（部件与骨）
       </button>
       <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：从本工程拿素材，排实例与时间轴">
         剪辑 →
