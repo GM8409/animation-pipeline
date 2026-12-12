@@ -185,6 +185,8 @@ const PartShape = z
      * 旧原型没有 `layers` 时缺省为单默认层；新写入的部件必须带这一项。
      */
     layer: IdSchema.optional(),
+    /** 实例自身显隐；层可见时才轮到它。缺省 true；与 draw 的 `shape.visible` 同义。 */
+    visible: z.boolean().optional(),
     /**
      * 别名（给人看的），抄 draw 的 `shape.name`（默认「矩形 1」这种带空格的标签）。
      * **id 才是引用键**：`part.bone`、撤销、测试都按 `id`；改名只写这里，不动 id。

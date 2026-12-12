@@ -26,7 +26,8 @@ export function partsOfLayer(proto: FigProto, layerId: string): readonly Part[] 
 export function orderedPartsOf(proto: FigProto): readonly Part[] {
   return layersOf(proto)
     .filter((layer) => layer.visible !== false)
-    .flatMap((layer) => partsOfLayer(proto, layer.id));
+    .flatMap((layer) => partsOfLayer(proto, layer.id))
+    .filter((part) => part.visible !== false);
 }
 
 /**
@@ -51,7 +52,8 @@ export type LayerEdit =
   | { readonly k: 'layerVisible'; readonly layer: string; readonly visible: boolean }
   | { readonly k: 'layerLock'; readonly layer: string; readonly locked: boolean }
   | { readonly k: 'layerRename'; readonly layer: string; readonly name: string }
-  | { readonly k: 'partLayer'; readonly part: string; readonly layer: string };
+  | { readonly k: 'partLayer'; readonly part: string; readonly layer: string }
+  | { readonly k: 'partVisible'; readonly part: string; readonly visible: boolean };
 
 interface LayerEditResult {
   readonly proto: FigProto;
@@ -70,6 +72,7 @@ export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
     case 'layerLock':
     case 'layerRename':
     case 'partLayer':
+    case 'partVisible':
       return true;
     default:
       return false;
@@ -151,6 +154,15 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
     const parts = base.parts.filter((part) => part.id !== edit.part);
     parts.push({ ...moved, layer: edit.layer });
     return { proto: { ...proto, layers, parts }, layer: edit.layer };
+  }
+
+  if (edit.k === 'partVisible') {
+    const part = base.parts.find((item) => item.id === edit.part);
+    if (part === undefined) throw new Error(`没有部件 "${edit.part}"`);
+    return {
+      proto: { ...proto, layers, parts: base.parts.map((item) => (item.id === edit.part ? { ...item, visible: edit.visible } : item)) },
+      layer: part.layer ?? layers[0]!.id,
+    };
   }
 
   const at = layers.findIndex((layer) => layer.id === edit.layer);

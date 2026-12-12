@@ -55,13 +55,16 @@
       .side button { background: #1e1e26; color: inherit; border: 1px solid #2c2c36; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
       .side button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
       .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+      .paint-filter { width: 100%; margin: 4px 0 6px; padding: 3px 6px; background: #14141a; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; font: inherit; }
       .paint-list .row { justify-content: space-between; }
       .paint-tree summary { list-style: none; cursor: pointer; }
       .paint-tree summary::-webkit-details-marker { display: none; }
       .paint-tree summary::marker { content: ''; }
       .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: #1a1a22; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; }
       .paint-layer-caret { flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: #8a8a96; font-size: 10px; cursor: pointer; }
+      .paint-layer-caret:disabled { opacity: 0.3; cursor: default; }
       .paint-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .paint-layer-rename { flex: 1 1 auto; min-width: 0; padding: 1px 4px; background: #101014; border: 1px solid #4a7ab5; border-radius: 3px; color: #e8e8f0; font: inherit; }
       .paint-layer-actions { display: flex; flex: 0 0 auto; gap: 2px; }
       .paint-layer-actions button { padding: 0 3px; font-size: 10px; line-height: 16px; }
       .paint-tree li[data-visible="0"] .paint-layer-name { color: #6a6a76; }
@@ -72,6 +75,9 @@
       .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: 11px; white-space: nowrap; }
       .paint-tree ul { padding-left: 14px; margin-top: 3px; }
       .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
+      .paint-part-eye { flex: 0 0 auto; padding: 0 3px; border: 0; background: transparent; color: #8a8a96; font-size: 10px; cursor: pointer; }
+      .paint-part-eye:disabled { opacity: 0.3; cursor: default; }
+      .paint-tree li[data-visible="0"] .paint-part-row > span:first-child { color: #6a6a76; }
       .badge { margin-left: 6px; color: #8a8a96; border: 1px solid #2c2c36; border-radius: 3px; padding: 0 4px; font-size: 10px; }
       .row { display: flex; justify-content: space-between; gap: 8px; }
       .muted { color: #8a8a96; }

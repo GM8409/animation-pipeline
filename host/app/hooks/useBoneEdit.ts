@@ -186,6 +186,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已把图层 ${change.layer} 改名为「${change.name}」（${ms} ms）`;
     case 'partLayer':
       return `已把部件 ${change.part} 移入图层 ${change.layer}（${ms} ms）`;
+    case 'partVisible':
+      return `已${change.visible ? '显示' : '隐藏'}部件 ${change.part}（${ms} ms）`;
     case 'add':
       return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
   }

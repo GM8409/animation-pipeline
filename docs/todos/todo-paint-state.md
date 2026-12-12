@@ -16,8 +16,9 @@
 - 第 6 步已落（编辑·骨架增删骨）：顶栏编辑子态补「骨架」；结构坞的「＋ 子骨」与「删骨」都走编辑草稿，不再直写磁盘。删骨遵循 draw：有子骨直接拒绝并报出子骨名，无子骨才删；删完只解绑该骨上的部件、清掉包含它的 IK，没有重挂。草稿里加出的 `bone3` 能选中、能删，结构面板的 `node` 也随草稿树重算。浏览器实测：先在 `b2` 下加 `bone3`，删 `b2` 被拒且磁盘仍为 `bone1,b2`；删 `bone3` 后再删 `b2`，树只剩 `bone1`，磁盘在「完成」前仍不变；截图 `docs/shots/2026-12-12-paint-delete-parent-refused.png`、`...-paint-delete-bones-draft.png`。
 - 第 7 步已落（图层落 proto + 层级树 + 层操作）：`contract/schema/fig-layer.ts` 定义 `Layer` 并校验层 id / part 归属；`FigProto.layers`（数组顺序 = 整层 z，底→顶）与 `Part.layer` 进 schema；`runtime/interpreters/layers.ts` 的 `layersOf / orderedPartsOf / partsOfLayer / normalizedLayersOf / layerEditOf` 供渲染、侧栏和写入共用；`drawFig` / `partBoxesOf` 按层序；新建工程与新建空白素材带默认层 `layer1`；侧栏 `图层管理器` 是 `layer → part` 树（顶层在上、层内倒序）。
 - 层操作已接：新增 / 复制 / 删除（最后一层拒绝，删除带 confirm）/ 拖拽整层排序 / 显隐 / 锁定 / 把新部件落到当前层。锁定层在画布上不参与命中、侧栏部件行禁用、不能新建部件；点击层行只选层，展开 / 收起走独立 caret。旧 proto 在第一次层操作或 `partAdd` 时把老部件补到默认层，不丢部件。
+- 层改名 / 过滤 / 部件眼已落（2026-12-13）：层名双击 inline rename（Enter / blur 保存、Esc / 空名取消）；侧栏 `筛选图层` 按层名过滤，过滤时只显示层行；每个部件行独立眼写 `part.visible`，隐藏 part 不渲染、不命中、不画把手，但仍在树里。浏览器实测磁盘 `body.visible === false`，截图 `docs/shots/2026-12-13-paint-part-hidden.png`。
 - 职责分离补丁（2026-12-12）：素材页竖条删掉「剪辑 →」出口，剪辑页竖条删掉「← 素材」出口；两个入口只共享工程，不在页面上互链。测试改成反方向守：`tests/host/paint.test.tsx` / `tests/host/rail.test.tsx` 断言两边都没有去对方页面的链接。
-- 未做：层名双击改名 / 层过滤、每行部件眼的独立显隐、`paintPolicy` 对层按钮的 `enabled/reason`、归点笔刷、旧 proto 的一次性写回迁移。
+- 未做：`paintPolicy` 对层按钮的 `enabled/reason`、归点笔刷、旧 proto 的一次性写回迁移。
 
 
 ---
@@ -335,7 +336,7 @@ interface PaintPolicy {
 | G7 | 骨架态仍画全部部件 | 骨架只看 `bound`；编辑骨架看当前骨树 | 加可见性输入，不只 `showBones` |
 | G8 | 工具条「选择」永远可用，无 disabledReason | 每个动作有可用性 / 原因 | 全部读 `actions` |
 | G9 | `changeMode` 只清 create/pending，不清 part/绑定 | 迁移表统一清场 | 收进 `transition()` |
-| G10 | 侧栏是平铺部件列表 | draw 是图层树 + 每行锚定/锁定/隐藏 | **已落 2026-12-12**：`layers` 进 `proto.json`，侧栏 `layer → part` 树，层增删复制 / 拖拽排序 / 显隐 / 锁定 / 当前层落新部件都接上；每行部件眼、双击改名、过滤仍欠 |
+| G10 | 侧栏是平铺部件列表 | draw 是图层树 + 每行锚定/锁定/隐藏 | **已落 2026-12-12**：`layers` 进 `proto.json`，侧栏 `layer → part` 树，层增删复制 / 拖拽排序 / 显隐 / 锁定 / 当前层落新部件都接上；**2026-12-13** 补层改名 / 层过滤 / 每行部件眼（`part.visible`） |
 
 ---
 

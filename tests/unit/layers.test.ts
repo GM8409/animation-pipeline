@@ -38,6 +38,12 @@ describe('layer order', () => {
     expect(orderedPartsOf(doc).map((item) => item.id)).toEqual(['b']);
   });
 
+  it('实例自身 visible=false 跳过，层仍然在树里', () => {
+    const doc = proto([part('a'), { ...part('b'), visible: false }, part('c')]);
+    expect(orderedPartsOf(doc).map((item) => item.id)).toEqual(['a', 'c']);
+    expect(partsOfLayer(doc, 'layer1').map((item) => item.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it('旧 proto 没有 layers：折成单默认层，所有部件都在这一层', () => {
     const doc = proto([part('a'), part('b')]);
     expect(layersOf(doc).map((layer) => layer.id)).toEqual(['layer1']);
@@ -73,14 +79,20 @@ describe('layer edits', () => {
     expect(() => layerEditOf(proto([part('a')]), { k: 'layerDelete', layer: 'layer1' })).toThrow('至少保留一层');
   });
 
-  it('层序 / 显隐 / 部件移层都只改这份 proto', () => {
+  it('层序 / 显隐 / 改名 / 部件移层都只改这份 proto', () => {
     const doc = proto([part('a', 'back'), part('b', 'front')], [{ id: 'back' }, { id: 'front' }]);
     const moved = layerEditOf(doc, { k: 'layerMove', layer: 'front', to: 0 });
     expect(moved.proto.layers?.map((layer) => layer.id)).toEqual(['front', 'back']);
     const hidden = layerEditOf(doc, { k: 'layerVisible', layer: 'back', visible: false });
     expect(hidden.proto.layers?.[0]?.visible).toBe(false);
+    const renamed = layerEditOf(doc, { k: 'layerRename', layer: 'front', name: ' 前景 ' });
+    expect(renamed.proto.layers?.[1]?.name).toBe('前景');
+    expect(() => layerEditOf(doc, { k: 'layerRename', layer: 'front', name: '  ' })).toThrow('图层名不能为空');
     const into = layerEditOf(doc, { k: 'partLayer', part: 'a', layer: 'front' });
     expect(into.proto.parts.find((item) => item.id === 'a')?.layer).toBe('front');
+    const hiddenPart = layerEditOf(doc, { k: 'partVisible', part: 'a', visible: false });
+    expect(hiddenPart.proto.parts.find((item) => item.id === 'a')?.visible).toBe(false);
+    expect(hiddenPart.layer).toBe('back');
     // 原文档没被改
     expect(doc.layers?.[0]?.visible).toBeUndefined();
     expect(doc.parts[0]?.layer).toBe('back');

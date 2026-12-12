@@ -19,6 +19,39 @@
 
 ---
 
+## #112 · 2026-12-13 · 层改名 / 过滤 / 部件独立显隐
+
+**做了什么**
+- `LayerEdit` 新增 `partVisible`；`layerEditOf` 只改目标 part 的 `visible`，不动层与其它部件。
+- `contract/schema/fig.ts`：`Part.visible?: boolean` 落进 schema；writer 接受并原样保存，不再 400。
+- `runtime/interpreters/layers.ts`：`orderedPartsOf` 跳过 `part.visible === false`；`partsOfLayer` 仍保留该 part，所以层树不塌。
+- `host/paint/PaintLayers.tsx`：
+  - 层名双击 inline rename，Enter / blur 保存，Esc / 空名取消；写 `layerRename`。
+  - 侧栏顶部 `筛选图层`：按层名过滤，过滤时只显示层行，不展开部件。
+  - 每个部件行独立眼按钮；隐藏后行灰显、按钮变「隐」。
+- `host/paint/PaintCanvas.tsx`：隐藏 part 不参与画布命中、不画编辑 / 对象态四角把手。
+- `host/app/hooks/useBoneEdit.ts`：`partVisible` 状态文案。
+- `host/paint/index.html`：筛选框、rename 输入、部件眼与隐藏行样式。
+
+**为什么这么做**
+- 层灰显是整层，部件眼是单个实例；draw 的 shape 行本来就有独立 eye，所以部件显隐必须落在 part 自己身上，不能借层。
+- 隐藏只影响渲染与命中，part 仍留在 `layers` / `parts` 里；否则层级树和再次显示都会丢结构。
+- 改名 / 过滤是侧栏查找问题，不写素材语义；过滤只在 UI 层裁剪显示，不改层数组。
+
+**怎么验的**
+- 浏览器实测（临时工程）：
+  - 双击 `layer2` 改名「前景」：磁盘 `layers[1].name === "前景"`；筛选「前」只显示该层；截图 `docs/shots/2026-12-13-paint-layer-rename-filter.png`。
+  - 点 `body` 部件眼：磁盘 `body.visible === false`，画布 `body` 消失、其它部件保留，层行仍显示 `body`；截图 `docs/shots/2026-12-13-paint-part-hidden.png`。
+  - 第一次点眼时 writer 还是旧 schema，状态条报 `POST /op 400`；重启 writer 后写入成功，说明 schema 已贯通。
+- 单元：`tests/unit/layers.test.ts` 8 条（新增隐藏实例跳过、`partVisible` 只改目标 part）。
+- `npm run check`：**81 文件 / 758 tests 全绿**；`check-layers` / `check-size` / `check-migrate` 全绿。
+
+**下一步**
+- 层折叠 / 过滤后仍保留选中层；部件眼与对象态选中联动是否要同步隐藏属性坞待定。
+- 旧 `proto.json` 的写回迁移只在第一次写层时发生；是否加载即迁移仍待拍板。
+
+---
+
 ## #111 · 2026-12-12 · 层操作：增删复制 / 拖拽排序 / 显隐锁定 / 新部件落当前层
 
 **做了什么**
