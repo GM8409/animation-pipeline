@@ -336,4 +336,11 @@ F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git wo
 - 只对 `rot` 空/0 的部件给把手：带 `rot` 的盒（删骨解绑产物）拖斜边要同时猜 x/y/w/h，走右栏数值。
 - 顺带修了 `useBoneEdit.describe` 的兜底谎言（改盒曾显示成"已加骨 body（挂在 undefined 下）"）与 `open-flow` 的等盘抖动（改轮询）。
 
+**执行记录（2026-12-12，竖条缺的"新建"，见 #082）**
+
+- 不再把"新建素材"当成一个独立功能：draw 的新建工程就是建素材（一工程一套骨），所以 `POST /init` 顺手写出 `prototypes/<id>/proto.json` 并登记进 `project.json.prototypes`；新建只有一个入口。
+- 绘画台竖条补 **新建…**（`railNew` 位）与可用的 **打开…**：同一个路径面板（`PaintPicker`）；无工程时也用它，替换掉原来那句只读的 "URL 带 ?root="。
+- 素材初始内容 = 一根根骨 + 一块挂它的 320×200 圆角矩形（schema 要求 `parts` 至少一个），形状与数值都能在对象态改。
+- 截图：`docs/shots/2026-12-12-paint-new-modal.png`、`-paint-new-project.png`。
+
 

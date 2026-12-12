@@ -242,6 +242,8 @@ resolveProject(argv) → { root, out, allow[], fsRoot }   // 全部 realpath 过
 
 四种模式共用同一套"这个目录能不能用"的判断（空 / 已有工程 / 无权限 / 出 `--fs-root`），所以面板只有一个，不是四个对话框。
 
+**新建工程 = 建第一份素材（2026-12-12 落地）。** draw 里一个工程就是一份素材（一套骨、一张画布），所以 `POST /init` 除了 `project.json` / `clips/intro.json`，还顺手写出 `prototypes/<id>/proto.json` 并把 `prototypes/<id>/proto.json` 登记进 `project.json.prototypes`。素材内容只保证"能开工"：一根根骨 + 一个挂在它下面的矩形（形状与数值都可改），`kind` 与工程同名。不登记会落进"存在但未登记"的报错态（arch-2 E13 第 4 条），所以建工程与建第一份素材是同一步，不是两个入口。
+
 **7. 路由分两层，永远别混。**
 
 | 层 | 路由 | 碰什么 | 进撤销 |

@@ -19,6 +19,28 @@
 
 ---
 
+## #082 · 2026-12-12 · 新建工程 = 建第一份素材（`init` 顺手建并登记）+ 绘画台补"新建…/打开…"
+
+**做了什么**
+- `writer/projectops.mjs` 的 `initProject`：除了 `project.json` / `clips/intro.json`，写出 `prototypes/<id>/proto.json`（一根根骨 + 一个挂在它下面的 320×200 圆角矩形，`kind` 与工程同名），并把这条路径登记进 `project.json.prototypes`。骨架自检加一项 `PrototypeSchema`——`init` 写出一份读不回来的素材，比 `init` 失败更贵。
+- `ProjectModal` 加 `initialMode`：从竖条"新建…"进来直接停在新建页；缺省仍是打开。
+- 绘画台竖条补 **新建…**（draw 的 `railNew`）与真正可用的 **打开…**：两者都打开同一个路径面板（`PaintPicker`，盖在页面上）。没有工程时的 `PaintEarly` 也从"URL 带 ?root= 的死说明"改成同一个路径面板——此前在绘画台点"打开…"会走到一页只能读不能点的提示。
+- 换工程后 `PaintBody` 用 `key={root}` 重建：上一份素材的选中骨 / 部件 / 视图不会带到新工程里。
+- 台账口径：`arch-5` I9 第 6 条补"新建工程 = 建第一份素材"，写明登记是同一步、以及为什么不登记会落进"存在但未登记"的报错态。
+
+**为什么这么做**
+- draw 的工程与素材是同一件事（一工程一套骨、一张画布），它的 `railNew` 就是"建素材"。我们没有理由把这两步拆成两个入口，更没有理由让 `init` 产出一个"有段、没有素材"的半成品工程——那正是架构里要报错的状态。
+- 素材初始内容只承诺"能开工"：schema 规定 fig 至少要有一个部件（`parts.min(1)`，否则量不出盒子），所以给了"一根根骨 + 一块矩形"；形状与数值都能在对象态改（#080 / #081）。
+
+**怎么验的**
+- `npm run check`：`66 files / 612 tests` 全过。`tests/projectops/init.test.ts` 断言登记表 = `['prototypes/first-film/proto.json']`、读回来的素材 `kind` 同名、`bones=['root']`、`parts=[['body','root']]`；`tests/host/paint.test.tsx` 加 1 条：竖条"新建…"调 `onNew`、"打开…"调 `onOpen`。
+- 实测（playwright + Edge，1440×900）：有工程时点"新建…"→ 面板停在新建页（`data-mode=new`，`docs/shots/2026-12-12-paint-new-modal.png`）；`POST /init` 建空目录后直接打开 → 绘画台就绪、素材名 = 工程名、右栏"部件 body"（`-paint-new-project.png`）。验完删掉临时工程目录。
+
+**下一步**
+- 一工程多素材的第二条路（在**已有**工程里再加一份素材）还没入口；它和"新建工程"不是一回事，等有真实需求再定。
+
+---
+
 ## #081 · 2026-12-12 · 对象态拖角改盒（把手 + 指针反算）+ 修 `open-flow` 的等盘抖动
 
 **做了什么**
