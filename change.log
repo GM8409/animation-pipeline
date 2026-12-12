@@ -19,6 +19,34 @@
 
 ---
 
+## #104 · 2026-12-12 · 状态策略：先收 draw 的判定清单
+
+**做了什么**
+- 新增 `docs/todos/todo-paint-state.md`：扫描 draw 的 `state.mode/sub/skTab/subMode` 共 395 处，按 8 组收成 5 个面、能力矩阵、动作判定和实现顺序。
+- 新增 `host/paint/paint-policy.ts`：纯函数 `paintSurfaceOf()` / `paintPolicy()`，输出 `surface + capabilities + actions`（12 个动作的 `visible/enabled/reason`）。
+- `PaintEditSub` 增加 `bone`，把「编辑 · 骨架」变成正式子态，不再借 `skeleton` 布尔。
+- 新增 `tests/host/paint-policy.test.ts` 10 条：面映射、能力矩阵、添加根骨、绑定、创建、姿态、归点、加/删骨、对象删除、动作键完整性。
+
+**口径更正**
+- #103 写的“我们的骨架态本身就是那个编辑面，所以把「添加根骨」直接放在结构坞”**作废**。draw 的骨架态是姿态面；`#skAddRoot` 在编辑 · 骨架，handler 先守 `edit && sub==='bone'`，面板再守 `empty / inBone`。清单已按这个口径固定，下一步再挪入口。
+
+**为什么这么做**
+- 之前是在 JSX 里按 `skeleton` / `edit` 条件拼可用性，已知会出现“骨架态还能绑部件”“有骨也能再加根骨”这类可达错误状态；先把 draw 的判定收成一张可测的表，再接 UI。
+- 只搬判定结果，不搬 395 个 `if`；策略留在 `host/paint`，不抽 `lib/`。
+
+**架构核对**：策略只读状态输入，不读 store、不写文件；没有新增共享层，也没有把 draw 的 `layer` 模型硬塞进 `FigProto.parts`。侧栏图层树仍单列为 G10，未动。
+
+**怎么验的**
+- `npx tsc -p tsconfig.host.json --noEmit` 通过。
+- `npx vitest run tests/host/paint-policy.test.ts`：10 条通过。
+- `npm run check`：**78 文件 / 732 tests 全绿**；`check-size` 文件 ≤400 / 函数 ≤80 / 导出 ≤8 通过。
+
+**下一步**
+- 第 2 步：把 `mode / editSub / skeletonTab` 收进 `transition()`，`subMode` 改为由 `skeletonTab` 派生；先接状态轴，不接画布。
+- 然后才是挪「添加根骨」、拆骨架树 / 姿态、删骨架态的绑定写入口。
+
+---
+
 ## #103 · 2026-12-12 · 骨架结构：空骨架「添加根骨」
 
 **做了什么**

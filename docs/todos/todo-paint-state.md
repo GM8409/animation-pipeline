@@ -1,10 +1,16 @@
 # todo-paint-state · 绘画台状态判定清单
 
-> 状态：**清单（未实现）**，2026-12-12。
+> 状态：**清单 + 策略（未接 UI）**，2026-12-12。
 > 目的：先把 draw 里散落在各处的状态判断收成一张表，再按这张表实现 `host/paint` 的策略层；不是把 draw 的 `if` 原样搬过来，更不是继续在 JSX 里加条件。
 > 基准：`E:\github\anim\apps\paint\src`（下称 draw）。
 > 目标：`E:\github\animation-pipeline\host\paint`。
 > 扫描口径：`rg "state\.(mode|sub|skTab|subMode)"` 在 draw 里命中 **395 处**。本清单不逐行抄 395 个判断，而是把所有**会改变可用性 / 选择 / 可见性 / 写盘 / 面板显隐**的判断按 8 组收全；每一组给出 draw 的代表位置与我们的落点。
+
+**落地进度**
+
+- 第 1 步已落：`host/paint/paint-policy.ts` + `tests/host/paint-policy.test.ts`（10 条），只算面 / 能力 / 动作，不接 UI；完整门禁 78 文件 / 732 tests。
+- 未做：UI 接策略、`transition()`、挪「添加根骨」、拆骨架树 / 姿态、侧栏图层树。
+
 
 ---
 
