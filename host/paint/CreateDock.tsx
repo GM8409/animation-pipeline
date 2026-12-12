@@ -120,6 +120,8 @@ export function CreateDock({
   pendingName = null,
   onFinish = () => undefined,
   onCancel = () => undefined,
+  shapeAction,
+  boneAction,
 }: {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
@@ -131,6 +133,8 @@ export function CreateDock({
   readonly pendingName?: string | null;
   readonly onFinish?: () => void;
   readonly onCancel?: () => void;
+  readonly shapeAction?: { readonly enabled: boolean; readonly reason: string };
+  readonly boneAction?: { readonly enabled: boolean; readonly reason: string };
 }) {
   return (
     <DockFrame id="create" title="创建几何">
@@ -141,8 +145,8 @@ export function CreateDock({
             type="button"
             data-testid={tool === 'rect' ? 'paint-rect' : `paint-create-${tool}`}
             data-on={createTool === tool ? '1' : '0'}
-            disabled={hasPending}
-            title={NOTES[tool]}
+            disabled={hasPending || (tool === 'bone' ? boneAction?.enabled === false : shapeAction?.enabled === false)}
+            title={(tool === 'bone' ? boneAction?.reason : shapeAction?.reason) || NOTES[tool]}
             onClick={() => onTool(createTool === tool ? null : tool)}
           >
             {CREATE_LABELS[tool]}

@@ -176,7 +176,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, setPart, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
+  const { view, setView, open, setOpen, bone, part, setPart, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -295,6 +295,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         tree={tree}
         bone={bone}
         part={part}
+        layer={layer}
         skeleton={skeleton}
         edit={edit}
         editSub={editSub}

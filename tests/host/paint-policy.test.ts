@@ -14,6 +14,7 @@ function input(overrides: Partial<PaintPolicyInput> = {}): PaintPolicyInput {
     boneCount: 1,
     selection: { shapes: 0, bones: 0 },
     partLocked: false,
+    layerLocked: false,
     selectedBoneBound: false,
     layerCount: 1,
     hasActiveLayer: true,
@@ -124,10 +125,14 @@ describe('绘画台状态策略', () => {
     expect(object.actions.createShape.enabled).toBe(true);
     expect(object.actions.createBoneChain.enabled).toBe(true);
 
-    const locked = paintPolicy(input({ partLocked: true }));
+    const locked = paintPolicy(input({ partLocked: true, layerLocked: true }));
     expect(locked.actions.createShape.enabled).toBe(false);
     expect(locked.actions.createShape.reason).toContain('锁定');
     expect(locked.actions.createBoneChain.enabled).toBe(true);
+
+    const layerOnly = paintPolicy(input({ layerLocked: true }));
+    expect(layerOnly.actions.createShape.enabled).toBe(false);
+    expect(layerOnly.actions.createBoneChain.enabled).toBe(true);
 
     const edit = paintPolicy(input({ mode: 'edit', editSub: 'bone' }));
     expect(edit.actions.createShape.visible).toBe(false);

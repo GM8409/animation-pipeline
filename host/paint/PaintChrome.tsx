@@ -17,6 +17,7 @@ import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
+import { paintPolicy } from './paint-policy.ts';
 
 export type PaintView = 'assets' | 'layers';
 
@@ -238,6 +239,7 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
  */
 export function PaintDocks({
   found, node, tree, bone, part, skeleton,
+  layer = null,
   edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   pose = {}, onResetPose = () => undefined,
@@ -254,6 +256,8 @@ export function PaintDocks({
   readonly node: BoneNode | null;
   readonly tree: readonly BoneNode[];
   readonly bone: string | null;
+  /** 当前会话层；创建几何时落这一层。 */
+  readonly layer?: string | null;
   /** 对象态选中的部件（`null` = 没选）。 */
   readonly part: string | null;
   readonly skeleton: boolean;
@@ -309,6 +313,27 @@ export function PaintDocks({
       </aside>
     );
   }
+  const proto = found.proto.engine === 'fig' ? found.proto : null;
+  const layerCount = proto === null ? 0 : (proto.layers?.length ?? 1);
+  const partDef = proto?.parts.find((item) => item.id === part) ?? null;
+  const partLocked = partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true;
+  const activeLayer = layer ?? partDef?.layer ?? proto?.layers?.[0]?.id;
+  const layerLocked = activeLayer !== undefined && proto?.layers?.find((item) => item.id === activeLayer)?.locked === true;
+  const actions = paintPolicy({
+    mode: skeleton ? 'skeleton' : (edit ? 'edit' : 'object'),
+    editSub,
+    skeletonTab,
+    tool: 'select',
+    hasProject: true,
+    hasSkeleton: tree.length > 0,
+    boneCount: tree.length,
+    selection: { shapes: part === null ? 0 : 1, bones: bone === null ? 0 : 1 },
+    partLocked,
+    layerLocked,
+    selectedBoneBound: bone !== null && (proto?.parts.some((item) => item.bone === bone) ?? false),
+    layerCount,
+    hasActiveLayer: layerCount > 0,
+  }).actions;
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
@@ -337,7 +362,7 @@ export function PaintDocks({
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
-            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} />
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} deleteAction={actions.deleteSelection} />
           )}
         </DockFrame>
       )}
@@ -361,6 +386,8 @@ export function PaintDocks({
           pendingName={pendingName}
           onFinish={onFinishCreate}
           onCancel={onCancelCreate}
+          shapeAction={actions.createShape}
+          boneAction={actions.createBoneChain}
         />
       )}
       {edit ? null : <ViewDock show={show} onShow={onShow} />}

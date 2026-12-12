@@ -26,6 +26,7 @@ export function PartBox({
   onStyle,
   onRename,
   onDelete,
+  deleteAction,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
@@ -34,6 +35,7 @@ export function PartBox({
   readonly onStyle: (part: string, style: PartStyle) => void;
   readonly onRename: (part: string, name: string | null) => void;
   readonly onDelete: (part: string) => void;
+  readonly deleteAction?: { readonly enabled: boolean; readonly reason: string };
 }) {
   if (found.proto.engine !== 'fig') return null;
   const def = found.proto.parts.find((item) => item.id === part);
@@ -162,7 +164,7 @@ export function PartBox({
               {shape.points?.length ?? 0} 点 · {faceCount} 面 · {shape.wires?.length ?? 0} 线
             </span>
           </Field>
-          <button type="button" data-testid="part-delete" style={{ width: '100%', marginTop: 6 }} onClick={() => onDelete(part)}>
+          <button type="button" data-testid="part-delete" style={{ width: '100%', marginTop: 6 }} disabled={deleteAction?.enabled === false} title={deleteAction?.reason || '删除选中实例'} onClick={() => onDelete(part)}>
             删除选中实例
           </button>
         </>

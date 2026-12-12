@@ -49,6 +49,8 @@ export interface PaintPolicyInput {
   readonly selection: PaintSelection;
   /** 当前选中实例所在图层是否锁定；没有选中实例时为 false。 */
   readonly partLocked: boolean;
+  /** 当前绘制所在图层是否锁定；创建几何看这个，不靠有没有选中实例。 */
+  readonly layerLocked: boolean;
   /** 当前选中的那根骨是否有可归点的绑定几何（weight 用）。 */
   readonly selectedBoneBound: boolean;
   /** 这份素材的层数；没有素材时为 0。 */
@@ -140,9 +142,9 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
   const skeletonPose = caps.pose;
   const selected = input.selection.shapes + input.selection.bones;
   const noProject = input.hasProject ? '' : '当前没有工程';
-  const createReason = noProject !== '' ? noProject : (input.partLocked ? '当前图层已锁定，请先解锁' : '创建只在对象模式可用');
+  const createReason = noProject !== '' ? noProject : (input.layerLocked ? '当前图层已锁定，请先解锁' : '创建只在对象模式可用');
   return {
-    createShape: act(object, input.hasProject && !input.partLocked, createReason),
+    createShape: act(object, input.hasProject && !input.layerLocked, createReason),
     createBoneChain: act(object, input.hasProject, noProject !== '' ? noProject : '创建只在对象模式可用'),
     bind: act(
       caps.bind,

@@ -19,6 +19,31 @@
 
 ---
 
+## #114 · 2026-12-13 · 创建 / 实例删除接策略，锁层不用选中也灰
+
+**做了什么**
+- `paint-policy.ts`：`PaintPolicyInput` 拆 `partLocked`（选中实例所在层）与 `layerLocked`（当前绘制层）；`createShape` 只看 `layerLocked`，删除 / 几何编辑仍看 `partLocked`。
+- `PaintChrome.tsx` 的 `PaintDocks`：从 `found / tree / part / bone / layer` 现算 `paintPolicy`；`CreateDock` 读 `createShape / createBoneChain`，`PartBox` 读 `deleteSelection`。
+- `CreateDock.tsx`：五个创建键按策略置灰，`title` 直接给原因；骨链不受锁层影响，仍可用。
+- `PartBox.tsx`：删除键按策略置灰，锁层时给“先解锁”。
+- `PaintShell.tsx`：把当前会话 `layer` 递给 `PaintDocks`，锁层判断不靠选中实例。
+
+**为什么这么做**
+- 创建落的是“当前层”，不是“选中实例所在层”；没有选中实例时也要能判断当前层锁没锁。
+- 删除删的是选中实例，锁的是它所在层；两个来源不能混用一个布尔值。
+- 这批只接创建 / 删除，绑定和骨架结构按钮仍各有内联条件，没一次改完。
+
+**怎么验的**
+- 浏览器（临时工程）：
+  - 不选实例、锁 `layer1`：`paint-rect` / `paint-create-circle` 禁用，`title="当前图层已锁定，请先解锁"`；`paint-create-bone` 仍可点。
+  - 选 `body` 后锁层：`part-delete` 禁用，`title="选中实例所在图层已锁定，请先解锁"`。
+- 单元：`tests/host/paint-policy.test.ts` 11 条（含 `layerLocked` 与锁层创建）；`tests/host/paint.test.tsx` 14 条；`tsc` 两套、`check-size` 全绿。
+
+**下一步**
+- 顶栏绑定 / 解绑与骨架加子骨 / 删骨继续读同一张表；`unbind` 目前只有策略、没有真实解绑按钮。
+
+---
+
 ## #113 · 2026-12-13 · 层按钮接状态策略（enabled / reason）
 
 **做了什么**
