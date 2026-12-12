@@ -19,6 +19,34 @@
 
 ---
 
+## #084 · 2026-12-12 · 调查口径按三点订正 + 绘画台视口装饰对齐 draw（底色 / 网格 / 坐标轴 / 适配留白）
+
+**做了什么**
+- `docs/reviews/2026-12-12-draw-render-investigation.md` 新增 **§0.1 三个口径**，把用户当场纠正的三点写成可复查的原文依据：
+  ① **几何实例 ≠ 程序化图形/实例**。几何实例的结构是 `points/faces/wires`；程序化实例的结构是代码，没有点集，落到实例上就是"无点刚体"（能选中、能移动、画不出东西），不参与 mesh。依据：`E:\github\anim\apps\paint\src\doc\normalize.js:15-16` 原话、`:24-37` 把 `points/faces` 置空；用户原话在 `E:\github\anim\docs\arch.md:435`，测试名 `test_legacy_skin_degrades_to_pointless_body` 在 `:464`；`legacy/docs/architecture-audit.md:264-270` 的表里无点集实例走 `sh.bind` 实例级刚性挂骨，有 `points` 的 `geo` 才走 `sh.binds/wts`；`docs/archs/arch-1.5.md:10-24` 的"结构在数据 / 结构在代码"。
+  ② **`box` 不是第二权威，按画法分**。`arch-1.6:161`：`shape` 带 `path` 时坐标即骨局部、`box` 是派生包围盒；`media` 由 `box` 定位缩放；`text` 由 `box` 定排版区。`arch-1.6:171`：`card` 的 `w/h` 只落 `part.box`。draw 本身没有存 `box`：`geometry.js:141-144` 的 `instBodyBox` 从 `points` 现算，无点返回 `null`。结论：几何 `shape` 以点集为权威、`box` 派生；`media/text` 仍以 `box` 为权威；不能全局删。
+  ③ **圆角 ≠ 平滑**。`shapekit.js:9-13` 原话：圆角是角点内收 + 二次贝塞尔"采样成折线点"，属创建/编辑期；"和平滑（`tension`）不同"；`:21-22` 再写死"平滑是实例属性面板的渲染属性，不放在创建期"。所以编辑期圆角**改数据**（往 `points` 插点），实例态平滑**只在渲染时生效**（不回写点）。
+- `host/paint/backdrop.ts` 新增：底色 `#12151b`、两档网格、坐标轴（红 x / 蓝 y / 原点 2.2px），顺序与 draw 的 `paint()` 一致（实例之前）。
+- `host/paint/PaintCanvas.tsx`：实例前先 `drawBackdrop`；底色不再在 effect 里单独填。
+- `host/paint/paint-geom.ts`：`fitOf` 的留白从 6% 改成 draw 的 `pad=0.22`（内容占 `1/(1+0.44)≈69.4%`）。
+- `tests/host/backdrop.test.ts` 3 条：draw 的 440 px/单位下就是 `0.02/0.1`；我们的 3.75 下是 `2/10` 且主格 36–50px；每档都是 1/2/5×10ⁿ、两档差 5 倍。
+
+**为什么这么做**
+- 前一轮调查把"程序化实例"和"几何实例"混成一支，把 `box` 写成可删的第二权威，把圆角与平滑说成一件事；这三条都会被照着实现成错的方向。先把原文依据钉进文档，再动手。
+- 网格不能直接抄 `0.02/0.1`：draw 的世界单位是"头高"，常用缩放约 440 px/单位，`0.1` 正好 44px；我们的原型单位是像素量级（卡 320 宽、缩放约 3.75），照抄会一格都看不见。保留 draw 的**两档 5 倍 + 9px 跳过 + 世界锚点**，按缩放从 1/2/5 阶梯选主格，让主格维持四十来像素；这是"同一观感"，不是另一套语义。
+- 适配留白照 `view.js:132-141` 的 `pad=0.22`，否则同一份素材在我们的画布上会比 draw 撑得满，逐块对照时先差一圈。
+
+**怎么验的**
+- `npm run check`：**68 files / 622 tests** 全过（两 tsc、check-layers、check-size、check-migrate、vitest）。
+- playwright + Edge（1440×900，`projects/demo`、writer 5180）截图 `docs/shots/2026-12-12-paint-grid-axes.png`、`2026-12-12-paint-grid-axes-zoom.png`：底色变 `#12151b`，网格只在主格出现（3.75 缩放下 minor 7.5px 被 9px 阈值挡掉），适配留白一圈 22%，卡片位置与缩放随之变化。
+- 已知观察：`card` 的 `box` 从 `(0,0)` 起，世界原点正好在它左上角，坐标轴被卡片盖住；这不是渲染丢失，是数据把原点放在角上。换 `bones/arm`（`y=-14`）能看到轴上缘。
+
+**下一步**
+- 第 1 步：几何实例的 `points + faces` 最小闭环（矩形四点一面 → evenodd 填充/描边 → `measure` 按点集 → 选中/拖角），`box` 退成派生盒；`media/text` 不动。`rect` 的描边在这一步一起补。
+- 调色板 token、alpha/压暗/实色预览、fill/line 面板排在第 2 步；它们要挂在"面/环"上，先做会再搬一次。
+
+---
+
 ## #083 · 2026-12-12 · 已有工程里新建素材（`POST /proto`，空白 fig）+ 两个入口 + 订正"新建工程 = 建素材"
 
 **做了什么**
