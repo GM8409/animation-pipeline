@@ -1,6 +1,6 @@
 # todo-paint-state · 绘画台状态判定清单
 
-> 状态：**清单 + 策略 + 迁移表（未接 UI）**，2026-12-12。
+> 状态：**清单 + 策略 + 迁移表 + 骨架三态入口已接 UI**，2026-12-12。
 > 目的：先把 draw 里散落在各处的状态判断收成一张表，再按这张表实现 `host/paint` 的策略层；不是把 draw 的 `if` 原样搬过来，更不是继续在 JSX 里加条件。
 > 基准：`E:\github\anim\apps\paint\src`（下称 draw）。
 > 目标：`E:\github\animation-pipeline\host\paint`。
@@ -10,7 +10,8 @@
 
 - 第 1 步已落：`host/paint/paint-policy.ts` + `tests/host/paint-policy.test.ts`（10 条），只算面 / 能力 / 动作，不接 UI；完整门禁 78 文件 / 732 tests。
 - 第 2 步已落：`host/paint/paint-transition.ts` + `tests/host/paint-transition.test.ts`（8 条），纯迁移表；进入骨架默认姿态、骨架内切 tab 不清姿态、编辑骨架 / 几何草稿的暂存与作用域清场都已写成 effects。完整门禁 79 文件 / 740 tests。
-- 未做：把迁移表接进 `PaintShell` 的 React 状态、UI 接策略、挪「添加根骨」、拆骨架树 / 姿态、侧栏图层树。
+- 第 3 步已落：`host/paint/usePaintMode.ts` 把 `PaintShell` 的 `mode / editSub / skeletonTab` 交给迁移表；骨架态拆 `骨架树 / 姿态` tab，姿态面板给「进入骨架编辑」，`添加根骨` 只留在编辑·骨架且 `tree.length === 0`；骨架态不再挂「部件绑定」，画布只在编辑·骨架允许拖骨改静息角。空骨架实测：骨架姿态无添加根骨 → 进入骨架编辑 → 添加根骨 → 骨架树 / 结构面板出现。
+- 未做：姿态的 FK / IK 控件与临时 pose 渲染、归点笔刷、编辑·骨架的加子骨 / 删骨入口守卫、对象态部件绑定入口、`paintPolicy` 全面接管坞的显隐与置灰、侧栏图层树。
 
 
 ---
@@ -335,9 +336,9 @@ interface PaintPolicy {
 ## 7. 实施顺序
 
 1. **只写策略与测试**：`paint-policy.ts` + `paint-policy.test.ts`，不接 UI；先把 5×12 矩阵钉死。
-2. **接状态轴**：`mode` / `editSub` / `skeletonTab` 收进 `transition()`；`subMode` 删除，改派生。
-3. **接动作**：工具条、坞、画布、键盘全部读 `actions`；handler 同表再守。
-4. **挪入口**：`添加根骨` → 编辑骨架空骨架；绑定 → 只对象态；骨架姿态 → 只 pose。
+2. **接状态轴**：`mode` / `editSub` / `skeletonTab` 收进 `transition()`；`subMode` 删除，改派生。**已落 `usePaintMode`。**
+3. **接动作**：工具条、坞、画布、键盘全部读 `actions`；handler 同表再守。**部分**：骨架 tab / 进入骨架编辑 / 添加根骨入口已按面切；`paintPolicy` 尚未全面接管置灰。
+4. **挪入口**：`添加根骨` → 编辑骨架空骨架；绑定 → 只对象态；骨架姿态 → 只 pose。**添加根骨已挪；绑定的对象态入口未补。**
 5. **接可见性**：骨架 `bound`、编辑骨架 `tree`、编辑几何 `active`；画布只按传入的 surface 画。
 6. **最后才动侧栏**：先定 `FigProto.parts` 扁平模型怎么映射 draw 的 layer 树；文档没写就单独拍板，不在策略层里臆造。
 

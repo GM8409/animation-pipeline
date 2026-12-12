@@ -19,6 +19,33 @@
 
 ---
 
+## #106 · 2026-12-12 · 骨架三态入口：迁移表接进台面
+
+**做了什么**
+- 新增 `host/paint/usePaintMode.ts`：`PaintShell` 的 `mode / editSub / skeletonTab` 不再自己维护，统一走 `paintTransition`；执行清创建、清选择、选第一根骨、切 tool 等基础 effects，草稿暂存 / 作用域仍由 `usePaintDraft` / 画布后续接。
+- 骨架态拆成「骨架树 / 姿态」两个 tab：姿态面板给「进入骨架编辑」，点它进编辑·骨架；「添加根骨」从骨架态挪到编辑·骨架，且只在 `tree.length === 0` 时出现。
+- 骨架态不再显示「部件绑定」；`BonePanel` 的结构坞也不带绑定回调。画布只在编辑·骨架允许拖骨改静息角，骨架树 / 姿态点骨只选中。
+- 编辑·骨架同时显示骨架树与结构坞；空骨架加根骨后清掉过期草稿，结构面板与树能立刻显示新骨。
+
+**为什么这么做**
+- #104/#105 只把策略与迁移写成纯函数；先前 `PaintShell` 仍是自己 `changeMode`，骨架态显示结构编辑和绑定、添加根骨也在骨架态，和 draw 的「骨架姿态 → 进入骨架编辑 → 空骨架加根骨」不一致。
+- 迁移表接进来后，入口由面决定，不再靠 JSX 里的散落布尔；`添加根骨` 的位置与 `rig/ui.js:188-193` 的 `hidden = !empty`、`skeletonPanel.js:99-100` 的 `edit && sub==='bone'` 守卫对齐。
+
+**架构核对**：不抽 `lib/`；`usePaintMode` / `SkeletonDocks` 都在 `host/paint`；没有新增视口 / 相机；不改 `projects/`，实测用临时工程。
+
+**怎么验的**
+- 浏览器实测（临时工程 `anim-create-test3`）：骨架 → 姿态有「进入骨架编辑」、无「添加根骨」、无绑定；切骨架树有骨列表；进入骨架编辑后同时有骨架树与结构面板。
+- 空骨架实测（`anim-empty-state`）：骨架姿态无添加根骨 → 进入骨架编辑 → 添加根骨 → 树与结构面板出现；截图 `docs/shots/2026-12-12-paint-empty-*.png`。
+- 骨架态拖骨后 `proto.json` 未变（只选中，不写静息角）。
+- `npx tsc -p tsconfig.host.json --noEmit` 通过；`node tools/check-size.mjs` 通过。
+- `npx vitest run tests/host/paint.test.tsx` 13 条通过；完整门禁 79 文件 / 740 tests。
+
+**下一步**
+- 姿态面板接 FK / IK 与临时 pose 渲染（骨架态拖骨只改 pose，不写 `ang`）。
+- 编辑·骨架补「加子骨 / 删骨」入口守卫与归点笔刷；对象态补部件绑定入口；`paintPolicy` 逐步接管工具条 / 坞的显隐与置灰。
+
+---
+
 ## #105 · 2026-12-12 · 状态迁移表：面切换与清场
 
 **做了什么**
