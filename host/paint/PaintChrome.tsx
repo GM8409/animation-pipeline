@@ -356,7 +356,15 @@ export function PaintDocks({
       {edit && editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} /> : null}
       {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} pose={pose} ik={ik} ikOn={ikOn} onReset={onResetPose} onSetIk={onSetIk} onClearIk={onClearIk} onToggleIk={onToggleIk} onEnterBone={onEnterBone} /> : null}
       {edit && editSub === 'bone' ? (
-        <RigDock path={found.path} tree={tree} node={node} onBone={onBone} onAddRoot={onAddRoot} />
+        <RigDock
+          path={found.path}
+          tree={tree}
+          node={node}
+          onBone={onBone}
+          onAddRoot={onAddRoot}
+          addChildAction={actions.addChild}
+          deleteBoneAction={actions.deleteBone}
+        />
       ) : null}
       {skeleton || edit ? null : (
         <CreateDock

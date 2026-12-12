@@ -19,6 +19,26 @@
 
 ---
 
+## #116 · 2026-12-13 · 骨架「＋子骨 / 删骨」接策略
+
+**做了什么**
+- `BonePanel`：新增可选 `addChildAction / deleteBoneAction`，`＋ 子骨` 与 `删骨` 的 `disabled / title` 读 `enabled / reason`；剪辑页不传时保持原样。
+- `RigDock` / `PaintDocks`：编辑 · 骨架把 `paintPolicy.actions.addChild / deleteBone` 传下去；没选骨时策略给“先选中一根骨”，不再只靠按钮点下去再拒。
+- 归点笔刷仍只有策略，没有画笔入口；`unbind` 的真实入口已在 `PartBinds`，策略里的 `unbind` 暂只作文案。
+
+**为什么这么做**
+- 这是状态清单里最后两个“结构按钮”的内联守卫；现在加子骨 / 删骨与其它动作同一张表。
+- 删骨“有子骨会被拒”仍保留实际校验，策略只负责前置灰显，不替代 runtime 的拒绝。
+
+**怎么验的**
+- 浏览器（临时工程）：编辑 · 骨架选中 `bone1` 后，`add-bone-bone1` / `delete-bone-bone1` 均可见且可点，`title` 正常。
+- `tsc` 两套、`check-size`、`tests/host/paint.test.tsx` 14 条全绿。
+
+**下一步**
+- `paintPolicy` 现在只剩归点笔刷没有真实入口；旧 proto 的加载期迁移仍按“第一次写层时补”执行，不加载即改盘。
+
+---
+
 ## #115 · 2026-12-13 · 策略只剩一个取数点，绑定按钮接上
 
 **做了什么**

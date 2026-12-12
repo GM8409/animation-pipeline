@@ -21,7 +21,8 @@
 - 层按钮已接策略（2026-12-13）：`paintLayerActions` 统一给 `layerAdd / layerDup / layerDelete / layerRename / layerVisible / layerLock` 的 `enabled / reason`，`PaintLayers` 只读结果，不再在内联 `disabled` 里算层数。
 - 创建 / 删除已接策略（2026-12-13）：`paintPolicy` 区分 `partLocked` 与 `layerLocked`；`CreateDock` 读 `createShape / createBoneChain`，`PartBox` 读 `deleteSelection`。不选实例、只锁当前层时，创建键也会灰。
 - 绑定已接策略（2026-12-13）：`paintPolicyFor` 是唯一取数点，工具条「绑定」读 `bind.enabled / reason`；没选中、锁层都灰，锁定层不能再改 `part.bone`。
-- 未做：骨架加子骨 / 删骨仍走 `BonePanel` 自己的禁用；`unbind` 有策略但没有真实解绑入口；归点笔刷、旧 proto 的一次性写回迁移。
+- 骨架结构按钮已接策略（2026-12-13）：`BonePanel` 的「＋子骨 / 删骨」读 `addChild / deleteBone` 的 `enabled / reason`；实际“有子骨拒绝”仍在 runtime。
+- 未做：`unbind` 有策略但真实入口在 `PartBinds`（未读策略）；归点笔刷没有画笔入口；旧 proto 的一次性写回迁移。
 
 
 ---

@@ -127,12 +127,16 @@ export function RigDock({
   node,
   onBone,
   onAddRoot,
+  addChildAction,
+  deleteBoneAction,
 }: {
   readonly path: string;
   readonly tree: readonly BoneNode[];
   readonly node: BoneNode | null;
   readonly onBone: (path: string, change: BoneEdit) => void;
   readonly onAddRoot?: () => void;
+  readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
+  readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
 }) {
   return (
     <DockFrame id="rig" title="骨架结构">
@@ -157,6 +161,8 @@ export function RigDock({
           parent={parentChoicesOf(tree, node.id)}
           onBone={onBone}
           onDeleteBone={(p, id) => onBone(p, { k: 'delete', bone: id })}
+          addChildAction={addChildAction}
+          deleteBoneAction={deleteBoneAction}
         />
       )}
     </DockFrame>

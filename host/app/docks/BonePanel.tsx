@@ -36,6 +36,8 @@ export function BonePanel({
   picked,
   nodes,
   onClearPose,
+  addChildAction,
+  deleteBoneAction,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -60,6 +62,9 @@ export function BonePanel({
   readonly nodes?: readonly BoneNode[];
   /** 复位姿态（F7，draw 的 `#skPoseReset`）：删掉这一段全部 `pose:<骨>` 块。 */
   readonly onClearPose?: () => void;
+  /** 加子骨 / 删骨的可做性与原因；绘画台读状态策略，剪辑页可不传。 */
+  readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
+  readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -148,7 +153,8 @@ export function BonePanel({
           <button
             type="button"
             data-testid={`add-bone-${bone}`}
-            title={`在 ${bone} 的末端加一根子骨（默认 60）`}
+            disabled={addChildAction?.enabled === false}
+            title={addChildAction?.reason || `在 ${bone} 的末端加一根子骨（默认 60）`}
             onClick={() => onBone(path, { k: 'add', parent: bone })}
             style={{
               marginLeft: 8,
@@ -167,7 +173,8 @@ export function BonePanel({
             <button
               type="button"
               data-testid={`delete-bone-${bone}`}
-              title={`删掉 ${bone}：有子骨会被拒；骨上的部件解绑成无骨（位置不动）、绑在它上面的实例自动解绑`}
+              disabled={deleteBoneAction?.enabled === false}
+              title={deleteBoneAction?.reason || `删掉 ${bone}：有子骨会被拒；骨上的部件解绑成无骨（位置不动）、绑在它上面的实例自动解绑`}
               onClick={() => onDeleteBone(path, bone)}
               style={{
                 marginLeft: 6,
