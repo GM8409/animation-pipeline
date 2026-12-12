@@ -162,7 +162,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: boneChain.addRoot };
 }
 
 /**
@@ -270,7 +270,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain, addRoot } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -301,6 +301,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onCreateOpt={(next) => {
           if (createTool !== null) setCreateOpt(createTool, next);
         }}
+        onAddRoot={addRoot}
         onAddMode={setAddMode}
         onConnect={(a, b) => {
           if (part !== null) actions.onConnect(part, a, b);

@@ -22,6 +22,13 @@ export function usePaintBoneChain(
     }
     setCount(0);
   };
+  const addRoot = (): void => {
+    if (base.current !== null) {
+      void bones.editResult(base.current, { k: 'root' }).then((result) => {
+        if (result.ok && result.bone !== null) onBone(result.bone);
+      });
+    }
+  };
 
   return {
     count,
@@ -29,6 +36,7 @@ export function usePaintBoneChain(
     cancelKey,
     onCount: setCount,
     draft,
+    addRoot,
     finish: () => setFinishKey((n) => n + 1),
     cancel: () => setCancelKey((n) => n + 1),
   };

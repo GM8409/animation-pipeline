@@ -404,5 +404,33 @@ describe('绘画台', () => {
     expect(opts).toEqual([{ snap: false }]);
     unmount();
   });
+
+  it('空骨架的骨架结构坞能点「添加根骨」，走 root 编辑', () => {
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const calls: [string, unknown][] = [];
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: null,
+        skeleton: true,
+        onPick: () => undefined,
+        onBone: (path, change) => calls.push([path, change]),
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    const root = document.querySelector('[data-testid="paint-add-root"]') as HTMLButtonElement | null;
+    expect(root).not.toBeNull();
+    act(() => { root?.click(); });
+    expect(calls).toEqual([['prototypes/card/proto.json', { k: 'root' }]]);
+    unmount();
+  });
 });
 

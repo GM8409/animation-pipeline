@@ -228,7 +228,7 @@ export function PaintDocks({
   onTool = () => undefined, onCreateOpt,
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onDeleteBone, onBindPart, onPickPart,
-  onBox, onRadius, onStyle,
+  onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
@@ -268,6 +268,7 @@ export function PaintDocks({
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  readonly onAddRoot?: () => void;
   readonly onRename?: (part: string, name: string | null) => void;
   readonly onDeletePart?: (part: string) => void;
 }) {
@@ -336,10 +337,15 @@ export function PaintDocks({
         </DockFrame>
       ) : null}
       {skeleton ? (
-        // `emptyHint` 与 `children` 在 `DockFrame` 里是互斥的（给了 emptyHint 就不挂子组件），
-        // 所以"没选骨"才给 hint，选了骨就老实挂面板。
-        <DockFrame id="rig" title="骨架结构" {...(node === null ? { emptyHint: '点一根骨（画布上或骨架树里）' } : {})}>
-          {node === null ? undefined : (
+        <DockFrame id="rig" title="骨架结构">
+          {node === null ? (
+            <div>
+              <p className="muted">空骨架：点「添加根骨」创建第一条独立骨；骨架可以没有主骨，也可以有多根根骨。</p>
+              <button type="button" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(found.path, { k: 'root' }) : onAddRoot())}>
+                添加根骨
+              </button>
+            </div>
+          ) : (
             <BonePanel
               clip={null}
               bone={node.id}
