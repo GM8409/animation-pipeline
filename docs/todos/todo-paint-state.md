@@ -1,6 +1,6 @@
 # todo-paint-state · 绘画台状态判定清单
 
-> 状态：**清单 + 策略（未接 UI）**，2026-12-12。
+> 状态：**清单 + 策略 + 迁移表（未接 UI）**，2026-12-12。
 > 目的：先把 draw 里散落在各处的状态判断收成一张表，再按这张表实现 `host/paint` 的策略层；不是把 draw 的 `if` 原样搬过来，更不是继续在 JSX 里加条件。
 > 基准：`E:\github\anim\apps\paint\src`（下称 draw）。
 > 目标：`E:\github\animation-pipeline\host\paint`。
@@ -9,7 +9,8 @@
 **落地进度**
 
 - 第 1 步已落：`host/paint/paint-policy.ts` + `tests/host/paint-policy.test.ts`（10 条），只算面 / 能力 / 动作，不接 UI；完整门禁 78 文件 / 732 tests。
-- 未做：UI 接策略、`transition()`、挪「添加根骨」、拆骨架树 / 姿态、侧栏图层树。
+- 第 2 步已落：`host/paint/paint-transition.ts` + `tests/host/paint-transition.test.ts`（8 条），纯迁移表；进入骨架默认姿态、骨架内切 tab 不清姿态、编辑骨架 / 几何草稿的暂存与作用域清场都已写成 effects。完整门禁 79 文件 / 740 tests。
+- 未做：把迁移表接进 `PaintShell` 的 React 状态、UI 接策略、挪「添加根骨」、拆骨架树 / 姿态、侧栏图层树。
 
 
 ---

@@ -19,6 +19,30 @@
 
 ---
 
+## #105 · 2026-12-12 · 状态迁移表：面切换与清场
+
+**做了什么**
+- 新增 `host/paint/paint-transition.ts`：`paintStateAfter()` + `paintTransition()`，把 `mode / editSub / skeletonTab` 的迁移收成纯函数，输出下一状态 + 需要执行的 effects（暂存草稿、清选择、开坞、选第一根骨、重置姿态等）。
+- 进入骨架默认 `skeletonTab='pose'`；骨架内切 tree/pose 只清笔刷、开对应坞，不重置姿态；同面同子态是 no-op。
+- 新增 `tests/host/paint-transition.test.ts` 8 条：对象→骨架、显式骨架树、tab 切换、骨架→对象、几何→骨架、骨架→几何、no-op。
+
+**为什么这么做**
+- #104 只把“能做什么”收成策略；`setMode / setSub / setSkeletonTab` 里“换面时清什么、开哪个坞”还散落在 draw 的 `modes.js` 和 `dockRegistry.js`。这一步先把迁移表钉死，避免接到 UI 时又边写边补。
+- 迁移表只输出 effects，不直接改 React / 文件；`subMode` 不再单独存在，由 `skeletonTab` 派生。
+
+**架构核对**：仍在 `host/paint`，纯函数，无 `lib/`、无 store、无文件写入；侧栏图层树仍未动。
+
+**怎么验的**
+- `npx tsc -p tsconfig.host.json --noEmit` 通过。
+- `npx vitest run tests/host/paint-transition.test.ts`：8 条通过。
+- `npm run check`：**79 文件 / 740 tests 全绿**；`check-size` 通过。
+
+**下一步**
+- 第 3 步：把 `paintTransition` 接进 `PaintShell` 的 `mode/editSub/skeletonTab` 状态，先执行基础 effects（清创建 / 清选择 / 开对应面）；草稿与坞的完整 effects 随 UI 一起接。
+- 再接骨架树 / 姿态 tab 与「进入骨架编辑」，最后才挪「添加根骨」。
+
+---
+
 ## #104 · 2026-12-12 · 状态策略：先收 draw 的判定清单
 
 **做了什么**
