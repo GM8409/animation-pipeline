@@ -64,6 +64,11 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
   const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint });
+  const lockedPart = (id: string): boolean => {
+    const item = proto.parts.find((partOf) => partOf.id === id);
+    if (item === undefined || item.layer === undefined) return false;
+    return proto.layers?.find((layer) => layer.id === item.layer)?.locked === true;
+  };
   useEffect(() => {
     if (finishKey > 0) create.finish();
   }, [finishKey]);
@@ -114,7 +119,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       return;
     }
     if (edit) {
-      const handles = part === null ? null : partHandlesOf(view, part);
+      const handles = part === null || lockedPart(part) ? null : partHandlesOf(view, part);
       if (handles !== null && handles.points !== null) {
         drawPoints(ctx, handles.points, editSub === 'point' ? point : null, cam, editSub === 'point' ? point2 : null);
         if (editSub === 'edge' && edges !== null) for (const item of edges) drawEdgePick(ctx, handles.points, item, cam);
@@ -150,8 +155,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       return;
     }
     if (!showBones) {
-      if (create.down(point, 9 / cam.scale)) {
-        event.currentTarget.setPointerCapture(event.pointerId);
+      if (create.down(point, 9 / cam.scale)) {        event.currentTarget.setPointerCapture(event.pointerId);
         return;
       }
       if (edit) {
@@ -190,7 +194,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       }
       // 对象态：先看有没有抓住选中块的四角（拖角改盒），再看点中了哪一块（后画的在上面，所以倒序），
       // 点空白 = 放下选中并开始平移。
-      const handles = part === null ? null : partHandlesOf(proto, part);
+      const handles = part === null || lockedPart(part) ? null : partHandlesOf(proto, part);
       const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
       const target = proto.parts.find((item) => item.id === part);
       if (handles !== null && index >= 0 && target !== undefined) {
@@ -198,7 +202,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
         event.currentTarget.setPointerCapture(event.pointerId);
         return;
       }
-      const hit = [...partsRef.current].reverse().find((item) => inBox(point, item.box)) ?? null;
+      const hit = [...partsRef.current].reverse().find((item) => !lockedPart(item.id) && inBox(point, item.box)) ?? null;
       onPickPart(hit === null ? null : hit.id);
       if (hit !== null) return;
       panRef.current = { x: event.clientX, y: event.clientY };

@@ -29,10 +29,140 @@ export function orderedPartsOf(proto: FigProto): readonly Part[] {
     .flatMap((layer) => partsOfLayer(proto, layer.id));
 }
 
-/** 给新部件用的层：已有层就落到第一层，旧文件就补一个默认层。 */
-export function layerSeedOf(proto: FigProto): { readonly layers: Layer[]; readonly id: string } {
-  if (proto.layers !== undefined && proto.layers.length > 0) {
-    return { layers: proto.layers, id: proto.layers[0]!.id };
+/**
+ * 写盘前的归一：旧 proto 没有 layers（或旧部件没有 part.layer）先补到默认层。
+ * 只在新写入 / 层操作时调用，不在加载期改磁盘——读仍走 `layersOf` 的兜底。
+ */
+export function normalizedLayersOf(proto: FigProto): { readonly layers: Layer[]; readonly parts: readonly Part[] } {
+  const layers = proto.layers !== undefined && proto.layers.length > 0 ? proto.layers : [DEFAULT_LAYER];
+  const first = layers[0]!.id;
+  return {
+    layers,
+    parts: proto.parts.map((part) => (part.layer === undefined ? { ...part, layer: first } : part)),
+  };
+}
+
+/** 图层操作：只在绘画台调用，返回的新原型由 `write.mjs` 的 schema 再校验。 */
+export type LayerEdit =
+  | { readonly k: 'layerAdd'; readonly name?: string }
+  | { readonly k: 'layerDup'; readonly layer: string }
+  | { readonly k: 'layerDelete'; readonly layer: string }
+  | { readonly k: 'layerMove'; readonly layer: string; readonly to: number }
+  | { readonly k: 'layerVisible'; readonly layer: string; readonly visible: boolean }
+  | { readonly k: 'layerLock'; readonly layer: string; readonly locked: boolean }
+  | { readonly k: 'layerRename'; readonly layer: string; readonly name: string }
+  | { readonly k: 'partLayer'; readonly part: string; readonly layer: string };
+
+interface LayerEditResult {
+  readonly proto: FigProto;
+  /** 新加 / 复制的层 id；其余编辑返回被操作的层 id。 */
+  readonly layer: string | null;
+}
+
+/** 给 `figEdit` 分派用：只看 `k`，不改其他编辑的窄化。 */
+export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
+  switch (edit.k) {
+    case 'layerAdd':
+    case 'layerDup':
+    case 'layerDelete':
+    case 'layerMove':
+    case 'layerVisible':
+    case 'layerLock':
+    case 'layerRename':
+    case 'partLayer':
+      return true;
+    default:
+      return false;
   }
-  return { layers: [DEFAULT_LAYER], id: DEFAULT_LAYER_ID };
+}
+
+function freshLayerId(layers: readonly Layer[]): string {
+  const taken = new Set(layers.map((layer) => layer.id));
+  for (let n = layers.length + 1; ; n += 1) {
+    const id = `layer${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+function freshPartId(parts: readonly Part[]): string {
+  const taken = new Set(parts.map((part) => part.id));
+  for (let n = 1; ; n += 1) {
+    const id = `part${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+function layerAt(layers: readonly Layer[], id: string): Layer | null {
+  return layers.find((layer) => layer.id === id) ?? null;
+}
+
+/** 图层编辑的纯函数入口；不做 schema 校验（`commitProto` 会对整份文档再跑）。 */
+export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
+  const base = normalizedLayersOf(proto);
+  const layers = [...base.layers];
+
+  if (edit.k === 'layerAdd') {
+    const id = freshLayerId(layers);
+    const layer: Layer = { id, name: edit.name ?? `图层 ${layers.length + 1}` };
+    return { proto: { ...proto, layers: [...layers, layer], parts: [...base.parts] }, layer: id };
+  }
+
+  if (edit.k === 'layerDup') {
+    const at = layers.findIndex((layer) => layer.id === edit.layer);
+    if (at < 0) throw new Error(`没有图层 "${edit.layer}"`);
+    const source = layers[at]!;
+    const id = freshLayerId(layers);
+    const copy: Layer = { ...source, id, name: `${source.name ?? source.id} 副本` };
+    const members = base.parts.filter((part) => (part.layer ?? layers[0]!.id) === source.id);
+    const taken = [...base.parts];
+    const copied = members.map((part) => {
+      const next = { ...part, id: freshPartId(taken), layer: id, box: { ...part.box }, paint: { ...part.paint } };
+      taken.push(next);
+      return next;
+    });
+    layers.splice(at + 1, 0, copy);
+    return { proto: { ...proto, layers, parts: [...base.parts, ...copied] }, layer: id };
+  }
+
+  if (edit.k === 'layerDelete') {
+    if (layers.length <= 1) throw new Error('至少保留一层：删掉最后一层就等于删掉整份素材的绘制空间');
+    if (layerAt(layers, edit.layer) === null) throw new Error(`没有图层 "${edit.layer}"`);
+    return {
+      proto: { ...proto, layers: layers.filter((layer) => layer.id !== edit.layer), parts: base.parts.filter((part) => (part.layer ?? layers[0]!.id) !== edit.layer) },
+      layer: null,
+    };
+  }
+
+  if (edit.k === 'layerMove') {
+    const from = layers.findIndex((layer) => layer.id === edit.layer);
+    if (from < 0) throw new Error(`没有图层 "${edit.layer}"`);
+    const to = Math.min(layers.length - 1, Math.max(0, Math.trunc(edit.to)));
+    if (to !== from) {
+      const [moved] = layers.splice(from, 1);
+      layers.splice(to, 0, moved!);
+    }
+    return { proto: { ...proto, layers, parts: [...base.parts] }, layer: edit.layer };
+  }
+
+  if (edit.k === 'partLayer') {
+    if (layerAt(layers, edit.layer) === null) throw new Error(`没有图层 "${edit.layer}"`);
+    if (!base.parts.some((part) => part.id === edit.part)) throw new Error(`没有部件 "${edit.part}"`);
+    const moved = base.parts.find((part) => part.id === edit.part)!;
+    const parts = base.parts.filter((part) => part.id !== edit.part);
+    parts.push({ ...moved, layer: edit.layer });
+    return { proto: { ...proto, layers, parts }, layer: edit.layer };
+  }
+
+  const at = layers.findIndex((layer) => layer.id === edit.layer);
+  if (at < 0) throw new Error(`没有图层 "${edit.layer}"`);
+  if (edit.k === 'layerRename') {
+    const name = edit.name.trim();
+    if (name === '') throw new Error('图层名不能为空');
+    layers[at] = { ...layers[at]!, name };
+  } else if (edit.k === 'layerVisible') {
+    layers[at] = { ...layers[at]!, visible: edit.visible };
+  } else {
+    layers[at] = { ...layers[at]!, locked: edit.locked };
+  }
+  return { proto: { ...proto, layers, parts: [...base.parts] }, layer: edit.layer };
 }

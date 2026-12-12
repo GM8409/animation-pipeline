@@ -60,8 +60,16 @@
       .paint-tree summary::-webkit-details-marker { display: none; }
       .paint-tree summary::marker { content: ''; }
       .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: #1a1a22; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; }
-      .paint-layer-row::before { content: '▸'; color: #8a8a96; font-size: 10px; margin-right: 2px; }
-      details[open] > .paint-layer-row::before { content: '▾'; }
+      .paint-layer-caret { flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: #8a8a96; font-size: 10px; cursor: pointer; }
+      .paint-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .paint-layer-actions { display: flex; flex: 0 0 auto; gap: 2px; }
+      .paint-layer-actions button { padding: 0 3px; font-size: 10px; line-height: 16px; }
+      .paint-tree li[data-visible="0"] .paint-layer-name { color: #6a6a76; }
+      .paint-tree > li[data-on="1"] > details > summary { background: #26364c; border-color: #4a7ab5; }
+      .paint-tree li.drop-above > details > summary { border-top: 2px solid #4a7ab5; }
+      .paint-tree li.drop-below > details > summary { border-bottom: 2px solid #4a7ab5; }
+      .layer-tools { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid #2c2c36; margin-top: 6px; }
+      .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: 11px; white-space: nowrap; }
       .paint-tree ul { padding-left: 14px; margin-top: 3px; }
       .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
       .badge { margin-left: 6px; color: #8a8a96; border: 1px solid #2c2c36; border-radius: 3px; padding: 0 4px; font-size: 10px; }

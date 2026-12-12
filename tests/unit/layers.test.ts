@@ -1,7 +1,7 @@
 // B8k · 图层读取：层序 = 整层 z（底→顶），层内顺序 = parts 数组顺序
 import { describe, expect, it } from 'vitest';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { layerIdOf, layersOf, orderedPartsOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
+import { layerEditOf, layerIdOf, layersOf, orderedPartsOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
 
 function part(id: string, layer?: string): Part {
   return {
@@ -43,5 +43,46 @@ describe('layer order', () => {
     expect(layersOf(doc).map((layer) => layer.id)).toEqual(['layer1']);
     expect(layerIdOf(doc, doc.parts[0]!)).toBe('layer1');
     expect(orderedPartsOf(doc).map((item) => item.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('layer edits', () => {
+  it('旧 proto 加层：老部件先归默认层，新层在顶层', () => {
+    const doc = proto([part('a'), part('b')]);
+    const out = layerEditOf(doc, { k: 'layerAdd' });
+    expect(out.layer).toBe('layer2');
+    expect(out.proto.layers?.map((layer) => layer.id)).toEqual(['layer1', 'layer2']);
+    expect(out.proto.parts.map((item) => [item.id, item.layer])).toEqual([['a', 'layer1'], ['b', 'layer1']]);
+  });
+
+  it('复制层：插在源层上方，部件换 id 并归入新层', () => {
+    const doc = proto([part('a', 'front'), part('b', 'back')], [{ id: 'back' }, { id: 'front' }]);
+    const out = layerEditOf(doc, { k: 'layerDup', layer: 'front' });
+    expect(out.layer).toBe('layer3');
+    expect(out.proto.layers?.map((layer) => layer.id)).toEqual(['back', 'front', 'layer3']);
+    const copy = out.proto.parts.filter((item) => item.layer === 'layer3');
+    expect(copy).toHaveLength(1);
+    expect(copy[0]!.id).not.toBe('a');
+  });
+
+  it('删层：连同层内部件一起删；最后一层拒绝', () => {
+    const doc = proto([part('a', 'back'), part('b', 'front')], [{ id: 'back' }, { id: 'front' }]);
+    const out = layerEditOf(doc, { k: 'layerDelete', layer: 'back' });
+    expect(out.proto.layers?.map((layer) => layer.id)).toEqual(['front']);
+    expect(out.proto.parts.map((item) => item.id)).toEqual(['b']);
+    expect(() => layerEditOf(proto([part('a')]), { k: 'layerDelete', layer: 'layer1' })).toThrow('至少保留一层');
+  });
+
+  it('层序 / 显隐 / 部件移层都只改这份 proto', () => {
+    const doc = proto([part('a', 'back'), part('b', 'front')], [{ id: 'back' }, { id: 'front' }]);
+    const moved = layerEditOf(doc, { k: 'layerMove', layer: 'front', to: 0 });
+    expect(moved.proto.layers?.map((layer) => layer.id)).toEqual(['front', 'back']);
+    const hidden = layerEditOf(doc, { k: 'layerVisible', layer: 'back', visible: false });
+    expect(hidden.proto.layers?.[0]?.visible).toBe(false);
+    const into = layerEditOf(doc, { k: 'partLayer', part: 'a', layer: 'front' });
+    expect(into.proto.parts.find((item) => item.id === 'a')?.layer).toBe('front');
+    // 原文档没被改
+    expect(doc.layers?.[0]?.visible).toBeUndefined();
+    expect(doc.parts[0]?.layer).toBe('back');
   });
 });

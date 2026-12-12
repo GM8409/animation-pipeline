@@ -5,7 +5,7 @@
 // 仍在 `runtime/interpreters/` 下，`check-layers` 认这个前缀；切文件不等于多一层。
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { layerSeedOf, orderedPartsOf } from './layers.ts';
+import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
 import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
@@ -68,8 +68,8 @@ export type PartEdit =
       readonly lineWidth?: number | null;
       readonly tension?: number | null;
     }
-  /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
-  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number }
+  /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨，`layer` 空 = 当前默认层。 */
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number }
   /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
   | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
   /** 删整块部件（素材内的一个实例）；模型里点集 / 面 / 线随部件一起消失。 */
@@ -278,6 +278,7 @@ function addPartOf(
     readonly id: string;
     readonly box: Box;
     readonly bone: string | null;
+    readonly layer?: string;
     readonly points?: readonly (readonly [number, number])[];
     readonly faces?: readonly { readonly loop: readonly number[] }[];
     readonly wires?: readonly (readonly [number, number])[];
@@ -309,10 +310,14 @@ function addPartOf(
   const wires: [number, number][] | undefined = edit.wires === undefined
     ? undefined
     : edit.wires.map(([a, b]) => [a, b]);
-  const seed = layerSeedOf(proto);
+  const seed = normalizedLayersOf(proto);
+  const layerId = edit.layer ?? seed.layers[0]!.id;
+  if (!seed.layers.some((layer) => layer.id === layerId)) {
+    throw new Error(`原型里没有图层 "${layerId}"`);
+  }
   const part: Part = {
     id: edit.id,
-    layer: seed.id,
+    layer: layerId,
     name: edit.name ?? `矩形 ${proto.parts.length + 1}`,
     ...(edit.bone === null ? {} : { bone: edit.bone }),
     box: edit.box,
@@ -327,5 +332,5 @@ function addPartOf(
       lineWidth: 1,
     },
   };
-  return { ...proto, layers: seed.layers, parts: [...proto.parts, part] };
+  return { ...proto, layers: seed.layers, parts: [...seed.parts, part] };
 }

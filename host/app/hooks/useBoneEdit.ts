@@ -170,6 +170,22 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已删部件 ${change.part}（${ms} ms）`;
     case 'style':
       return `已改部件 ${change.part} 的画法（${ms} ms）`;
+    case 'layerAdd':
+      return `已加图层 ${bone || ''}${change.name === undefined ? '' : `「${change.name}」`}（${ms} ms）`;
+    case 'layerDup':
+      return `已复制图层 → ${bone || '新层'}（${ms} ms）`;
+    case 'layerDelete':
+      return `已删图层 ${change.layer} 及其部件（${ms} ms）`;
+    case 'layerMove':
+      return `已调整图层 ${change.layer} 的层序 → ${change.to}（${ms} ms）`;
+    case 'layerVisible':
+      return `已${change.visible ? '显示' : '隐藏'}图层 ${change.layer}（${ms} ms）`;
+    case 'layerLock':
+      return `已${change.locked ? '锁定' : '解锁'}图层 ${change.layer}（${ms} ms）`;
+    case 'layerRename':
+      return `已把图层 ${change.layer} 改名为「${change.name}」（${ms} ms）`;
+    case 'partLayer':
+      return `已把部件 ${change.part} 移入图层 ${change.layer}（${ms} ms）`;
     case 'add':
       return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
   }

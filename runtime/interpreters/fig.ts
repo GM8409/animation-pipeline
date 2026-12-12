@@ -10,7 +10,8 @@ import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
-import { orderedPartsOf } from './layers.ts';
+import { isLayerEdit, layerEditOf, orderedPartsOf } from './layers.ts';
+import type { LayerEdit } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
@@ -161,6 +162,8 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
   | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
+  /** 图层增删 / 排序 / 显隐 / 锁定 / 改名，以及把部件移入另一层。 */
+  | LayerEdit
   /**
    * 改部件"形"（B8h/B8k，draw 对象态的 `shape` 面板与编辑态拖点）：
    * 盒 `box` 是**骨局部**坐标，`w/h` 必须为正（退化成线的盒子量出来是 0，看着像部件消失）；
@@ -207,6 +210,10 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
  * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
  */
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
+  if (isLayerEdit(edit)) {
+    const out = layerEditOf(proto, edit);
+    return { proto: out.proto, bone: out.layer ?? '' };
+  }
   if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
   if (edit.k === 'root') return addRootOf(proto);
   if (edit.k === 'chain') return addChainOf(proto, edit.points);

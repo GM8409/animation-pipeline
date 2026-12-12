@@ -134,6 +134,8 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     // 新部件落在默认层，且这份 proto 从此有可落盘的 layers（不是只在前端假树）
     expect(added.layer).toBe('layer1');
     expect(next.layers).toEqual([{ id: 'layer1', name: '图层 1' }]);
+    // 旧 proto 的老部件也要补层，否则写回时 assertLayers 会报“缺 layer”
+    expect(next.parts[0]!.layer).toBe('layer1');
     expect(added.paint.type).toBe('shape');
     if (added.paint.type !== 'shape') throw new Error('画法变了');
     expect(added.paint.points).toEqual([
@@ -144,6 +146,20 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     ]);
     expect(added.paint.faces).toEqual([{ loop: [0, 1, 2, 3] }]);
     expect(() => FigProtoShape.parse(next)).not.toThrow();
+  });
+
+  it('新建矩形可指定当前层；旧部件补到第一层', () => {
+    const proto = FigProtoShape.parse({
+      kind: 'mesh-test',
+      engine: 'fig',
+      unit: 1,
+      bones,
+      layers: [{ id: 'back' }, { id: 'front' }],
+      parts: [partOf(square)],
+    });
+    const next = editPartOf(proto, { k: 'partAdd', id: 'part2', box: { x: 20, y: 0, w: 30, h: 40 }, bone: 'b', layer: 'front' });
+    expect(next.parts[0]!.layer).toBe('back');
+    expect(next.parts[1]!.layer).toBe('front');
   });
 
   it('新建线：给点集和 wires 就照用，不给面、填色为空，盒按点算', () => {

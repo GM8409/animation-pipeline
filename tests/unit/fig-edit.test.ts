@@ -323,3 +323,18 @@ describe('parentChoicesOf · 父骨下拉候选', () => {
     expect(parentChoicesOf(nodes, 'nope')).toEqual({ parent: null, options: ['', 'root', 'upper', 'fore'] });
   });
 });
+
+describe('图层编辑走 figEdit', () => {
+  it('layerAdd 返回新层 id；老 proto 的部件补默认层；过 schema', () => {
+    const out = editBoneOf(three(), { k: 'layerAdd', name: '顶层' });
+    expect(out?.bone).toBe('layer2');
+    const after = asFig(out!.proto);
+    expect(after.layers?.map((item) => item.id)).toEqual(['layer1', 'layer2']);
+    expect(after.parts[0]!.layer).toBe('layer1');
+  });
+
+  it('最后一层删不掉：纯函数抛，不写半份', () => {
+    const doc = asFig(three());
+    expect(() => editBoneOf(doc, { k: 'layerDelete', layer: 'layer1' })).toThrow('至少保留一层');
+  });
+});

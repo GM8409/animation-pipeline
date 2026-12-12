@@ -1,0 +1,189 @@
+// B8k · 图层管理器：draw 的 layer → shape 树 + 层操作（新增 / 复制 / 删除 / 显隐 / 锁定 / 拖拽排序）
+//
+// 数据里的 `layers` 数组是整层 z（底→顶），`parts` 数组是层内前后；侧栏按 draw 的方式
+// **反着列**（顶层在上、层内顶层在上）。展开 / 收起只是本页 UI，不写盘。
+import { useState, type MouseEvent } from 'react';
+import type { SceneState } from '../app/state.ts';
+import { partBindsOf } from '../../runtime/bones.ts';
+import { layersOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
+import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
+
+type Layer = ReturnType<typeof layersOf>[number];
+import { findProto } from '../app/lookup.ts';
+
+interface PartRow {
+  readonly id: string;
+  readonly name?: string;
+}
+
+export function PaintLayers({
+  state,
+  kind,
+  part,
+  layer: currentLayer,
+  onPickPart,
+  onPickLayer,
+  onLayerAdd,
+  onLayerDup,
+  onLayerDelete,
+  onLayerEdit,
+}: {
+  readonly state: SceneState;
+  readonly kind: string | null;
+  readonly part: string | null;
+  readonly layer: string | null;
+  readonly onPickPart: (part: string) => void;
+  readonly onPickLayer: (layer: string) => void;
+  readonly onLayerAdd: () => void;
+  readonly onLayerDup: (layer: string) => void;
+  readonly onLayerDelete: (layer: string) => void;
+  readonly onLayerEdit: (edit: LayerEdit) => void;
+}) {
+  const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
+  const proto = found?.proto.engine === 'fig' ? found.proto : null;
+  const layers = proto === null ? [] : layersOf(proto);
+  const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
+  const active = currentLayer ?? layers[0]?.id ?? null;
+  const moveLayer = (source: string, target: string, above: boolean): void => {
+    if (source === target) return;
+    const without = layers.map((item) => item.id).filter((id) => id !== source);
+    const at = without.indexOf(target);
+    if (at < 0) return;
+    onLayerEdit({ k: 'layerMove', layer: source, to: at + (above ? 1 : 0) });
+  };
+  return (
+    <>
+      <h2>图层（{kind ?? '未选素材'}）</h2>
+      <ul className="paint-list paint-tree" data-testid="paint-parts">
+        {layers.slice().reverse().map((layer) => (
+          <LayerRow
+            key={layer.id}
+            layer={layer}
+            members={proto === null ? [] : partsOfLayer(proto, layer.id)}
+            binds={binds}
+            currentLayer={active}
+            part={part}
+            onPickPart={onPickPart}
+            onPickLayer={onPickLayer}
+            onLayerEdit={onLayerEdit}
+            onDropLayer={moveLayer}
+          />
+        ))}
+        {layers.length === 0 ? <li className="muted">这份素材没有层</li> : null}
+      </ul>
+      <div className="layer-tools" data-testid="paint-layer-tools">
+        <button type="button" data-testid="paint-layer-add" title="新增图层" disabled={proto === null} onClick={onLayerAdd}>
+          ＋ 新增图层
+        </button>
+        <button type="button" data-testid="paint-layer-dup" disabled={active === null} onClick={() => active !== null && onLayerDup(active)}>
+          复制
+        </button>
+        <button type="button" data-testid="paint-layer-del" disabled={layers.length <= 1 || active === null} onClick={() => {
+          const target = layers.find((item) => item.id === active);
+          if (target !== undefined && confirm(`删除图层「${target.name ?? target.id}」及其里的部件？`)) onLayerDelete(target.id);
+        }}>
+          删除
+        </button>
+      </div>
+    </>
+  );
+}
+
+function LayerRow({
+  layer,
+  members,
+  binds,
+  currentLayer,
+  part,
+  onPickPart,
+  onPickLayer,
+  onLayerEdit,
+  onDropLayer,
+}: {
+  readonly layer: Layer;
+  readonly members: readonly PartRow[];
+  readonly binds: ReadonlyMap<string, string | null>;
+  readonly currentLayer: string | null;
+  readonly part: string | null;
+  readonly onPickPart: (part: string) => void;
+  readonly onPickLayer: (layer: string) => void;
+  readonly onLayerEdit: (edit: LayerEdit) => void;
+  readonly onDropLayer: (source: string, target: string, above: boolean) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const [drop, setDrop] = useState<'above' | 'below' | null>(null);
+  const locked = layer.locked === true;
+  const hidden = layer.visible === false;
+  const stop = (event: MouseEvent<HTMLButtonElement>): void => event.stopPropagation();
+  return (
+    <li
+      data-testid={`paint-layer-${layer.id}`}
+      data-on={currentLayer === layer.id || members.some((item) => item.id === part) ? '1' : '0'}
+      data-visible={hidden ? '0' : '1'}
+      className={drop === null ? '' : `drop-${drop}`}
+      draggable
+      onDragStart={(event) => {
+        if ((event.target as HTMLElement).closest('button, input') !== null) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.setData('text/plain', layer.id);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('text/plain')) event.preventDefault();
+        const rect = event.currentTarget.getBoundingClientRect();
+        setDrop(event.clientY - rect.top < rect.height / 2 ? 'above' : 'below');
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const source = event.dataTransfer.getData('text/plain');
+        const above = drop === 'above';
+        setDrop(null);
+        if (source !== '' && source !== layer.id) onDropLayer(source, layer.id, above);
+      }}
+    >
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary className="paint-layer-row" onClick={(event) => { event.preventDefault(); onPickLayer(layer.id); }}>
+          <button type="button" className="paint-layer-caret" data-testid={`paint-layer-caret-${layer.id}`} title={open ? '收起实例' : '展开实例'} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen((prev) => !prev); }}>
+            {open ? '▾' : '▸'}
+          </button>
+          <span className="paint-layer-name">{layer.name ?? layer.id}</span>
+          <span className="badge">{members.length}</span>
+          <span className="paint-layer-actions">
+            <button
+              type="button"
+              data-testid={`paint-layer-lock-${layer.id}`}
+              title={locked ? '解锁图层' : '锁定图层'}
+              onClick={(event) => { stop(event); onLayerEdit({ k: 'layerLock', layer: layer.id, locked: !locked }); }}
+            >
+              {locked ? '锁' : '开'}
+            </button>
+            <button
+              type="button"
+              data-testid={`paint-layer-eye-${layer.id}`}
+              title={hidden ? '显示图层' : '隐藏图层'}
+              onClick={(event) => { stop(event); onLayerEdit({ k: 'layerVisible', layer: layer.id, visible: hidden }); }}
+            >
+              {hidden ? '隐' : '显'}
+            </button>
+          </span>
+        </summary>
+        <ul className="paint-list">
+          {members.slice().reverse().map((item) => (
+            <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={binds.get(item.id) ?? ''} data-on={item.id === part ? '1' : '0'}>
+              <button type="button" className="paint-part-row" disabled={locked} onClick={() => onPickPart(item.id)} title={locked ? '图层已锁定' : '选中这块部件'}>
+                <span>{item.name ?? item.id}</span>
+                <span className="muted">{binds.get(item.id) ?? '未绑骨'}</span>
+              </button>
+            </li>
+          ))}
+          {members.length === 0 ? <li className="muted">这一层还没有部件</li> : null}
+        </ul>
+      </details>
+    </li>
+  );
+}

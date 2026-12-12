@@ -4,18 +4,24 @@
 // B8f 起**骨树搬到右侧坞**（draw 的 `dock-rigtree`）：侧栏是"列东西"，坞是"改东西"，
 // 把可点的骨树塞在侧栏里，会让人分不清"选中"与"改结构"发生在哪一层。
 import type { SceneState } from '../app/state.ts';
-import { partBindsOf } from '../../runtime/bones.ts';
-import { layersOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
 import { findProto } from '../app/lookup.ts';
 import type { PaintView } from './PaintChrome.tsx';
+import { PaintLayers } from './PaintLayers.tsx';
+import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 
 export function PaintSide({
   state,
   kind,
   view,
   part,
+  layer,
   onPick,
   onPickPart,
+  onPickLayer,
+  onLayerAdd,
+  onLayerDup,
+  onLayerDelete,
+  onLayerEdit,
   onNewProto,
   onNewProject,
   onOpenProject,
@@ -24,8 +30,14 @@ export function PaintSide({
   readonly kind: string | null;
   readonly view: PaintView;
   readonly part: string | null;
+  readonly layer: string | null;
   readonly onPick: (kind: string) => void;
   readonly onPickPart: (part: string) => void;
+  readonly onPickLayer: (layer: string) => void;
+  readonly onLayerAdd: () => void;
+  readonly onLayerDup: (layer: string) => void;
+  readonly onLayerDelete: (layer: string) => void;
+  readonly onLayerEdit: (edit: LayerEdit) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
   readonly onNewProto: () => void;
   /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
@@ -37,7 +49,18 @@ export function PaintSide({
       {view === 'assets' ? (
         <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} onNewProject={onNewProject} onOpenProject={onOpenProject} />
       ) : (
-        <Layers state={state} kind={kind} part={part} onPickPart={onPickPart} />
+        <PaintLayers
+          state={state}
+          kind={kind}
+          part={part}
+          layer={layer}
+          onPickPart={onPickPart}
+          onPickLayer={onPickLayer}
+          onLayerAdd={onLayerAdd}
+          onLayerDup={onLayerDup}
+          onLayerDelete={onLayerDelete}
+          onLayerEdit={onLayerEdit}
+        />
       )}
     </section>
   );
@@ -95,47 +118,3 @@ function Assets({
   );
 }
 
-/**
- * 图层管理器：draw 的 layer → shape 树。
- *
- * 数据里的 `layers` 数组是整层 z（底→顶），`parts` 数组是层内前后；侧栏按 draw 的方式
- * **反着列**（顶层在上、层内顶层在上）。层可以展开 / 收起，但收起状态只是本页 UI，不写盘。
- */
-function Layers({ state, kind, part, onPickPart }: { readonly state: SceneState; readonly kind: string | null; readonly part: string | null; readonly onPickPart: (part: string) => void }) {
-  const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
-  const proto = found?.proto.engine === 'fig' ? found.proto : null;
-  const layers = proto === null ? [] : layersOf(proto);
-  const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
-  return (
-    <>
-      <h2>图层（{kind ?? '未选素材'}）</h2>
-      <ul className="paint-list paint-tree" data-testid="paint-parts">
-        {layers.slice().reverse().map((layer) => {
-          const members = proto === null ? [] : partsOfLayer(proto, layer.id);
-          return (
-            <li key={layer.id} data-testid={`paint-layer-${layer.id}`} data-on={members.some((item) => item.id === part) ? '1' : '0'}>
-              <details open>
-                <summary className="paint-layer-row">
-                  <span>{layer.name ?? layer.id}</span>
-                  <span className="badge">{members.length}</span>
-                </summary>
-                <ul className="paint-list">
-                  {members.slice().reverse().map((item) => (
-                    <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={binds.get(item.id) ?? ''} data-on={item.id === part ? '1' : '0'}>
-                      <button type="button" className="paint-part-row" onClick={() => onPickPart(item.id)} title="选中这块部件">
-                        <span>{item.name ?? item.id}</span>
-                        <span className="muted">{binds.get(item.id) ?? '未绑骨'}</span>
-                      </button>
-                    </li>
-                  ))}
-                  {members.length === 0 ? <li className="muted">这一层还没有部件</li> : null}
-                </ul>
-              </details>
-            </li>
-          );
-        })}
-        {layers.length === 0 ? <li className="muted">这份素材没有层</li> : null}
-      </ul>
-    </>
-  );
-}

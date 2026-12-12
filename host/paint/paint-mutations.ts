@@ -3,6 +3,7 @@
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
+import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
@@ -37,6 +38,12 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onBone: (path: string, change: BoneEdit): Promise<boolean> | undefined => {
       if (current === null) return undefined;
       return bones.edit(current, change);
+    },
+    /** 图层操作返回新加 / 复制的层 id（其余返回被操作的层 id），给侧栏选层用。 */
+    onLayer: async (change: LayerEdit): Promise<string | null> => {
+      if (current === null) return null;
+      const result = await bones.editResult(current, change);
+      return result.ok ? (result.bone === '' ? null : result.bone) : null;
     },
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });

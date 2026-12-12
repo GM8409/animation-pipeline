@@ -19,6 +19,7 @@ export function usePaintCreateSession<T extends SceneLike>(
   bones: BoneEditHandle,
   part: string | null,
   pickPart: (part: string | null) => void,
+  layer: string | null,
 ) {
   const [createOpts, setCreateOpts] = useState(CREATE_DEFAULTS);
   const [pending, setPending] = useState<PendingCreate | null>(null);
@@ -31,14 +32,17 @@ export function usePaintCreateSession<T extends SceneLike>(
 
   const beginPending = (shape: NewShapePart, boneId: string | null, source: CreateSource): void => {
     if (baseScene.current === null || baseScene.found === null || baseScene.found.proto.engine !== 'fig') return;
-    const id = nextPartIdOf(baseScene.found.proto.parts.map((item) => item.id));
-    setPending({ id, material: baseScene.current, bone: boneId, part: nameNewPart(shape, baseScene.found.proto.parts), source });
+    const proto = baseScene.found.proto;
+    const target = layer ?? proto.layers?.[0]?.id ?? 'layer1';
+    if (proto.layers?.find((item) => item.id === target)?.locked === true) return;
+    const id = nextPartIdOf(proto.parts.map((item) => item.id));
+    setPending({ id, material: baseScene.current, bone: boneId, ...(layer === null ? {} : { layer }), part: nameNewPart(shape, proto.parts), source });
     pickPart(id);
   };
 
   const commitPending = (): void => {
     if (pending === null) return;
-    void bones.edit(pending.material, { k: 'partAdd', id: pending.id, bone: pending.bone, ...pending.part }).then((ok) => {
+    void bones.edit(pending.material, { k: 'partAdd', id: pending.id, bone: pending.bone, ...(pending.layer === undefined ? {} : { layer: pending.layer }), ...pending.part }).then((ok) => {
       if (!ok) return;
       setPending(null);
       pickPart(pending.id);

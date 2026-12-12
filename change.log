@@ -19,12 +19,53 @@
 
 ---
 
+## #111 · 2026-12-12 · 层操作：增删复制 / 拖拽排序 / 显隐锁定 / 新部件落当前层
+
+**做了什么**
+- `runtime/interpreters/layers.ts`：新增 `LayerEdit` 与 `layerEditOf` 纯函数：
+  - `layerAdd` / `layerDup` / `layerDelete` / `layerMove` / `layerVisible` / `layerLock` / `layerRename` / `partLayer`。
+  - `normalizedLayersOf` 在第一次写层时把旧 proto 的老部件补到默认层，不丢部件；加层 / 复制 / 删层 / 移层都不会改入参。
+  - 删除最后一层直接拒绝（没有层就没有绘制空间）；层 id / 新部件 id 都避开已用 id。
+- `runtime/interpreters/fig.ts`：`BoneEdit` 并入 `LayerEdit`，`figEdit` 分派到 `layerEditOf`，返回的 `bone` 复用为新层 id；`isLayerEdit` 放在 `layers.ts`，不把 `fig.ts` 撑过 400 行。
+- `runtime/interpreters/fig-part.ts`：`partAdd` 支持 `layer`，`addPartOf` 先 `normalizedLayersOf` 再落部件；新部件可落到当前层，旧部件不会被 schema 判“缺 layer”。
+- `host/paint/usePaintCreateSession.ts` / `paint-pending.ts`：待定实例记录 `layer`，预览和提交都落到当前层；当前层锁定则不开始创建。
+- `host/paint/PaintLayers.tsx`（新，从 `PaintSide` 抽出）：
+  - 层行：caret 独立展开 / 收起，点层行只选层；`显 / 隐`、`开 / 锁` 写 `layer.visible / layer.locked`。
+  - 整层拖拽：按落点在上半 / 下半算整层 z，走 `layerMove`；拖拽高亮 `drop-above / drop-below`。
+  - 底部 `＋ 新增图层 / 复制 / 删除`；删除带 confirm，最后一层禁用。
+  - 锁定层的部件行禁用，画布命中与拖角跳过该层；新部件不能落锁定层。
+- `host/paint/PaintShell.tsx`：`layer` 会话状态；选部件自动跟到所属层，点层行清部件；`actions.onLayer` 把层编辑结果 id 回传给“新增 / 复制”选中新层。
+- `host/paint/usePaintEditDelete.ts`（新）：把 Delete 分派从 `PaintShell` 挪出，压回 400 行 / 80 行硬线。
+- `host/paint/index.html`：层工具、caret、锁定 / 隐藏、拖拽落点样式。
+
+**为什么这么做**
+- 层的 z 是整层变，不能只在前端假树里调；增删复制 / 排序 / 显隐都必须进 `proto.json`，下一次进来才是同一份。
+- 当前层是“新部件落哪”的会话状态，不写进素材；锁层是编辑守卫，锁住后画布命中和侧栏行一起拒绝，才是真锁。
+- 没有抽 `lib/` 或公共 render：层操作留在解释器私有区，宿主只拿 `LayerEdit` 与 id。
+
+**怎么验的**
+- 单元：`tests/unit/layers.test.ts` 7 条（层序 / 旧 proto 归一 / 加层 / 复制 / 删除拒绝 / 排序 / 移层）、`tests/unit/fig-edit.test.ts` +2 条（`figEdit` 的 layerAdd 与最后一层拒绝）、`tests/unit/fig-shape.test.ts` +1 条（`partAdd.layer` 落指定层、旧部件补默认层）。
+- 浏览器实测（临时工程）：
+  - 新增层：磁盘出现 `layer1 + layer2`，老 6 个部件全部补 `layer1`；截图 `docs/shots/2026-12-12-paint-layer-tools.png`。
+  - 复制空层：磁盘出现 `layer3「图层 2 副本」`。
+  - 隐藏 `layer1`：磁盘 `visible:false`，画布整层消失；截图 `...-paint-layer-hidden.png`。
+  - 拖 `layer2` 到 `layer3` 上半：磁盘顺序变 `layer1, layer3, layer2`。
+  - 选 `layer2` 画矩形并完成：新 `part6.layer === 'layer2'`；截图 `...-paint-layer-create.png`。
+  - 锁定 `layer2`：部件行 `disabled=true`，再拖矩形没有 pending；截图 `...-paint-layer-locked.png`。
+- `npm run check`：**81 文件 / 757 tests 全绿**；`check-layers` / `check-size` / `check-migrate` 全绿。
+
+**下一步**
+- 层名双击改名 / 层过滤框；每行部件眼的独立显隐（schema 还没有 part.visible）。
+- 旧 `proto.json` 的写回迁移只在第一次写层时发生；是否加载即迁移仍待拍板。
+
+---
+
 ## #110 · 2026-12-12 · 图层落 proto / 侧栏层级树 / 两个入口不互链
 
 **做了什么**
 - `contract/schema/fig-layer.ts`（新）：`LayerShape`（id / name / visible / locked）、`assertLayers`——层 id 唯一；有真实 `layers` 时每个 part 必须有 `layer`，且指向存在的层。
 - `contract/schema/fig.ts`：`FigProto.layers?: Layer[]`（数组顺序 = 整层 z，底→顶）与 `Part.layer?: string`；`assertFig` 调 `assertLayers`。
-- `runtime/interpreters/layers.ts`（新，从 `runtime/layers.ts` 挪进解释器私有区过 `check-layers`）：`layersOf / layerIdOf / partsOfLayer / orderedPartsOf / layerSeedOf`；旧 proto 没有 `layers` 时折成单默认层 `layer1`。
+- `runtime/interpreters/layers.ts`（新，从 `runtime/layers.ts` 挪进解释器私有区过 `check-layers`）：`layersOf / layerIdOf / partsOfLayer / orderedPartsOf`；旧 proto 没有 `layers` 时折成单默认层 `layer1`。
 - `runtime/interpreters/fig.ts` / `fig-part.ts`：`drawFig`、`partBoxesOf` 改走 `orderedPartsOf`——先层序、再层内 `parts` 顺序；隐藏层整层跳过。`addPartOf` 新部件写 `layer` 并补默认 `layers`。
 - `writer/projectops.mjs`：`initProject` 的第一份素材与 `createProto` 的空白素材都带 `layers:[{id:'layer1',name:'图层 1'}]`；首个 `body` 带 `layer:'layer1'`。
 - `host/paint/PaintSide.tsx` / `index.html`：`图层管理器` 从平铺 parts 改成 `layer → part` 树；层与层内部件都倒序显示（顶层在上）；行尾显示 `未绑骨 / 骨 id`，层行显示成员数，支持展开 / 收起（收起只是 UI，不写盘）。
