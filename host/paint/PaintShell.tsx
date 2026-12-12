@@ -21,13 +21,15 @@ import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './PaintSide.tsx';
-import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
+import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
-import { statusOf } from './paint-status.ts';
+import { hintOf, statusOf } from './paint-status.ts';
 import { makeAddPart, nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
+import type { PaintShow } from './ViewDock.tsx';
+import { usePaintDisplay } from './paint-display.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -93,7 +95,6 @@ function usePaintState() {
   const [editSub, setEditSubRaw] = useState<PaintEditSub>('point');
   const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
   const [face, setFace] = useState<number | null>(null);
-  /** 加点工具：面内 / 边中点 / 边自由点；非空时画布左键只加点，不做选择。 */
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
   const setEditSub = (next: PaintEditSub): void => {
     setEditSubRaw(next);
@@ -108,6 +109,7 @@ function usePaintState() {
   const skeleton = mode === 'skeleton';
   const edit = mode === 'edit';
   const [rectTool, setRectTool] = useState(false);
+  const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
@@ -157,7 +159,7 @@ function usePaintState() {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
 }
 
 /**
@@ -166,7 +168,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, show, setShow, fitKey, fit, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
   const { current, found, tree, node, total, width, height } = scene;
   const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
   return (
@@ -194,12 +196,11 @@ function PaintBody() {
       <PaintToolbar
         skeleton={skeleton}
         edit={edit}
-        rectTool={rectTool}
         current={current}
-        status={statusOf(paint)}
+        selected={(part === null ? 0 : 1) + (bone === null ? 0 : 1)}
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
-        onRect={setRectTool}
+        onFit={fit}
       />
       <PaintStage
         found={found}
@@ -216,6 +217,9 @@ function PaintBody() {
         edges={edges}
         face={face}
         rectTool={rectTool}
+        showGrid={show.grid}
+        showAxes={show.axes}
+        fitKey={fitKey}
         onPick={setBone}
         onPickPart={setPart}
         onAng={actions.onAng}
@@ -237,13 +241,14 @@ function PaintBody() {
         }}
       />
       <PaintRight paint={paint} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={statusOf(paint)} />
     </div>
   );
 }
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, rectTool, setRectTool, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -261,6 +266,10 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         point2={point2}
         edges={edges}
         face={face}
+        rectTool={rectTool}
+        show={show}
+        onShow={setShow}
+        onRect={setRectTool}
         onSub={setEditSub}
         onAddMode={setAddMode}
         onConnect={(a, b) => {

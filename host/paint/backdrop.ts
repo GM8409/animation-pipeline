@@ -41,11 +41,17 @@ export function gridSteps(scale: number): readonly [number, number] {
 }
 
 /** 底色 → 网格 → 坐标轴，顺序与 draw 的 `paint()` 一致（实例之前）。 */
-export function drawBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number, view: Fit): void {
+export function drawBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  view: Fit,
+  show: { readonly grid?: boolean; readonly axes?: boolean } = {},
+): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-  drawGrid(ctx, width, height, view);
-  drawAxes(ctx, width, height, view);
+  if (show.grid !== false) drawGrid(ctx, width, height, view);
+  if (show.axes !== false) drawAxes(ctx, width, height, view);
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, width: number, height: number, view: Fit): void {

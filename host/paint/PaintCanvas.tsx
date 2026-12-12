@@ -14,7 +14,7 @@ import type { Box } from '../../contract/types.ts';
 import { boneSticksOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
-import { panBy, zoomAt } from '../app/canvas/view.ts';
+import { panBy } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import { angleAt, boneLocalBoxOf, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
@@ -25,6 +25,8 @@ import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-geom.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
+import { useCanvasVersion } from './paint-canvas-size.ts';
+import { useCanvasZoom } from './paint-canvas-zoom.ts';
 
 /** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
 type FigProto = CanvasProto;
@@ -50,6 +52,11 @@ export interface PaintCanvasProps {
   readonly face?: number | null;
   /** 矩形工具：对象态在画布上拖一个框，抬手就落一块四角一面的几何。 */
   readonly rectTool: boolean;
+  /** 显示 / 视图：网格与坐标轴是"人此刻怎么看"，只活在这一层。 */
+  readonly showGrid?: boolean;
+  readonly showAxes?: boolean;
+  /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
+  readonly fitKey?: number;
   readonly onPick: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   /** 对象态点中一块部件（点空白 = null）。 */
@@ -73,9 +80,8 @@ export interface PaintCanvasProps {
   readonly onAddPart: (box: Box, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, rectTool, showGrid = true, showAxes = true, fitKey = 0, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const [version, setVersion] = useState(0);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
   const dragRef = useRef<{ bone: string; joint: { x: number; y: number } } | null>(null);
@@ -96,6 +102,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
   angRef.current = onAng;
   const boxRef = useRef(onBox);
   boxRef.current = onBox;
+  const [version, repaint] = useCanvasVersion(ref, fitKey, () => {
+    viewRef.current = null;
+  });
+  useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
 
   useEffect(() => {
     setCursor(addMode === null ? 'grab' : 'crosshair');
@@ -106,8 +116,11 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (el === null) return;
     const ctx = el.getContext('2d');
     if (ctx === null) return;
-    el.width = width;
-    el.height = height;
+    const rect = el.getBoundingClientRect();
+    const w = rect.width > 10 ? Math.round(rect.width) : width;
+    const h = rect.height > 10 ? Math.round(rect.height) : height;
+    el.width = w;
+    el.height = h;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const over = overrideRef.current;
     const resize = resizeRef.current;
@@ -116,11 +129,11 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     const shaped = resize === null ? angled : withBox(angled, resize.part, resize.box);
     const view = pointPreview === null ? shaped : withPoints(shaped, pointPreview.part, pointPreview.points);
     const box = measureFig(view, {});
-    const fit = fitOf(box, width, height);
+    const fit = fitOf(box, w, h);
     fitRef.current = fit;
     const cam = viewRef.current ?? fit;
     // 底色 / 网格 / 坐标轴先画，实例盖在上面——与 draw 的 `paint()` 同序。
-    drawBackdrop(ctx, width, height, cam);
+    drawBackdrop(ctx, w, h, cam, { grid: showGrid, axes: showAxes });
     const raster: Raster = contextRaster(ctx);
     ctx.save();
     ctx.translate(cam.ox, cam.oy);
@@ -151,35 +164,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (handles !== null) drawHandles(ctx, handles.corners, cam);
     const pending = rectRef.current;
     if (pending !== null) drawRectPreview(ctx, pending.a, pending.b, cam);
-  }, [proto, width, height, bone, part, showBones, edit, editSub, point, point2, edges, face, version, addMode]);
-
-  // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
-  useEffect(() => {
-    const el = ref.current;
-    if (el === null) return;
-    const wheel = (event: WheelEvent): void => {
-      const fit = fitRef.current;
-      if (fit === null) return;
-      event.preventDefault();
-      const rect = el.getBoundingClientRect();
-      const px = ((event.clientX - rect.left) * el.width) / rect.width;
-      const py = ((event.clientY - rect.top) * el.height) / rect.height;
-      viewRef.current = zoomAt(viewRef.current ?? fit, event.deltaY < 0 ? 1.1 : 1 / 1.1, px, py);
-      setVersion((value) => value + 1);
-    };
-    const double = (): void => {
-      // 编辑态的双击归"边上加点"（React 的 onDoubleClick），不把视图打回适配。
-      if (edit) return;
-      viewRef.current = null;
-      setVersion((value) => value + 1);
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    el.addEventListener('dblclick', double);
-    return () => {
-      el.removeEventListener('wheel', wheel);
-      el.removeEventListener('dblclick', double);
-    };
-  }, [edit]);
+  }, [proto, width, height, bone, part, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes]);
 
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => {
@@ -274,7 +259,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       const point = localOf(event);
       if (point === null) return;
       rectRef.current = { ...rect, b: point, moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2 };
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     const pan = panRef.current;
@@ -287,7 +272,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       const dy = ((event.clientY - pan.y) * el.height) / rect.height;
       viewRef.current = panBy(viewRef.current ?? fit, dx, dy);
       panRef.current = { x: event.clientX, y: event.clientY };
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     const drag = dragRef.current;
@@ -303,14 +288,14 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       const points = movedPoint(pointDrag.points0, pointDrag.index, to.x - from.x, to.y - from.y);
       pointDragRef.current = { ...pointDrag, changed: true };
       pointPreviewRef.current = { part: pointDrag.part, points };
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     if (resize !== null) {
       const handles = partHandlesOf(proto, resize.part);
       if (handles === null || point === null) return;
       resizeRef.current = { ...resize, box: handles.boxFrom(resize.index, point), changed: true };
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     if (drag === null) {
@@ -332,7 +317,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (point === null) return;
     const ang = round1(angleAt(drag.joint, point) - parentWorldAng(proto, drag.bone));
     overrideRef.current = { bone: drag.bone, ang };
-    setVersion((value) => value + 1);
+    repaint();
   };
 
   const up = (): void => {
@@ -353,17 +338,17 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       if (pointDrag.changed && pointPreview !== null && pointPreview.part === pointDrag.part) {
         onPoints?.(pointDrag.part, pointPreview.points);
       }
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     if (rect !== null) {
       if (rect.moved) onAddPart(boneLocalBoxOf(proto, bone, rect.a, rect.b), bone);
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     if (resize !== null) {
       if (resize.changed) boxRef.current(resize.part, resize.box);
-      setVersion((value) => value + 1);
+      repaint();
       return;
     }
     if (drag !== null && over !== null && over.bone === drag.bone) angRef.current(drag.bone, over.ang);
@@ -393,7 +378,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
       onPointerUp={up}
       onPointerCancel={up}
       onDoubleClick={dbl}
-      style={{ width: '100%', height: 'auto', display: 'block', cursor, touchAction: 'none' }}
+      style={{ width: '100%', height: '100%', display: 'block', cursor, touchAction: 'none' }}
     />
   );
 }

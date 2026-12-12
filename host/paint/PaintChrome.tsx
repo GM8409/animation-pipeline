@@ -13,6 +13,9 @@ import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
+import { CreateDock } from './CreateDock.tsx';
+import { ViewDock } from './ViewDock.tsx';
+import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
 export type PaintView = 'assets' | 'layers';
@@ -113,25 +116,23 @@ export function PaintRail({
 export { PaintStage } from './PaintStage.tsx';
 
 
-/** 工具条：对象 / 编辑 / 骨架（draw 的模式条在画布顶上）+ 当前素材 + 一句状态。 */
+/** 工具条：draw 的模式组 + 选择 + 已选计数 + 适配；状态句移到底部状态行。 */
 export function PaintToolbar({
   skeleton,
   edit,
-  rectTool,
   current,
-  status,
+  selected,
   onSkeleton,
   onEdit,
-  onRect,
+  onFit,
 }: {
   readonly skeleton: boolean;
   readonly edit: boolean;
-  readonly rectTool: boolean;
   readonly current: string | null;
-  readonly status: string;
+  readonly selected: number;
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
-  readonly onRect: (next: boolean) => void;
+  readonly onFit: () => void;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
@@ -144,24 +145,33 @@ export function PaintToolbar({
       <button type="button" data-testid="paint-skeleton" data-on={skeleton ? '1' : '0'} onClick={() => onSkeleton(true)}>
         骨架
       </button>
-      <button
-        type="button"
-        data-testid="paint-rect"
-        data-on={rectTool ? '1' : '0'}
-        disabled={skeleton || edit}
-        title="矩形工具：在画布上拖一个框，抬手落一块四角一面的几何"
-        onClick={() => onRect(!rectTool)}
-      >
-        矩形
+      <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
+      <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 边 / 面" onClick={() => undefined}>
+        选择
       </button>
       <span className="muted" style={{ marginLeft: 8 }}>
         {current === null ? '没有素材' : `素材 ${current}`}
       </span>
       <span className="toolbar-gap" />
-      <span className="muted" data-testid="paint-status">
+      <span className="muted" data-testid="paint-selected">
+        已选 {selected} 项
+      </span>
+      <button type="button" data-testid="paint-fit" title="适配素材（双击画布同一条）" onClick={onFit}>
+        适配
+      </button>
+    </div>
+  );
+}
+
+/** 底部状态行：左边一句提示、右边当前状态（draw 的 hint / stats 同位）。 */
+export function PaintStatusBar({ hint, status }: { readonly hint: string; readonly status: string }) {
+  return (
+    <footer className="statusbar">
+      <span className="hint-text">{hint}</span>
+      <span className="status-main" data-testid="paint-status">
         {status}
       </span>
-    </div>
+    </footer>
   );
 }
 
@@ -189,6 +199,10 @@ export function PaintDocks({
   point2 = null,
   edges = [],
   face = null,
+  rectTool = false,
+  show = { grid: true, axes: true, others: true, solid: false },
+  onShow = () => undefined,
+  onRect = () => undefined,
   onSub,
   onAddMode,
   onConnect,
@@ -215,6 +229,10 @@ export function PaintDocks({
   readonly point2?: number | null;
   readonly edges?: readonly (readonly [number, number])[];
   readonly face?: number | null;
+  readonly rectTool?: boolean;
+  readonly show?: PaintShow;
+  readonly onShow?: (next: PaintShow) => void;
+  readonly onRect?: (next: boolean) => void;
   readonly onSub?: (next: PaintEditSub) => void;
   readonly onAddMode?: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
@@ -317,6 +335,8 @@ export function PaintDocks({
           <PartBinds parts={parts} bone={node === null ? null : node.id} path={found.path} onBindPart={(_path, part, next) => onBindPart(part, next)} />
         </DockFrame>
       ) : null}
+      {skeleton || edit ? null : <CreateDock rectTool={rectTool} onRect={onRect} />}
+      <ViewDock show={show} onShow={onShow} />
     </aside>
   );
 }

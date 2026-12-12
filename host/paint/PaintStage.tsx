@@ -22,6 +22,9 @@ export function PaintStage({
   edges = null,
   face = null,
   rectTool,
+  showGrid = true,
+  showAxes = true,
+  fitKey = 0,
   onPick,
   onPickPart,
   onAng,
@@ -49,6 +52,9 @@ export function PaintStage({
   readonly edges?: readonly (readonly [number, number])[] | null;
   readonly face?: number | null;
   readonly rectTool: boolean;
+  readonly showGrid?: boolean;
+  readonly showAxes?: boolean;
+  readonly fitKey?: number;
   readonly onPick: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
@@ -102,6 +108,9 @@ export function PaintStage({
         edges={edges}
         face={face}
         rectTool={rectTool}
+        showGrid={showGrid}
+        showAxes={showAxes}
+        fitKey={fitKey}
         onPick={onPick}
         onAng={onAng}
         onPickPart={onPickPart}

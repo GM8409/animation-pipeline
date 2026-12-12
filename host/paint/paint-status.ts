@@ -2,6 +2,20 @@
 // 从 `PaintShell.tsx` 切出来只为压 400 行硬线。
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
+/** 左下提示条：比状态句更长的一句操作提示（draw 的 hint）。 */
+export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null): string {
+  if (addMode !== null) return '加点中：Esc 退出；落点后自动选中新点。';
+  if (mode === 'edit') {
+    return editSub === 'point'
+      ? '编辑模式：拖点移动；Shift 点第二个点可连接；双击边加点；1/2/3 切点线面。'
+      : editSub === 'edge'
+        ? '编辑（边）：点边选中，Shift 加减选；闭合环可「删除内面」；Delete 删边。'
+        : '编辑（面）：点面内选中；Delete 只删面，边界留成 wire。';
+  }
+  if (mode === 'skeleton') return '骨架模式：点骨选中；拖骨改静息角；Tab 回对象。';
+  return '对象模式：点部件选中；拖四角改盒；滚轮缩放，空白拖平移，双击适配。';
+}
+
 export function statusOf(paint: {
   readonly rectTool: boolean;
   readonly bones: { readonly status?: string };
