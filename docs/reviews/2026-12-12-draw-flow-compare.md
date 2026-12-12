@@ -45,12 +45,27 @@
 7. **点编辑细节**：draw 有 `面内加点 / 连接两点 / 切分面 / 删除选中点` 四个动作，且按选中数启用；我们有加点、连接、删点、删边、删面，但缺“切分面”这个显式按钮（弦切是连线时自动做的）。
 8. **状态与提示**：draw 底部左侧状态串带模式、子工具、图层、实例、点数、缩放、保存态；右侧是当前操作提示。我们是左提示、右状态，信息量少一截。
 
+## 落地（2026-12-12 晚）
+
+按“先实测、再对代码、再开发”的规矩，实测完 draw 的 `点 / 线 / 面` 后做了第一刀：
+
+- 子工具从编辑坞挪到顶栏：`对象 / 编辑 / 骨架 ｜ 点 / 线 / 面 ｜ 选择 ...`，只在编辑态出现；`1/2/3` 仍可切。
+- 右侧只渲染当前子态一个坞：`点属性 / 线属性 / 面属性`，`data-dock` 分别是 `edit-point / edit-edge / edit-face`；不再三块同屏。
+- 顶栏按钮 `white-space: nowrap`，面包屑 `flex: 1 1 auto`；左竖条 / 侧栏从 152/260 收到 120/220，和 draw 的 112/108 更接近，1280 宽度下面包屑不再截断。
+- 实测：`paint-sub-point.png`、`paint-sub-line.png`、`paint-sub-face.png`；DOM 里任一时刻只有 `[data-dock^="edit-"]` 一个。
+- draw 对照：`docs/shots/draw/2026-12-12-draw-line-dock.png`、`...-draw-face-dock.png`。
+
+还没动的：编辑事务（完成/取消/一步撤销）、实例属性的 α/透明度/删除/拆分、创建坞其余类型。
+
 ## 截图
 
 - `docs/shots/draw/2026-12-12-draw-create-dock.png`：创建几何坞六类型 + 圆角/插值点 + 完成/取消。
 - `docs/shots/draw/2026-12-12-draw-point-drag.png`：编辑 + 点，左上点拖到内侧，面实时变形，点属性 1/4，状态“未保存”。
 - `docs/shots/draw/2026-12-12-draw-object-instance.png`：完成后回对象态，包围盒按新点集重算；实例属性全量字段。
-- `docs/shots/2026-12-12-paint-edit-compare.png`：我们的编辑态同尺寸对照，三子态挤在一个坞里。
+- `docs/shots/draw/2026-12-12-draw-line-dock.png`：编辑 · 线，右侧只有线属性坞。
+- `docs/shots/draw/2026-12-12-draw-face-dock.png`：编辑 · 面，右侧只有面属性坞。
+- `docs/shots/2026-12-12-paint-edit-compare.png`：改前的编辑态，三子态挤在一个坞里。
+- `docs/shots/2026-12-12-paint-sub-point.png` / `...-paint-sub-line.png` / `...-paint-sub-face.png`：改后顶栏子工具 + 单坞。
 
 ## 下一步（待拍板）
 
