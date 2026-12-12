@@ -19,13 +19,20 @@ describe('init · 骨架', () => {
     expect(existsSync(path.join(target, 'project.json'))).toBe(true);
     expect(existsSync(path.join(target, 'clips', 'intro.json'))).toBe(true);
     expect(existsSync(path.join(target, 'prototypes'))).toBe(true);
+    expect(existsSync(path.join(target, 'prototypes', 'first-film', 'proto.json'))).toBe(true);
     expect(existsSync(path.join(target, 'media'))).toBe(true);
 
     const scene = await readProject(target);
     expect(scene.project.id).toBe('first-film');
     expect(scene.project.clips).toEqual([{ clip: 'intro', file: 'clips/intro.json' }]);
     expect(scene.clips[0]?.cam.keys).toHaveLength(1);
-    expect(scene.prototypes).toEqual([]);
+    // 新建工程 = 建一份素材：登记表与磁盘各有一份，且能读回一颗能开工的 fig
+    expect(scene.project.prototypes).toEqual(['prototypes/first-film/proto.json']);
+    expect(scene.prototypes.map((item) => item.proto.kind)).toEqual(['first-film']);
+    const proto = scene.prototypes[0]?.proto;
+    expect(proto?.engine).toBe('fig');
+    expect(proto?.engine === 'fig' ? proto.bones.map((bone: { id: string }) => bone.id) : []).toEqual(['root']);
+    expect(proto?.engine === 'fig' ? proto.parts.map((part) => [part.id, part.bone]) : []).toEqual([['body', 'root']]);
   });
 
   it('目录名带空格 → id 里没有空格（否则过不了 IdSchema）', async () => {

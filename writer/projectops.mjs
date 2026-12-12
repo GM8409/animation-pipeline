@@ -10,7 +10,7 @@ import { cpSync, existsSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClipSchema, ProjectSchema } from '../contract/schema/index.ts';
+import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { validate } from '../contract/validate.ts';
 import { SCHEMA_VERSION } from '../contract/version.ts';
 import { isInside, resolveWithin } from './paths.mjs';
@@ -29,6 +29,11 @@ const writeJson = (abs, doc) => writeFile(abs, `${JSON.stringify(doc, null, 2)}\
 
 /**
  * 建工程骨架：空目录能直接开工，出来的目录必须能过 `GET /scene`。
+ *
+ * **新建工程 = 建一份素材**（draw 里工程与素材是同一件事：一个工程一套骨、一份画布）。
+ * 所以这里顺手写出第一份 `prototypes/<id>/proto.json` 并登记进 `project.json`——
+ * 不登记就是"登记但不存在/存在但未登记"的报错态（arch-2 E13 第 4 条），没人想要那种空工程。
+ * 素材内容只有"能开工"这一条要求：一根根骨 + 一个挂它的矩形，形状和数值都可改。
  * @param {string} targetDir 目标目录（绝对或相对 fsRoot）
  * @param {{ fsRoot?: string, title?: string, output?: { w: number, h: number } }} [options]
  */
@@ -51,6 +56,7 @@ export async function initProject(targetDir, options = {}) {
 
   const id = path.basename(abs).replace(/\s+/g, '-');
   const output = options.output ?? { w: 1920, h: 1080 };
+  const protoFile = `prototypes/${id}/proto.json`;
   const project = {
     version: SCHEMA_VERSION,
     id,
@@ -58,7 +64,22 @@ export async function initProject(targetDir, options = {}) {
     clips: [{ clip: 'intro', file: 'clips/intro.json' }],
     output,
     framing: { aspect: output.w / output.h, lock: true },
-    prototypes: [],
+    prototypes: [protoFile],
+  };
+  // 第一份素材：一工程一套骨（draw 的"一个工程 = 一份素材"），所以 kind 与工程同名。
+  const proto = {
+    kind: id,
+    engine: 'fig',
+    unit: 1,
+    bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+    parts: [
+      {
+        id: 'body',
+        bone: 'root',
+        box: { x: 0, y: 0, w: 320, h: 200 },
+        paint: { type: 'shape', radius: 12, fill: '#e8e8ef' },
+      },
+    ],
   };
   const clip = {
     id: 'intro',
@@ -75,6 +96,7 @@ export async function initProject(targetDir, options = {}) {
   const checks = [
     [ProjectSchema, project, 'project.json'],
     [ClipSchema, clip, 'clips/intro.json'],
+    [PrototypeSchema, proto, protoFile],
   ];
   for (const [schema, doc, file] of checks) {
     const checked = validate(schema, doc, file);
@@ -84,12 +106,13 @@ export async function initProject(targetDir, options = {}) {
   }
 
   await mkdir(path.join(abs, 'clips'), { recursive: true });
-  await mkdir(path.join(abs, 'prototypes'), { recursive: true });
+  await mkdir(path.join(abs, 'prototypes', id), { recursive: true });
   await mkdir(path.join(abs, 'media'), { recursive: true });
   await writeJson(path.join(abs, 'project.json'), project);
   await writeJson(path.join(abs, 'clips', 'intro.json'), clip);
+  await writeJson(path.join(abs, protoFile), proto);
 
-  return { ok: true, root: abs, id, clips: ['intro'] };
+  return { ok: true, root: abs, id, clips: ['intro'], prototypes: [id] };
 }
 
 function run(command, args) {

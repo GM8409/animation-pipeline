@@ -18,25 +18,28 @@ import { boneTreeOf } from '../../runtime/bones.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
+import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './PaintSide.tsx';
-import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
+import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   useSceneLoad(state.root);
   const hasRoot = state.root !== null && !state.loading && state.error === null;
-  return hasRoot ? <PaintBody /> : <PaintEarly />;
+  return hasRoot ? <PaintBody key={state.root} /> : <PaintEarly />;
 }
 
-/** 没有工程 / 正在读 / 读失败：与剪辑页同一套（`EarlyShell`），不另写一份状态判断。 */
+/**
+ * 没有工程 / 正在读 / 读失败。没有工程时给的是**同一个路径面板**（打开 / 新建），
+ * 不是一句"URL 带 ?root="——draw 的 `railNew` 就是"新建工程 = 建一份素材"，
+ * 这里如果只剩一个死说明，竖条上的"新建…/打开…"就没有落点。
+ */
 function PaintEarly() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   if (state.root === null) {
     return (
       <div className="shell" data-testid="paint-shell" data-state="no-root">
-        <main className="empty">
-          <p>打开一个工程：URL 带 <code>?root=&lt;工程目录&gt;&amp;writer=&lt;写服务&gt;</code>。</p>
-        </main>
+        <ProjectModal root={null} onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))} />
       </div>
     );
   }
@@ -66,11 +69,10 @@ function paintScene(state: SceneState, kind: string | null, bone: string | null)
 }
 
 /**
- * 台面本体：状态都在这（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架）。
- * 快捷键与按钮同源：Tab 轮转对象 / 骨架，Esc 放下选中的骨（draw 的 Tab / Esc，见 draw-interact §10）；
- * 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
+ * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
+ * 写盘手柄、由状态算出的素材与骨树。`PaintBody` 只负责把这包东西交给五个块。
  */
-function PaintBody() {
+function usePaintState() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   const [kind, setKind] = useState<string | null>(null);
   const [view, setView] = useState<PaintView>('assets');
@@ -79,11 +81,29 @@ function PaintBody() {
   const [part, setPart] = useState<string | null>(null);
   // draw 进来是对象态（骨不显形）；要看骨、拖骨，切"骨架"。
   const [skeleton, setSkeleton] = useState(false);
+  /** 路径面板：`new` 从"新建…"进来（新建工程 = 建第一份素材），`open` 从"打开…"进来。 */
+  const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
   usePaintKeys(skeleton, setSkeleton, setBone);
-  const { current, found, tree, node, total, width, height } = paintScene(state, kind, bone);
-  const actions = paintActions(current, bones, boneDrop, setBone);
+  const scene = paintScene(state, kind, bone);
+  const actions = paintActions(scene.current, bones, boneDrop, setBone);
+  const openProject = (next: string): void => {
+    sceneStore.set((prev) => ({ ...prev, root: next }));
+    setPicker(null);
+  };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, scene, actions };
+}
+
+/**
+ * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
+ * 快捷键与按钮同源：Tab 轮转对象 / 骨架，Esc 放下选中的骨（draw 的 Tab / Esc，见 draw-interact §10）；
+ * 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
+ */
+function PaintBody() {
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, scene, actions } =
+    usePaintState();
+  const { current, found, tree, node, total, width, height } = scene;
   return (
     <div
       className="shell"
@@ -102,6 +122,8 @@ function PaintBody() {
         count={total}
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
+        onNew={() => setPicker('new')}
+        onOpen={() => setPicker('open')}
       />
       <PaintToolbar
         skeleton={skeleton}
@@ -147,6 +169,9 @@ function PaintBody() {
           }}
         />
       ) : null}
+      {picker === null ? null : (
+        <PaintPicker mode={picker} root={state.root} onDone={openProject} onClose={() => setPicker(null)} />
+      )}
     </div>
   );
 }

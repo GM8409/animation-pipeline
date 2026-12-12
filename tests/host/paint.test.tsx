@@ -31,18 +31,40 @@ const unmount = () => {
 
 describe('绘画台', () => {
   it('竖条：素材 / 图层 / 剪辑→ / 打开…，没有模式键', () => {
-    mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined }));
+    mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined, onNew: () => undefined, onOpen: () => undefined }));
     const rail = document.querySelector('[data-testid="paint-rail"]') as HTMLElement;
     expect(rail.textContent).toContain('素材');
     expect(rail.textContent).toContain('图层');
     expect(rail.textContent).toContain('剪辑 →');
+    expect(rail.textContent).toContain('新建');
     expect(rail.querySelector('[data-testid="paint-object"]')).toBeNull();
+    unmount();
+  });
+
+  it('"新建…"走新建工程（新建 = 建第一份素材），"打开…"走目录选择', () => {
+    const hits: string[] = [];
+    mount(
+      createElement(PaintRail, {
+        open: true,
+        view: 'assets',
+        count: 0,
+        onView: () => undefined,
+        onToggle: () => undefined,
+        onNew: () => hits.push('new'),
+        onOpen: () => hits.push('open'),
+      }),
+    );
+    act(() => {
+      (document.querySelector('[data-testid="paint-new"]') as HTMLButtonElement).click();
+      (document.querySelector('[data-testid="paint-open"]') as HTMLButtonElement).click();
+    });
+    expect(hits).toEqual(['new', 'open']);
     unmount();
   });
 
   it('剪辑出口带 root 与 writer：换页不改工程、不改写服务', () => {
     history.replaceState(null, '', '/host/paint/index.html?root=E%3A%2Fdemo&writer=http%3A%2F%2F127.0.0.1%3A5180');
-    mount(createElement(PaintRail, { open: true, view: 'layers', count: 0, onView: () => undefined, onToggle: () => undefined }));
+    mount(createElement(PaintRail, { open: true, view: 'layers', count: 0, onView: () => undefined, onToggle: () => undefined, onNew: () => undefined, onOpen: () => undefined }));
     const link = document.querySelector('[data-testid="paint-to-edit"]') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/host/app/index.html?root=E%3A%2Fdemo&writer=http%3A%2F%2F127.0.0.1%3A5180');
     unmount();

@@ -19,12 +19,14 @@ export interface ProjectModalProps {
   /** 当前工程根（可能为 null）；出片/另存要带它。 */
   readonly root: string | null;
   readonly onOpen: (root: string) => void;
+  /** 从竖条"新建…"进来时直接停在新建页；缺省是打开。 */
+  readonly initialMode?: Mode;
 }
 
 const say = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-export function ProjectModal({ root, onOpen }: ProjectModalProps) {
-  const [mode, setMode] = useState<Mode>('open');
+export function ProjectModal({ root, onOpen, initialMode = 'open' }: ProjectModalProps) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [cwd, setCwd] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [out, setOut] = useState('');

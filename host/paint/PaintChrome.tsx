@@ -11,25 +11,54 @@ import { NumberInput } from '../components/atoms/NumberInput.tsx';
 import { BonePanel } from '../app/docks/BonePanel.tsx';
 import { PartBinds } from '../app/docks/PartBinds.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
-import { clearRoot } from '../app/openProject.ts';
-import { sceneStore } from '../app/state.ts';
+import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
 
 export type PaintView = 'assets' | 'layers';
 
-/** 左侧竖条：素材 / 图层 / 剪辑→ / 打开… / 收起（draw 的 `aside.rail` 不带模式键）。 */
+/**
+ * 路径面板（打开 / 新建）。新建走 `initProject`，那边顺手建第一份素材并登记——
+ * draw 的"新建工程"就是"建素材"，这里不另造一套。
+ */
+export function PaintPicker({
+  mode,
+  root,
+  onDone,
+  onClose,
+}: {
+  readonly mode: 'open' | 'new';
+  readonly root: string | null;
+  readonly onDone: (root: string) => void;
+  readonly onClose: () => void;
+}) {
+  return (
+    <div className="paint-modal" data-testid="paint-picker">
+      <button type="button" className="paint-modal-close" data-testid="picker-close" onClick={onClose}>
+        关闭
+      </button>
+      <ProjectModal key={mode} root={root} initialMode={mode} onOpen={onDone} />
+    </div>
+  );
+}
+
+/** 左侧竖条：新建 / 素材 / 图层 / 剪辑→ / 打开… / 收起（draw 的 `aside.rail` 不带模式键）。 */
 export function PaintRail({
   open,
   view,
   count,
   onView,
   onToggle,
+  onNew,
+  onOpen,
 }: {
   readonly open: boolean;
   readonly view: PaintView;
   readonly count: number;
   readonly onView: (next: PaintView) => void;
   readonly onToggle: () => void;
+  /** 新建工程 = 建一份素材（draw 的 `railNew`）。 */
+  readonly onNew: () => void;
+  readonly onOpen: () => void;
 }) {
   return (
     <nav className="rail" aria-label="面板" data-testid="paint-rail">
@@ -55,15 +84,10 @@ export function PaintRail({
       <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：从本工程拿素材，排实例与时间轴">
         剪辑 →
       </a>
-      <button
-        type="button"
-        data-testid="paint-open"
-        title="打开另一个工程（回到目录选择）"
-        onClick={() => {
-          clearRoot();
-          sceneStore.set((prev) => ({ ...prev, root: null }));
-        }}
-      >
+      <button type="button" data-testid="paint-new" title="新建工程：顺手建好第一份素材（一个工程一套骨）" onClick={onNew}>
+        新建…
+      </button>
+      <button type="button" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpen}>
         打开…
       </button>
       <span className="rail-gap" />

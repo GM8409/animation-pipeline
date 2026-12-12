@@ -51,6 +51,10 @@
       .row { display: flex; justify-content: space-between; gap: 8px; }
       .muted { color: #8a8a96; }
       .empty { padding: 24px; color: #8a8a96; }
+      /* 路径面板：盖住整页（打开 / 新建都从这里走）。出现时人正要选目录，不加动画 */
+      .paint-modal { position: fixed; inset: 0; z-index: 30; overflow: auto; background: rgba(8, 8, 12, 0.94); padding: 24px 0; }
+      .paint-modal-close { position: absolute; top: 12px; right: 16px; padding: 4px 10px; background: #1a1a22;
+        color: #c8c8d2; border: 1px solid #2c2c36; border-radius: 4px; cursor: pointer; }
     </style>
   </head>
   <body>
