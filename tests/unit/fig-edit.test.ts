@@ -213,7 +213,8 @@ describe('editBoneOf · 拖末端', () => {
 });
 
 // 抄 draw 的 `deleteBone`（`test_pose_deforms_bound_instance_and_unbind_restores` 尾部）：
-// 有子骨先拒；骨上的部件**改挂父骨**（几何精确保持，靠 `part.rot`），只有根骨带部件才真拒。
+// 有子骨先拒；骨上的部件**解绑成无骨**（几何精确停在原位，靠 `part.rot` 保朝向）——2026-12-12 改口，
+// 旧注释写的是"改挂父骨"（会把部件拖到另一根骨的姿态里）。
 describe('editBoneOf · 删骨', () => {
   it('删一根没有子骨、没有部件的末骨：只少这一根，别的骨与部件一个数都不动', () => {
     // 部件挂在 upper 上，tail 是"光骨"——这才是能删的那种

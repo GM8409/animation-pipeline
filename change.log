@@ -45,8 +45,26 @@
 - 新用例：`tests/unit/fig-struct-extra.test.ts` 10 条（根骨 id/朝向/错开；角度与名字的写入与清除；批量换父世界位姿不动、成环与空选集被拒、挂回根）；`tests/host/bonetree.test.tsx` 3 条（空态入口、无原型不出按钮、名字优先显示）；`tests/unit/patch.test.ts` 加 2 条（`clearPose` 只删姿态块、空则原样返回）；`tests/host/session.test.ts` 加 4 条（`boneSelection` 的单选 / 累加 / 跨实例 / 清空）；`tests/host/inspector.test.ts` 加 3 条（静息角与骨名交回 `(kind, change)`、复位姿态交回、多选换成批量面并交回 `parentAll`）。
 
 **下一步**
-- F8 余下文档：`arch-1` B10（"视频制作不修结构"与 host 直接改 `proto.json` 的冲突要认一条）、`arch-2` E13 补 `groups`。
 - 界面按"draw 原样"逐块对（轨 / 侧栏 / 画布 / 坞 / 工具组）——本轮只补了骨架坞的能力，布局对照还没做。
+
+---
+
+## #074 · 2026-12-12 · F8 余项：`arch-1` B10 的落地说明、`arch-2` E13 补 `groups`
+
+**做了什么**
+- `docs/archs/arch-1.md` 的"两段式生产，接口单向"下加"**2026-12-12 落地说明（这条现在怎么读）**"：host 能直接改 `proto.json` 与这句"视频制作不修结构"不冲突——本工程最终形态是"draw 原样 + 一个剪辑入口"，绘画台就是素材工坊，结构编辑在绘画台；剪辑页只摆实例、排时间。两段式在这个 app 里变成"同一个 app 的两个页面"，接口单向仍成立。
+- `docs/archs/arch-2.md` 的 `interface Clip` 补 `groups?: { id; name; ids }[]`（`#059` 落的字段，E13 漏写），并注明 `ids` 至少 2 个（draw 的 `pruneLayerGroups`）。
+- `tests/unit/fig-edit.test.ts:216` 的过期注释："骨上的部件改挂父骨" → "解绑成无骨（几何停在原位，靠 `part.rot` 保朝向）"，与 `deleteBoneOf` 的现行实现对齐。
+
+**为什么这么做**
+- B10 那句"不修结构"没错，缺的是"哪一侧在修"。用户给的最终形态（draw 原样 + 剪辑入口）正好补上这个主语；不改契约、不改代码，只把句子说完整。
+- E13 是全字段表，漏一个字段就会有人照着表说"`groups` 不存在"。
+
+**怎么验的**
+- 纯文档 + 一条测试注释：`npm run check` 复跑 `62 files / 588 tests` 全绿（与 #073 同一份代码），`check:baseline` 3 段全绿。
+
+**下一步**
+- 界面按"draw 原样"逐块对（轨 / 侧栏 / 画布 / 坞 / 工具组）：这是剩下唯一没做的一类，先出一份"逐块对照表"再动手。
 
 ---
 

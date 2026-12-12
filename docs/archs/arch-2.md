@@ -336,6 +336,8 @@ interface Clip {
   exit: Seam;
   cam: CamTrack;
   behaviors: Behavior[];
+  // 2026-12-12 补（#059 落的，E13 漏写）：组是持久数据，成员保留各自渲染，组只是成员集合
+  groups?: { id: string; name: string; ids: InstanceId[] }[];  // ids 至少 2 个（draw 的 pruneLayerGroups）
 }
 
 type Seam =
