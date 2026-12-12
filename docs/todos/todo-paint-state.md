@@ -22,8 +22,9 @@
 - 创建 / 删除已接策略（2026-12-13）：`paintPolicy` 区分 `partLocked` 与 `layerLocked`；`CreateDock` 读 `createShape / createBoneChain`，`PartBox` 读 `deleteSelection`。不选实例、只锁当前层时，创建键也会灰。
 - 绑定已接策略（2026-12-13）：`paintPolicyFor` 是唯一取数点，工具条「绑定」读 `bind.enabled / reason`；没选中、锁层都灰，锁定层不能再改 `part.bone`。
 - 骨架结构按钮已接策略（2026-12-13）：`BonePanel` 的「＋子骨 / 删骨」读 `addChild / deleteBone` 的 `enabled / reason`；实际“有子骨拒绝”仍在 runtime。
-- 权重底座已落（2026-12-13）：`Part` 有 `binds / wts`，`fig-skin` 做逐点多骨混合，`drawFig` / 量盒 / 吸附吃同一份点；`weights` 编辑整表替换并归一。**还没有画笔入口**：weight 坞、点状态叠加层、按下/拖动/抬手都没接。
-- 未做：`unbind` 有策略但真实入口在 `PartBinds`（未读策略）；归点笔刷没有画笔入口；旧 proto 的一次性写回迁移。
+- 权重底座已落（2026-12-13）：`Part` 有 `binds / wts`，`fig-skin` 做逐点多骨混合，`drawFig` / 量盒 / 吸附吃同一份点；`weights` 编辑整表替换并归一。
+- 归点笔刷已落（2026-12-13）：`runtime/interpreters/fig-weight.ts` + `runtime/weights.ts` 出可显示 / 可写点视图与范围补丁；`usePaintWeight` 管笔刷开关 / 添加 / 移除 / 0 权 / 半径 / 临时权重表；`PaintCanvas` 接按下 / 拖动 / 抬手，点状态、缓冲区、前置轮廓、刷圈画在 `paint-weight-overlay.ts`；编辑 · 骨架新增归点坞。`bindPartOf` 换骨时同步铺全刚体 `wts`；`bone.wtR` 进 schema / `BoneEdit` / 骨架树。实测：`upper` 骨 32 点，移除刷掉 10 点后 summary 变「单 22 / 空 10」，「取消」立刻可用；取消后磁盘 `proto.json` 未变。
+- 未做：`unbind` 有策略但真实入口在 `PartBinds`（未读策略）；旧 proto 的一次性写回迁移。
 
 
 ---

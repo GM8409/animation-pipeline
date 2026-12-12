@@ -19,6 +19,35 @@
 
 ---
 
+## #118 · 2026-12-13 · 归点笔刷：点状态 / 缓冲 / 刷圈 / 权重坞
+
+**做了什么**
+- 契约：`BoneShape.wtR?`（范围归点半径，draw 的 `bone.wtR`）；`BoneEdit` 加 `{k:'wtR'}` 与 `weightsAll`（一次提交多部件权重）；`BoneNode.wtR?`，`figTree` 输出 `wtR`，`setAttrsOf` 可改 `wtR`。
+- `bindPartOf` 换基准骨时同步给全刚体铺 `wts` 基线：每点 `[{bone, w:1}]`，与 draw 的 `rigidWeightsOf` 一致；解绑仍清 `binds / wts`。
+- `setWeightsOf` 语义修正：**全 `null` 的 `wts` 保留整表**，只有删掉 `wts` 才回到"全刚体 1"。否则最后一笔摘骨会让整块几何弹回全权重。
+- 新 `runtime/interpreters/fig-weight.ts`：`weightViewOf`（按可见层 + 显式点 + 关系含选中骨 + 选中骨子树过滤，点状态由 `wts` 推导）、`brushIndicesAt`（半径命中 + 2R 内最近点吸附）、`applyWeightRow`（add 顶 1 其余按比例归一 / remove、zero 摘骨，摘空返回 null）、`rangeWeightAt` / `rangePatchesOf`（按 `wtR` 与骨段距离出补丁，不直接改原型）。新 `runtime/weights.ts` 是对外出口，收掉 `engine==='fig'` 判断。
+- 新 `host/paint/usePaintWeight.ts`：`press / drag / release / applyRange`，按下锁部件、拖动只改临时表、抬手一次 `weights` 提交，空刷不提交；`radiusRatio` 按**素材长边**换算世界半径（draw 的 `.09` 直接当世界单位在长 120 的 arm 上只有 0.2px）。
+- 新 `PaintWeightDock.tsx`（归点坞：笔刷开关 / 添加 / 移除（Alt） / 正常 / 0 权 / 笔刷大小 / 影响半径 / 应用范围权重 / 缓冲区 / 前置轮廓 / 统计）与 `paint-weight-overlay.ts`（非选中骨 alpha .12、选中 `#ffce6e`、off 红叉、one 实心点、multi 深点 + 外圈 + 骨数、缓冲胶囊、前置轮廓、刷圈虚线）。
+- `PaintCanvas` 接 `weight` / `tree`：`edit+bone` 走归点叠加层，按下优先 `weight.press`，拖动 `weight.drag`，抬手 `weight.release`；为压 400 行拆出 `PaintCanvasSurface.tsx` / `paint-canvas-down.ts` / `paint-canvas-draw.ts`。
+
+**为什么这么做**
+- draw 的归点是逐点表，不是实例一个数值；预览是几何预览（半径覆盖就亮），不代表这一笔一定改权重。
+- draw 的「取消」在刷完权重后不刷新（`weightDown` 只 `markDirty` 没 `syncTools`）。这里权重改动直接进草稿 `dirty`，完成 / 取消立刻可用，取消把 `wts` 回滚到进编辑基线——有意修掉 draw 这个缺口。
+- `wtR` 按原型世界单位存、笔刷大小按比例存：前者是骨属性要能持久化，后者是手感参数不该跟着素材尺寸变。
+
+**怎么验的**
+- `npm run check`：`tsc` 两套 + `check-layers` + `check-size` + `check-migrate` 全过；`vitest` **82/83 文件、774/775 tests 通过**，唯一红的是 `tests/integration/dispatch.test.ts` 的"热往返中位数 < 100ms"，样本 `61.5 / 101.5 / 111.3 / 172.1 / 63.5`，整轮并行跑时机器的 environment 占 87%，属负载噪声；单跑该文件 **63.9ms 通过**。
+- 新增 `tests/unit/fig-weight.test.ts` 8 条：点状态统计、关系过滤、层隐藏、add/remove/zero、半径命中与吸附、范围补丁、`bindPartOf` 铺 1/N 基线、解绑清关系。
+- 实机（`projects/bones` 的 arm，`upper` 骨 32 点）：编辑 · 骨架出归点坞，统计"单 32 / 空 0"；移除模式刷三笔后"单 16 / 空 16"，off 点显示红叉，「取消」由 disabled 变可用；取消后 `proto.json` 无 `wts/binds` 变更，`git status projects/bones` 为空。截图 `docs/shots/2026-12-13-paint-weight-brush.png`、`...-paint-weight-off.png`、`...-paint-weight-stroke.png`、`...-paint-weight-cancel.png`。
+
+**下一步**
+- 多骨 `multi` 只被单测覆盖，尚未在实机画面上看过"骨数 + 主骨外圈"的观感。
+- 骨架态（`skeleton + pose`）还没有缓冲 / 前置轮廓，draw 在骨架态也画，待搬。
+- `weightMethod: range / manual` 没做成常驻状态；当前是"归点笔刷"与"应用范围权重"两个入口。
+- `rangePatchesOf` 只对可见且 `usesBone` 的部件生效，draw 会写隐藏层，是否对齐未定。
+
+---
+
 ## #117 · 2026-12-13 · 逐点权重底座：`binds / wts` + 多骨蒙皮
 
 **做了什么**

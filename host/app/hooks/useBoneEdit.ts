@@ -140,6 +140,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改 ${change.bone} 静息角 → ${change.ang}°（${ms} ms）`;
     case 'name':
       return change.name === null ? `已清掉 ${change.bone} 的骨名（${ms} ms）` : `已把 ${change.bone} 改名为「${change.name}」（${ms} ms）`;
+    case 'wtR':
+      return `已改 ${change.bone} 的范围归点半径 → ${change.wtR}（${ms} ms）`;
     case 'parentAll':
       return `已把 ${change.bones.length} 根骨挂到 ${change.parent ?? '根'} 下（世界位置没动，${ms} ms）`;
     case 'box':
@@ -150,6 +152,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改部件 ${change.part} 的 ${change.points.length} 个点（${ms} ms）`;
     case 'weights':
       return `已改部件 ${change.part} 的逐点权重（${ms} ms）`;
+    case 'weightsAll':
+      return `已按范围写入 ${change.edits.length} 个部件的逐点权重（${ms} ms）`;
     case 'pointAdd':
       return `已在部件 ${change.part} 内加一个点（${ms} ms）`;
     case 'pointConnect':

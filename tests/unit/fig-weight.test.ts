@@ -1,0 +1,120 @@
+// B8m · 归点视图 / 笔刷行 / 范围补丁 / 绑定基线
+import { describe, expect, it } from 'vitest';
+import { FigProtoShape } from '../../contract/schema/fig.ts';
+import type { FigProto } from '../../contract/schema/fig.ts';
+import { applyWeightRow, brushIndicesAt, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
+import { bindPartOf } from '../../runtime/interpreters/fig-struct.ts';
+import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
+
+const square = [
+  [0, 0],
+  [10, 0],
+  [10, 10],
+  [0, 10],
+] as [number, number][];
+
+const bones = [
+  { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 10, wtR: 0.25 },
+  { id: 'arm', parent: 'root', x: 10, y: 0, ang: 0, len: 10, wtR: 0.2 },
+];
+
+function protoOf(part: FigProto['parts'][number]): FigProto {
+  return FigProtoShape.parse({
+    kind: 'weight-test',
+    engine: 'fig',
+    unit: 1,
+    bones,
+    parts: [part],
+  });
+}
+
+function mixed(): FigProto {
+  return protoOf({
+    id: 'p',
+    bone: 'root',
+    binds: ['root', 'arm'],
+    wts: [
+      [{ bone: 'root', w: 1 }],
+      [{ bone: 'root', w: 0.5 }, { bone: 'arm', w: 0.5 }],
+      null,
+      [{ bone: 'root', w: 1 }],
+    ],
+    box: { x: 0, y: 0, w: 10, h: 10 },
+    paint: { type: 'shape', fill: '#fff', points: square },
+  });
+}
+
+describe('weightViewOf · 选中骨可显示 / 可写的点', () => {
+  it('点状态只由 wts 推导：off / one / multi 与统计', () => {
+    const view = weightViewOf(mixed(), 'arm');
+    expect(view.total).toBe(4);
+    expect(view).toMatchObject({ one: 2, multi: 1, off: 1 });
+    expect(view.parts[0]!.points.map((point) => point.state)).toEqual(['one', 'multi', 'off', 'one']);
+  });
+
+  it('关系里不含选中骨就不显示：选 arm 不显示只绑 root 的部件', () => {
+    const onlyRoot = protoOf({
+      id: 'p',
+      bone: 'root',
+      binds: ['root'],
+      wts: [[{ bone: 'root', w: 1 }], null, null, null],
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      paint: { type: 'shape', fill: '#fff', points: square },
+    });
+    expect(weightViewOf(onlyRoot, 'arm').parts).toHaveLength(0);
+  });
+
+  it('层隐藏时不显示', () => {
+    const hidden = { ...mixed(), layers: [{ id: 'l', visible: false }] } as FigProto;
+    expect(weightViewOf(hidden, 'root').parts).toHaveLength(0);
+  });
+});
+
+describe('笔刷行与命中', () => {
+  it('add 把选中骨顶到 1，其余按比例归一；remove 摘掉该骨', () => {
+    expect(applyWeightRow([{ bone: 'root', w: 1 }], 'arm', 'add')).toEqual([
+      { bone: 'root', w: 0.5 },
+      { bone: 'arm', w: 0.5 },
+    ]);
+    expect(applyWeightRow([{ bone: 'root', w: 0.5 }, { bone: 'arm', w: 0.5 }], 'arm', 'remove')).toEqual([{ bone: 'root', w: 1 }]);
+    expect(applyWeightRow([{ bone: 'arm', w: 1 }], 'arm', 'zero')).toBeNull();
+  });
+
+  it('半径内取点，半径外吸附 2R 内最近点', () => {
+    const points = [{ x: 0, y: 0 }, { x: 5, y: 0 }];
+    expect(brushIndicesAt(points, 0.2, 0.1, 1)).toEqual([0]);
+    expect(brushIndicesAt(points, 3, 0, 1)).toEqual([1]);
+    expect(brushIndicesAt(points, 30, 0, 1)).toEqual([]);
+  });
+});
+
+describe('范围补丁 / 批量写权重', () => {
+  it('wtR 只改半径内该骨，半径外摘掉；补丁可直接交 weightsAll', () => {
+    const patch = rangePatchesOf(mixed(), 'arm');
+    expect(patch).toHaveLength(1);
+    expect(patch[0]!.part).toBe('p');
+    expect(patch[0]!.wts[1]?.some((weight) => weight.bone === 'arm')).toBe(true);
+    const next = editPartOf(mixed(), { k: 'weightsAll', edits: patch });
+    expect(next.parts[0]!.wts?.[1]?.some((weight) => weight.bone === 'arm')).toBe(true);
+  });
+});
+
+describe('绑定基线', () => {
+  it('bindPartOf 换基准骨时同时铺全刚体 wts，不等第一次刷权重', () => {
+    const base = protoOf({
+      id: 'p',
+      bone: 'root',
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      paint: { type: 'shape', fill: '#fff', points: square },
+    });
+    const next = bindPartOf(base, 'p', 'arm').proto.parts[0]!;
+    expect(next.binds).toEqual(['arm']);
+    expect(next.wts).toEqual(square.map(() => [{ bone: 'arm', w: 1 }]));
+  });
+
+  it('解绑清掉关系与权重', () => {
+    const next = bindPartOf(mixed(), 'p', null).proto.parts[0]!;
+    expect(next.binds).toBeUndefined();
+    expect(next.wts).toBeUndefined();
+  });
+});

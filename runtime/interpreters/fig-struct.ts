@@ -158,9 +158,16 @@ export function bindPartOf(
     if (item.id !== partId) return item;
     const next = rebind(proto, item, boneId);
     // 换基准骨等于换坐标系：旧权重表按旧骨写，留着会把点按不存在的参照系变形。
-    // 单骨绑定先只留关系；第一次刷权重时再按 draw 的 rigidWeightsOf 铺全刚体基线。
+    // 绑定是关系，权重是结果；新关系必须同时铺一层全刚体基线（draw 的 `rigidWeightsOf`）。
     if (next.paint.type !== 'shape' || next.paint.path !== undefined || next.paint.points === undefined) return next;
-    return boneId === null ? next : { ...next, binds: [boneId] };
+    if (boneId === null) return next;
+    const binds = [boneId];
+    const w = round6(1 / binds.length);
+    return {
+      ...next,
+      binds,
+      wts: next.paint.points.map(() => binds.map((bone) => ({ bone, w }))),
+    };
   });
   return { proto: { ...proto, parts }, bone: boneId ?? '' };
 }
@@ -254,14 +261,21 @@ function normDeg(deg: number): number {
 export function setAttrsOf(
   proto: FigProto,
   boneId: string,
-  attrs: { readonly ang?: number; readonly name?: string | null },
+  attrs: { readonly ang?: number; readonly name?: string | null; readonly wtR?: number },
 ): { proto: FigProto; bone: string } {
   const bone = proto.bones.find((item) => item.id === boneId);
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   if (attrs.ang !== undefined && !Number.isFinite(attrs.ang)) {
     throw new Error(`骨角必须是有限数，收到 ${String(attrs.ang)}`);
   }
-  const next: typeof bone = { ...bone, ...(attrs.ang === undefined ? {} : { ang: attrs.ang }) };
+  if (attrs.wtR !== undefined && (!Number.isFinite(attrs.wtR) || attrs.wtR < 0)) {
+    throw new Error(`范围归点半径必须是有限非负数，收到 ${String(attrs.wtR)}`);
+  }
+  const next: typeof bone = {
+    ...bone,
+    ...(attrs.ang === undefined ? {} : { ang: attrs.ang }),
+    ...(attrs.wtR === undefined ? {} : { wtR: attrs.wtR }),
+  };
   if (attrs.name !== undefined) {
     const trimmed = (attrs.name ?? '').trim().slice(0, 24);
     if (trimmed === '') delete next.name;

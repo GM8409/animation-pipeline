@@ -54,6 +54,15 @@ export type PartEdit =
       readonly wts: readonly (readonly Weight[] | null)[];
       readonly binds?: readonly string[];
     }
+  /** 批量写权重（范围归点一次改多个部件）：每个条目与 `weights` 同一套校验。 */
+  | {
+      readonly k: 'weightsAll';
+      readonly edits: readonly {
+        readonly part: string;
+        readonly wts: readonly (readonly Weight[] | null)[];
+        readonly binds?: readonly string[];
+      }[];
+    }
   /** 在已有边上插一个点；共享这条边的面环 / 洞环 / wire 一起重排。 */
   | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
   /** 闭合环挖洞 / 切缺口：环边必须是已有边（面边 + wire）。 */
@@ -93,6 +102,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
   if (edit.k === 'points') return setPointsOf(proto, edit);
   if (edit.k === 'weights') return setWeightsOf(proto, edit);
+  if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
@@ -288,7 +298,8 @@ function setWeightsOf(
   const next: Part = { ...target, wts };
   if (binds.length === 0) delete next.binds;
   else next.binds = binds;
-  if (wts.every((weights) => weights === null)) delete next.wts;
+  // 全 null 是「所有点都关掉权重」，不是「回到全刚体」：后者要删 wts，让退化全 1 生效。
+  // 这里必须保留整张表，否则最后一笔摘骨会把整块几何瞬间弹回全权重。
   const parts = proto.parts.map((part, i) => (i === index ? next : part));
   return { ...proto, parts };
 }

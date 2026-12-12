@@ -119,6 +119,18 @@ function skinPoint(
 }
 
 /**
+ * 原始几何点的静息世界坐标（不蒙皮、不平滑）。
+ *
+ * 归点笔刷必须吃这一份：`skinMeshOf` 会按 `tension` 生成新点，那些点没有权重索引，
+ * 用平滑后的点画圈会出现“圈住了一个根本刷不到的插值点”。
+ */
+export function restPointsOf(part: Part, rest: ReadonlyMap<string, Frame>, unit: number): readonly MeshPoint[] {
+  const raw = shapeMeshRawOf(part);
+  if (raw === null) return [];
+  return raw.points.map((point) => toRestWorld(part, rest, point, unit));
+}
+
+/**
  * 几何实例的蒙皮网格：原始点索引取权重 → 逐点混合 → 再按 `tension` 平滑。
  * 平滑必须在蒙皮之后：平滑会生成新点，那些新点没有权重可查。
  */

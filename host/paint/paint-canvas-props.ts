@@ -6,6 +6,8 @@ import type { CanvasProto } from './paint-canvas-geom.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
+import type { BoneNode } from '../../runtime/bones.ts';
+import type { PaintWeightHandle } from './usePaintWeight.ts';
 
 type FigProto = CanvasProto;
 
@@ -17,6 +19,10 @@ export interface PaintCanvasProps {
   readonly part: string | null;
   readonly showBones: boolean;
   readonly boneEdit?: boolean;
+  /** 归点笔刷会话；只在编辑 · 骨架传，空 = 这一页没有点权重入口。 */
+  readonly weight?: PaintWeightHandle | null;
+  /** 骨架树：归点层用它取骨色与 `wtR`。 */
+  readonly tree?: readonly BoneNode[];
   /** 骨架姿态：拖关节只改临时 pose，不写静息角。 */
   readonly poseMode?: boolean;
   readonly pose?: Readonly<Record<string, number>>;

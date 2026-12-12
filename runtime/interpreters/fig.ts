@@ -89,10 +89,10 @@ export function figSticks(
 }
 
 /**
- * 骨架树：按根到叶返回 `{id, parent, depth, len, ang, name}`。
+ * 骨架树：按根到叶返回 `{id, parent, depth, len, ang, name, wtR}`。
  *
  * 只给字符串与数字，不给 `Bone`：侧栏要画的是"谁是谁的子"，坞里要改的是 `len` / 静息 `ang` /
- * `name` 这几个数。顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
+ * `name` / 范围归点半径这几个数。顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
  */
 export function figTree(proto: FigProto): readonly {
   readonly id: string;
@@ -101,13 +101,14 @@ export function figTree(proto: FigProto): readonly {
   readonly len: number;
   readonly ang: number;
   readonly name: string | null;
+  readonly wtR: number;
 }[] {
   const depth = new Map<string, number>();
   return proto.bones.map((bone) => {
     const level = bone.parent === null ? 0 : (depth.get(bone.parent) ?? 0) + 1;
     depth.set(bone.id, level);
     // `len` / `ang` 是原型里的原值（不含 unit 、不含姿态）：坞里给人改的就是这两个数。
-    return { id: bone.id, parent: bone.parent, depth: level, len: bone.len, ang: bone.ang, name: bone.name ?? null };
+    return { id: bone.id, parent: bone.parent, depth: level, len: bone.len, ang: bone.ang, name: bone.name ?? null, wtR: bone.wtR ?? 0 };
   });
 }
 
@@ -161,6 +162,8 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
    */
   | { readonly k: 'ang'; readonly bone: string; readonly ang: number }
   | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
+  /** 范围归点半径（draw 的 `bone.wtR`）：0 = 不参与范围归点。 */
+  | { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
   | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
   /** 图层增删 / 排序 / 显隐 / 锁定 / 改名，以及把部件移入另一层。 */
@@ -220,10 +223,12 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
   if (edit.k === 'name') return setAttrsOf(proto, edit.bone, { name: edit.name });
+  if (edit.k === 'wtR') return setAttrsOf(proto, edit.bone, { wtR: edit.wtR });
   if (edit.k === 'parentAll') return reparentAllOf(proto, edit.bones, edit.parent);
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
+  if (edit.k === 'weightsAll') return { proto: editPartOf(proto, edit), bone: '' };
   if (
     edit.k === 'box' ||
     edit.k === 'radius' ||

@@ -1,0 +1,208 @@
+// 画布按下策略：归点 → 绑定拾取 → 非骨架（创建 / 编辑 / 对象）→ 骨架（平移 / 拖骨 / 姿态）。
+// 只做分支与 ref 落点，绘制与数据仍在 `PaintCanvas` / `PaintShell`。
+import type { PointerEvent } from 'react';
+import type { CanvasProto } from './paint-canvas-geom.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { Viewport } from '../app/canvas/view.ts';
+import type { Box } from '../../contract/types.ts';
+import type { Stick } from '../../runtime/bones.ts';
+import type { PaintWeightHandle } from './usePaintWeight.ts';
+import { angleAt, hitBone, partHandlesOf } from './paint-geom.ts';
+import { hitBoneJoint } from './paint-bone-hit.ts';
+import { addHitOf } from './paint-add.ts';
+import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
+import { hitHandle, inBox } from './paint-canvas-geom.ts';
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface PointDrag {
+  readonly part: string;
+  readonly index: number;
+  readonly start: Point;
+  readonly points0: readonly (readonly [number, number])[];
+  changed: boolean;
+}
+
+interface ResizeDrag {
+  readonly part: string;
+  readonly index: number;
+  readonly box: Box;
+  changed: boolean;
+}
+
+interface BoxHit {
+  readonly id: string;
+  readonly box: Box;
+}
+
+function lockedPart(proto: CanvasProto, id: string): boolean {
+  const part = proto.parts.find((item) => item.id === id);
+  return part?.layer !== undefined && proto.layers?.find((layer) => layer.id === part.layer)?.locked === true;
+}
+
+function hiddenPart(proto: CanvasProto, id: string): boolean {
+  return proto.parts.find((item) => item.id === id)?.visible === false;
+}
+
+export interface CanvasDownOptions {
+  readonly event: PointerEvent<HTMLCanvasElement>;
+  readonly point: Point;
+  readonly cam: Viewport;
+  readonly proto: CanvasProto;
+  readonly part: string | null;
+  readonly showBones: boolean;
+  readonly boneEdit: boolean;
+  readonly poseMode: boolean;
+  readonly bindPick: boolean;
+  readonly edit: boolean;
+  readonly editSub: PaintEditSub;
+  readonly addMode: PaintAddMode | null;
+  readonly weight: PaintWeightHandle | null;
+  readonly weightAtRef: { current: Point | null };
+  readonly weightDragRef: { current: boolean };
+  readonly sticks: readonly Stick[];
+  readonly boxes: readonly BoxHit[];
+  readonly panRef: { current: Point | null };
+  readonly dragRef: { current: { readonly bone: string; readonly joint: Point } | null };
+  readonly poseDragRef: { current: { readonly bone: string; readonly joint: Point; readonly a0: number; readonly p0: number; readonly ik: boolean } | null };
+  readonly pointDragRef: { current: PointDrag | null };
+  readonly resizeRef: { current: ResizeDrag | null };
+  readonly ikRef: { current: readonly string[] | null };
+  readonly ikOnRef: { current: boolean };
+  readonly poseRef: { current: Readonly<Record<string, number>> };
+  readonly createDown: (point: Point, tolerance: number) => boolean;
+  readonly capture: () => void;
+  readonly onBind: (bone: string) => void;
+  readonly onPick: (bone: string) => void;
+  readonly onPickPart: (part: string | null) => void;
+  readonly onPickPoint?: (point: number | null) => void;
+  readonly onPickSecond?: (point: number | null) => void;
+  readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
+  readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
+  readonly onPickFace?: (face: number | null) => void;
+  readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
+}
+
+export function canvasPointerDown(options: CanvasDownOptions): void {
+  const { event, point, cam, boneEdit, bindPick, showBones, weight, weightAtRef, weightDragRef, sticks } = options;
+  if (boneEdit && weight?.active && event.button === 0) {
+    weightAtRef.current = point;
+    if (weight.press(point, event.altKey)) {
+      weightDragRef.current = true;
+      options.capture();
+    }
+    return;
+  }
+  if (bindPick) {
+    const id = hitBone(sticks, point, 10 / cam.scale);
+    if (id !== null) options.onBind(id);
+    return;
+  }
+  if (!showBones) {
+    downNoBones(options);
+    return;
+  }
+  downBones(options);
+}
+
+function downNoBones(options: CanvasDownOptions): void {
+  const { event, point, cam, proto, part, edit, editSub, addMode, panRef, pointDragRef, resizeRef } = options;
+  if (options.createDown(point, 9 / cam.scale)) {
+    options.capture();
+    return;
+  }
+  if (edit) {
+    const handles = part === null ? null : partHandlesOf(proto, part);
+    if (handles === null) return;
+    if (addMode !== null) {
+      if (handles.local === null) return;
+      const hit = addHitOf(handles, point, 8 / cam.scale, addMode);
+      if (hit === null) return;
+      if (hit.kind === 'inside') options.onAddPoint?.(part!, hit.point);
+      else options.onInsertPoint?.(part!, hit.a, hit.b, hit.point);
+      return;
+    }
+    if (handles.points === null || handles.local === null) return;
+    if (editSub === 'edge') {
+      const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, 8 / cam.scale);
+      options.onPickEdge?.(hit === null ? null : [hit.a, hit.b], event.shiftKey);
+      return;
+    }
+    if (editSub === 'face') {
+      const hit = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, point);
+      options.onPickFace?.(hit < 0 ? null : hit);
+      return;
+    }
+    const index = hitPoint(handles.points, point, 9 / cam.scale);
+    if (index >= 0 && event.shiftKey) {
+      options.onPickSecond?.(index);
+      return;
+    }
+    options.onPickPoint?.(index < 0 ? null : index);
+    if (index >= 0) {
+      pointDragRef.current = { part: part!, index, start: point, points0: handles.local, changed: false };
+      options.capture();
+    }
+    return;
+  }
+  // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 放下选中并平移。
+  const handles = part === null || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
+  const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
+  const target = proto.parts.find((item) => item.id === part);
+  if (handles !== null && index >= 0 && target !== undefined) {
+    resizeRef.current = { part: part!, index, box: target.box, changed: false };
+    options.capture();
+    return;
+  }
+  const hit = [...options.boxes].reverse().find((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box)) ?? null;
+  options.onPickPart(hit === null ? null : hit.id);
+  if (hit !== null) return;
+  panRef.current = { x: event.clientX, y: event.clientY };
+  options.capture();
+}
+
+function downBones(options: CanvasDownOptions): void {
+  const { event, point, cam, proto, poseMode, boneEdit, sticks, panRef, dragRef, poseDragRef, ikRef, ikOnRef, poseRef } = options;
+  const joint = hitBoneJoint(sticks, point, 10 / cam.scale);
+  if (event.button === 1) {
+    panRef.current = { x: event.clientX, y: event.clientY };
+    options.capture();
+    return;
+  }
+  if (joint === null) {
+    const seg = hitBone(sticks, point, 7 / cam.scale);
+    if (seg !== null) {
+      options.onPick(seg);
+      return;
+    }
+    panRef.current = { x: event.clientX, y: event.clientY };
+    options.capture();
+    return;
+  }
+  options.onPick(joint.id);
+  if (poseMode) {
+    let target = joint.id;
+    if (joint.which === 'origin') {
+      const owner = proto.bones.find((item) => item.id === joint.id);
+      if (owner?.parent === null || owner?.parent === undefined) return;
+      target = owner.parent;
+    }
+    const stick = sticks.find((item) => item.id === target);
+    if (stick === undefined) return;
+    const origin = { x: stick.x1, y: stick.y1 };
+    const chain = ikRef.current;
+    const tail = chain === null ? undefined : chain[chain.length - 1];
+    const ikDrag = joint.which === 'end' && ikOnRef.current && tail === target;
+    poseDragRef.current = { bone: target, joint: origin, a0: angleAt(origin, point), p0: poseRef.current[target] ?? 0, ik: ikDrag };
+    options.capture();
+    return;
+  }
+  if (!boneEdit) return;
+  const stick = sticks.find((item) => item.id === joint.id);
+  if (stick === undefined) return;
+  dragRef.current = { bone: joint.id, joint: { x: stick.x1, y: stick.y1 } };
+  options.capture();
+}

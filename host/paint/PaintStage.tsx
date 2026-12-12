@@ -8,6 +8,8 @@ import { PaintCanvas } from './PaintCanvas.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
+import type { BoneNode } from '../../runtime/bones.ts';
+import type { PaintWeightHandle } from './usePaintWeight.ts';
 
 export function PaintStage({
   found,
@@ -20,6 +22,8 @@ export function PaintStage({
   editSub = 'point',
   skeletonTab = 'pose',
   pose = {},
+  weight = null,
+  tree = [],
   ik = null,
   ikOn = true,
   bindPick = false,
@@ -62,6 +66,8 @@ export function PaintStage({
   readonly editSub?: PaintEditSub;
   readonly skeletonTab?: 'tree' | 'pose';
   readonly pose?: Readonly<Record<string, number>>;
+  readonly weight?: PaintWeightHandle | null;
+  readonly tree?: readonly BoneNode[];
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
   readonly bindPick?: boolean;
@@ -127,6 +133,8 @@ export function PaintStage({
         part={part}
         showBones={skeleton || (edit && editSub === 'bone') || bindPick}
         boneEdit={edit && editSub === 'bone'}
+        weight={weight}
+        tree={tree}
         poseMode={skeleton && skeletonTab === 'pose'}
         pose={pose}
         ik={ik}

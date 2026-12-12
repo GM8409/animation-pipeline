@@ -47,6 +47,11 @@ const BoneShape = z
     name: z.string().min(1).max(24).optional(),
     /** 角度限制（度），相对静息角的增量区间；`solve` 时夹取（draw 的 `limit`）。 */
     limit: Vec2.optional(),
+    /**
+     * 范围归点半径（原型单位，draw 的 `bone.wtR`）：0 / 缺省 = 不参与范围归点。
+     * 只给「应用范围权重」用，不参与渲染；逐点权重仍是唯一事实。
+     */
+    wtR: Num.nonnegative('归点半径不能为负').optional(),
   })
   .strict();
 

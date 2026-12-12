@@ -20,6 +20,12 @@ export function paintPolicyFor(
   const proto = scene.found?.proto.engine === 'fig' ? scene.found.proto : null;
   const partDef = proto?.parts.find((item) => item.id === part) ?? null;
   const layerId = layer ?? partDef?.layer ?? proto?.layers?.[0]?.id;
+  const weightable = bone !== null && (proto?.parts.some((item) => {
+    if (item.paint.type !== 'shape' || item.paint.points === undefined) return false;
+    if (item.bone === bone) return true;
+    if (item.binds?.includes(bone) === true) return true;
+    return item.wts?.some((row) => row?.some((weight) => weight.bone === bone)) === true;
+  }) ?? false);
   return paintPolicy({
     mode,
     editSub,
@@ -31,7 +37,7 @@ export function paintPolicyFor(
     selection: { shapes: part === null ? 0 : 1, bones: bone === null ? 0 : 1 },
     partLocked: partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true,
     layerLocked: layerId !== undefined && proto?.layers?.find((item) => item.id === layerId)?.locked === true,
-    selectedBoneBound: bone !== null && (proto?.parts.some((item) => item.bone === bone) ?? false),
+    selectedBoneBound: weightable,
     layerCount: proto === null ? 0 : (proto.layers?.length ?? 1),
     hasActiveLayer: proto !== null,
   });

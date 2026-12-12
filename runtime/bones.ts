@@ -36,6 +36,8 @@ export interface BoneNode {
   readonly len: number;
   readonly ang: number;
   readonly name: string | null;
+  /** 范围归点半径（原型单位）；0 / 缺省 = 不参与范围归点。 */
+  readonly wtR?: number;
 }
 
 const NO_TREE: readonly BoneNode[] = [];

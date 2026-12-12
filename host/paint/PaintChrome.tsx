@@ -3,6 +3,7 @@
 // 从 `PaintShell.tsx` 拆出来的理由与剪辑页一样（`check-size` 的函数 80 行硬线）：
 // 取数留在壳里，落结果按块拆开。三段都只吃 props，不读 store。
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
+import type { ReactNode } from 'react';
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
@@ -245,6 +246,7 @@ export function PaintDocks({
   edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   pose = {}, onResetPose = () => undefined,
+  weightDock = null,
   ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
@@ -271,6 +273,8 @@ export function PaintDocks({
   readonly onEnterBone?: () => void;
   readonly pose?: Readonly<Record<string, number>>;
   readonly onResetPose?: () => void;
+  /** 编辑 · 骨架的归点坞；由 `PaintShell` 组装，避免这里再长一段 props。 */
+  readonly weightDock?: ReactNode;
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
   readonly onSetIk?: () => void;
@@ -366,6 +370,7 @@ export function PaintDocks({
           deleteBoneAction={actions.deleteBone}
         />
       ) : null}
+      {edit && editSub === 'bone' ? weightDock : null}
       {skeleton || edit ? null : (
         <CreateDock
           createTool={createTool}
