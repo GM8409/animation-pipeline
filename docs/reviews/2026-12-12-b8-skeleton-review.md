@@ -322,3 +322,11 @@ F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git wo
 - 壳按 `check-size` 的修法拆成三段：`hooks/useShell.ts`（取数与命令）/ `Editor.tsx`（就绪后的整棵树 + `Docks`）/ `AppShell.tsx`（四态分派 + 键盘），33 行。
 - 截图：`docs/shots/2026-12-12-ui-before-draw.png`（draw 原样）、`-before-ours.png`（改前）、`-after-ours.png` / `-after-layers.png` / `-after-skeleton.png`（改后）。同 1440×900；draw 由 `apps/paint/server.py` 起在 8778，我们由 vite（5199）+ writer（5180）起。
 - 还差的（第 3 步起）：坞仍在底部、只有两个；draw 的坞在右侧且按上下文切；工具组（选择 / 点 / 边 / 面…）未做；缩放 / 适配视图入口未统一。
+
+**执行记录（2026-12-12，第 3 步的坞与第 4 步的"形"，见 #078 / #080）**
+
+- 坞挪到右侧并按模式切（#078）：对象态只有 `shape`（素材概览）；骨架态 `rigtree` / `rig` / `bind` 三块；部件绑定抽成 `host/app/docks/PartBinds.tsx`，绘画台与剪辑页共用一份。
+- 对象态能点中部件（#080）：`PaintCanvas` 用 `figPartBoxes` 画虚线选中框并吃点击；`PaintDocks` 对象态的 `shape` 坞列出部件，可改 x / y / w / h 与圆角，直接写 `proto.json` 的 `Part`。`runtime/interpreters/fig-part.ts` 承载 `partBoxesOf` / `editPartOf`（`fig.ts` 顶到 400 行后的按职责切块，`cornersOf` 移到 `fig-frames.ts`）。
+- 截图：`docs/shots/2026-12-12-paint-object-docks.png`（对象态 `shape` 坞）、`-paint-skeleton-docks.png`（骨架态三块）、`-paint-part-box.png`（选中部件 + 盒/圆角）。
+- 仍然没做、且**故意不做**的：编辑态第三态与"点 / 边 / 面"工具组——demo 四份素材全是 `shape` + `radius`，没有一份带 `path`，先放按钮等于点了没东西；`path` 拓扑从绘制侧长出来之后再开第三态。画布上拖角改盒同样留到下一批（命中与几何已同源，只差入口）。
+

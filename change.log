@@ -19,6 +19,26 @@
 
 ---
 
+## #080 · 2026-12-12 · F11 第 3 步收尾 + 第 4 步：对象态能点中部件、改盒与圆角（draw 的 `shape` 面板）
+
+**做了什么**
+- `runtime/interpreters/fig-part.ts`（新）：`partBoxesOf`（每部件的世界 AABB，`cornersOf` 从 `fig.ts` 挪到 `fig-frames.ts` 供它用）、`editPartOf`（`box` / `radius` 两支，校验"宽高为正""圆角只对无 `path` 的 `shape`"）。`fig.ts` 的 `figPartBoxes` 与 `figEdit` 改为转调，`BoneEdit` 的最后两支收成 `| PartEdit`——拆文件不是多一层，是 `fig.ts` 顶到 400 行后的按职责切块（引擎私有区不变）。
+- 绘画台对象态能点中部件：`PaintCanvas` 画每部件的虚线选中框（`figPartBoxes` 同一条几何），点中即选中；`PaintDocks` 对象态多一块"部件"坞（部件列表 + x / y / w / h + 圆角 `NumberInput`），写的是 `proto.json` 的 `Part`。骨架态坞不变（`shape` / `rigtree` / `rig` / `bind` 依旧按模式切）。
+- `PaintBody` 的取数抽成 `paintScene(state, kind, bone)`（素材、骨树、选中骨、画布尺寸），函数回到 80 行以内；`data-part` 挂到壳上，自检脚本能读到选中了哪块。
+
+**为什么这么做**
+- draw 对象态右栏就是 `shape`：x / y / w / h、`radius`、填充、圆角，改的是素材自己（`proto.json`），与骨、与实例都无关。我们先做"盒 + 圆角"两样，是因为 demo 的四份素材全是 `paint.type:'shape'` + `radius`，**没有一份用 `path`**——先做把"形"存进素材这条路打通，`path`（点/边/面）等第三态有真几何了再上，不先放死按钮。
+- 画布上"拖角缩放"没做：命中与几何已同源（`figPartBoxes`），拖角只是换入口；先把数值面与写盘跑通，拖拽留到下一批，避免一次改两处。
+
+**怎么验的**
+- `npm run check`：`65 files / 603 tests` 全过（新增 `tests/unit/fig-part.test.ts` 6 条：盒不可变 / 宽高为正 / 圆角 0 合法 / 带 `path` 拒 / 世界盒随骨转 90° / 与 `measureFig` 同源；`tests/host/paint.test.tsx` 加 1 条：选中部件后改宽，交回的是整盒）。
+- 实测（playwright + Edge，1440×900，`projects/demo` 的 card）：对象态右栏出现"部件 / body / x 0 / y 0 / w 320 / h 200 / 圆角 12"，画布上卡片带虚线选中框；`docs/shots/2026-12-12-paint-part-box.png`。
+
+**下一步**
+- 画布拖角改盒（复用 `figPartBoxes` 做命中）；然后才是编辑态第三态（点/边/面）——前置是素材"形"要有可编辑拓扑，现在只有盒 + 圆角。
+
+---
+
 ## #079 · 2026-12-12 · F11 第 5 步：绘画台的缩放 / 平移 / 双击适配 / Tab 切态
 
 **做了什么**
