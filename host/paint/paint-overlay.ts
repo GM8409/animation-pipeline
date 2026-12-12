@@ -98,3 +98,51 @@ export function drawPoints(
   });
   ctx.restore();
 }
+
+/** 编辑态选中的边：在几何上面压一条黄粗线（点仍照画，用来对照端点）。 */
+export function drawEdgePick(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { readonly x: number; readonly y: number }[],
+  edge: readonly [number, number],
+  cam: Viewport,
+): void {
+  const a = points[edge[0]];
+  const b = points[edge[1]];
+  if (a === undefined || b === undefined) return;
+  ctx.save();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(a.x * cam.scale + cam.ox, a.y * cam.scale + cam.oy);
+  ctx.lineTo(b.x * cam.scale + cam.ox, b.y * cam.scale + cam.oy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 编辑态选中的面：even-odd 半透明黄填充 + 描边；洞按 even-odd 空出来。 */
+export function drawFacePick(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { readonly x: number; readonly y: number }[],
+  face: { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] },
+  cam: Viewport,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  for (const ring of [face.loop, ...(face.holes ?? [])]) {
+    ring.forEach((index, i) => {
+      const point = points[index];
+      if (point === undefined) return;
+      const x = point.x * cam.scale + cam.ox;
+      const y = point.y * cam.scale + cam.oy;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  }
+  ctx.fillStyle = 'rgba(255,209,102,.22)';
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  ctx.fill('evenodd');
+  ctx.stroke();
+  ctx.restore();
+}

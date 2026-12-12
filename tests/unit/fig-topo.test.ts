@@ -4,7 +4,7 @@
 // `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 
 type Shape = Extract<Part['paint'], { type: 'shape' }>;
 
@@ -51,6 +51,45 @@ describe('insertPointOnEdge', () => {
   it('没有这条边 / 端点相同就抛，不许静默插到别处', () => {
     expect(() => insertPointOnEdge(square(), 0, 2, [10, 10])).toThrow(/没有边/);
     expect(() => insertPointOnEdge(square(), 0, 0, [10, 10])).toThrow(/端点必须不同/);
+  });
+});
+
+describe('deleteFaces / deleteEdges', () => {
+  it('删唯一的面：面消失，四条边保留成 wire，点不动', () => {
+    const next = deleteFaces(square(), [0]);
+    expect(next.faces).toEqual([]);
+    expect(next.points).toHaveLength(4);
+    expect(new Set((next.wires ?? []).map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`))).toEqual(
+      new Set(['0-1', '1-2', '2-3', '0-3']),
+    );
+  });
+
+  it('删一个面时，另一个面还在用的公共边不降级 wire', () => {
+    const shape = square({ faces: [{ loop: [0, 1, 2] }, { loop: [0, 3, 2] }] });
+    const next = deleteFaces(shape, [0]);
+    expect(next.faces).toEqual([{ loop: [0, 3, 2] }]);
+    expect(next.wires).toEqual([[0, 1], [1, 2]]);
+  });
+
+  it('删外环边：引用它的面销毁，边自己消失，其余边降级 wire', () => {
+    const next = deleteEdges(square(), [[0, 1]]);
+    expect(next.faces).toEqual([]);
+    expect(next.wires).toEqual([[1, 2], [2, 3], [3, 0]]);
+  });
+
+  it('删洞环边：面保留，洞解除标记，其余洞边降级 wire', () => {
+    const shape = square({
+      points: [[0, 0], [20, 0], [20, 20], [0, 20], [5, 5], [10, 5], [10, 10]],
+      faces: [{ loop: [0, 1, 2, 3], holes: [[4, 5, 6]] }],
+    });
+    const next = deleteEdges(shape, [[4, 5]]);
+    expect(next.faces).toEqual([{ loop: [0, 1, 2, 3] }]);
+    expect(next.wires).toEqual([[5, 6], [6, 4]]);
+  });
+
+  it('没有选中的面 / 边不在拓扑里就抛', () => {
+    expect(() => deleteFaces(square(), [])).toThrow(/没有选中/);
+    expect(() => deleteEdges(square(), [[0, 2]])).toThrow(/不在面环/);
   });
 });
 

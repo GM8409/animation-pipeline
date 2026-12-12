@@ -23,9 +23,9 @@ import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './PaintSide.tsx';
 import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
-
-/** 素材页的三态：对象 / 编辑（点）/ 骨架。剪辑页的"三态"是活/冻结/产物，不是这套。 */
-type PaintMode = 'object' | 'edit' | 'skeleton';
+import type { PaintEditSub } from './paint-points.ts';
+import { usePaintKeys } from './paint-keys.ts';
+import type { PaintMode } from './paint-keys.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -85,6 +85,16 @@ function usePaintState() {
   const [bone, setBone] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>(null);
   const [point, setPoint] = useState<number | null>(null);
+  /** 编辑态子态：点 / 边 / 面；切子态就清掉旧选择（序号体系不同，不能沿用）。 */
+  const [editSub, setEditSubRaw] = useState<PaintEditSub>('point');
+  const [edge, setEdge] = useState<[number, number] | null>(null);
+  const [face, setFace] = useState<number | null>(null);
+  const setEditSub = (next: PaintEditSub): void => {
+    setEditSubRaw(next);
+    setPoint(null);
+    setEdge(null);
+    setFace(null);
+  };
   /** draw 的三态：对象 / 编辑（点）/ 骨架；Tab 在对象↔编辑之间跳，Esc 逐级退。 */
   const [mode, setMode] = useState<PaintMode>('object');
   const skeleton = mode === 'skeleton';
@@ -99,29 +109,25 @@ function usePaintState() {
   const changeMode = (next: PaintMode): void => {
     setMode(next);
     setPoint(null);
+    setEdge(null);
+    setFace(null);
     if (next !== 'object') setRectTool(false);
   };
   const pickPart = (next: string | null): void => {
     setPart(next);
     setPoint(null);
+    setEdge(null);
+    setFace(null);
   };
-  usePaintKeys(mode, changeMode, setBone, () => setRectTool(false));
+  usePaintKeys(mode, changeMode, setBone, () => setRectTool(false), setEditSub);
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
-  /** 编辑态删点：Delete / Backspace；输入框里不抢键。 */
-  useEffect(() => {
-    if (mode !== 'edit' || part === null || point === null) return;
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (event.code !== 'Delete' && event.code !== 'Backspace') return;
-      event.preventDefault();
-      actions.onDeletePoint(part, point);
-      setPoint(null);
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [mode, part, point, actions]);
+  /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
+  useEditDelete({ mode, part, point, edge, face, editSub }, actions, (kind) => {
+    if (kind === 'point') setPoint(null);
+    else if (kind === 'edge') setEdge(null);
+    else setFace(null);
+  });
   /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
   const newProto = (): void => {
     void protoCreate.create().then((made) => {
@@ -136,7 +142,7 @@ function usePaintState() {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
 }
 
 /** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块并退出工具。 */
@@ -163,9 +169,13 @@ function statusOf(paint: ReturnType<typeof usePaintState>): string {
   if (paint.rectTool) return '矩形工具：在画布上拖一个框，抬手落部件（Esc / 再点「矩形」退出）';
   if (paint.bones.status !== undefined) return paint.bones.status;
   if (paint.edit) {
-    return paint.part === null
-      ? '编辑（点）：先在对象态选一块部件，再拖它的点'
-      : '编辑（点）：拖点移动 · 双击边加中点 · Delete 删选中点（边/面选择、洞、合并分割还没接）';
+    if (paint.part === null) return '编辑：先在对象态选一块部件，再在画布上点 / 拖它的点、边、面';
+    const sub = paint.editSub;
+    return sub === 'point'
+      ? '编辑（点）：拖点移动 · 双击边加中点 · Delete 删选中点（1/2/3 切点/边/面）'
+      : sub === 'edge'
+        ? '编辑（边）：点边选中 · Delete 删边（面退成 wire，点保留）'
+        : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
   return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';
 }
@@ -176,7 +186,7 @@ function statusOf(paint: ReturnType<typeof usePaintState>): string {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
   const { current, found, tree, node, total, width, height } = scene;
   const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
   return (
@@ -219,7 +229,10 @@ function PaintBody() {
         part={part}
         skeleton={skeleton}
         edit={edit}
+        editSub={editSub}
         point={point}
+        edge={edge}
+        face={face}
         rectTool={rectTool}
         onPick={setBone}
         onPickPart={setPart}
@@ -227,6 +240,8 @@ function PaintBody() {
         onBox={actions.onBox}
         onAddPart={addPart}
         onPickPoint={setPoint}
+        onPickEdge={setEdge}
+        onPickFace={setFace}
         onPoints={actions.onPoints}
         onInsertPoint={(part, a, b, point) => {
           actions.onInsertPoint(part, a, b, point);
@@ -240,7 +255,7 @@ function PaintBody() {
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { state, kind, view, open, picker, bone, part, point, editSub, edge, face, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -252,7 +267,11 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         part={part}
         skeleton={skeleton}
         edit={edit}
+        editSub={editSub}
         point={point}
+        edge={edge}
+        face={face}
+        onSub={setEditSub}
         onPick={setBone}
         onBone={actions.onBone}
         onDeleteBone={actions.onDeleteBone}
@@ -279,6 +298,38 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
       )}
     </>
   );
+}
+
+/** 编辑态的 Delete 分派；单独成钩子只为把 `usePaintState` 压回 80 行。 */
+function useEditDelete(
+  sel: {
+    readonly mode: PaintMode;
+    readonly part: string | null;
+    readonly point: number | null;
+    readonly edge: readonly [number, number] | null;
+    readonly face: number | null;
+    readonly editSub: PaintEditSub;
+  },
+  actions: ReturnType<typeof paintActions>,
+  clear: (kind: PaintEditSub) => void,
+): void {
+  const { mode, part, point, edge, face, editSub } = sel;
+  useEffect(() => {
+    if (mode !== 'edit' || part === null) return;
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code !== 'Delete' && event.code !== 'Backspace') return;
+      if (editSub === 'point' && point !== null) actions.onDeletePoint(part, point);
+      else if (editSub === 'edge' && edge !== null) actions.onDeleteEdge(part, [edge]);
+      else if (editSub === 'face' && face !== null) actions.onDeleteFace(part, [face]);
+      else return;
+      event.preventDefault();
+      clear(editSub);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [mode, part, point, edge, face, editSub, actions, clear]);
 }
 
 /** 写盘动作成一组：四个回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
@@ -317,6 +368,12 @@ function paintActions(
     onDeletePoint: (part: string, index: number): void => {
       if (current !== null) void bones.edit(current, { k: 'pointDelete', part, index });
     },
+    onDeleteEdge: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'edgeDelete', part, edges });
+    },
+    onDeleteFace: (part: string, faces: readonly number[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceDelete', part, faces });
+    },
   };
 }
 
@@ -327,35 +384,4 @@ function nextPartId(ids: readonly string[]): string {
     const id = `part${n}`;
     if (!taken.has(id)) return id;
   }
-}
-
-/** Tab 对象↔编辑、Esc 逐级退、1 进编辑；输入框里不抢键（与剪辑页 `useKeys` 同一条判据）。 */
-function usePaintKeys(
-  mode: PaintMode,
-  setMode: (next: PaintMode) => void,
-  setBone: (bone: string | null) => void,
-  onEscape?: () => void,
-): void {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (event.code === 'Tab') {
-        event.preventDefault();
-        setMode(mode === 'object' ? 'edit' : 'object');
-        return;
-      }
-      if (event.code === 'Digit1') {
-        setMode('edit');
-        return;
-      }
-      if (event.code === 'Escape') {
-        setBone(null);
-        setMode(mode === 'skeleton' ? 'edit' : 'object');
-        onEscape?.();
-      }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [mode, setMode, setBone, onEscape]);
 }

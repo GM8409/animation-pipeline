@@ -156,7 +156,7 @@ describe('绘画台', () => {
     );
     const dock = document.querySelector('[data-testid="paint-dock"]') as HTMLElement;
     expect(dock.getAttribute('data-mode')).toBe('edit');
-    expect(dock.textContent).toContain('4 个点，已选第 1 个');
+    expect(dock.textContent).toContain('4 个点 · 1 个面，已选第 1 个点');
     expect(dock.textContent).not.toContain('骨架树');
     expect(document.querySelector('[data-dock="shape"]')).toBeNull();
     unmount();

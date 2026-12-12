@@ -1,6 +1,6 @@
 // B8k · 编辑态的点命中：屏幕 8px 内取最近的点；拖动只改被选中的那个
 import { describe, expect, it } from 'vitest';
-import { hitEdge, hitPoint, movedPoint } from '../../host/paint/paint-points.ts';
+import { hitEdge, hitFace, hitPoint, movedPoint } from '../../host/paint/paint-points.ts';
 
 const square = [
   { x: 0, y: 0 },
@@ -47,5 +47,20 @@ describe('movedPoint', () => {
       [20, 20],
       [0, 20],
     ]);
+  });
+});
+
+describe('hitFace', () => {
+  const points: [number, number][] = [[0, 0], [20, 0], [20, 20], [0, 20], [5, 5], [15, 5], [15, 15], [5, 15]];
+
+  it('面内命中；面外 = -1', () => {
+    expect(hitFace(points, [{ loop: [0, 1, 2, 3] }], { x: 10, y: 10 })).toBe(0);
+    expect(hitFace(points, [{ loop: [0, 1, 2, 3] }], { x: 30, y: 10 })).toBe(-1);
+  });
+
+  it('洞用 even-odd 翻回去：洞里不算命中，洞外仍算', () => {
+    const faces = [{ loop: [0, 1, 2, 3], holes: [[4, 5, 6, 7]] }];
+    expect(hitFace(points, faces, { x: 10, y: 10 })).toBe(-1);
+    expect(hitFace(points, faces, { x: 2, y: 2 })).toBe(0);
   });
 });

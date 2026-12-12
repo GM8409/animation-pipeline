@@ -1,0 +1,44 @@
+// 绘画台的键盘：Tab 对象↔编辑、Esc 逐级退、1/2/3 切点/边/面（draw 的键位）。
+//
+// 从 `PaintShell.tsx` 切出来，只为压 400 行硬线；它只吃回调，不读 store。
+import { useEffect } from 'react';
+import type { PaintEditSub } from './paint-points.ts';
+
+/** 素材页的三态：对象 / 编辑（点 / 边 / 面）/ 骨架。剪辑页的"三态"是活/冻结/产物，不是这套。 */
+export type PaintMode = 'object' | 'edit' | 'skeleton';
+
+export function usePaintKeys(
+  mode: PaintMode,
+  setMode: (next: PaintMode) => void,
+  setBone: (bone: string | null) => void,
+  onEscape?: () => void,
+  setSub?: (next: PaintEditSub) => void,
+): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code === 'Tab') {
+        event.preventDefault();
+        setMode(mode === 'object' ? 'edit' : 'object');
+        return;
+      }
+      if (event.code === 'Digit1') {
+        setMode('edit');
+        setSub?.('point');
+        return;
+      }
+      if (mode === 'edit' && (event.code === 'Digit2' || event.code === 'Digit3')) {
+        setSub?.(event.code === 'Digit2' ? 'edge' : 'face');
+        return;
+      }
+      if (event.code === 'Escape') {
+        setBone(null);
+        setMode(mode === 'skeleton' ? 'edit' : 'object');
+        onEscape?.();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [mode, setMode, setBone, onEscape, setSub]);
+}

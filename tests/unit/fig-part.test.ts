@@ -124,6 +124,17 @@ describe('editPartOf · 拖点', () => {
     expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
   });
 
+  it('删边：面销毁、边消失，剩余边降成 wire；点与盒不动', () => {
+    const after = parse(editPartOf(square(), { k: 'edgeDelete', part: 'body', edges: [[0, 1]] }));
+    expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [], wires: [[1, 2], [2, 3], [3, 0]] });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
+  it('删面：面消失，四条边界边留成 wire', () => {
+    const after = parse(editPartOf(square(), { k: 'faceDelete', part: 'body', faces: [0] }));
+    expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [], wires: [[0, 1], [1, 2], [2, 3], [3, 0]] });
+  });
+
   it('加点找不到边：明确抛', () => {
     expect(() => editPartOf(square(), { k: 'pointInsert', part: 'body', a: 0, b: 2, point: [10, 10] })).toThrow(/没有边/);
   });

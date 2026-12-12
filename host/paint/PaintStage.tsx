@@ -1,0 +1,108 @@
+// 画布区：只有一份素材的静息态（从 `PaintChrome.tsx` 切出来，压 400 行硬线）。
+//
+// 三句话都拦在这一层：code 素材不画（没有部件与骨）；没有 fig 素材不放空画布的白；
+// fig 素材才建 `PaintCanvas`（它的 `key` 是 kind——换素材 = 重建，不沿用上一份的视图）。
+import type { Box } from '../../contract/types.ts';
+import type { Prototype } from '../../contract/schema/prototype.ts';
+import { PaintCanvas } from './PaintCanvas.tsx';
+import type { PaintEditSub } from './paint-points.ts';
+
+export function PaintStage({
+  found,
+  width,
+  height,
+  bone,
+  part,
+  skeleton,
+  edit = false,
+  editSub = 'point',
+  point = null,
+  edge = null,
+  face = null,
+  rectTool,
+  onPick,
+  onPickPart,
+  onAng,
+  onBox,
+  onAddPart,
+  onPickPoint,
+  onPoints,
+  onInsertPoint,
+  onPickEdge,
+  onPickFace,
+}: {
+  readonly found: { readonly proto: Prototype; readonly path: string } | null;
+  readonly width: number;
+  readonly height: number;
+  readonly bone: string | null;
+  readonly part: string | null;
+  readonly skeleton: boolean;
+  readonly edit?: boolean;
+  readonly editSub?: PaintEditSub;
+  readonly point?: number | null;
+  readonly edge?: readonly [number, number] | null;
+  readonly face?: number | null;
+  readonly rectTool: boolean;
+  readonly onPick: (bone: string) => void;
+  readonly onPickPart: (part: string | null) => void;
+  readonly onBox: (part: string, box: Box) => void;
+  readonly onAng: (bone: string, ang: number) => void;
+  readonly onAddPart: (box: Box, bone: string | null) => void;
+  readonly onPickPoint?: (point: number | null) => void;
+  readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
+  readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
+  readonly onPickEdge?: (edge: [number, number] | null) => void;
+  readonly onPickFace?: (face: number | null) => void;
+}) {
+  if (found === null) {
+    return (
+      <main className="stage" data-testid="paint-stage">
+        <p className="empty">
+          这个工程还没有 fig 素材：竖条「＋ 新建素材」建一份（空白），再在对象态往里加部件。
+        </p>
+      </main>
+    );
+  }
+  if (found.proto.engine !== 'fig') {
+    return (
+      <main className="stage" data-testid="paint-stage">
+        <p className="empty">「{found.proto.kind}」是 code 素材：没有部件与骨，素材页不画它（剪辑页照常能用）。</p>
+      </main>
+    );
+  }
+  const blank = found.proto.parts.length === 0;
+  return (
+    <main className="stage" data-testid="paint-stage" data-blank={blank ? '1' : undefined} style={blank ? { position: 'relative' } : undefined}>
+      {blank ? (
+        <p className="empty" style={{ position: 'absolute', left: 12, top: 12, pointerEvents: 'none' }}>
+          「{found.proto.kind}」是空白素材：对象态点工具条「矩形」，在画布上拖一个框；骨架态可以加根骨。
+        </p>
+      ) : null}
+      <PaintCanvas
+        key={found.proto.kind}
+        proto={found.proto}
+        width={width}
+        height={height}
+        bone={bone}
+        part={part}
+        showBones={skeleton}
+        edit={edit}
+        editSub={editSub}
+        point={point}
+        edge={edge}
+        face={face}
+        rectTool={rectTool}
+        onPick={onPick}
+        onAng={onAng}
+        onPickPart={onPickPart}
+        onBox={onBox}
+        onAddPart={onAddPart}
+        onPickPoint={onPickPoint}
+        onPoints={onPoints}
+        onInsertPoint={onInsertPoint}
+        onPickEdge={onPickEdge}
+        onPickFace={onPickFace}
+      />
+    </main>
+  );
+}

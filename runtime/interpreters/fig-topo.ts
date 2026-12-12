@@ -137,3 +137,103 @@ export function deletePoint(paint: ShapePaint, index: number): ShapePaint {
 
   return { ...paint, points: nextPoints, faces, ...(wires.length ? { wires } : {}) };
 }
+
+function ringsOfFace(face: Face): Ring[] {
+  return [face.loop, ...(face.holes ?? [])];
+}
+
+function ringHasEdge(ring: Ring, a: number, b: number): boolean {
+  for (let i = 0; i < ring.length; i++) {
+    const x = ring[i]!;
+    const y = ring[(i + 1) % ring.length]!;
+    if ((x === a && y === b) || (x === b && y === a)) return true;
+  }
+  return false;
+}
+
+function addEdgesOfRings(rings: readonly Ring[], out: Edge[]): void {
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) out.push([ring[i]!, ring[(i + 1) % ring.length]!]);
+  }
+}
+
+function edgesOfFaces(faces: readonly Face[]): Set<string> {
+  const out = new Set<string>();
+  for (const face of faces) {
+    for (const ring of ringsOfFace(face)) {
+      for (let i = 0; i < ring.length; i++) out.add(keyOf(ring[i]!, ring[(i + 1) % ring.length]!));
+    }
+  }
+  return out;
+}
+
+/** 删面：只移除面，边界边保留成 wire；点不动。 */
+export function deleteFaces(paint: ShapePaint, indexes: readonly number[]): ShapePaint {
+  const faces = paint.faces ?? [];
+  const drop = new Set(indexes.filter((i) => Number.isInteger(i) && i >= 0 && i < faces.length));
+  if (drop.size === 0) throw new Error('没有选中的面');
+  const kept: Face[] = [];
+  const candidates: Edge[] = [];
+  faces.forEach((face, i) => {
+    if (drop.has(i)) addEdgesOfRings(ringsOfFace(face), candidates);
+    else kept.push(face);
+  });
+  const keptEdges = edgesOfFaces(kept);
+  const wires: Edge[] = [];
+  const seen = new Set<string>();
+  const addWire = (a: number, b: number): void => {
+    if (a === b) return;
+    const key = keyOf(a, b);
+    if (keptEdges.has(key) || seen.has(key)) return;
+    seen.add(key);
+    wires.push([a, b]);
+  };
+  for (const [a, b] of paint.wires ?? []) addWire(a, b);
+  for (const [a, b] of candidates) addWire(a, b);
+  return { ...paint, faces: kept, ...(wires.length ? { wires } : {}) };
+}
+
+/** 删边：边消失、点保留；外环引用它的面销毁，面剩余边降级 wire；洞环边只解除洞标记。 */
+export function deleteEdges(paint: ShapePaint, edges: readonly (readonly [number, number])[]): ShapePaint {
+  const selected = new Map<string, Edge>();
+  for (const [a, b] of edges) {
+    if (a === b || a < 0 || b < 0 || a >= (paint.points?.length ?? 0) || b >= (paint.points?.length ?? 0)) {
+      throw new Error(`边 (${a},${b}) 的端点必须不同且落在点表内`);
+    }
+    selected.set(keyOf(a, b), [a, b]);
+  }
+  if (selected.size === 0) throw new Error('没有选中的边');
+  const exists = new Set(shapeEdges(paint).map(([a, b]) => keyOf(a, b)));
+  for (const key of selected.keys()) {
+    if (!exists.has(key)) throw new Error(`边 ${key} 不在面环 / 洞里`);
+  }
+  const kept: Face[] = [];
+  const candidates: Edge[] = [];
+  const faces = paint.faces ?? [];
+  for (const face of faces) {
+    if ([...selected.values()].some(([a, b]) => ringHasEdge(face.loop, a, b))) {
+      addEdgesOfRings(ringsOfFace(face), candidates);
+      continue;
+    }
+    const holes: number[][] = [];
+    for (const hole of face.holes ?? []) {
+      const hit = [...selected.values()].some(([a, b]) => ringHasEdge(hole, a, b));
+      if (hit) addEdgesOfRings([hole], candidates);
+      else holes.push([...hole]);
+    }
+    kept.push({ loop: [...face.loop], ...(holes.length ? { holes } : {}) });
+  }
+  const keptEdges = edgesOfFaces(kept);
+  const wires: Edge[] = [];
+  const seen = new Set<string>();
+  const addWire = (a: number, b: number): void => {
+    if (a === b) return;
+    const key = keyOf(a, b);
+    if (selected.has(key) || keptEdges.has(key) || seen.has(key)) return;
+    seen.add(key);
+    wires.push([a, b]);
+  };
+  for (const [a, b] of paint.wires ?? []) addWire(a, b);
+  for (const [a, b] of candidates) addWire(a, b);
+  return { ...paint, faces: kept, ...(wires.length ? { wires } : {}) };
+}

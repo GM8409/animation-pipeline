@@ -36,13 +36,15 @@ function closestOnSeg(
   return [a[0] + dx * t, a[1] + dy * t];
 }
 
+/** 编辑态的子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
+export type PaintEditSub = 'point' | 'edge' | 'face';
+
 export interface EdgeHit {
   readonly a: number;
   readonly b: number;
   /** 落点（骨局部）——自由加点时直接用它，中点模式取两端平均。 */
   readonly point: [number, number];
 }
-
 /** 最近的边；`tol` 是素材局部单位（画布传 8 / scale），都没有 = null。 */
 export function hitEdge(
   points: readonly (readonly [number, number])[],
@@ -64,4 +66,32 @@ export function hitEdge(
     }
   }
   return best;
+}
+
+/** 一个环的 even-odd 内测（射线法）；洞环再把结果翻一次。 */
+function inRing(point: { readonly x: number; readonly y: number }, ring: readonly number[], points: readonly (readonly [number, number])[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const pi = points[ring[i]!];
+    const pj = points[ring[j]!];
+    if (pi === undefined || pj === undefined) continue;
+    const crosses = (pi[1] > point.y) !== (pj[1] > point.y);
+    if (crosses && point.x < ((pj[0] - pi[0]) * (point.y - pi[1])) / (pj[1] - pi[1]) + pi[0]) inside = !inside;
+  }
+  return inside;
+}
+
+/** 命中哪个面；洞用 even-odd 翻回来。没命中 = -1。 */
+export function hitFace(
+  points: readonly (readonly [number, number])[],
+  faces: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[],
+  point: { readonly x: number; readonly y: number },
+): number {
+  for (let i = 0; i < faces.length; i++) {
+    const face = faces[i]!;
+    let inside = inRing(point, face.loop, points);
+    for (const hole of face.holes ?? []) if (inRing(point, hole, points)) inside = !inside;
+    if (inside) return i;
+  }
+  return -1;
 }

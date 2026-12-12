@@ -111,6 +111,8 @@ interface PartHandles {
   readonly local: readonly (readonly [number, number])[] | null;
   /** 面环 / 洞环 / wire 的无向边（没有最终点集 = null）；给"双击边加点"做命中。 */
   readonly edges: readonly (readonly [number, number])[] | null;
+  /** 面（含洞）；给"点选面"做命中。 */
+  readonly faces: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[] | null;
 }
 
 export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
@@ -145,6 +147,7 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
   const shapePaint = part.paint.type === 'shape' ? part.paint : null;
   const raw = shapePaint !== null && shapePaint.path === undefined && shapePaint.points !== undefined ? shapePaint.points : null;
   const edges = shapePaint !== null && raw !== null ? shapeEdges(shapePaint) : null;
+  const faces = shapePaint !== null && raw !== null ? (shapePaint.faces ?? []) : null;
   return {
     corners,
     toLocal,
@@ -152,6 +155,7 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     points: raw === null ? null : raw.map(([px, py]) => toWorld({ x: px, y: py })),
     local: raw,
     edges,
+    faces,
     boxFrom: (index, point) => {
       const fixed = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }][(index + 2) % 4]!;
       const moving = toLocal(point);
