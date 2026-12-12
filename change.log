@@ -19,6 +19,35 @@
 
 ---
 
+## #088 · 2026-12-12 · 编辑态第三段：点 / 边 / 面三子态，选边、选面与 Delete 删除
+
+**做了什么**
+- 运行时：`fig-topo.ts` 追加 `deleteEdges` / `deleteFaces`；`fig-part.ts` 的 `PartEdit` 加 `edgeDelete / faceDelete`，`fig.ts` 分派，`useBoneEdit.describe` 出文案。
+  - 删边：边消失、点保留；外环引用它的面销毁并把剩余边降级 wire；洞环边只解除洞标记。
+  - 删面：只移除面，边界边保留成 wire，点不动。
+- 宿主：编辑态拆出 `点 / 边 / 面` 三个子态（坞内按钮 + 键盘 1/2/3）。边命中 8px（`hitEdge`），面命中用 even-odd、洞翻回来（`hitFace`）；选中的边压黄色粗线、面半透明黄填充 + 描边；Delete / Backspace 按子态分派。
+- `PartHandles` 暴露 `faces`；编辑态画布在边/面子态不再画点选中高亮，避免和边/面高亮抢焦点。
+- 拆文件压 400 行硬线：`PaintStage.tsx`（画布区，Chrome 里 re-export）、`paint-canvas-geom.ts`（命中/预览纯函数）、`paint-keys.ts`（Tab/Esc/1-2-3）。
+
+**为什么这么做**
+- draw 的编辑态本来就是点 / 边 / 面三选一的指针（`draw-interact` §10），前两批只做了点，边和面在坞里只能写“还没接”。把三个子态补齐，Delete 才有完整语义，后面自由落点、面内加点、洞才有落点。
+- 删边 / 删面的降级规则照 draw `doc/topo.js` 的 `meshDeleteEdges` / `meshDeleteFaces`：删边不删点、面退 wire；删面保留边界。没有自创“删边就删两个点”的简化。
+- 拆文件不是抽共享层：`PaintStage` 仍只服务绘画台，`paint-canvas-geom` 与 `paint-keys` 只有 `host/paint` import，剪辑页不感知。
+
+**怎么验的**
+- `npm run check`：**71 文件 / 670 passed**（661 + 9），tsc×2 / layers / size / migrate 全绿。
+- 新测 9 条：`fig-topo` 删唯一面 / 共享边不降级 / 删外环边 / 删洞环边 / 非法边；`fig-part` 删边 / 删面写回与盒不变；`paint-points` 面内命中与洞 even-odd。
+- 真机（临时工程 `%TEMP%\anim-mesh-test` 的 `card/part1`，四角一面）：切「面」点面内 → 黄填充、坞写“4 个点 · 1 个面，已选第 1 个面”；切「边」点右边 → 黄粗线、坞写“已选边 1-2”；Delete → 状态栏“已删部件 part1 的 1 条边（19.2 ms）”，画面剩三条 wire、点保留、选中态清空。
+- 截图：`docs/shots/2026-12-12-paint-face-pick.png`、`...-paint-edge-pick.png`、`...-paint-edge-delete.png`。
+- 撞红 2 次：① 手写 `deleteEdges` 第一版把“外环含选中边”和“洞环含选中边”写进同一个长条件，逻辑绕且会误删；改成“先判外环、再逐洞判”后单测才过；② 测试直接取 `paint.faces`，`Prototype` 联合里 `text` 没有这个字段，tsc 拦下，改成 `toMatchObject`。
+
+**下一步**
+- 自由落点加点 / 面内加点、洞的交互入口、合并/分割、圆/多边形创建。
+- 多选（框选 / Shift 加选）还没做；现在一次只选一条边 / 一个面，Delete 也只删一个。
+- 编辑事务（草稿 → commit/cancel → 合成一步撤销）仍未做；当前一次操作一次写盘 + 一级 `.bak`。
+
+---
+
 ## #087 · 2026-12-12 · 编辑态第二段：双击边加中点 / Delete 删点（拓扑重排）
 
 **做了什么**
