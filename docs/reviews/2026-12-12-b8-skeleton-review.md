@@ -330,3 +330,10 @@ F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git wo
 - 截图：`docs/shots/2026-12-12-paint-object-docks.png`（对象态 `shape` 坞）、`-paint-skeleton-docks.png`（骨架态三块）、`-paint-part-box.png`（选中部件 + 盒/圆角）。
 - 仍然没做、且**故意不做**的：编辑态第三态与"点 / 边 / 面"工具组——demo 四份素材全是 `shape` + `radius`，没有一份带 `path`，先放按钮等于点了没东西；`path` 拓扑从绘制侧长出来之后再开第三态。画布上拖角改盒同样留到下一批（命中与几何已同源，只差入口）。
 
+**执行记录（2026-12-12，第 4 步的第二个入口"拖角"，见 #081）**
+
+- 画布拖角改盒：选中一块后四个角出现把手，拖角即时预览、抬手才写盘；写盘仍走 `onBox → useBoneEdit → editPartOf` 一条路。几何在 `paint-geom.partHandlesOf`（含骨帧、骨转、`unit` 的反算），测试 8 条。
+- 只对 `rot` 空/0 的部件给把手：带 `rot` 的盒（删骨解绑产物）拖斜边要同时猜 x/y/w/h，走右栏数值。
+- 顺带修了 `useBoneEdit.describe` 的兜底谎言（改盒曾显示成"已加骨 body（挂在 undefined 下）"）与 `open-flow` 的等盘抖动（改轮询）。
+
+

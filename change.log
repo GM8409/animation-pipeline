@@ -19,6 +19,27 @@
 
 ---
 
+## #081 · 2026-12-12 · 对象态拖角改盒（把手 + 指针反算）+ 修 `open-flow` 的等盘抖动
+
+**做了什么**
+- `paint-geom.ts` 加 `partHandlesOf(proto, part)`：给出这块部件四个角的世界坐标（含骨帧、骨转与 `unit`）、`toLocal`（世界点 → 这块的局部）、`boxFrom(index, point)`（拖第几个角 → 新盒，对角固定、宽高至少 1）。
+- `PaintCanvas`：对象态选中一块后画四个 8px 把手；`pointerdown` 先判"抓住角了吗"，抓住就走改盒，没抓住才是点选 / 平移；拖动时只预览（`resizeRef` 的临时盒），抬 pointer 才 `onBox` 落盘。光标在把手上变 `nwse-resize`。
+- `useBoneEdit.describe`：补 `box` / `radius` 两句人话。此前 `default` 兜底把改盒说成"已加骨 body（挂在 undefined 下）"——多于一种编辑之后，兜底就会撒谎；现在按联合类型逐支写全，`default` 删掉（漏一支编译器就报）。
+- `tests/integration/open-flow.test.tsx`：把"两个 60ms 的 `flush`"换成 `until(条件)` 轮询。这条测试真起 writer 读盘，并行跑门禁时被打断过两次（先是 `dir-demo` 读成 undefined，后来是 `scene` 还是 null）——不是本轮改动引起的，是等待方式在赌机器不忙。
+
+**为什么这么做**
+- draw 的 `shape` 在画布上就是拖角改盒子，与右栏数值是同一件事的两个入口。落盘仍只有一条（`onBox` → `useBoneEdit` → `editPartOf`），画布不自己写文件。
+- 只给 `rot` 为空/0 的部件画把手：`drawFig` 是"骨帧 → 缩放 → 绕盒中心转 `rot`"，`box` 是转之前的轴对齐矩形。带 `rot` 拖角要同时猜 x/y/w/h 四个量，那种部件（只在删骨解绑时出现）走右栏数值。
+
+**怎么验的**
+- `npm run check`：`66 files / 611 tests` 全过。新增 `tests/host/paint-geom.test.ts` 8 条：无骨件四角 / 骨转 90° 把手跟着转 / `unit=2` 时角点翻倍 / 带 `rot` 不给把手 / 拖角对角固定 / 拖过对角不出现负宽高 / 拖到对角上收到 1 / 骨转 90° 时指针先反算再改盒。
+- 实测（playwright + Edge，`projects/demo` 的 card）：点中 body 后光标到右下角变 `nwse-resize`，拖 (40,30) 后右栏由 `320×200` 变 `450.7×287.8`，`proto.json` 真写入；截图 `docs/shots/2026-12-12-paint-drag-corner.png`。验完已 `git checkout` 还原 demo 数据、删掉写盘产生的 `.bak`（工程数据不是这轮的产物）。
+
+**下一步**
+- 竖条缺的那一格"新建素材"（draw 的 `railNew` 是开新工程，我们是"在一个工程里加一份原型"，需要先定"新原型从哪来"）；然后才是编辑态第三态。
+
+---
+
 ## #080 · 2026-12-12 · F11 第 3 步收尾 + 第 4 步：对象态能点中部件、改盒与圆角（draw 的 `shape` 面板）
 
 **做了什么**
