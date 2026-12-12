@@ -27,7 +27,7 @@
 - 未做：`unbind` 有策略但真实入口在 `PartBinds`（未读策略）；旧 proto 的一次性写回迁移。
 - 骨架姿态叠层已落（2026-12-13）：`drawWeightMarks` 从归点叠加层拆出，姿态下只画骨缓冲与前置轮廓、不画点状态；`SkeletonPoseDock` 加「显示缓冲区 / 前置轮廓」，和编辑·骨架共用同一份会话开关。实测 `upper.wtR = 45` 时胶囊与两端虚线圆出现，取消勾选后消失、前置轮廓保留；截图 `docs/shots/2026-12-13-paint-pose-buffer.png`、`...-paint-pose-buffer-off.png`。
 - 归点方式已对齐 draw（2026-12-13）：`method` 由 `active` 派生，退出笔刷回 `range`；坞改成「方式：范围 / 手动」，范围态只出影响半径 + 应用，手动态只出添加 / 移除 / 0 权 / 笔刷大小。~~姿态坞补同一套范围面板（手动置灰），影响半径写 `bone.wtR`、应用范围走 `weightsAll`。~~ **（口径更正：实机核对 draw 后确认 `skWeightSect` 整块归 `rig` 坞，只在 edit·bone 出现；姿态面板没有方法 / 半径 / 应用，已全部撤掉。）**
-- 绑定口径（2026-12-13，用户拍板）：**一个实例只绑一根骨**，不做多骨绑定。已绑在 `A` 上再点 `B` 直接失败（“绑定失败：暂不支持绑定多骨，先「取消绑定」再换骨”），不静默 append、不悄悄替换；换骨 = 先解绑再绑。draw 的 `bindShape` 是静默 `binds.push`，这一条不跟。
+- 绑定口径（2026-12-13，用户拍板）：**一个实例只绑一根骨**，不做多骨绑定。判定看基准骨 `part.bone`，`part.binds` 只是“刷过哪些骨的影响”（`wts` 里出现过的骨的并集），不算绑定。已绑在 `A` 上再点 `B` 直接失败（“绑定失败：暂不支持绑定多骨（此实例已绑在 A 上，先「取消绑定」再换骨）”），不静默 append、不悄悄替换；换骨 = 先解绑再绑（解绑会连影响表一起清）。draw 的 `bindShape` 是静默 `binds.push`，这一条不跟。
 - 归点范围收口（2026-12-13）：范围态补「半径内 N 点」（`rangeCountOf`，与 draw 的 `rangeCountOf` 同口径：只数 `rangeWeightAt > 0` 的点）与「重置权重」（`weightsReset`：骨 `wtR` 归零、有 binds 的部件按 binds 铺 1/N、无 binds 删 `wts`，draw 的 `resetWeightsRigid`）；两个查询落 `fig-weight.ts`，整表写入 / 重置落新文件 `fig-weight-edit.ts`。姿态坞只剩「显示缓冲区 / 前置轮廓」两个开关。
 
 

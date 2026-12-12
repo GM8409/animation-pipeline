@@ -19,7 +19,31 @@
 
 ---
 
+## #123 · 2026-12-13 · 单骨绑定判定改看基准骨，不再把影响骨当绑定
+
+**做了什么**
+- `runtime/interpreters/fig-struct.ts`：`bindPartOf` 的“已绑”判定从 `part.binds`（影响骨集合）改成 `part.bone`（基准骨）；失败文案只提基准骨。`binds` 只留给渲染与范围统计。
+- `tests/unit/bind.test.ts` 新增一条：`p2` 基准骨 `b`、`binds: ['b','a']`（a 只是刷过影响）时再点 `a`，抛“已绑在 b 上”，不再是“已绑在 b / a 上”。
+- 文档：`docs/todos/todo-paint-state.md` 的绑定口径补一句“判定看基准骨”。
+
+**为什么这么做**
+- 笔刷一次只对当前选中骨生效：选 `B` 刷点时，`B` 的影响写进逐点 `wts`，`B` 随之进 `binds`——这是“影响”，不是“绑定”。判定读 `binds` 会把影响骨叫成绑定骨，文案歪（上一版 #122 的写法）。
+- 三者的分工固定为：`part.bone` = 唯一绑定（基准骨）；`part.wts` = 逐点 `{骨, 权重}`；`part.binds` = `wts` 里出现过的骨的并集。
+
+**怎么验的**
+- `npm run check`：83 文件 / 781 passed；`check-size` / 两套 tsc 全绿。
+- 单测：`bindPartOf(p2[b], 'a')` 抛 `/已绑在 b 上/`；现有“已绑再绑失败”“解绑后换骨几何不动”仍绿。
+- 实机（临时工程 `_bind-influence`：`upperArm.bone = upper`，`binds = ['upper','fore']`，奇数点 `upper .4 / fore .6`）：对象态选中 → 绑定 → 点 `fore` 骨，状态栏为“绑定失败：暂不支持绑定多骨（此实例已绑在 upper 上，先「取消绑定」再换骨）”，磁盘逐字节未变，无 console 报错。临时工程测完删除。
+
+**下一步**
+- “取消绑定”会连 `binds / wts` 一起清（`rebind` 丢这两项），等于把已刷的影响也清掉；这是有意的（整段关系删除），但没有单独实机走过“解绑 → 影响清空 → 重绑”的完整路径，留在 pending。
+- `docs/arch` 的绑定一节还没同步这三层语义，只落在 todo / change.log。
+
+---
+
 ## #122 · 2026-12-13 · 绑定声明为单骨：已绑再绑第二根直接失败
+
+
 
 **做了什么**
 - `runtime/interpreters/fig-struct.ts`：`bindPartOf` 在换骨前先看已有关系（`part.binds` 或 `part.bone`）。已绑在 `A` 上再绑 `B` 抛 `绑定失败：暂不支持绑定多骨（此实例已绑在 A 上，先「取消绑定」再换骨）`；目标骨已在关系里则原样返回；解绑（`boneId=null`）行为不变。

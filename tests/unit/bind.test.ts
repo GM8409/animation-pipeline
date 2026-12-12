@@ -84,6 +84,13 @@ describe('bindPartOf：绑 / 解绑不改外观（draw 的 bind 不改变外观�
     expect(() => bindPartOf(p, 'p2', 'a')).toThrow(/绑定失败：暂不支持绑定多骨/);
   });
 
+  it('刷过第二根骨的影响不算多骨绑定：提示只提基准骨', () => {
+    const p = arm();
+    // p2 基准骨是 b，binds 里多出的 a 只是刷过影响
+    const influenced = proto({ ...p, parts: p.parts.map((item) => (item.id === 'p2' ? { ...item, binds: ['b', 'a'] } : item)) });
+    expect(() => bindPartOf(influenced, 'p2', 'a')).toThrow(/已绑在 b 上/);
+  });
+
   it('绑上之后才跟姿态：同一份 pose 下，绑了会动、没绑不动', () => {
     const p = arm();
     // arm() 的 p2 本来就绑着 b，先把绑都摘掉再看"没绑"的基线
