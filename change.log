@@ -19,6 +19,39 @@
 
 ---
 
+## #086 · 2026-12-12 · 编辑态第一段：选点 + 拖点（点集是权威，`box` 跟着重算）
+
+**做了什么**
+- `runtime/interpreters/fig-part.ts`：`PartEdit` 加 `{k:'points', part, points}`。只收**同数量**替换（增删点要重排 `faces/wires`）；点必须是有限数，且新点集不能退化成零宽/零高；`box` 由 `meshBoxOf(points)` 重算并 `round4`。
+- 同一支明确拒绝两类输入：没有最终点集的紧凑矩形 / `path`（先展开成 `points`）；带 `rot` 的部件（我们的 `drawFig` 绕 `box` 中心转，点一动中心就动，整块会漂；draw 有独立 `pivot`，我们还没这个字段）。
+- `runtime/interpreters/fig.ts`：`figEdit` 把 `points` 分派到 `editPartOf`；`useBoneEdit.describe` 加"已改部件 X 的 N 个点"。
+- `host/paint/paint-geom.ts`：`PartHandles` 多带 `points`（显式点集的世界坐标）与 `local`（原始点，拖拽快照），并加 `toWorld`；`partHandlesOf` 同时算盒角和点，不另起一条几何链。
+- `host/paint/paint-points.ts`（新）：`hitPoint`（屏幕 9px 内取最近点，同 draw `vertexAt` 的 8px 判据）、`movedPoint`（从 `pts0` 重算，不叠加增量误差）。
+- `host/paint/paint-overlay.ts`（新）：把骨链 / 选中框 / 拖角把手 / 矩形预览从 `PaintCanvas` 切出来，并加点叠加（蓝点、选中黄点）。
+- `host/paint/PaintCanvas.tsx`：加 `edit / point / onPickPoint / onPoints`。编辑态点中最近点 → 选中；拖动只预览，抬手把整份点集一次交给 `onPoints`；点空白放下选中。
+- `host/paint/PaintShell.tsx`：三态 `object | edit | skeleton`；Tab 对象↔编辑、Esc 骨架→编辑→对象、1 进编辑；切态清点选并收起矩形工具；选中部件 / 换素材也清点选。
+- `host/paint/PaintChrome.tsx` + `EditPointDock.tsx`（新）：工具条加「编辑（点）」；右坞按三态切，编辑态只显示点坞（点数、选中序号、未接的加点/删点/边/面）。
+
+**为什么这么做**
+- draw 的编辑态是"点集上的顶点拖拽"（`interact/editDrag.js` 的 `vertsDrag`、`pointerMove.dragVerts`），拖的是 `shape.points`，不是盒；我们既然把点集定为几何权威，编辑也必须落在点上。
+- 拖动期间只改预览、抬手落一次盘：与现有拖角改盒同一条写盘节奏，一次操作只产生一个 `.bak` 版本，不会把每个 pointermove 都写成一步撤销。
+- 圆角 / 平滑的分工不变：这一支不碰 `radius`、不碰 `tension`；拖点改的是最终点集，平滑仍在渲染期。
+- 自转部件先拒绝，是因为盒中心同时是旋转 pivot；硬拖会让未选中的点一起漂。先把限制说清楚，等 `pivot` 进 schema 再放开，比"看起来能拖、实际整块跳"诚实。
+
+**怎么验的**
+- `npm run check`：**70 文件 / 646 tests** 全过（tsc×2、layers、size、migrate、vitest）。
+- `tests/unit/fig-part.test.ts` 加 4 条：挪点后 `box` 从 20×20 变 30×20、面环不动；点数量变了抛；紧凑矩形 / 带自转抛；点退化零宽零高抛。
+- `tests/host/paint-points.test.ts`（新）3 条：最近点、容差边界、只挪一个点其余保快照。
+- `tests/host/paint.test.tsx` 加 1 条：编辑态坞 `data-mode=edit`、显示"4 个点，已选第 1 个"，不出现骨架树 / 对象 shape 坞。
+- playwright（临时工程 `%TEMP%\anim-mesh-test`，writer 5181）：选中 `part1` → 「编辑（点）」→ 把左上点从 `(51.8,27.9)` 拖到 `(120,70)`；状态栏"已改部件 part1 的 4 个点（27.4 ms）"，落盘 `points[0] = [120,70]`，其余三个点不变。截图 `docs/shots/2026-12-12-paint-point-drag.png`。
+
+**下一步**
+- 第 3 步余下：边 / 面选择、加点（边中点 / 自由点 / 面内点）、删点、洞、合并/分割、圆/多边形创建。这些都要先有 `topo` 的索引重排，不能靠"同数量替换"硬凑。
+- `pivot` 是否进 schema：不进就继续拒绝自转部件拖点；进则要同时改 `drawFig`、`cornersOf` 与换绑的烘焙逻辑。
+- 编辑事务（草稿 → commit/cancel → 合成一步撤销）仍未做；现在是"一次拖拽 = 一次写盘 + 一级 `.bak`"。
+
+---
+
 ## #085 · 2026-12-12 · 几何实例的 `points + faces` 最小闭环（拖框建矩形 / evenodd / 盒派生 / 换绑跟着走）
 
 **做了什么**

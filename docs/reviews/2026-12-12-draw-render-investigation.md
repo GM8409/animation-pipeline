@@ -178,9 +178,9 @@ draw 的**几何实例**是 **points + faces**。这决定了：
 - **`box` 存一份派生值**，但由 `assertFig` 校验、写路径（改盒/换绑）同时重算点集，不允许漂移。
 - **半径迁移**：card / badge / arm 三份项目数据已把 `radius` 展开成点（32/24 点一面）；`initProject` 与拖框新建都直接写四点一面，新数据不再用 `radius`。
 
-**还没做（第 3 步）：**
+**还没做（第 3b 步）：**
 
-- 点/边/面编辑、洞、合并/分割、圆/多边形创建。现在只能建矩形、整块缩放、绑定/解绑。
+- 边/面选择、加点/删点、洞、合并/分割、圆/多边形创建。现在能建矩形、整块缩放、选点与拖点、绑定/解绑。
 
 ## 10. 从哪开始（按依赖与可回退排序）
 
@@ -193,14 +193,23 @@ draw 的**几何实例**是 **points + faces**。这决定了：
 - 契约：`ShapePaintShape` 加 `points / faces / wires / tension`；有 points 时 `box` 是派生盒（schema 校验）；`points` 与 `radius`、`path` 互斥。
 - 运行时：`runtime/interpreters/fig-shape.ts` 是几何唯一入口——点集（或 box+radius 展开）→ 面（可带洞）→ `tension` 只在渲染期平滑；`measure`/选中框吃同一份点。`raster.mesh` 按 evenodd 填充、有 `stroke` 才描边。
 - 宿主：`PaintCanvas` 的「矩形」工具在对象态拖框，抬手落一块**四角四点 + 一个面**；`editPartOf({k:'partAdd'})` 生成并绑到当前骨。改盒/换绑/删骨都会把点集和 `box` 一起换参照系（`fig-part.ts` / `fig-struct.ts`）。
-- 数据：card / badge / arm 迁移成显式点集；`media`/`text` 原样；新工程 init 仍是紧凑矩形（渲染同样走 mesh）。
-- 测试：`tests/unit/fig-shape.test.ts`（15 条：点/面/洞/平滑/盒派生/换绑/新建/schema 互斥）；全量 `69 files / 637 tests`。
+- 数据：card / badge / arm 迁移成显式点集；`media`/`text` 原样；`initProject` 与拖框新建都直接写四点一面。
+- 测试：`tests/unit/fig-shape.test.ts`（15 条：点/面/洞/平滑/盒派生/换绑/新建/schema 互斥）；全量 `70 files / 646 tests`（含第 3a 段）。
 - 截图：`docs/shots/2026-12-12-paint-mesh-card.png`（迁移后的 card）、`2026-12-12-paint-rect-create.png`（拖框新建 part1，216×144，四角一面）。
+
+**第 3a 步（已完成）：编辑态的点选择 + 拖点。**
+- 工具条三态：对象 / 编辑（点）/ 骨架；Tab 对象↔编辑，Esc 骨架→编辑→对象，1 进编辑。
+- 编辑态画选中部件的全部显式点；9px 内取最近点，点中选中，拖动只预览，抬手把整份点集一次落盘（`editPartOf({k:'points'})`），`box` 由新点集重算。
+- 只收同数量替换；紧凑矩形 / `path` / 带 `rot` 的部件明确拒绝（`rot` 的盒中心同时是 pivot，点一动整块会漂，等 `pivot` 进 schema 再放开）。
+- 截图：`docs/shots/2026-12-12-paint-point-drag.png`（`part1` 左上点拖到 (120,70)，其余三点不动，状态栏“已改部件 part1 的 4 个点”）。
+
+**第 3b 步（未做）：边 / 面选择、加点/删点、洞、合并/分割、圆/多边形创建。**
+- 这些都要先有 `topo` 的索引重排（draw 的 `doc/remap.js` / `topo.js`），不能靠“同数量替换”硬凑；也是“编辑事务（草稿 → commit/cancel）”真正需要的地方。
 
 **第 2 步：调色板 token、alpha/压暗/实色预览、fill/line 面板。**
 - 这些挂在"面/环"和工程调色板上，等第 1 步的几何稳定后再做，避免面板先长在盒子上、之后又搬一次。
 
-**第 3 步：点/边/面编辑、洞、合并/分割、圆/多边形创建。**
-- 依赖第 1 步的点集与拓扑；这是"编辑态"真正开始的地方。
+**第 3 步余下（3b）：边 / 面编辑、洞、合并/分割、圆/多边形创建。**
+- 依赖第 1 步的点集与拓扑；3a 已经接上“点选择 + 拖点”，3b 才动索引环。
 
 这样排的理由：第 0 步当天可见、零契约风险；第 1 步是几何主线的唯一入口；第 2、3 步都依赖它。若先做第 2 步，颜色会先长在 `box` 上，等第 1 步换点集时还得再搬一遍。
