@@ -52,21 +52,7 @@ export function useBoneEdit(): BoneEditHandle {
           hashes: { ...prev.hashes, [found.path]: result.hash },
         };
       });
-      setStatus(
-        change.k === 'len'
-          ? `已改 ${change.bone} 长度 → ${change.len}（${result.ms} ms）`
-          : change.k === 'parent'
-            ? `已把 ${change.bone} 挂到 ${change.parent ?? '根'}（世界位置没动，${result.ms} ms）`
-            : change.k === 'end'
-              ? `已改 ${change.bone}：长 ${Math.round(change.len)}、朝 ${Math.round(change.worldAng)}°（${result.ms} ms）`
-              : change.k === 'delete'
-                ? `已删骨 ${change.bone}（${result.ms} ms）`
-                : change.k === 'bone'
-                  ? change.bone === null
-                    ? `已把部件 ${change.part} 解绑成无骨（几何没动，${result.ms} ms）`
-                    : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${result.ms} ms）`
-                  : `已加骨 ${out.bone}（挂在 ${change.parent} 下，${result.ms} ms）`,
-      );
+      setStatus(describe(change, out.bone, result.ms));
       return true;
     } catch (error) {
       setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
@@ -77,4 +63,32 @@ export function useBoneEdit(): BoneEditHandle {
   }, []);
 
   return { edit, status, busy };
+}
+
+/** 写盘之后的一句人话（按编辑种类分派；`bone` 是落下去的新骨 id）。 */
+function describe(change: BoneEdit, bone: string, ms: number): string {
+  switch (change.k) {
+    case 'len':
+      return `已改 ${change.bone} 长度 → ${change.len}（${ms} ms）`;
+    case 'parent':
+      return `已把 ${change.bone} 挂到 ${change.parent ?? '根'}（世界位置没动，${ms} ms）`;
+    case 'end':
+      return `已改 ${change.bone}：长 ${Math.round(change.len)}、朝 ${Math.round(change.worldAng)}°（${ms} ms）`;
+    case 'delete':
+      return `已删骨 ${change.bone}（${ms} ms）`;
+    case 'bone':
+      return change.bone === null
+        ? `已把部件 ${change.part} 解绑成无骨（几何没动，${ms} ms）`
+        : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${ms} ms）`;
+    case 'root':
+      return `已加根骨 ${bone}（竖直、默认长度，${ms} ms）`;
+    case 'ang':
+      return `已改 ${change.bone} 静息角 → ${change.ang}°（${ms} ms）`;
+    case 'name':
+      return change.name === null ? `已清掉 ${change.bone} 的骨名（${ms} ms）` : `已把 ${change.bone} 改名为「${change.name}」（${ms} ms）`;
+    case 'parentAll':
+      return `已把 ${change.bones.length} 根骨挂到 ${change.parent ?? '根'} 下（世界位置没动，${ms} ms）`;
+    default:
+      return `已加骨 ${bone}（挂在 ${(change as { parent: string }).parent} 下，${ms} ms）`;
+  }
 }

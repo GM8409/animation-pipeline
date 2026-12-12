@@ -9,11 +9,14 @@
 // shape——剪辑侧于是不得不知道骨名，正是用户反复讲的"职责耦合"。
 // 现在：画素材的人从画实例到出素材不知道视频剪辑存在；剪辑侧只从工程拿素材，
 // 按素材给出的 `pose:<骨>` 接口编排，不再有任何绑定字段。
+import { useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { BehaviorPatch } from '../patch.ts';
-import type { BoneEdit } from '../../../runtime/bones.ts';
+import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
+import type { BoneRef } from '../session.ts';
 import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { TextInput } from '../../components/atoms/TextInput.tsx';
 
 export function BonePanel({
   clip,
@@ -22,11 +25,16 @@ export function BonePanel({
   status,
   path,
   len,
+  restAng,
+  name,
   parent,
   onBone,
   onDeleteBone,
   parts,
   onBindPart,
+  picked,
+  nodes,
+  onClearPose,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -34,6 +42,10 @@ export function BonePanel({
   readonly status?: string;
   readonly path: string | null;
   readonly len: number | null;
+  /** 静息角（原型里的 `ang`，相对父骨；F7 的 `#skAng`）。与姿态 `deg` 是两个概念。 */
+  readonly restAng?: number | null;
+  /** 骨名（`name` 可空；F7 抄 draw 的 `boneNameInp`）。`id` 永远不变。 */
+  readonly name?: string | null;
   readonly parent?: { readonly parent: string | null; readonly options: readonly string[] };
   readonly onBone?: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone?: (path: string, bone: string) => void;
@@ -41,31 +53,85 @@ export function BonePanel({
   readonly parts?: readonly { readonly id: string; readonly bone: string | null }[];
   /** 绑 / 解绑：`bone` 为 null = 解绑；几何保持不动（draw 的 bind 不改变外观）。 */
   readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
+  /** 选中的骨（可多选，Shift 点骨）：多于一根时换成"批量换父"面（F7）。 */
+  readonly picked?: readonly BoneRef[];
+  /** 这份素材的整棵树：批量换父的候选从它里面剪（自己与后代不许当父）。 */
+  readonly nodes?: readonly BoneNode[];
+  /** 复位姿态（F7，draw 的 `#skPoseReset`）：删掉这一段全部 `pose:<骨>` 块。 */
+  readonly onClearPose?: () => void;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
   const deg = behavior === undefined ? 0 : Number((behavior.params as { deg?: number }).deg ?? 0);
+  const many = (picked?.length ?? 0) > 1;
   return (
-    <div data-testid="bone-dock" data-bone={bone}>
-      <strong>{bone}</strong>
-      {behavior === undefined || clip === null ? (
-        <p style={{ color: '#6f6f7a', margin: '4px 0' }}>这一段没有 “{action}” 行为：骨选中了，但没人给它姿态。</p>
+    <div data-testid="bone-dock" data-bone={bone} data-many={many ? '1' : '0'}>
+      <strong>{many ? `${picked?.length ?? 0} 根骨` : (name ?? bone)}</strong>
+      {many ? (
+        <BatchParent picked={picked ?? []} nodes={nodes ?? []} path={path} onBone={onBone} />
       ) : (
         <>
-          <Field label="deg">
-            <NumberInput
-              label={`${bone} deg`}
-              testId={`deg-${bone}`}
-              value={deg}
-              step={1}
-              onCommit={(next) => onEdit(clip.id, behavior.bid, { params: { deg: next } })}
-            />
-          </Field>
-          <p style={{ color: '#6f6f7a', margin: '4px 0' }}>
-            {behavior.bid} · {behavior.at}s → {behavior.at + behavior.dur}s
-          </p>
+          {behavior === undefined || clip === null ? (
+            <p style={{ color: '#6f6f7a', margin: '4px 0' }}>这一段没有 “{action}” 行为：骨选中了，但没人给它姿态。</p>
+          ) : (
+            <>
+              <Field label="deg">
+                <NumberInput
+                  label={`${bone} deg`}
+                  testId={`deg-${bone}`}
+                  value={deg}
+                  step={1}
+                  onCommit={(next) => onEdit(clip.id, behavior.bid, { params: { deg: next } })}
+                />
+              </Field>
+              <p style={{ color: '#6f6f7a', margin: '4px 0' }}>
+                {behavior.bid} · {behavior.at}s → {behavior.at + behavior.dur}s
+              </p>
+            </>
+          )}
         </>
       )}
+      {onClearPose === undefined ? null : (
+        <div style={{ margin: '4px 0' }}>
+          <button
+            type="button"
+            data-testid="pose-reset"
+            title="删掉这一段的全部姿态块（pose:<骨>），骨架回静息"
+            onClick={onClearPose}
+            style={{ background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 8px' }}
+          >
+            复位姿态
+          </button>
+        </div>
+      )}
+      {many ? null : (
+        <>
+          {path !== null && restAng !== null && restAng !== undefined && onBone !== undefined ? (
+            <Field label="静息角">
+              <NumberInput
+                label={`${bone} 静息角`}
+                testId={`ang-${bone}`}
+                value={restAng}
+                step={1}
+                onCommit={(next) => onBone(path, { k: 'ang', bone, ang: next })}
+              />
+            </Field>
+          ) : null}
+          {path !== null && name !== undefined && onBone !== undefined ? (
+            <Field label="骨名">
+              <TextInput
+                value={name}
+                label={`${bone} 骨名`}
+                testId={`name-${bone}`}
+                placeholder="例如 右上臂"
+                onCommit={(next) => onBone(path, { k: 'name', bone, name: next })}
+              />
+            </Field>
+          ) : null}
+        </>
+      )}
+      {many ? null : (
+        <>
       {path !== null && len !== null && onBone !== undefined ? (
         <Field label="骨长">
           <NumberInput
@@ -171,6 +237,8 @@ export function BonePanel({
           </div>
         </div>
       ) : null}
+        </>
+      )}
       {/* 绑定入口只在素材侧（2026-12-12）：clip 里已经没有 `binds` 这个字段，
           剪辑侧不该为了绑一根骨去读骨架结构。 */}
       {status === undefined ? null : (
@@ -178,6 +246,62 @@ export function BonePanel({
           {status}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * 批量换父（F7，draw 的 `reparentChildren`）：选中的几根骨一起挂到同一根父骨下。
+ *
+ * 候选里剪掉选中集自己（挂到自己 / 彼此下必成环），与单根换父的下拉同一条判据。
+ * 与 draw 的差别只在入口方向：draw 是"先选父、再拾取子骨"，这里是"先选子骨、再选父"——
+ * 同一个"一批骨挂同一父"，因为我们的多选是 Shift 点骨攒出来的。
+ */
+function BatchParent({
+  picked,
+  nodes,
+  path,
+  onBone,
+}: {
+  readonly picked: readonly BoneRef[];
+  readonly nodes: readonly BoneNode[];
+  readonly path: string | null;
+  readonly onBone?: (path: string, change: BoneEdit) => void;
+}) {
+  const [target, setTarget] = useState<string | null>(null);
+  const self = new Set(picked.map((ref) => ref.bone));
+  const options = ['', ...nodes.map((node) => node.id).filter((id) => !self.has(id))];
+  const parents = new Set(nodes.filter((node) => self.has(node.id)).map((node) => node.parent));
+  const current = parents.size === 1 ? ([...parents][0] ?? '') : '';
+  const value = target ?? current;
+  return (
+    <div style={{ margin: '4px 0' }} data-testid="parent-all">
+      <span style={{ color: '#8a8a96', marginRight: 8 }}>{picked.map((ref) => ref.bone).join('、')}</span>
+      <select
+        data-testid="parent-all-select"
+        value={value}
+        onChange={(event) => setTarget(event.target.value)}
+        style={{ background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
+      >
+        {options.map((id) => (
+          <option key={id} value={id}>
+            {id === '' ? '（根）' : id}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        data-testid="parent-all-apply"
+        disabled={path === null || onBone === undefined}
+        title={`把 ${picked.length} 根骨一起挂到 ${value === '' ? '根' : value} 下（各自的世界姿态不动）`}
+        onClick={() => {
+          if (path === null || onBone === undefined) return;
+          onBone(path, { k: 'parentAll', bones: picked.map((ref) => ref.bone), parent: value === '' ? null : value });
+        }}
+        style={{ marginLeft: 6, background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 8px' }}
+      >
+        挂过去
+      </button>
     </div>
   );
 }

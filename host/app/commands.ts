@@ -8,7 +8,7 @@
 // 选中只有一个真源 `selection`；`selectedId` 是给旧坞的派生快照，同一处写。
 import { sceneStore, timelineStore } from './state.ts';
 import type { Mode, Selection } from './session.ts';
-import { EMPTY, expandGroups, nextMode, selectGrouped } from './session.ts';
+import { EMPTY, boneSelection, expandGroups, nextMode, selectGrouped } from './session.ts';
 
 /** 组表为空时的常量：`expandGroups` 见到空表原样返回，省掉每次点选一个 Map。 */
 const NO_GROUPS: ReadonlyMap<string, readonly string[]> = new Map();
@@ -18,7 +18,7 @@ export type SessionCmd =
   | { readonly k: 'select.box'; readonly ids: readonly string[] }
   | { readonly k: 'select.clear' }
   | { readonly k: 'select.bid'; readonly bid: string | null }
-  | { readonly k: 'select.bone'; readonly id: string; readonly bone: string | null }
+  | { readonly k: 'select.bone'; readonly id: string; readonly bone: string | null; readonly additive?: boolean }
   | { readonly k: 'mode'; readonly mode: Mode }
   | { readonly k: 'key'; readonly key: 'tab' | 'escape' | '1' | '2' | '3' }
   | { readonly k: 'seek'; readonly t: number }
@@ -104,7 +104,7 @@ export function dispatchSession(cmd: SessionCmd): { readonly redraw: boolean } {
       timelineStore.set((prev) => {
         const next: Selection = {
           shapes: prev.selection.shapes,
-          bones: cmd.bone === null ? [] : [{ instance: cmd.id, bone: cmd.bone }],
+          bones: boneSelection(prev.selection.bones, cmd.id, cmd.bone, cmd.additive === true),
         };
         return { ...withSelection(prev, next), bid: null };
       });

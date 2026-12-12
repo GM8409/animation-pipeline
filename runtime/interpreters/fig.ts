@@ -13,7 +13,7 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
-import { bindPartOf, deleteBoneOf, dragTipOf, inTreeOrder, reparentOf } from './fig-struct.ts';
+import { addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
 /** 部件盒子的四角，经骨链变换后的世界坐标。 */
@@ -115,20 +115,25 @@ export function figSticks(
 }
 
 /**
- * 骨架树：按根到叶返回 `{id, parent, depth, len}`。
+ * 骨架树：按根到叶返回 `{id, parent, depth, len, ang, name}`。
  *
- * 只给字符串与数字，不给 `Bone`：侧栏要画的是"谁是谁的子"，坞里要改的是 `len` 这一个数。
- * 顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
+ * 只给字符串与数字，不给 `Bone`：侧栏要画的是"谁是谁的子"，坞里要改的是 `len` / 静息 `ang` /
+ * `name` 这几个数。顺序沿用 `bones` 的书写顺序（schema 已保证父在子前），缩进由 `depth` 决定。
  */
-export function figTree(
-  proto: FigProto,
-): readonly { readonly id: string; readonly parent: string | null; readonly depth: number; readonly len: number }[] {
+export function figTree(proto: FigProto): readonly {
+  readonly id: string;
+  readonly parent: string | null;
+  readonly depth: number;
+  readonly len: number;
+  readonly ang: number;
+  readonly name: string | null;
+}[] {
   const depth = new Map<string, number>();
   return proto.bones.map((bone) => {
     const level = bone.parent === null ? 0 : (depth.get(bone.parent) ?? 0) + 1;
     depth.set(bone.id, level);
-    // `len` 是原型里的原值（不含 unit）：坞里给人改的就是这个数，乘过 unit 再显示会改一次漂一次。
-    return { id: bone.id, parent: bone.parent, depth: level, len: bone.len };
+    // `len` / `ang` 是原型里的原值（不含 unit 、不含姿态）：坞里给人改的就是这两个数。
+    return { id: bone.id, parent: bone.parent, depth: level, len: bone.len, ang: bone.ang, name: bone.name ?? null };
   });
 }
 
@@ -165,7 +170,20 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
    *
    * 这是**素材**的编辑：写 `proto.json`，剪辑侧不参与、也读不到。
    */
-  | { readonly k: 'bone'; readonly part: string; readonly bone: string | null };
+  | { readonly k: 'bone'; readonly part: string; readonly bone: string | null }
+  /**
+   * 加一根根骨（F6，draw 的 `#skAddRoot`）：`bones: []` 是合法态，但"显式创建第一根骨"这条路
+   * 之前没有入口——删光骨之后这份素材就永远是空骨架。
+   */
+  | { readonly k: 'root' }
+  /**
+   * 改静息角 / 骨名（F7，draw 的 `#skAng` 与 `boneNameInp`）。
+   * `ang` 是**静息**相对角，不是姿态：坞里的 `deg` 读 `pose:<骨>`，两件事。`name: null` = 删名。
+   */
+  | { readonly k: 'ang'; readonly bone: string; readonly ang: number }
+  | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
+  /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
+  | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null };
 
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
@@ -206,6 +224,10 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
  */
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
   if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
+  if (edit.k === 'root') return addRootOf(proto);
+  if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
+  if (edit.k === 'name') return setAttrsOf(proto, edit.bone, { name: edit.name });
+  if (edit.k === 'parentAll') return reparentAllOf(proto, edit.bones, edit.parent);
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };

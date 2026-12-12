@@ -10,7 +10,7 @@ import { validate } from '../../contract/validate.ts';
 import { markWritten, markWrittenGroup } from './last-write.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
-import { addInstance, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
+import { addInstance, clearPose, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
 import { dropBoneTracks } from './patch-bind.ts';
@@ -87,6 +87,21 @@ export async function commitPose(
   base?: string,
 ): Promise<CommitResult> {
   return await commitClip(target, file, setPose(clip, pose), base);
+}
+
+/**
+ * 复位姿态（F7）：删掉这一段的全部 `pose:<骨>` 块，一次 `/op`、撤销一次全回来。
+ * 一块都没有就不写（调用方拿到 `removed: 0`），别刷空 `/op`。
+ */
+export async function commitClearPose(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  base?: string,
+): Promise<{ readonly removed: number; readonly written: CommitResult | null }> {
+  const cleared = clearPose(clip);
+  if (cleared.removed === 0) return { removed: 0, written: null };
+  return { removed: cleared.removed, written: await commitClip(target, file, cleared.clip, base) };
 }
 
 /** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */

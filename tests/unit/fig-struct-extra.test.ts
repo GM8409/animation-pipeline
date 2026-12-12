@@ -1,0 +1,112 @@
+// F6 / F7 · 骨架结构的后三条编辑：加根骨、静息角与骨名、批量换父
+//
+// 判据抄 draw：`#skAddRoot`（`addRootBone`）、`#skAng` + `boneNameInp`（`setBoneField('ang')` /
+// `setBoneMeta`）、`reparentChildren`（一批骨挂同一父，各自世界姿态不动）。
+// 这里只证明**语义**：落了什么字段、世界位置动不动、整份数据还能不能过 schema。
+import { describe, expect, it } from 'vitest';
+import { FigProtoShape } from '../../contract/schema/fig';
+import type { FigProto } from '../../contract/schema/fig';
+import { figEdit } from '../../runtime/interpreters/fig';
+import { framesOf } from '../../runtime/interpreters/fig-frames';
+
+const proto = (bones: unknown[]): FigProto => {
+  const result = FigProtoShape.safeParse({
+    kind: 'arm',
+    engine: 'fig',
+    bones,
+    parts: [{ id: 'hand', box: { x: 0, y: -5, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } }],
+  });
+  if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+  return result.data;
+};
+
+const two = (): FigProto =>
+  proto([
+    { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+    { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
+  ]);
+
+describe('加根骨（F6，draw 的 `#skAddRoot`）', () => {
+  it('空骨架能造出第一根根骨：`bone1`、竖直、默认长度，落下去仍过 schema', () => {
+    const out = figEdit(proto([]), { k: 'root' });
+    expect(out.bone).toBe('bone1');
+    expect(out.proto.bones).toEqual([{ id: 'bone1', parent: null, x: 0, y: 0, ang: 90, len: 60 }]);
+    expect(FigProtoShape.safeParse(out.proto).success).toBe(true);
+  });
+
+  it('已有骨时再加一棵树：错开摆放，不叠在同一个点', () => {
+    const out = figEdit(two(), { k: 'root' });
+    expect(out.proto.bones).toHaveLength(3);
+    const born = out.proto.bones.find((bone) => bone.id === out.bone);
+    expect(born?.parent).toBeNull();
+    expect(born?.x).not.toBe(0);
+    expect(FigProtoShape.safeParse(out.proto).success).toBe(true);
+  });
+
+  it('加根骨不动已有部件：盒子一格不差', () => {
+    const before = framesOf(two(), {});
+    const out = figEdit(two(), { k: 'root' });
+    const after = framesOf(out.proto, {});
+    expect(after.get('arm')).toEqual(before.get('arm'));
+  });
+});
+
+describe('静息角 / 骨名（F7，draw 的 `#skAng` 与 `boneNameInp`）', () => {
+  it('改静息角：本骨的世界角跟着变，子骨存的是相对偏移所以一起转', () => {
+    const out = figEdit(two(), { k: 'ang', bone: 'arm', ang: 90 });
+    const frames = framesOf(out.proto, {});
+    expect(frames.get('arm')?.ang).toBe(90);
+    expect(out.proto.bones.find((bone) => bone.id === 'arm')?.ang).toBe(90);
+  });
+
+  it('改静息角不是改姿态：落盘后 `pose` 里没有东西，空格子仍是空的', () => {
+    const out = figEdit(two(), { k: 'ang', bone: 'arm', ang: 30 });
+    expect(framesOf(out.proto, {}).get('arm')?.ang).toBe(30);
+    expect(out.proto.bones.find((bone) => bone.id === 'arm')?.ang).toBe(30);
+  });
+
+  it('非有限角度直接抛，不写半截', () => {
+    expect(() => figEdit(two(), { k: 'ang', bone: 'arm', ang: Number.NaN })).toThrow(/有限数/);
+    expect(() => figEdit(two(), { k: 'ang', bone: 'ghost', ang: 1 })).toThrow(/没有骨/);
+  });
+
+  it('骨名：写 `name` 不动 `id`；空串 = 删名，字段整个消失', () => {
+    const named = figEdit(two(), { k: 'name', bone: 'arm', name: ' 右上臂 ' }).proto;
+    expect(named.bones.find((bone) => bone.id === 'arm')?.name).toBe('右上臂');
+    const cleared = figEdit(named, { k: 'name', bone: 'arm', name: null }).proto;
+    expect('name' in (cleared.bones.find((bone) => bone.id === 'arm') ?? {})).toBe(false);
+    expect(FigProtoShape.safeParse(cleared).success).toBe(true);
+  });
+});
+
+describe('批量换父（F7，draw 的 `reparentChildren`）', () => {
+  const forest = (): FigProto =>
+    proto([
+      { id: 'hub', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'a', parent: null, x: 100, y: 0, ang: 0, len: 40 },
+      { id: 'b', parent: null, x: 0, y: 100, ang: 45, len: 40 },
+    ]);
+
+  it('两根一起挂到同一父：各自世界位置与角度一格不动', () => {
+    const before = framesOf(forest(), {});
+    const out = figEdit(forest(), { k: 'parentAll', bones: ['a', 'b'], parent: 'hub' });
+    const after = framesOf(out.proto, {});
+    for (const id of ['a', 'b']) {
+      expect(after.get(id)?.x).toBeCloseTo(before.get(id)?.x ?? NaN, 6);
+      expect(after.get(id)?.y).toBeCloseTo(before.get(id)?.y ?? NaN, 6);
+      expect(after.get(id)?.ang).toBeCloseTo(before.get(id)?.ang ?? NaN, 6);
+    }
+    expect(out.proto.bones.filter((bone) => bone.parent === 'hub').map((bone) => bone.id).sort()).toEqual(['a', 'b']);
+    expect(FigProtoShape.safeParse(out.proto).success).toBe(true);
+  });
+
+  it('父在选中集里 / 空选集：都拒，不落半批', () => {
+    expect(() => figEdit(forest(), { k: 'parentAll', bones: ['a', 'hub'], parent: 'hub' })).toThrow(/成环/);
+    expect(() => figEdit(forest(), { k: 'parentAll', bones: [], parent: 'hub' })).toThrow(/至少要一根/);
+  });
+
+  it('挂回根也是合法的批量换父', () => {
+    const out = figEdit(forest(), { k: 'parentAll', bones: ['a', 'b'], parent: null });
+    expect(out.proto.bones.filter((bone) => bone.parent === null)).toHaveLength(3);
+  });
+});

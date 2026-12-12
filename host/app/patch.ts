@@ -212,8 +212,20 @@ export function removeInstance(clip: Clip, id: string): Clip {
   return { ...clip, behaviors: kept };
 }
 
-/** 一次拖骨：`deg` 是相对静息角的增量（度），`at` 是拖动发生的本段时刻。 */
-export interface PoseSet {
+/**
+ * 复位姿态（F7，draw 的 `#skPoseReset` / `resetPose`）：把这一段里**全部** `pose:<骨>` 块删掉。
+ *
+ * draw 的复位清的是运行时的姿态（不落盘）；我们的姿态就是 clip 里的块，所以等价动作是删块。
+ * 只删这一段：原型是跨段共享的，但姿态块按段存，别的段的编排是别人写的。
+ * 一条都不剩时返回原对象，调用方据此跳过写盘（别刷空 `/op`）。
+ */
+export function clearPose(clip: Clip): { readonly clip: Clip; readonly removed: number } {
+  const kept = clip.behaviors.filter((behavior) => !behavior.action.startsWith('pose:'));
+  const removed = clip.behaviors.length - kept.length;
+  return removed === 0 ? { clip, removed } : { clip: { ...clip, behaviors: kept }, removed };
+}
+
+/** 一次拖骨：`deg` 是相对静息角的增量（度），`at` 是拖动发生的本段时刻。 */export interface PoseSet {
   readonly instance: string;
   readonly bone: string;
   readonly deg: number;

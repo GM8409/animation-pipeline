@@ -4,7 +4,7 @@
 // 指针那一半留给 `tests/integration/island.test.ts` 的 hitAll / overlay 两条。
 import { describe, expect, it } from 'vitest';
 import type { InstanceView } from '../../contract/types.ts';
-import { boxSelect, nextMode, select, visibleIn } from '../../host/app/session.ts';
+import { boneSelection, boxSelect, nextMode, select, visibleIn } from '../../host/app/session.ts';
 import { EMPTY } from '../../host/app/session.ts';
 
 /** 骨架态可见面的判据是"它的素材里有部件绑了骨"（draw 的 `boundShape`），夹具只给 proto。 */
@@ -83,5 +83,27 @@ describe('nextMode', () => {
     expect(nextMode('skeleton', 'escape')).toBe('edit');
     expect(nextMode('edit', 'escape')).toBe('object');
     expect(nextMode('object', '2')).toBe('edit');
+  });
+});
+
+describe('boneSelection：选骨与 Shift 多选（F7 的批量换父要用它）', () => {
+  const ref = (instance: string, bone: string) => ({ instance, bone });
+
+  it('不按 Shift：永远只留一根', () => {
+    expect(boneSelection([ref('A', 'root')], 'A', 'fore', false)).toEqual([ref('A', 'fore')]);
+  });
+
+  it('Shift 累加、再点同一根就摘掉（与 draw 的 `boneIds()` 一组同义）', () => {
+    const two = boneSelection([ref('A', 'upper')], 'A', 'fore', true);
+    expect(two).toEqual([ref('A', 'upper'), ref('A', 'fore')]);
+    expect(boneSelection(two, 'A', 'upper', true)).toEqual([ref('A', 'fore')]);
+  });
+
+  it('Shift 到另一只实例的骨：整组换成那一只（骨名只在素材内唯一，不许混两家）', () => {
+    expect(boneSelection([ref('A', 'upper'), ref('A', 'fore')], 'B', 'root', true)).toEqual([ref('B', 'root')]);
+  });
+
+  it('点空白（bone 为 null）清空', () => {
+    expect(boneSelection([ref('A', 'root')], 'A', null, true)).toEqual([]);
   });
 });

@@ -129,6 +129,80 @@ export function bindPartOf(
 
 const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
 
+/** 默认骨长（原型单位）：与 `fig.ts` 的 `NEW_BONE_LEN` 同一个顺手值（60）。 */
+const ROOT_LEN = 60;
+
+/** 新骨 id：`bone<N>`，跳过已占用的（不复用已删 id：旧姿态块会跟错骨，与 `fig.ts` 同一条）。 */
+function nextBoneId(proto: FigProto): string {
+  const taken = new Set(proto.bones.map((item) => item.id));
+  for (let n = proto.bones.length + 1; ; n += 1) {
+    const id = `bone${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/**
+ * 加一根**根骨**（F6，draw 的 `#skAddRoot` / `addRootBone`）。
+ *
+ * 为什么要它：`bones: []` 是 B8a 特意放开的合法态（`test_empty_rig_stays_empty_until_explicit_root_creation`），
+ * 但那条 draw 测试的语义是"空骨架保持空，**直到显式创建根骨**"——只放开不补入口，
+ * 删光骨之后这份素材就永远没有骨（只能手改 JSON）。
+ *
+ * 数值抄 draw：`ang` 默认 90（画出来是竖直的一根）、长度取默认值；多根根骨错开一点，
+ * 免得叠在同一个点上分不清谁是谁（draw 是 `n%4` 网格错位，这里给的是固定间距）。
+ */
+export function addRootOf(proto: FigProto, at?: { readonly x: number; readonly y: number }): { proto: FigProto; bone: string } {
+  const n = proto.bones.length;
+  const x = at?.x ?? (n % 4) * 24;
+  const y = at?.y ?? Math.floor(n / 4) * 24;
+  const born = { id: nextBoneId(proto), parent: null, x, y, ang: 90, len: ROOT_LEN };
+  return { proto: { ...proto, bones: inTreeOrder([...proto.bones, born]) }, bone: born.id };
+}
+
+/**
+ * 改骨的静息角 / 名字（F7，draw 的 `#skAng` 与 `boneNameInp`）。
+ *
+ * `ang` 是**静息角**（相对父骨），不是姿态增量——坞里的 `deg` 读的是 `pose:<骨>`，两个概念。
+ * 改静息角会带着整条子链一起转（子骨存的是相对偏移），这是想要的结构编辑；
+ * 名字只写 `name`，`id` 永不变（`pose:<骨>` / `part.bone` 都按 id 引用）。
+ */
+export function setAttrsOf(
+  proto: FigProto,
+  boneId: string,
+  attrs: { readonly ang?: number; readonly name?: string | null },
+): { proto: FigProto; bone: string } {
+  const bone = proto.bones.find((item) => item.id === boneId);
+  if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
+  if (attrs.ang !== undefined && !Number.isFinite(attrs.ang)) {
+    throw new Error(`骨角必须是有限数，收到 ${String(attrs.ang)}`);
+  }
+  const next: typeof bone = { ...bone, ...(attrs.ang === undefined ? {} : { ang: attrs.ang }) };
+  if (attrs.name !== undefined) {
+    const trimmed = (attrs.name ?? '').trim().slice(0, 24);
+    if (trimmed === '') delete next.name;
+    else next.name = trimmed;
+  }
+  const bones = proto.bones.map((item) => (item.id === boneId ? next : item));
+  return { proto: { ...proto, bones }, bone: boneId };
+}
+
+/**
+ * 一批骨挂到同一根父骨下（F7，draw 的 `reparentChildren`）：逐根走 `reparentOf`，
+ * 每根都保自己（和它的子链）的世界姿态；任何一根被拒（成环 / 不存在）整批不落，
+ * 不留"改了一半"。
+ */
+export function reparentAllOf(
+  proto: FigProto,
+  ids: readonly string[],
+  parentId: string | null,
+): { proto: FigProto; bone: string } {
+  if (ids.length === 0) throw new Error('没有选中的骨：批量换父至少要一根');
+  if (parentId !== null && ids.includes(parentId)) throw new Error(`父骨 "${parentId}" 也在选中的骨里：会成环`);
+  let out = proto;
+  for (const id of ids) out = reparentOf(out, id, parentId).proto;
+  return { proto: out, bone: ids[0] ?? '' };
+}
+
 /** 换一块几何的参照骨：世界位置与朝向保持，`box` 改写、朝向差额记进 `rot`。 */
 function rebind(proto: FigProto, part: Part, boneId: string | null): Part {
   const unit = proto.unit ?? 1;

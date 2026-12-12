@@ -395,3 +395,102 @@ describe('BonePanel · 部件绑定（素材事实）', () => {
     await unmount();
   });
 });
+
+// 2026-12-12 · F7：骨架坞补齐 draw 的 `#skAng` / `boneNameInp` / `#skPoseReset` / `reparentChildren`
+describe('BonePanel · 静息角 / 骨名 / 复位姿态 / 批量换父（F7）', () => {
+  const bases = {
+    clip,
+    instanceId: 'A',
+    bones: [{ instance: 'A', bone: 'fore' }],
+    boneKind: 'arm',
+    boneLen: 100,
+    bid: null as string | null,
+    onSelectBid: () => {},
+    onEdit: () => {},
+  };
+  const nodes = [
+    { id: 'root', parent: null, depth: 0, len: 0, ang: 0, name: null },
+    { id: 'fore', parent: 'root', depth: 1, len: 100, ang: 30, name: '前臂' },
+  ];
+  /** 打字：非受控输入要先把 value 写进元素（用原型 setter），再派发 input 让 React 记 draft。 */
+  const type = async (node: Element | null, value: string) => {
+    expect(node).not.toBeNull();
+    await act(async () => {
+      const input = node as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  /** 离焦才提交（`NumberInput` / `TextInput` 的纪律）。React 19 的 onBlur 挂在 focusout 上。 */
+  const blur = async (node: Element | null) => {
+    expect(node).not.toBeNull();
+    await act(async () => {
+      (node as HTMLElement).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+  };
+
+  it('静息角与骨名：读出原型里的值，改完交回 `(kind, {k:\'ang\'|\'name\'})`', async () => {
+    mount();
+    const changes: unknown[] = [];
+    await render(
+      createElement(Inspector, {
+        ...bases,
+        boneRestAng: 30,
+        boneName: '前臂',
+        nodes,
+        onBone: (_kind: string, change: unknown) => changes.push(change),
+      }),
+    );
+    const ang = document.querySelector('[data-testid="ang-fore"]') as HTMLInputElement | null;
+    expect(ang?.value).toBe('30');
+    const name = document.querySelector('[data-testid="name-fore"]') as HTMLInputElement | null;
+    expect(name?.value).toBe('前臂');
+    await type(ang, '45');
+    await blur(ang);
+    await type(name, '小臂');
+    await blur(name);
+    expect(changes).toEqual([
+      { k: 'ang', bone: 'fore', ang: 45 },
+      { k: 'name', bone: 'fore', name: '小臂' },
+    ]);
+    await unmount();
+  });
+
+  it('复位姿态：点一下就交回（删这一段全部 pose 块由壳去做）', async () => {
+    mount();
+    let n = 0;
+    await render(createElement(Inspector, { ...bases, onClearPose: () => (n += 1) }));
+    await click(document.querySelector('[data-testid="pose-reset"]'));
+    expect(n).toBe(1);
+    await unmount();
+  });
+
+  it('多选两根骨：换成批量面，选父 → “挂过去”交回 parentAll', async () => {
+    mount();
+    const changes: unknown[] = [];
+    await render(
+      createElement(Inspector, {
+        ...bases,
+        bones: [
+          { instance: 'A', bone: 'root' },
+          { instance: 'A', bone: 'fore' },
+        ],
+        picked: [
+          { instance: 'A', bone: 'root' },
+          { instance: 'A', bone: 'fore' },
+        ],
+        nodes,
+        onBone: (_kind: string, change: unknown) => changes.push(change),
+      }),
+    );
+    expect(document.querySelector('[data-testid="bone-dock"]')?.getAttribute('data-many')).toBe('1');
+    const select = document.querySelector('[data-testid="parent-all-select"]') as HTMLSelectElement | null;
+    expect(select).not.toBeNull();
+    // 候选里没有选中集自己（挂到自己下必成环）
+    expect([...(select?.options ?? [])].map((option) => option.value)).toEqual(['']);
+    await change(select, '');
+    await click(document.querySelector('[data-testid="parent-all-apply"]'));
+    expect(changes).toEqual([{ k: 'parentAll', bones: ['root', 'fore'], parent: null }]);
+    await unmount();
+  });
+});

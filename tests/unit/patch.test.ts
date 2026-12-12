@@ -7,7 +7,7 @@ import { ClipSchema } from '../../contract/schema/index';
 import type { Clip } from '../../contract/schema/clip';
 import { validate } from '../../contract/validate';
 import { ConflictError } from '../../runtime/conflict';
-import { EditError, patchBehavior } from '../../host/app/patch';
+import { EditError, clearPose, patchBehavior } from '../../host/app/patch';
 
 const clipOf = (behaviors: unknown[]): Clip => {
   const raw = {
@@ -93,5 +93,29 @@ describe('patchBehavior · 该拒的', () => {
     // b2 原 2–3，拉到 3.5 就压住 b3 的 3–4
     expect(() => patchBehavior(clip, 'b2', { dur: 1.5 })).toThrow(ConflictError);
     expect(() => patchBehavior(clip, 'b2', { dur: 1.5 })).toThrow(/b2 与 b3/);
+  });
+});
+
+describe('复位姿态（F7，draw 的 `#skPoseReset`）', () => {
+  const posed = (): Clip =>
+    clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.3, params: { proto: 'arm', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'pose:fore', at: 0.4, dur: 0.5, params: { deg: 30 } },
+      { bid: 'b3', id: 'A', action: 'pose:upper', at: 0.4, dur: 0.5, params: { deg: -10 } },
+      { bid: 'b4', id: 'A', action: 'move', at: 1.2, dur: 0.4, params: { to: { x: 10, y: 0 } } },
+    ]);
+
+  it('删掉全部 `pose:<骨>`，别的行为一根不动', () => {
+    const out = clearPose(posed());
+    expect(out.removed).toBe(2);
+    expect(out.clip.behaviors.map((item) => item.action)).toEqual(['appear', 'move']);
+  });
+
+  it('一块都没有时返回同一份（调用方据此跳过写盘，不刷空 /op）', () => {
+    const clip = posed();
+    const once = clearPose(clip).clip;
+    const again = clearPose(once);
+    expect(again.removed).toBe(0);
+    expect(again.clip).toBe(once);
   });
 });

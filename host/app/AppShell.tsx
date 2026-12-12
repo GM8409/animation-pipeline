@@ -73,6 +73,7 @@ export function AppShell() {
         mode={mode}
         bones={selection.bones}
         onCreate={instances.create}
+        onAddRoot={(kind) => void bones.edit(kind, { k: 'root' })}
         status={instances.status}
       />
       <Docks
@@ -84,6 +85,7 @@ export function AppShell() {
         bid={bid}
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
+        clearPose={(clipId) => void edits.clearPose(clipId)}
         status={undo.status ?? edits.status}
         boneStatus={bones.status ?? boneDrop.status}
         onBone={bones.edit}
@@ -117,6 +119,7 @@ function Docks({
   bid,
   onSelectBid,
   edit,
+  clearPose,
   status,
   boneStatus,
   onBone,
@@ -133,6 +136,7 @@ function Docks({
   bid: string | null;
   onSelectBid: (bid: string | null) => void;
   edit: ReturnType<typeof useEditClip>['edit'];
+  clearPose: (clipId: string) => void;
   status: string | undefined;
   boneStatus: string | undefined;
   onBone: ReturnType<typeof useBoneEdit>['edit'];
@@ -160,6 +164,8 @@ function Docks({
   // draw 的 `shape.binds`），所以这里列的是"这块几何挂在哪根骨上"，不是"这个实例吃哪几根骨"。
   // 拿不到原型（code 原型 / 实例不在本帧）就不给这一区。
   const parts = found === null ? undefined : partBindsOf(found.proto);
+  // 骨架树（批量换父的候选）与选中骨自己的静息角 / 骨名（F7）：都来自同一份 `boneTreeOf`。
+  const tree = found === null ? undefined : boneTreeOf(found.proto);
   return (
     <div
       className="docks"
@@ -185,6 +191,11 @@ function Docks({
           onGroup={onGroup}
           parts={parts}
           onBindPart={onBindPart}
+          boneRestAng={node === undefined ? undefined : node.ang}
+          boneName={node === undefined ? undefined : node.name}
+          picked={selection.bones}
+          nodes={tree}
+          onClearPose={clip === null ? undefined : () => clearPose(clip.id)}
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
@@ -240,6 +251,7 @@ function SidePanel({
   mode,
   bones,
   onCreate,
+  onAddRoot,
   status,
 }: {
   state: ReturnType<typeof sceneStore.get>;
@@ -251,6 +263,8 @@ function SidePanel({
   mode: Mode;
   bones: readonly BoneRef[];
   onCreate: (proto: string) => void;
+  /** 加根骨（F6）：空骨架时侧栏出"＋ 根骨"，写这份 proto.json。 */
+  onAddRoot: (kind: string) => void;
   status: string | undefined;
 }) {
   const scene = state.scene;
@@ -344,6 +358,7 @@ function SidePanel({
           instanceId={selectedId}
           picked={bones}
           onPick={(instance, bone) => dispatchSession({ k: 'select.bone', id: instance, bone })}
+          onAddRoot={onAddRoot}
         />
       ) : null}
 

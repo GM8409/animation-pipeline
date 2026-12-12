@@ -12,17 +12,34 @@ export interface BoneTreeProps {
   readonly instanceId: string | null;
   readonly picked: readonly BoneRef[];
   readonly onPick: (instance: string, bone: string) => void;
+  /**
+   * 加根骨（F6，draw 的 `#skAddRoot`）：`bones: []` 是合法态，但"显式创建第一根骨"这条路
+   * 之前没有入口——删光之后这份素材就永远是空骨架。入口放在空态里，因为它的前提正是"没有骨"。
+   */
+  readonly onAddRoot?: (kind: string) => void;
 }
 
-export function BoneTree({ prototype, instanceId, picked, onPick }: BoneTreeProps) {
+export function BoneTree({ prototype, instanceId, picked, onPick, onAddRoot }: BoneTreeProps) {
   const nodes = prototype === null ? [] : boneTreeOf(prototype);
   return (
     <>
       <h2>骨架</h2>
       {nodes.length === 0 ? (
-        <p className="muted" data-testid="bone-tree-empty">
-          {prototype === null ? '点画布上的骨，或先在对象态选中一个有骨的实例' : `${prototype.kind} 没有骨`}
-        </p>
+        <div data-testid="bone-tree-empty">
+          <p className="muted">
+            {prototype === null ? '点画布上的骨，或先在对象态选中一个有骨的实例' : `${prototype.kind} 没有骨`}
+          </p>
+          {prototype === null || onAddRoot === undefined ? null : (
+            <button
+              type="button"
+              data-testid="add-root"
+              title="在这份素材里建第一根根骨（竖直、默认长度）"
+              onClick={() => onAddRoot(prototype.kind)}
+            >
+              ＋ 根骨
+            </button>
+          )}
+        </div>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} data-testid="bone-tree">
           {nodes.map((node) => {
@@ -47,7 +64,8 @@ export function BoneTree({ prototype, instanceId, picked, onPick }: BoneTreeProp
                   }}
                 >
                   {node.parent === null ? '◇ ' : '· '}
-                  {node.id}
+                  {node.name ?? node.id}
+                  {node.name === null ? '' : `（${node.id}）`}
                 </button>
               </li>
             );

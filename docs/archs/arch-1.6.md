@@ -72,6 +72,7 @@ interface Bone {
   ang: number;                  // 静息角度，单位：度，**相对父骨**
   len: number;
   limit?: [number, number];     // 可选角度限制（度），照抄 draw 的做法
+  name?: string;                // 骨名（给人看）；2026-12-12 补，抄 draw 的 `boneNameInp` / `setBoneMeta('name')`
 }
 
 interface Part {

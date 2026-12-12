@@ -17,7 +17,7 @@ import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ParamField } from '../params.ts';
 import type { BoneRef } from '../session.ts';
-import type { BoneEdit } from '../../../runtime/bones.ts';
+import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
 import { BonePanel } from './BonePanel.tsx';
 
@@ -54,6 +54,16 @@ export interface InspectorProps {
   readonly parts?: readonly { readonly id: string; readonly bone: string | null }[];
   /** 绑 / 解绑：`bone` 为 null = 解绑，几何不动。写的是这份 proto.json。 */
   readonly onBindPart?: (kind: string, part: string, bone: string | null) => void;
+  /** 选中骨自己的静息角（原型 `ang`，F7 的 `#skAng`）。`undefined` = 拿不到（code 原型）。 */
+  readonly boneRestAng?: number;
+  /** 骨名（F7 抄 draw 的 `boneNameInp`）。`null` = 没起名。 */
+  readonly boneName?: string | null;
+  /** 选中的骨（可多选）：多于一根时骨架面板换成"批量换父"面。 */
+  readonly picked?: readonly BoneRef[];
+  /** 选中骨所在素材的整棵树（批量换父的候选）。 */
+  readonly nodes?: readonly BoneNode[];
+  /** 复位姿态（F7，draw 的 `#skPoseReset`）：删掉这一段全部 `pose:<骨>`。 */
+  readonly onClearPose?: () => void;
   readonly status?: string;
 }
 
@@ -67,11 +77,16 @@ export function Inspector(props: InspectorProps) {
         status={props.status}
         path={props.boneKind ?? null}
         len={props.boneLen ?? null}
+        restAng={props.boneRestAng}
+        name={props.boneName}
         parent={props.boneParent}
         onBone={props.onBone}
         onDeleteBone={props.onDeleteBone}
         parts={props.parts}
         onBindPart={props.onBindPart}
+        picked={props.picked}
+        nodes={props.nodes}
+        onClearPose={props.onClearPose}
       />
     );
   }

@@ -129,7 +129,9 @@ function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point:
   const bone = hitBone(stage, aiming, view.current, point.x, point.y, { focus });
   if (bone === null) return false;
 
-  dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone });
+  // Shift 点骨 = 多选（draw 的 `boneIds()` 是一组）：只改选中集、不起拖，手一挪就改姿态会和"攒多根"打架。
+  dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone, additive: event.shiftKey });
+  if (event.shiftKey) return true;
   // 按下不动 = 只选中；挪超过 1° 才算在转（松手时才判）。
   const frame = frameAt(stage, island.t(), { edit: true });
   const joint = jointOf(stage, frame, view.current, bone);

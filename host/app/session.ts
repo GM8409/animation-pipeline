@@ -85,6 +85,26 @@ export function expandGroups(
   return out;
 }
 
+/**
+ * 选骨（含 Shift 多选，B8c1 / F7 的批量换父要用它）。
+ *
+ * draw 的 `boneIds()` 是一组骨 id（多骨选择是常态，`pointbind_core.py::multi_bone_selection_blocks_brush`）。
+ * 我们多了一个约束：骨名只在**一份素材**内部唯一，所以集合里只收同一个实例的骨——
+ * Shift 点到另一只实例的骨时按"换一只"处理（整组替换），不混在一起。
+ */
+export function boneSelection(
+  prev: readonly BoneRef[],
+  instance: string,
+  bone: string | null,
+  additive: boolean,
+): readonly BoneRef[] {
+  if (bone === null) return [];
+  const same = prev.length > 0 && prev[0]!.instance === instance;
+  if (!additive || !same) return [{ instance, bone }];
+  const exists = prev.some((ref) => ref.bone === bone);
+  return exists ? prev.filter((ref) => ref.bone !== bone) : [...prev, { instance, bone }];
+}
+
 /** 对象态点选：命中一个成员就按整组算（draw 的 `expandGroupRefs` 在 `replaceSelection` 里做同一件事）。 */
 export function selectGrouped(
   id: string | null,

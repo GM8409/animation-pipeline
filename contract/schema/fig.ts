@@ -30,6 +30,12 @@ const BoneShape = z
     /** 静息角度，单位：度，**相对父骨**（R1：人能说出口的量，不是矩阵）。 */
     ang: Num,
     len: Num.nonnegative('骨长不能为负'),
+    /**
+     * 骨名（给人看的；`id` 才是引用键）。抄 draw 的 `boneNameInp` + `setBoneMeta('name')`：
+     * 改名只写这一个字段，不动 `id`——`pose:<骨>`、`part.bone`、`limit` 全按 `id` 引用。
+     * 空串由编辑层翻成"删掉这个名字"，schema 只收非空。
+     */
+    name: z.string().min(1).max(24).optional(),
     /** 角度限制（度），相对静息角的增量区间；`solve` 时夹取（draw 的 `limit`）。 */
     limit: Vec2.optional(),
   })

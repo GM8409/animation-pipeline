@@ -28,12 +28,14 @@ export function boneSticksOf(proto: Prototype, pose: Readonly<Record<string, num
   return proto.engine === 'fig' ? figSticks(proto, pose) : NONE;
 }
 
-/** 树上的一根：`depth` 是缩进层级（根为 0），`len` 是原型里的骨长原值。 */
+/** 树上的一根：`depth` 是缩进层级（根为 0），`len` / `ang` 是原型的静息值，`name` 是骨名。 */
 export interface BoneNode {
   readonly id: string;
   readonly parent: string | null;
   readonly depth: number;
   readonly len: number;
+  readonly ang: number;
+  readonly name: string | null;
 }
 
 const NO_TREE: readonly BoneNode[] = [];
