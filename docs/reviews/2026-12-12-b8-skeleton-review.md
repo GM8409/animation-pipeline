@@ -313,3 +313,12 @@ F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git wo
 5. 最后统一缩放 / 适配视图 / 快捷键入口。
 
 顺序理由：1、2 只动外壳，不碰画布与语义；3 把"能力已对齐但分区没对齐"的部分归位；4、5 才是新能力。每步跑 `npm run check`，界面对照用 playwright 截同尺寸的图。
+
+**执行记录（2026-12-12，第 1-2 步已落地，见 #076）**
+
+- 竖条：`Rail.tsx` 换掉 `ModeRail.tsx`——只有 素材（带计数）/ 图层 / 打开… / 收起，和 draw 的 `railNew` / `railProjects` / `railLayers` / `railToggle` 一一对位；"新建素材"暂缺（我们还没有"新建原型"这项能力，draw 的 railNew 是开一份新工程），**不放死按钮**。
+- 工具条：`ToolBar.tsx` 新增在画布顶上：对象 / 编辑 / 骨架 + 播放与时钟 + 撤销（结果全文显示，不再挤成"已撤销 ✓"）+ 状态。
+- 侧栏两视图：`SidePanel.tsx` 从 `AppShell` 拆出，`素材` = 工程摘要 + 段 + 原型列表（＋kind 创建）；`图层` = 本段实例（带"组 N"徽章）+ 骨架树（骨架态）+ 选中摘要。
+- 壳按 `check-size` 的修法拆成三段：`hooks/useShell.ts`（取数与命令）/ `Editor.tsx`（就绪后的整棵树 + `Docks`）/ `AppShell.tsx`（四态分派 + 键盘），33 行。
+- 截图：`docs/shots/2026-12-12-ui-before-draw.png`（draw 原样）、`-before-ours.png`（改前）、`-after-ours.png` / `-after-layers.png` / `-after-skeleton.png`（改后）。同 1440×900；draw 由 `apps/paint/server.py` 起在 8778，我们由 vite（5199）+ writer（5180）起。
+- 还差的（第 3 步起）：坞仍在底部、只有两个；draw 的坞在右侧且按上下文切；工具组（选择 / 点 / 边 / 面…）未做；缩放 / 适配视图入口未统一。
