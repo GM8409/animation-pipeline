@@ -104,4 +104,19 @@ describe('partHandlesOf · 拖角', () => {
     // 右下角转后在 (0,10)；拖到它绕支点再转 90° 后的 (0,20)，局部退回去是 (30,10)，盒扩到 30×20。
     expect(handles.boxFrom(2, { x: 0, y: 20 })).toEqual({ x: 0, y: -10, w: 30, h: 20 });
   });
+
+  it('边中柄：上 / 右 / 下 / 左各只动一个轴；带 `rot` 不给边中柄', () => {
+    const handles = partHandlesOf(rig(), 'hand')!;
+    expect(handles.sides).toEqual([
+      { x: 10, y: -10 },
+      { x: 20, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 0 },
+    ]);
+    expect(handles.boxFrom(4, { x: 5, y: -30 })).toEqual({ x: 0, y: -30, w: 20, h: 40 });
+    expect(handles.boxFrom(5, { x: 30, y: 5 })).toEqual({ x: 0, y: -10, w: 30, h: 20 });
+    expect(handles.boxFrom(6, { x: 5, y: 0 })).toEqual({ x: 0, y: -10, w: 20, h: 10 });
+    expect(handles.boxFrom(7, { x: -10, y: 5 })).toEqual({ x: -10, y: -10, w: 30, h: 20 });
+    expect(partHandlesOf(rig(0, { rot: 45 }), 'hand')!.sides).toEqual([]);
+  });
 });

@@ -289,7 +289,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       const cam = viewRef.current ?? fitRef.current;
       if (cam === null) return;
       const handles = part !== null && !showBones ? partHandlesOf(proto, part) : null;
-      const onCorner = handles !== null && point !== null && hitHandle(handles.corners, point, 12 / cam.scale) >= 0;
+      const onCorner = handles !== null && point !== null && hitHandle([...handles.corners, ...handles.sides], point, 12 / cam.scale) >= 0;
       setCursor(showBones ? 'crosshair' : createTool !== null ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
       return;
     }

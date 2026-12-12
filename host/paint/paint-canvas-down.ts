@@ -200,7 +200,7 @@ function downNoBones(options: CanvasDownOptions): void {
   if (rotateDown(options)) return;
   // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 框选 / 平移。
   const handles = part === null || options.multi || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
-  const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
+  const index = handles === null ? -1 : hitHandle([...handles.corners, ...handles.sides], point, 12 / cam.scale);
   const target = proto.parts.find((item) => item.id === part);
   if (handles !== null && index >= 0 && target !== undefined) {
     resizeRef.current = { part: part!, index, box: target.box, changed: false };

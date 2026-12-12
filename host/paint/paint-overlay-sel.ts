@@ -31,7 +31,7 @@ export function drawObjectSelection(
     }
   }
   const handles = part === null ? null : partHandlesOf(view, part);
-  if (handles !== null) drawHandles(ctx, handles.corners, cam);
+  if (handles !== null) drawHandles(ctx, [...handles.corners, ...handles.sides], cam);
 }
 
 /** 多选整组：虚线 OBB + 8 个方柄（等比缩放）+ 顶部旋转柄（draw 的组框只有整组柄，不给单块把手）。 */

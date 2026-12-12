@@ -85,6 +85,8 @@ export function withAng(proto: FigProto, bone: string, ang: number): FigProto {
 interface PartHandles {
   /** 顺序 = 盒的四角：左上 / 右上 / 右下 / 左下（按**局部**轴，随骨转）。 */
   readonly corners: readonly { readonly x: number; readonly y: number }[];
+  /** 四边中点（上 / 右 / 下 / 左）：只对 `rot === 0` 给，拖它只改一个轴（draw 单实例的 8 柄）。 */
+  readonly sides: readonly { readonly x: number; readonly y: number }[];
   /** 世界点 → 这块部件的局部坐标（`toLocal` 的逆，含骨帧与 `unit`）。 */
   toLocal(point: { x: number; y: number }): { x: number; y: number };
   /** 局部坐标 → 世界点：画点把手 / 预览时与 `toLocal` 用同一条变换。 */
@@ -155,6 +157,15 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     y: cy + (point.x - cx) * sinR + (point.y - cy) * cosR,
   }));
   const corners = turned.map((point) => frame.toWorld(point));
+  // 边中柄只对没转的盒给：转过之后"往上拖"落到轴对齐盒上是斜着改宽高，只能替人猜。
+  const sides = rot === 0
+    ? [
+        { x: x + w / 2, y },
+        { x: x + w, y: y + h / 2 },
+        { x: x + w / 2, y: y + h },
+        { x, y: y + h / 2 },
+      ].map((point) => frame.toWorld(point))
+    : [];
   const toLocal = frame.toLocal;
   const toWorld = frame.toWorld;
   // 拖角时指针先退回"没转"的局部系：固定角在局部不动，盒照旧改写；支点不动 → 画出来的固定角也不动。
@@ -172,6 +183,7 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
   const faces = shapePaint !== null && raw !== null ? (shapePaint.faces ?? []) : null;
   return {
     corners,
+    sides,
     toLocal,
     toWorld,
     // 自转后点编辑没有定义（`editableShapeOf` 也会拒）：只给对象态角柄。
@@ -179,18 +191,43 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
     local: rot === 0 ? raw : null,
     edges: rot === 0 ? edges : null,
     faces: rot === 0 ? faces : null,
-    boxFrom: (index, point) => {
-      const fixed = rawCorners[(index + 2) % 4]!;
-      const moving = toRaw(point);
-      const x0 = Math.min(fixed.x, moving.x);
-      const y0 = Math.min(fixed.y, moving.y);
+    boxFrom: dragBoxOf({ x, y, w, h }, toRaw),
+  };
+}
+
+/** 拖柄 → 新盒：0–3 四角（对角固定）、4–7 上/右/下/左边中（只动一个轴）；宽高至少 1。 */
+function dragBoxOf(
+  box: Box,
+  toRaw: (point: { readonly x: number; readonly y: number }) => { x: number; y: number },
+): (index: number, point: { x: number; y: number }) => Box {
+  const { x, y, w, h } = box;
+  return (index, point) => {
+    const moving = toRaw(point);
+    if (index >= 4) {
+      const j = index - 4;
+      const x0 = j === 3 ? moving.x : x;
+      const x1 = j === 1 ? moving.x : x + w;
+      const y0 = j === 0 ? moving.y : y;
+      const y1 = j === 2 ? moving.y : y + h;
       return {
-        x: round1(x0),
-        y: round1(y0),
-        w: Math.max(1, round1(Math.abs(moving.x - fixed.x))),
-        h: Math.max(1, round1(Math.abs(moving.y - fixed.y))),
+        x: round1(Math.min(x0, x1)),
+        y: round1(Math.min(y0, y1)),
+        w: Math.max(1, round1(Math.abs(x1 - x0))),
+        h: Math.max(1, round1(Math.abs(y1 - y0))),
       };
-    },
+    }
+    const fixed = [
+      { x, y },
+      { x: x + w, y },
+      { x: x + w, y: y + h },
+      { x, y: y + h },
+    ][(index + 2) % 4]!;
+    return {
+      x: round1(Math.min(fixed.x, moving.x)),
+      y: round1(Math.min(fixed.y, moving.y)),
+      w: Math.max(1, round1(Math.abs(moving.x - fixed.x))),
+      h: Math.max(1, round1(Math.abs(moving.y - fixed.y))),
+    };
   };
 }
 
