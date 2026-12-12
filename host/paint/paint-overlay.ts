@@ -82,13 +82,14 @@ export function drawPoints(
   points: readonly { readonly x: number; readonly y: number }[],
   selected: number | null,
   cam: Viewport,
+  extra: number | null = null,
 ): void {
   ctx.save();
   ctx.lineWidth = 1.2;
   points.forEach((point, index) => {
     const x = point.x * cam.scale + cam.ox;
     const y = point.y * cam.scale + cam.oy;
-    const on = index === selected;
+    const on = index === selected || index === extra;
     ctx.beginPath();
     ctx.fillStyle = on ? '#ffd166' : '#7fb6e0';
     ctx.strokeStyle = '#0b0b0f';

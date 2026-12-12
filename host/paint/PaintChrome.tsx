@@ -186,10 +186,12 @@ export function PaintDocks({
   editSub = 'point',
   addMode = null,
   point = null,
-  edge = null,
+  point2 = null,
+  edges = [],
   face = null,
   onSub,
   onAddMode,
+  onConnect,
   onPick,
   onBone,
   onDeleteBone,
@@ -197,6 +199,7 @@ export function PaintDocks({
   onPickPart,
   onBox,
   onRadius,
+  onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -209,10 +212,13 @@ export function PaintDocks({
   readonly editSub?: PaintEditSub;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
-  readonly edge?: readonly [number, number] | null;
+  readonly point2?: number | null;
+  readonly edges?: readonly (readonly [number, number])[];
   readonly face?: number | null;
   readonly onSub?: (next: PaintEditSub) => void;
   readonly onAddMode?: (next: PaintAddMode | null) => void;
+  readonly onConnect?: (a: number, b: number) => void;
+  readonly onHoleCut?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -235,7 +241,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit ? (
-        <EditPointDock found={found} part={part} point={point} editSub={editSub} edge={edge} face={face} addMode={addMode} onSub={onSub ?? (() => undefined)} onAddMode={onAddMode ?? (() => undefined)} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onSub={onSub ?? (() => undefined)} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
       {skeleton || edit ? null : (
         <DockFrame id="shape" title="部件">

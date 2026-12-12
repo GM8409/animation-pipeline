@@ -8,7 +8,8 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
-import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
+import { cutByEdges } from './fig-cut.ts';
+import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
 import round4 from '../round.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
@@ -42,6 +43,10 @@ export type PartEdit =
   | { readonly k: 'points'; readonly part: string; readonly points: readonly (readonly [number, number])[] }
   /** 在已有边上插一个点；共享这条边的面环 / 洞环 / wire 一起重排。 */
   | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
+  /** 闭合环挖洞 / 切缺口：环边必须是已有边（面边 + wire）。 */
+  | { readonly k: 'holeCut'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+  /** 两点连线（wire）；已是边 / wire 就拒绝。 */
+  | { readonly k: 'pointConnect'; readonly part: string; readonly a: number; readonly b: number }
   /** 面内自由加点：追加孤立点，不进任何环。 */
   | { readonly k: 'pointAdd'; readonly part: string; readonly point: readonly [number, number] }
   /** 删一个点；破环的面把剩余边降级成 wire。 */
@@ -56,7 +61,7 @@ export type PartEdit =
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'points') return setPointsOf(proto, edit);
-  if (edit.k === 'pointAdd' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete') {
+  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
   }
   const index = proto.parts.findIndex((part) => part.id === edit.part);
@@ -159,22 +164,28 @@ function topoOf(
   proto: FigProto,
   edit:
     | { readonly k: 'pointAdd'; readonly part: string; readonly point: readonly [number, number] }
+    | { readonly k: 'pointConnect'; readonly part: string; readonly a: number; readonly b: number }
     | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
     | { readonly k: 'pointDelete'; readonly part: string; readonly index: number }
     | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
-    | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] },
+    | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
+    | { readonly k: 'holeCut'; readonly part: string; readonly edges: readonly (readonly [number, number])[] },
 ): FigProto {
   const { index, paint } = editableShapeOf(proto, edit.part);
   const next =
     edit.k === 'pointAdd'
       ? addPoint(paint, edit.point)
-      : edit.k === 'pointInsert'
+      : edit.k === 'pointConnect'
+        ? connectPoints(paint, edit.a, edit.b)
+        : edit.k === 'pointInsert'
         ? insertPointOnEdge(paint, edit.a, edit.b, edit.point)
         : edit.k === 'pointDelete'
           ? deletePoint(paint, edit.index)
           : edit.k === 'edgeDelete'
             ? deleteEdges(paint, edit.edges)
-            : deleteFaces(paint, edit.faces);
+            : edit.k === 'faceDelete'
+              ? deleteFaces(paint, edit.faces)
+              : cutByEdges(paint, edit.edges);
   return withShapeOf(proto, index, next);
 }
 

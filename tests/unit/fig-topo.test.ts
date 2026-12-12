@@ -4,7 +4,7 @@
 // `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 
 type Shape = Extract<Part['paint'], { type: 'shape' }>;
 
@@ -67,6 +67,22 @@ describe('addPoint', () => {
     const noPoints = { type: 'shape' as const, radius: 4 };
     expect(() => addPoint(noPoints, [0, 0])).toThrow(/没有最终点集/);
     expect(() => addPoint(square(), [Number.NaN, 0])).toThrow(/有限数/);
+  });
+});
+
+describe('connectPoints', () => {
+  it('两个孤立点连成 wire；已相连（面边 / wire）就抛', () => {
+    const loose = addPoint(addPoint(square(), [5, 5]), [15, 5]);
+    const next = connectPoints(loose, 4, 5);
+    expect(next.wires).toEqual([[4, 5]]);
+    expect(next.faces).toEqual([{ loop: [0, 1, 2, 3] }]);
+    expect(() => connectPoints(next, 4, 5)).toThrow(/已经相连/);
+    expect(() => connectPoints(next, 0, 1)).toThrow(/已经相连/);
+  });
+
+  it('点不存在 / 同一个点就抛', () => {
+    expect(() => connectPoints(square(), 0, 0)).toThrow(/不同的点/);
+    expect(() => connectPoints(square(), 0, 9)).toThrow(/不同的点/);
   });
 });
 

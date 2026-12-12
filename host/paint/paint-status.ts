@@ -21,9 +21,9 @@ export function statusOf(paint: {
     if (paint.part === null) return '编辑：先在对象态选一块部件，再在画布上点 / 拖它的点、边、面';
     const sub = paint.editSub;
     return sub === 'point'
-      ? '编辑（点）：拖点移动 · 双击边加中点 · Delete 删选中点（1/2/3 切点/边/面）'
+      ? '编辑（点）：拖点移动 · Shift 点第二个点可连接 · 双击边加中点 · Delete 删选中点'
       : sub === 'edge'
-        ? '编辑（边）：点边选中 · Delete 删边（面退成 wire，点保留）'
+        ? '编辑（边）：点边选中 · Shift 加减选 · 成环后「删除内面」· Delete 删边'
         : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
   return paint.protoCreate.status ?? paint.boneDrop.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角';

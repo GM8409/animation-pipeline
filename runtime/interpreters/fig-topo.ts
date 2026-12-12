@@ -4,6 +4,7 @@
 // `meshDeletePoints`）。这一版只做两支：
 //   · `insertPointOnEdge`：在已有边（面环 / 洞环 / wire）上插一个点，所有引用一起重排；
 //   · `addPoint`：面内自由加点，追加孤立点（不挂任何环，等"连接两点"再连线）；
+//   · `connectPoints`：两点之间加一条 wire；闭合环 → 删除内面的挖洞在 `fig-cut.ts`；
 //   · `deletePoint`：删一个点，环自动接上，少于 3 点的面破环并把剩余边降级成 wire。
 // 洞的交互入口 / 合并分割还没有；它们要一起进编辑事务，不能这里顺手长。
 import type { Part } from '../../contract/schema/fig.ts';
@@ -40,6 +41,19 @@ export function shapeEdges(paint: ShapePaint): Edge[] {
   }
   for (const [a, b] of paint.wires ?? []) add(a, b);
   return out;
+}
+
+/** 两点连线：加一条 wire；已是面边 / wire 的点对直接拒绝（draw `meshConnectPoints`）。 */
+export function connectPoints(paint: ShapePaint, a: number, b: number): ShapePaint {
+  const points = paint.points;
+  if (points === undefined) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
+  if (a === b || a < 0 || b < 0 || a >= points.length || b >= points.length) {
+    throw new Error('需要两个不同的点才能连线');
+  }
+  if (shapeEdges(paint).some(([x, y]) => (x === a && y === b) || (x === b && y === a))) {
+    throw new Error('这两个点已经相连');
+  }
+  return { ...paint, wires: [...(paint.wires ?? []), [a, b]] };
 }
 
 /** 面内自由加点：追加一个**不属于任何环 / wire** 的孤立点，返回新索引（点表末尾）。 */

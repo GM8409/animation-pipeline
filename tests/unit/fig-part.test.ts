@@ -130,6 +130,13 @@ describe('editPartOf · 拖点', () => {
     expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
   });
 
+  it('连接两点：加一条 wire，面环与盒不动', () => {
+    const loose = parse(editPartOf(square(), { k: 'pointAdd', part: 'body', point: [10, 10] }));
+    const after = parse(editPartOf(loose, { k: 'pointConnect', part: 'body', a: 0, b: 4 }));
+    expect(after.parts[0]?.paint).toMatchObject({ wires: [[0, 4]] });
+    expect(after.parts[0]?.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+  });
+
   it('删边：面销毁、边消失，剩余边降成 wire；点与盒不动', () => {
     const after = parse(editPartOf(square(), { k: 'edgeDelete', part: 'body', edges: [[0, 1]] }));
     expect(after.parts[0]?.paint).toMatchObject({ points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [], wires: [[1, 2], [2, 3], [3, 0]] });

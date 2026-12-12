@@ -214,10 +214,12 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'radius' ||
     edit.k === 'points' ||
     edit.k === 'pointAdd' ||
+    edit.k === 'pointConnect' ||
     edit.k === 'pointInsert' ||
     edit.k === 'pointDelete' ||
     edit.k === 'edgeDelete' ||
-    edit.k === 'faceDelete'
+    edit.k === 'faceDelete' ||
+    edit.k === 'holeCut'
   ) {
     return { proto: editPartOf(proto, edit), bone: edit.part };
   }

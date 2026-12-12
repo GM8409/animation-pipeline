@@ -96,6 +96,10 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改部件 ${change.part} 的 ${change.points.length} 个点（${ms} ms）`;
     case 'pointAdd':
       return `已在部件 ${change.part} 内加一个点（${ms} ms）`;
+    case 'pointConnect':
+      return `已连接部件 ${change.part} 的点 ${change.a + 1} 与 ${change.b + 1}（${ms} ms）`;
+    case 'holeCut':
+      return `已把部件 ${change.part} 的闭合环从面上减掉（${ms} ms）`;
     case 'pointInsert':
       return `已在边 ${change.a}-${change.b} 上加点（${ms} ms）`;
     case 'pointDelete':

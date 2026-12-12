@@ -18,7 +18,8 @@ export function PaintStage({
   editSub = 'point',
   addMode = null,
   point = null,
-  edge = null,
+  point2 = null,
+  edges = null,
   face = null,
   rectTool,
   onPick,
@@ -27,6 +28,7 @@ export function PaintStage({
   onBox,
   onAddPart,
   onPickPoint,
+  onPickSecond,
   onAddPoint,
   onPoints,
   onInsertPoint,
@@ -43,7 +45,8 @@ export function PaintStage({
   readonly editSub?: PaintEditSub;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
-  readonly edge?: readonly [number, number] | null;
+  readonly point2?: number | null;
+  readonly edges?: readonly (readonly [number, number])[] | null;
   readonly face?: number | null;
   readonly rectTool: boolean;
   readonly onPick: (bone: string) => void;
@@ -52,10 +55,11 @@ export function PaintStage({
   readonly onAng: (bone: string, ang: number) => void;
   readonly onAddPart: (box: Box, bone: string | null) => void;
   readonly onPickPoint?: (point: number | null) => void;
+  readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
-  readonly onPickEdge?: (edge: [number, number] | null) => void;
+  readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null) => void;
 }) {
   if (found === null) {
@@ -94,7 +98,8 @@ export function PaintStage({
         editSub={editSub}
         addMode={addMode}
         point={point}
-        edge={edge}
+        point2={point2}
+        edges={edges}
         face={face}
         rectTool={rectTool}
         onPick={onPick}
@@ -103,6 +108,7 @@ export function PaintStage({
         onBox={onBox}
         onAddPart={onAddPart}
         onPickPoint={onPickPoint}
+        onPickSecond={onPickSecond}
         onAddPoint={onAddPoint}
         onPoints={onPoints}
         onInsertPoint={onInsertPoint}

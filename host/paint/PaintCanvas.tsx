@@ -2,12 +2,8 @@
 //
 // 与 `app/CanvasArea.tsx` 的边界：那边是编排（帧 / 实例 / 三态 / 播放），这边是绘画台
 // （一份 proto + 一根骨）。两页共用的是 `runtime/interpreters/fig.ts` 的口径，不是壳。
-//
-// 拖骨只改 `ang`（静息角）：素材里没有"姿态"这回事——姿态是剪辑侧 `pose:<骨>` 的事，
-// 绘画台写了它就等于替剪辑做主（用户第 4 次讲的职责线）。
-//
-// B8g（F11 第 5 步）：视图三件事与 draw 对齐——滚轮以指针为锚缩放、中键/空白拖平移、
-// 双击回到"适配素材"。视图只活在会话里（不落盘、不进 proto）。
+// 拖骨只改 `ang`（静息角）：姿态是剪辑侧 `pose:<骨>` 的事，绘画台写了就等于替剪辑做主。
+// 视图只活在会话里（不落盘、不进 proto）：滚轮缩放、中键 / 空白拖平移、双击适配。
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
@@ -47,8 +43,10 @@ export interface PaintCanvasProps {
   /** 加点工具：非空时左键 = 加点（面内 / 边中点 / 边自由点），不做选择。 */
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
-  /** 选中的边（两个端点序号，无向）与面（faces 下标）。 */
-  readonly edge?: readonly [number, number] | null;
+  /** 按住 Shift 点中的第二个点（连接两点用）；与 `point` 一起高亮。 */
+  readonly point2?: number | null;
+  /** 选中的边（可多条，闭合环 → 挖洞）与面（faces 下标）。 */
+  readonly edges?: readonly (readonly [number, number])[] | null;
   readonly face?: number | null;
   /** 矩形工具：对象态在画布上拖一个框，抬手就落一块四角一面的几何。 */
   readonly rectTool: boolean;
@@ -58,10 +56,12 @@ export interface PaintCanvasProps {
   readonly onPickPart: (part: string | null) => void;
   /** 编辑态点中一个点（点空白 = null）。 */
   readonly onPickPoint?: (point: number | null) => void;
+  /** Shift 点中的第二个点（再点一次同一个 / 点空白 = null）。 */
+  readonly onPickSecond?: (point: number | null) => void;
   /** 面内自由加点：落点已是骨局部。 */
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
-  /** 编辑态点中一条边 / 一个面（点空白 = null）。 */
-  readonly onPickEdge?: (edge: [number, number] | null) => void;
+  /** 编辑态点中一条边（`additive` = Shift 加选 / 减选）或空白。 */
+  readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null) => void;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
@@ -73,7 +73,7 @@ export interface PaintCanvasProps {
   readonly onAddPart: (box: Box, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, edge = null, face = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, rectTool, onPick, onAng, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const [cursor, setCursor] = useState('grab');
@@ -138,8 +138,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (edit) {
       const handles = part === null ? null : partHandlesOf(view, part);
       if (handles !== null && handles.points !== null) {
-        drawPoints(ctx, handles.points, editSub === 'point' ? point : null, cam);
-        if (editSub === 'edge' && edge !== null) drawEdgePick(ctx, handles.points, edge, cam);
+        drawPoints(ctx, handles.points, editSub === 'point' ? point : null, cam, editSub === 'point' ? point2 : null);
+        if (editSub === 'edge' && edges !== null) for (const item of edges) drawEdgePick(ctx, handles.points, item, cam);
         if (editSub === 'face' && face !== null && handles.faces?.[face] !== undefined) {
           drawFacePick(ctx, handles.points, handles.faces[face]!, cam);
         }
@@ -151,7 +151,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (handles !== null) drawHandles(ctx, handles.corners, cam);
     const pending = rectRef.current;
     if (pending !== null) drawRectPreview(ctx, pending.a, pending.b, cam);
-  }, [proto, width, height, bone, part, showBones, edit, editSub, point, edge, face, version]);
+  }, [proto, width, height, bone, part, showBones, edit, editSub, point, point2, edges, face, version, addMode]);
 
   // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
   useEffect(() => {
@@ -217,7 +217,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
         if (handles.points === null || handles.local === null) return;
         if (editSub === 'edge') {
           const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, 8 / cam.scale);
-          onPickEdge?.(hit === null ? null : [hit.a, hit.b]);
+          onPickEdge?.(hit === null ? null : [hit.a, hit.b], event.shiftKey);
           return;
         }
         if (editSub === 'face') {
@@ -226,6 +226,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
           return;
         }
         const index = hitPoint(handles.points, point, 9 / cam.scale);
+        if (index >= 0 && event.shiftKey) {
+          onPickSecond?.(index);
+          return;
+        }
         onPickPoint?.(index < 0 ? null : index);
         if (index >= 0) {
           pointDragRef.current = { part: part!, index, start: point, points0: handles.local, changed: false };

@@ -10,22 +10,29 @@ export function EditPointDock({
   found,
   part,
   point,
+  point2 = null,
   editSub,
-  edge,
-  face,
+  edges = [],
+  face = null,
   addMode,
   onSub,
   onAddMode,
+  onConnect,
+  onHoleCut,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
   readonly point: number | null;
+  readonly point2?: number | null;
   readonly editSub: PaintEditSub;
-  readonly edge: readonly [number, number] | null;
-  readonly face: number | null;
+  readonly edges?: readonly (readonly [number, number])[];
+  readonly face?: number | null;
   readonly addMode: PaintAddMode | null;
   readonly onSub: (next: PaintEditSub) => void;
   readonly onAddMode: (next: PaintAddMode | null) => void;
+  readonly onConnect?: (a: number, b: number) => void;
+  /** 选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）。 */
+  readonly onHoleCut?: () => void;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
@@ -53,14 +60,20 @@ export function EditPointDock({
           <p className="muted" style={{ margin: '0 0 6px' }}>
             {target.name ?? target.id}：{count} 个点 · {faces} 个面
             {editSub === 'point' && point !== null ? `，已选第 ${point + 1} 个点` : ''}
-            {editSub === 'edge' && edge !== null ? `，已选边 ${edge[0]}-${edge[1]}` : ''}
+            {editSub === 'point' && point2 !== null ? ` + 第 ${point2 + 1} 个点（Shift）` : ''}
+            {editSub === 'edge' && edges.length > 0 ? `，已选 ${edges.length} 条边（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
             {editSub === 'face' && face !== null ? `，已选第 ${face + 1} 个面` : ''}
           </p>
           <div className="row" style={{ marginBottom: 6 }}>
             {editSub === 'point' ? (
-              <button type="button" data-testid="paint-add-inside" data-on={addMode === 'inside' ? '1' : '0'} onClick={() => add('inside')}>
-                面内加点
-              </button>
+              <>
+                <button type="button" data-testid="paint-add-inside" data-on={addMode === 'inside' ? '1' : '0'} onClick={() => add('inside')}>
+                  面内加点
+                </button>
+                <button type="button" data-testid="paint-connect" disabled={point === null || point2 === null} onClick={() => point !== null && point2 !== null && onConnect?.(point, point2)}>
+                  连接两点
+                </button>
+              </>
             ) : editSub === 'edge' ? (
               <>
                 <button type="button" data-testid="paint-add-mid" data-on={addMode === 'mid' ? '1' : '0'} onClick={() => add('mid')}>
@@ -68,6 +81,9 @@ export function EditPointDock({
                 </button>
                 <button type="button" data-testid="paint-add-free" data-on={addMode === 'free' ? '1' : '0'} onClick={() => add('free')}>
                   自由加点
+                </button>
+                <button type="button" data-testid="paint-hole-cut" disabled={edges.length < 3} onClick={() => onHoleCut?.()}>
+                  删除内面
                 </button>
               </>
             ) : null}
@@ -80,9 +96,9 @@ export function EditPointDock({
                   ? '增加中点：靠近边点一下，在两端中点加一个点。'
                   : '自由加点：靠近边点一下，在点击处加一个点。'
               : editSub === 'point'
-                ? '拖点移动；双击边加中点；Delete 删选中点。'
+                ? '拖点移动；Shift 点第二个点后可「连接两点」；双击边加中点；Delete 删选中点。'
                 : editSub === 'edge'
-                  ? '点边选中；Delete 删边（面退成 wire，点保留）。'
+                  ? '点边选中，Shift 加减选；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。'
                   : '点面内选中；Delete 只删面，边界留成 wire。'}
           </p>
         </>

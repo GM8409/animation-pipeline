@@ -27,6 +27,7 @@ import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
 import { statusOf } from './paint-status.ts';
+import { makeAddPart, nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -86,16 +87,19 @@ function usePaintState() {
   const [bone, setBone] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>(null);
   const [point, setPoint] = useState<number | null>(null);
+  /** Shift 选中的第二个点：与 `point` 一起构成"连接两点"。 */
+  const [point2, setPoint2] = useState<number | null>(null);
   /** 编辑态子态：点 / 边 / 面；切子态就清掉旧选择（序号体系不同，不能沿用）。 */
   const [editSub, setEditSubRaw] = useState<PaintEditSub>('point');
-  const [edge, setEdge] = useState<[number, number] | null>(null);
+  const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
   const [face, setFace] = useState<number | null>(null);
   /** 加点工具：面内 / 边中点 / 边自由点；非空时画布左键只加点，不做选择。 */
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
   const setEditSub = (next: PaintEditSub): void => {
     setEditSubRaw(next);
     setPoint(null);
-    setEdge(null);
+    setPoint2(null);
+    setEdges([]);
     setFace(null);
     setAddMode(null);
   };
@@ -105,7 +109,6 @@ function usePaintState() {
   const edit = mode === 'edit';
   /** 矩形工具：对象态在画布上拖框；切编辑/骨架态自动收起。 */
   const [rectTool, setRectTool] = useState(false);
-  /** 路径面板：`new` 从"新建…"进来（新建工程 = 建第一份素材），`open` 从"打开…"进来。 */
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
@@ -113,7 +116,8 @@ function usePaintState() {
   const changeMode = (next: PaintMode): void => {
     setMode(next);
     setPoint(null);
-    setEdge(null);
+    setPoint2(null);
+    setEdges([]);
     setFace(null);
     setAddMode(null);
     if (next !== 'object') setRectTool(false);
@@ -121,7 +125,8 @@ function usePaintState() {
   const pickPart = (next: string | null): void => {
     setPart(next);
     setPoint(null);
-    setEdge(null);
+    setPoint2(null);
+    setEdges([]);
     setFace(null);
     setAddMode(null);
   };
@@ -132,9 +137,11 @@ function usePaintState() {
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
   /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
-  useEditDelete({ mode, part, point, edge, face, editSub }, actions, (kind) => {
-    if (kind === 'point') setPoint(null);
-    else if (kind === 'edge') setEdge(null);
+  useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
+    if (kind === 'point') {
+      setPoint(null);
+      setPoint2(null);
+    } else if (kind === 'edge') setEdges([]);
     else setFace(null);
   });
   /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
@@ -151,33 +158,7 @@ function usePaintState() {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
-}
-
-/** 这块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
-function pointCountOf(found: ReturnType<typeof usePaintState>['scene']['found'], part: string): number {
-  if (found === null || found.proto.engine !== 'fig') return 0;
-  const target = found.proto.parts.find((item) => item.id === part);
-  return target?.paint.type === 'shape' ? (target.paint.points?.length ?? 0) : 0;
-}
-
-/** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块并退出工具。 */
-function makeAddPart(
-  current: string | null,
-  found: ReturnType<typeof usePaintState>['scene']['found'],
-  bones: ReturnType<typeof useBoneEdit>,
-  setPart: (part: string | null) => void,
-  setRectTool: (on: boolean) => void,
-): (box: Box, boneId: string | null) => void {
-  return (box, boneId) => {
-    if (current === null || found === null || found.proto.engine !== 'fig') return;
-    const id = nextPartId(found.proto.parts.map((item) => item.id));
-    void bones.edit(current, { k: 'partAdd', id, box, bone: boneId }).then((ok) => {
-      if (!ok) return;
-      setPart(id);
-      setRectTool(false);
-    });
-  };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
 }
 
 /**
@@ -186,7 +167,7 @@ function makeAddPart(
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, editSub, setEditSub, edge, setEdge, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
   const { current, found, tree, node, total, width, height } = scene;
   const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
   return (
@@ -232,7 +213,8 @@ function PaintBody() {
         editSub={editSub}
         addMode={addMode}
         point={point}
-        edge={edge}
+        point2={point2}
+        edges={edges}
         face={face}
         rectTool={rectTool}
         onPick={setBone}
@@ -241,12 +223,13 @@ function PaintBody() {
         onBox={actions.onBox}
         onAddPart={addPart}
         onPickPoint={setPoint}
+        onPickSecond={(index) => setPoint2(index)}
         onAddPoint={(part, point) => {
           actions.onAddPoint(part, point);
           setPoint(pointCountOf(found, part));
           setAddMode(null);
         }}
-        onPickEdge={setEdge}
+        onPickEdge={(edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive))}
         onPickFace={setFace}
         onPoints={actions.onPoints}
         onInsertPoint={(part, a, b, point) => {
@@ -261,7 +244,7 @@ function PaintBody() {
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, point, editSub, edge, face, addMode, setAddMode, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { state, kind, view, open, picker, bone, part, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
   const { found, tree, node } = scene;
   return (
     <>
@@ -276,10 +259,15 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         editSub={editSub}
         addMode={addMode}
         point={point}
-        edge={edge}
+        point2={point2}
+        edges={edges}
         face={face}
         onSub={setEditSub}
         onAddMode={setAddMode}
+        onConnect={(a, b) => {
+          if (part !== null) actions.onConnect(part, a, b);
+          setPoint2(null);
+        }}
         onPick={setBone}
         onBone={actions.onBone}
         onDeleteBone={actions.onDeleteBone}
@@ -287,6 +275,10 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onPickPart={setPart}
         onBox={actions.onBox}
         onRadius={actions.onRadius}
+        onHoleCut={() => {
+          if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
+          setEdges([]);
+        }}
       />
       {open ? (
         <PaintSide
@@ -314,14 +306,14 @@ function useEditDelete(
     readonly mode: PaintMode;
     readonly part: string | null;
     readonly point: number | null;
-    readonly edge: readonly [number, number] | null;
+    readonly edges: readonly (readonly [number, number])[];
     readonly face: number | null;
     readonly editSub: PaintEditSub;
   },
   actions: ReturnType<typeof paintActions>,
   clear: (kind: PaintEditSub) => void,
 ): void {
-  const { mode, part, point, edge, face, editSub } = sel;
+  const { mode, part, point, edges, face, editSub } = sel;
   useEffect(() => {
     if (mode !== 'edit' || part === null) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -329,7 +321,7 @@ function useEditDelete(
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (event.code !== 'Delete' && event.code !== 'Backspace') return;
       if (editSub === 'point' && point !== null) actions.onDeletePoint(part, point);
-      else if (editSub === 'edge' && edge !== null) actions.onDeleteEdge(part, [edge]);
+      else if (editSub === 'edge' && edges.length > 0) actions.onDeleteEdge(part, [...edges]);
       else if (editSub === 'face' && face !== null) actions.onDeleteFace(part, [face]);
       else return;
       event.preventDefault();
@@ -337,62 +329,5 @@ function useEditDelete(
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [mode, part, point, edge, face, editSub, actions, clear]);
-}
-
-/** 写盘动作成一组：四个回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
-function paintActions(
-  current: string | null,
-  bones: ReturnType<typeof useBoneEdit>,
-  boneDrop: ReturnType<typeof useBoneDelete>,
-  setBone: (bone: string | null) => void,
-) {
-  return {
-    onAng: (id: string, ang: number): void => {
-      if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang });
-    },
-    onBone: (path: string, change: BoneEdit): void => {
-      if (current !== null) void bones.edit(current, change);
-    },
-    onDeleteBone: (id: string): void => {
-      if (current === null) return;
-      void boneDrop.remove(current, id).then(() => setBone(null));
-    },
-    onBindPart: (part: string, next: string | null): void => {
-      if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
-    },
-    onBox: (part: string, box: Box): void => {
-      if (current !== null) void bones.edit(current, { k: 'box', part, box });
-    },
-    onRadius: (part: string, radius: number): void => {
-      if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
-    },
-    onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'points', part, points });
-    },
-    onAddPoint: (part: string, point: readonly [number, number]): void => {
-      if (current !== null) void bones.edit(current, { k: 'pointAdd', part, point });
-    },
-    onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
-      if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
-    },
-    onDeletePoint: (part: string, index: number): void => {
-      if (current !== null) void bones.edit(current, { k: 'pointDelete', part, index });
-    },
-    onDeleteEdge: (part: string, edges: readonly (readonly [number, number])[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'edgeDelete', part, edges });
-    },
-    onDeleteFace: (part: string, faces: readonly number[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'faceDelete', part, faces });
-    },
-  };
-}
-
-/** 下一个没占用的部件 id：不复用已删 id（旧引用会跟错块），从 1 找最小空号。 */
-function nextPartId(ids: readonly string[]): string {
-  const taken = new Set(ids);
-  for (let n = 1; ; n += 1) {
-    const id = `part${n}`;
-    if (!taken.has(id)) return id;
-  }
+  }, [mode, part, point, edges, face, editSub, actions, clear]);
 }
