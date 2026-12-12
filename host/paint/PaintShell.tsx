@@ -107,7 +107,6 @@ function usePaintState() {
   const [mode, setMode] = useState<PaintMode>('object');
   const skeleton = mode === 'skeleton';
   const edit = mode === 'edit';
-  /** 矩形工具：对象态在画布上拖框；切编辑/骨架态自动收起。 */
   const [rectTool, setRectTool] = useState(false);
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
