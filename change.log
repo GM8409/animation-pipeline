@@ -19,6 +19,32 @@
 
 ---
 
+## #101 · 2026-12-12 · 创建几何：多边形点吸附 / 首点闭合
+
+**做了什么**
+- 创建坞的多边形选项新增「点吸附」，默认开；线没有这项（与 draw `shapekit.js:46-48` / `:68-71` 同口径）。
+- 新增 `paint-snap.ts`：`snapPointsOf` 收**有显式 `points` 的几何实例**的全部顶点（用 `cornersOf`，骨帧 / unit / 部件自转都算），紧凑 `box` 矩形不参与；`nearestSnap` 按容差找最近点。
+- `usePaintCreate` 把屏幕 `9px` 换算成当前骨局部容差：逐点悬停吸附近点并画 7px 空心圈；点击吸住已有顶点；吸到本次首点且已有 ≥3 点时直接收官成面；吸附关掉就完全按指针落点。
+- 创建坞说明改为 draw 的「逐点点击，吸附附近点；首点可吸附闭合」。
+
+**为什么这么做**
+- draw 的 `create.js:311-333` 只在多边形创建时收可见几何实例的 `points`，再按 `screen(instVisualPoint(...))` 做 9px 屏幕吸附；`:335-363` 的首点分支点数 ≥3 才 `finishPoly()`。这就是“附近点 / 首点闭合”的完整规则，不需要再定义新规则。
+- 吸附候选只取显式点集，和 draw 的 `isGeo(sh) && sh.points` 一致；不能把紧凑 box 的四个角也当顶点，否则会吸到没有可编辑点的矩形容器。
+
+**架构核对**：没有加第二套几何状态。候选点从现有 `Part` 的 `paint.points` 派生，吸附结果仍落到同一条 `partFromPoints → 待定实例 → partAdd` 路径；没有改 `Part` schema，没有把吸附写进 `proto.json`，也没有把创建逻辑下沉 runtime / writer。
+
+**怎么验的**
+- 单元：`tests/host/paint-snap.test.ts` 3 条（只收显式点集、容差外不吸、同距离按 draw 的 `<=` 取后一个）；`paint.test` 新增「点吸附默认开、点击写回 `{snap:false}`」。
+- draw 对照（`pw/draw-poly-snap.mjs`）：打开 8778，选多边形后在已有椅腿上点 3 点、移回首点出现黄色吸附圈，点首点后 shape 计数 **8 → 9**；截图 `docs/shots/draw/2026-12-12-draw-poly-snap.png`、`...-closed.png`。
+- 素材页（临时工程 `%TEMP%\anim-create-test3`，`pw/paint-snap.mjs`）：点吸附默认勾选；起手吸到已有顶点，3 点后吸首点收官，状态行「已生成「多边形 2」 · 未保存（完成才写盘）」；「完成」后 `proto.json` 新增 `part4 · 多边形 2 · 3 点`。截图 `docs/shots/2026-12-12-paint-poly-snap.png`、`...-closed.png`、`...-done.png`。
+- `npm run check`：**77 文件 / 718 passed**；tsc×2 / layers / size / migrate 全绿。
+
+**下一步**
+- 骨创建仍禁用：任意折点要先扩 `BoneEdit.add`。
+- 侧栏图层树仍待拍板（arch-1.6 扁平 parts vs arch-4 G1 侧栏不变）。
+
+---
+
 ## #100 · 2026-12-12 · 创建事务：待定实例 → 完成 / 取消
 
 **做了什么**
