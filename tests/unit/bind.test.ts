@@ -68,14 +68,20 @@ describe('bindPartOf：绑 / 解绑不改外观（draw 的 bind 不改变外观�
     expect(part?.rot).toBeUndefined();
   });
 
-  it('换到另一根骨（已有骨的部件）：几何照样不动', () => {
+  it('换到另一根骨：必须先解绑，解绑后再绑几何照样不动', () => {
     const p = arm();
-    const moved = bindPartOf(p, 'p2', 'a').proto;
+    expect(() => bindPartOf(p, 'p2', 'a')).toThrow(/暂不支持绑定多骨/);
+    const moved = bindPartOf(bindPartOf(p, 'p2', null).proto, 'p2', 'a').proto;
     expect(measureFig(moved, {})).toEqual(measureFig(p, {}));
     const part = moved.parts.find((item) => item.id === 'p2');
     expect(part?.bone).toBe('a');
     // 45° → 0°：朝向差额记进 rot
     expect(part?.rot).toBeCloseTo(45, 6);
+  });
+
+  it('已绑一根骨后再点另一根：明确失败，不改数据', () => {
+    const p = arm();
+    expect(() => bindPartOf(p, 'p2', 'a')).toThrow(/绑定失败：暂不支持绑定多骨/);
   });
 
   it('绑上之后才跟姿态：同一份 pose 下，绑了会动、没绑不动', () => {

@@ -19,7 +19,32 @@
 
 ---
 
+## #122 · 2026-12-13 · 绑定声明为单骨：已绑再绑第二根直接失败
+
+**做了什么**
+- `runtime/interpreters/fig-struct.ts`：`bindPartOf` 在换骨前先看已有关系（`part.binds` 或 `part.bone`）。已绑在 `A` 上再绑 `B` 抛 `绑定失败：暂不支持绑定多骨（此实例已绑在 A 上，先「取消绑定」再换骨）`；目标骨已在关系里则原样返回；解绑（`boneId=null`）行为不变。
+- `host/app/hooks/useBoneEdit.ts`：`editBoneOf` 的同步 throw 挪进 `try`（原先只兜住落盘，解释器拒绝会变成未捕获的 rejection，界面上一个字都不显示）；`绑定失败…` 直接作为状态句，不再加“没写进去：”前缀。
+- `tests/unit/bind.test.ts`：改「换到另一根骨」为“先解绑再绑”，新增“已绑一根再点另一根明确失败”；`tests/unit/fig-weight.test.ts` 的换骨基线改成解绑后再绑。
+
+**为什么这么做**
+- 用户拍板（2026-12-13）：不做多骨绑定，声明不支持。一根骨树上“子骨 1 已绑、子骨 2 也想绑同一实例”这种情形，draw 自己也没考虑；我们不跟它的静默 `binds.push`，也不悄悄替换，直接失败并让人先解绑。
+- 换骨仍然允许，路径是「取消绑定 → 绑定新骨」，几何由 `rebind` 保持不动，这条没变。
+- 失败必须看得见：上一版把解释器调用放在 `try` 外，`bindPartOf` 的拒绝会以未捕获 rejection 消失，画布和状态栏都没有提示——等于“点了没反应”。
+
+**怎么验的**
+- `npm run check`：83 文件 / 780 passed（779 + 1）；`check-size` / 两套 tsc 全绿。
+- 单测：`bindPartOf(p2 已绑 b, 'a')` 抛 `/暂不支持绑定多骨/`；`p2` 解绑后再绑 `a`，`measureFig` 与原来一致、`rot ≈ 45`；`p1`（无骨）绑 `a` 正常。
+- 实机（`projects/bones`，`upperArm` 已绑 `upper`）：对象态选中 `upperArm` → 「绑定」→ 点画布上的 `fore` 骨，右下状态显示“绑定失败：暂不支持绑定多骨（此实例已绑在 upper 上，先「取消绑定」再换骨）”，`data-bone` 仍是 `upper`，磁盘 `proto.json` 逐字节未变，无 console 报错。截图 `docs/shots/2026-12-13-paint-bind-fail.png`。
+
+**下一步**
+- 解绑后重绑的实机路径还没单独走一遍（单测覆盖了）；对象坞 `PartBinds` 的“换骨”入口若也走 `bindPartOf`，同样会被拒，需要补一句同样的提示文案。
+- 权重笔刷仍可把第二根骨加进 `binds`（那是“影响”，不是“绑定”）；两者语义要在 `docs/arch` 的绑定一节写清，避免下次又把 `binds` 当多骨绑定用。
+
+---
+
 ## #121 · 2026-12-13 · 归点范围收口：半径内计数 / 重置权重，撤掉姿态坞的半径
+
+
 
 **做了什么**
 - 范围态补两个 draw 的归一入口：「半径内 N 点」（`paint-weight-rangecount`）与「重置权重」（`paint-weight-reset`，`disabled = !canReset`）。

@@ -142,18 +142,23 @@ function dropBoneWeights(part: Part, boneId: string): Part {
  * 几何一格不动：draw 的 bind 不改变外观，我们的 box 存在骨局部坐标里，换骨等于换坐标系。
  * 反算方式与 `reparentOf` 同一条——世界位置之差按新骨的静息角转回局部，朝向差额记进
  * `part.rot`（`drawFig` 是"骨帧 → 缩放 → 绕 box 中心自转"，所以转中心也能精确保持）。
+ *
+ * **一个实例只许绑一根骨**（2026-12-13 用户拍板）：已绑 `A` 再点 `B` 抛“绑定失败：暂不支持
+ * 绑定多骨”，换骨须先解绑；draw 的 `bindShape` 静默 `binds.push`，我们不跟。
  */
-export function bindPartOf(
-  proto: FigProto,
-  partId: string,
-  boneId: string | null,
-): { proto: FigProto; bone: string } {
+export function bindPartOf(proto: FigProto, partId: string, boneId: string | null): { proto: FigProto; bone: string } {
   const part = proto.parts.find((item) => item.id === partId);
   if (part === undefined) throw new Error(`原型里没有部件 "${partId}"`);
   if (boneId !== null && !proto.bones.some((item) => item.id === boneId)) {
     throw new Error(`原型里没有骨 "${boneId}"`);
   }
   if ((part.bone ?? null) === boneId) return { proto, bone: boneId ?? '' };
+  // 一个实例只许一根骨：已绑在别的骨上就明确失败，不做静默替换、也不追加第二根。
+  const bound = part.binds ?? (part.bone === undefined ? [] : [part.bone]);
+  if (boneId !== null && bound.length > 0) {
+    if (bound.includes(boneId)) return { proto, bone: boneId };
+    throw new Error(`绑定失败：暂不支持绑定多骨（此实例已绑在 ${bound.join(' / ')} 上，先「取消绑定」再换骨）`);
+  }
   const parts = proto.parts.map((item) => {
     if (item.id !== partId) return item;
     const next = rebind(proto, item, boneId);

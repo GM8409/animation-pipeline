@@ -100,14 +100,15 @@ describe('范围补丁 / 批量写权重', () => {
 });
 
 describe('绑定基线', () => {
-  it('bindPartOf 换基准骨时同时铺全刚体 wts，不等第一次刷权重', () => {
+  it('解绑后再绑新骨：同时铺全刚体 wts，不等第一次刷权重', () => {
     const base = protoOf({
       id: 'p',
       bone: 'root',
       box: { x: 0, y: 0, w: 10, h: 10 },
       paint: { type: 'shape', fill: '#fff', points: square },
     });
-    const next = bindPartOf(base, 'p', 'arm').proto.parts[0]!;
+    const free = bindPartOf(base, 'p', null).proto;
+    const next = bindPartOf(free, 'p', 'arm').proto.parts[0]!;
     expect(next.binds).toEqual(['arm']);
     expect(next.wts).toEqual(square.map(() => [{ bone: 'arm', w: 1 }]));
   });

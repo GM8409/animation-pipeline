@@ -37,14 +37,16 @@ export function useBoneEdit(): BoneEditHandle {
       setStatus(`工程里没有原型 "${kind}"：原型表与磁盘不同步，先重开工程`);
       return { ok: false, bone: null };
     }
-    const out = editBoneOf(found.proto, change);
-    if (out === null) {
-      setStatus(`${kind} 不是 fig 原型：没有骨可改`);
-      return { ok: false, bone: null };
-    }
-
-    setBusy(true);
+    // 解释器里的拒绝（如“暂不支持绑定多骨”）是同步 throw，必须一起兜住；
+    // 只 try 落盘的话它会变成未捕获的 promise rejection，界面上一个字都不显示。
     try {
+      const out = editBoneOf(found.proto, change);
+      if (out === null) {
+        setStatus(`${kind} 不是 fig 原型：没有骨可改`);
+        return { ok: false, bone: null };
+      }
+
+      setBusy(true);
       const result = await commitProto(target, found.path, out.proto, state.hashes[found.path]);
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
@@ -60,7 +62,8 @@ export function useBoneEdit(): BoneEditHandle {
       setStatus(describe(change, out.bone, result.ms));
       return { ok: true, bone: out.bone };
     } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      const text = error instanceof Error ? error.message : String(error);
+      setStatus(text.startsWith('绑定失败') ? text : `没写进去：${text}`);
       return { ok: false, bone: null };
     } finally {
       setBusy(false);
@@ -109,7 +112,8 @@ function useProtoWrite(
       setStatus(`已提交「${kind}」这一轮编辑（${result.ms} ms）`);
       return true;
     } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      const text = error instanceof Error ? error.message : String(error);
+      setStatus(text.startsWith('绑定失败') ? text : `没写进去：${text}`);
       return false;
     } finally {
       setBusy(false);

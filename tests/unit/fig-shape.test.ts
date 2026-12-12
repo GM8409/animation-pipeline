@@ -195,7 +195,8 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     const beforeFrame = frameOfPart(framesOf(proto, undefined), before);
     const beforeWorld = cornersOf(before, beforeFrame, proto.unit ?? 1).map(([x, y]) => [x, y]);
 
-    const { proto: next } = bindPartOf(proto, 'p', 'b');
+    // 换骨要先解绑（单骨口径）：解绑不改外观，再绑 `b` 仍要世界坐标不动
+    const { proto: next } = bindPartOf(bindPartOf(proto, 'p', null).proto, 'p', 'b');
     const after = next.parts[0]!;
     const afterFrame = frameOfPart(framesOf(next, undefined), after);
     const afterWorld = cornersOf(after, afterFrame, next.unit ?? 1).map(([x, y]) => [x, y]);
