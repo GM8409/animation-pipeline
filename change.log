@@ -19,6 +19,30 @@
 
 ---
 
+## #125 · 2026-12-13 · 对象多选阶段 B：选中坞（列表 / 单项移除 / 清空）
+
+**做了什么**
+- `host/paint/PaintSelectionDock.tsx`（新）：选择集 >1 时在右坞顶部出「选中」——`已选 N 项（N 实例 / N 骨）`、逐项 `实例 名称·层` / `骨 名称`、每行「移除」、底部「清空选择」。批量操作按钮（绑定 / 组合 / 删除选中…）不放灰按钮占位，留给阶段 C。
+- `PaintChrome.tsx`：`PaintDocks` 新增 `selectionDock` 槽；非空时不再渲染单块「实例属性」（draw 多选时右坞换成选中列表），创建几何 / 显示视图仍留。
+- `usePaintSelection.ts`：拆 `useSelectionSet`（纯选择集）+ `usePaintSelection`（接编辑子态、层、reconcile）；`usePaintSelection` 98 行 → 两个函数 ≤80。补 `removePart / removeBone`（删 active 时 active 退到剩下最后一项）与 `clearSelection`（实例 + 骨一起清）；reconcile 改走 `pruneParts / pruneBones`，不再把整组压成一项。
+- `PaintShell.tsx`：组装 `selectionDock` 并下传；`removePart / removeBone / clearSelection` 进 `usePaintState` 返回。
+
+**为什么这么做**
+- draw 的多选落点是"选中面板 + 逐项移除 + 清空选择"（`web/index.html:603-680`），不是把单块属性坞继续摊着。多选时还显示 active 单块属性会让人以为改的是整组。
+- 逐项移除必须能退 active，否则删掉 active 后画布没有当前块、选中框和层挂载都会空。
+
+**怎么验的**
+- `npm run check`：83 文件 / 781 passed；`check-size`（`PaintShell` 400、`PaintChrome` 400、`usePaintSelection` 每函数 ≤80）与两套 tsc 全绿。
+- 实机 `projects/bones`（未改工程数据）：两块选中 → 坞显 `已选 2 项（2 实例 / 0 骨）`、单块属性消失；点 `foreArm` 的「移除」→ 已选 1、坞消失、`实例属性` 回来；Shift 加回 → 2；「清空选择」→ 0、坞消失。
+- 骨多选（骨架态 Shift 点 root / upper）：坞显 `已选 2 项（0 实例 / 2 骨）`，移除 `upper` → 1、坞消失。
+- 截图 `docs/shots/2026-12-13-paint-seldock.png`、`...-paint-seldock-cleared.png`、`...-paint-seldock-bones.png`。
+
+**下一步**
+- 阶段 C：整组外框 + 组缩放 / 旋转（要有真实批量写盘才给把手）、批量删除 / 绑定 / 解绑 / 多骨平移 / 多骨半径应用。
+- 多选时画布只高亮 active，其余成员细框；draw 会把所有选中骨都点亮，留在 C 一起做。
+
+---
+
 ## #124 · 2026-12-13 · 对象多选阶段 A：选择集 + Shift 加减选 + 空白框选
 
 **做了什么**

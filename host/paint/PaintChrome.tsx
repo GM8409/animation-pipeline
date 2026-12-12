@@ -249,6 +249,7 @@ export function PaintDocks({
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   pose = {}, onResetPose = () => undefined,
   weightDock = null,
+  selectionDock = null,
   weightMarks = DEFAULT_WEIGHT_MARKS,  ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
@@ -277,6 +278,8 @@ export function PaintDocks({
   readonly onResetPose?: () => void;
   /** 编辑 · 骨架的归点坞；由 `PaintShell` 组装，避免这里再长一段 props。 */
   readonly weightDock?: ReactNode;
+  /** 多选时的「选中」坞；非空时不再显示单块「实例属性」。 */
+  readonly selectionDock?: ReactNode;
   /** 骨架姿态的缓冲 / 前置轮廓开关；与归点坞共用同一份会话状态。 */
   readonly weightMarks?: PaintWeightMarks;
   readonly ik?: readonly string[] | null;
@@ -330,7 +333,8 @@ export function PaintDocks({
       {edit && editSub !== 'bone' ? (
         <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
       ) : null}
-      {skeleton || edit || hasPending ? null : (
+      {selectionDock}
+      {skeleton || edit || hasPending || selectionDock !== null ? null : (
         <DockFrame id="shape" title="实例属性">
           <ul className="paint-list" data-testid="paint-part-list">
             {found.proto.engine === 'fig'
