@@ -64,7 +64,7 @@ export function PaintRail({
 }) {
   return (
     <nav className="rail" aria-label="面板" data-testid="paint-rail">
-      <div className="rail-title">绘画台 · 画素材</div>
+      <div className="rail-title">素材</div>
       <button
         type="button"
         data-testid="paint-assets"
@@ -149,7 +149,7 @@ export function PaintStage({
   if (found.proto.engine !== 'fig') {
     return (
       <main className="stage" data-testid="paint-stage">
-        <p className="empty">「{found.proto.kind}」是 code 素材：没有部件与骨，绘画台不画它（剪辑页照常能用）。</p>
+        <p className="empty">「{found.proto.kind}」是 code 素材：没有部件与骨，素材页不画它（剪辑页照常能用）。</p>
       </main>
     );
   }

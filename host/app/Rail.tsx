@@ -54,8 +54,8 @@ export function Rail({
       </button>
       {/* 回绘画台：两个入口在工程上是同一份，在页面上是两个（绘画台画素材，这里编排）。
           链接而不是按钮——换页是浏览器的事，不需要经过 store。 */}
-      <a className="rail-link" data-testid="rail-paint" href={paintUrl()} title="去绘画台：画素材、装骨架、绑部件">
-        ← 绘画台
+      <a className="rail-link" data-testid="rail-paint" href={paintUrl()} title="去素材页：画素材、装骨架、绑部件">
+        ← 素材
       </a>
       <span className="rail-gap" />
       <button type="button" data-testid="rail-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
