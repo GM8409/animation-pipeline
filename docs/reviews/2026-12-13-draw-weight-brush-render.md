@@ -249,3 +249,9 @@ draw 的归点不是「给实例设一个权重数」，而是**一张逐点权�
 - `PaintCanvas` 按下优先归点笔刷；拖动只改临时表；抬手一次 `weights` 提交。点状态、骨缓冲、前置轮廓、刷圈在 `paint-weight-overlay.ts`。
 - 实测 `projects/bones` 的 `upper`（32 点）：移除刷掉 10 点后 summary 从「单 32 / 空 0」变「单 22 / 空 10」；「取消」立刻可用；取消 / 关闭浏览器后 `proto.json` 未变。截图 `docs/shots/2026-12-13-paint-weight-brush.png`、`...-paint-weight-off.png`、`...-paint-weight-stroke.png`。
 - 与 draw 的有意差异：draw 刷完权重后取消按钮不刷新（`markDirty` 没 `syncTools`），这里由草稿 `dirty` 直接驱动完成 / 取消，不会出现“改了但取消点不了”。
+
+### 8.10 归点范围收口（2026-12-13 追加）
+
+- draw 的 `skWeightSect`（`web/index.html`）整块属于 `rig` 坞：`skWMethodRange/Brush`、`skWRadius`、`skWBuf`、`skWRangeCount`、`skWApplyBtn`、`skWeightResetBtn` 全在 `edit+bone` 出现；`skeleton+pose` 的面板没有归点参数，只有显示开关。上一轮把半径塞进姿态坞是误读，已撤。
+- 两个归一入口：「半径内 N 点」= `rangeCountOf`（`rig/weights.js`，对 `boundShapesOf(boneId)` 逐点 `rangeWeightAt > 0` 计数）；「重置权重」= `resetWeightsRigid`（`interact/skeletonDrag.js:184-225`），语义是整个骨架打回全刚体——所有骨 `wtR = 0`、有 binds 的部件按 `rigidWeightsOf` 铺 1/N、无 binds 删 `wts`，不是只重置当前骨。
+- 落地：`rangeCountOf / hasResettableWeights` 进 `fig-weight.ts`，`setWeightsOf / resetWeightsOf` 独立到 `fig-weight-edit.ts`；`weightsReset` 走草稿编辑，取消能回滚。

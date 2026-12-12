@@ -19,18 +19,47 @@
 
 ---
 
-## #120 · 2026-12-13 · 归点方式对齐 draw：范围 / 手动不并列常驻
+## #121 · 2026-12-13 · 归点范围收口：半径内计数 / 重置权重，撤掉姿态坞的半径
+
+**做了什么**
+- 范围态补两个 draw 的归一入口：「半径内 N 点」（`paint-weight-rangecount`）与「重置权重」（`paint-weight-reset`，`disabled = !canReset`）。
+- `runtime/interpreters/fig-part.ts`：`PartEdit` 增 `{k:'weightsReset'}`；`figEdit` 回 `{proto, bone:''}`。
+- 新 `runtime/interpreters/fig-weight-edit.ts`：把 `setWeightsOf` 与新的 `resetWeightsOf` 从 `fig-part.ts` 搬出（`fig-part` 428 → 400 内）。
+- `runtime/interpreters/fig-weight.ts`：新增 `rangeCountOf(proto, bone)`（只数 `rangeWeightAt > 0` 的点）与 `hasResettableWeights(proto)`（任一骨 `wtR > 0`，或任一有 binds 的部件不是等权基线）；`rigidRowsOf` / `weightRowsOf` / `rangeWeightAt` 收成内部函数，导出回到 8 个内。`runtime/weights.ts` 转发两个新查询，非 fig 回 `0` / `false`。
+- `host/paint/usePaintWeight.ts`：`useWeightToggle` / `useWeightFacts` 拆出，主函数回 80 行内；handle 增 `rangeCount / canReset / resetWeights`，重置走 `edit(kind,{k:'weightsReset'})`。
+- 姿态坞撤掉「归点方式 / 影响半径 / 应用范围权重 / 提示行」：`SkeletonDocks.tsx` 只留「显示缓冲区 / 前置轮廓」；`PaintChrome.tsx` 的 `weightMarks` 收成两字段；`paint-weight-marks.ts` 重写成 `poseWeightMarks({weight})`。
+- `host/app/hooks/useBoneEdit.ts`：`describe` 拆出 `describeLayer`，补 `weightsReset` 分支（原先新增 kind 后函数缺兜底 return，tsc 报错）。
+- `change.log` #120 / `docs/todos/todo-paint-state.md`：把“姿态坞补半径 / 应用”的旧口径划掉并注明更正来源，不删旧值。
+
+**为什么这么做**
+- draw 的范围态一次给全：`skWRadius` 旁就是 `skWRangeCount`（`rig/weights.js` 的 `rangeCountOf`）与 `skWeightResetBtn`（`interact/skeletonDrag.js` 的 `resetWeightsRigid`，`rigidWeightsOf` 铺 1/N）。只搬半径和应用等于把入口砍一半。
+- draw 的重置语义是“整个骨架打回全刚体”，不是“清当前骨”：所有骨 `wtR` 归零、有 binds 的部件铺 binds 等权基线、无 binds 删 `wts`；照抄这一条，不按当前选中骨做局部重置。
+- 姿态坞的半径是上一轮误读：`skWeightSect` 在 `web/index.html` 里整块属于 `rig` 坞（`dock="rig"`），只有 edit·bone 才出现；姿态面板只有 `skWBuf` 一类显示开关。draw 的姿态只“沿用上次状态渲染”，不给参数入口。
+
+**怎么验的**
+- `npm run check`：83 文件 / **779 passed**（776 + 3）；`check-size` 全绿（`fig-part` ≤400、`usePaintWeight` ≤80、导出 ≤8），两套 tsc 全绿。
+- 单测 3 条（`tests/unit/fig-weight.test.ts`）：`rangeCountOf` 对 `root` = 2 / `arm` = 1；等权基线且无 `wtR` 时 `hasResettableWeights` 为 `false`、换成混合权重为 `true`；`weightsReset` 后骨 `wtR` 全无、有 binds 部件铺 1/2、无 binds 部件 `wts` 删除、`hasResettableWeights` 回 `false`。
+- 实机（临时工程 `_weight-final`：`upper.wtR = 45`，`upperArm` 32 点、binds `upper + fore`、奇数点 `upper .4 / fore .6`）：编辑·骨架选 `upper` → 「半径内 **32 点**」、重置可用；点重置 → 「0 点」且按钮置灰；**先取消** → 磁盘仍 `wtR 45`、`wts[0] = upper 1`；再重置并「完成」→ 磁盘 `wtR` 消失、`binds ["upper","fore"]`、`wts[0] = upper .5 / fore .5`。姿态面板只剩两个显示开关，`paint-pose-wtr` / `paint-pose-apply` / `paint-pose-method-range` 计数均为 0，无 console 报错。截图 `docs/shots/2026-12-13-paint-range-count.png`、`...-paint-weight-reset.png`、`...-paint-pose-two-switches.png`。临时工程测完删除。
+
+**下一步**
+- `bindPartOf` 与 draw 的 `bindShape` 仍有语义差：draw 是 `binds.push(boneId)`（追加、已有 `wts` 不重铺），我们是 `binds = [boneId]` + 重铺全刚体。单骨时等价，多骨换基准时会丢掉旧骨关系。要不要改成追加语义，需要先定“对象态绑定”到底是“换基准骨”还是“加一根影响骨”。
+- `rangeCount` 只在 `wtR > 0` 时才有意义；draw 里 `wtR` 缺省按 `+(b.wtR || 0)` 参与判断（`skeletonDrag.js:205,229`），也就是缺省即 0、没有默认半径，我们两边口径一致，无需补默认值。
+- draw 的姿态面板有「沿用上次缓冲 / 轮廓开关」的持久化（`skWBuf` 记在会话），我们切面不重置但刷新即回默认，是否落 localStorage 未定。
+
+---
+
+
 
 **做了什么**
 - `usePaintWeight` 增 `method`（`active ? 'brush' : 'range'`）与 `setMethod`；笔刷关掉即回 `range`，不再有独立常驻的方法状态。`useWeightKnobs` / `useWeightReset` 拆出，函数回到 80 行内。
 - 归点坞改成 draw 的「方式：范围 / 手动」：范围态只显示影响半径 + 应用范围权重；手动态只显示添加 / 移除、正常 / 0 权、笔刷大小；统计与缓冲 / 前置轮廓两态都在。点「范围」等价于退出笔刷。
-- 姿态坞补归点面板：范围 / 手动（手动置灰，title 写“进入骨架编辑后刷点”）、影响半径（写 `bone.wtR`，经 `actions.onBone` 直接落盘）、应用范围权重（`weightsAll`）、提示行。
+- 姿态坞补归点面板：范围 / 手动（手动置灰，title 写“进入骨架编辑后刷点”）、影响半径（写 `bone.wtR`，经 `actions.onBone` 直接落盘）、应用范围权重（`weightsAll`）、提示行。**（口径更正：#121 实机核对 draw 后确认姿态面板没有这些，已全部撤掉。）**
 - 新 `host/paint/paint-weight-marks.ts`：`PaintWeightMarks` 类型、`DEFAULT_WEIGHT_MARKS`、`poseWeightMarks()`；`PaintChrome` 417→400 内、`PaintShell` 406→400 内、`usePaintWeight` 87→80 内。
 - 范围空补丁文案改成“半径内没有可改的权重：单骨点已经是 1，或点都不在半径内”——旧文案把“无变化”说成“没有可写的点”。
 
 **为什么这么做**
 - draw 的 `setWeightBrush(false)` 里直接 `weightMethod='range'`；「手动」只是进笔刷的入口，不是并列的常驻开关。此前我们的坞同时摆着笔刷开关、半径与应用，两个方法的状态混在一起。
-- draw 的骨架面板有「归点方法 + 影响半径 + 应用」，骨架态能检查也能改半径；我们之前在姿态里只有两个显示开关，半径只能回编辑面改。
+- draw 的骨架面板有「归点方法 + 影响半径 + 应用」，骨架态能检查也能改半径；我们之前在姿态里只有两个显示开关，半径只能回编辑面改。**（这条判断是错的：`skWRadius` / `skWApplyBtn` / `skWMethodRange` 都在 `skWeightSect`，dock 归 `rig`，只有 edit·bone 才出现；姿态面板只有 `skWBuf` 之类的显示开关。）**
 - 范围应用对“单骨且已是 1”的部件确实无可写；draw 会照写一份等值的 `wts`，我们选择不制造等值表，只把理由说清楚。
 
 **怎么验的**
@@ -40,8 +69,8 @@
 - `npm run check`：83 文件 / 776 tests 全绿。
 
 **下一步**
-- draw 范围态还有「半径内 N 点」计数与“重置为自动”入口，未搬。
-- 姿态坞与编辑坞现在各有一份半径输入；draw 也只有一份（骨架面板），是否合成一个共用组件待定。
+- draw 范围态还有「半径内 N 点」计数与“重置为自动”入口，未搬 → 已在 #121 搬完。
+- 姿态坞与编辑坞现在各有一份半径输入；draw 也只有一份（骨架面板），是否合成一个共用组件待定。**（#121：姿态那份已撤，draw 只有 rig 坞一份。）**
 
 ---
 
