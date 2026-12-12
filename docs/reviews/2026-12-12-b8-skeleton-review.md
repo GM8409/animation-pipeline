@@ -285,3 +285,31 @@ console.log(fig.measureFig(del, {})); // { x:0, y:-14, w:170, h:75 }，实际竖
 验证方式：`npm run check`（`61 files / 579 tests`，check-layers / check-size / check-migrate 全 ok）+ `tools/check-baseline.mjs`（3 段 25 帧全绿）。
 
 F10 的"画面一个像素没动"是实测出来的，不是推的：用 `git worktree` 检出 `b02fbea` 当对照，同一份 `projects/demo` 各导出三段（首 / 1/3 / 半 / 末）共 12 帧的 draw 调用表，把旧表里的 `binds` 摘掉后逐帧深比——**12 帧调用逐条一致**（`PASS：去 binds 之后调用完全一致`），临时 worktree 与脚本已删。改后门禁：`npm run check` 60 files / 566 tests 全绿，`check:baseline` 3 段 25 帧一致。
+
+---
+
+## F11 · 界面逐块对照：draw 原样（`apps/paint/web/index.html`）vs 我们现在
+
+> 这一节只做**盘点**，不动代码——用户的要求是"draw 原样的前端，用 playwright 打开几乎一致，在那个状态下好给合理调整"。
+> 先把"差在哪几块"钉死，再一块一块搬；免得凭印象改，改完又对不上。
+
+| draw 的块 | draw 里是什么（出处） | 我们现在是什么 | 差 |
+|---|---|---|---|
+| 左侧竖条 `aside.rail#rail` | 只有**入口**：新建素材、选择素材、图层管理器、收起侧栏（`railNew` / `railProjects` / `railLayers` / `railToggle`） | `ModeRail.tsx`：三个**模式**按钮（对象 / 编辑 / 骨架）+ 撤销 | 语义不同：draw 的竖条管"打开哪个面板"，模式与工具在另一条；我们把模式塞进竖条 |
+| 主侧栏 `aside.side.left#sidePanel` | 两个视图：`viewProjects`（素材列表）/ `viewLayers`（图层管理器）；顶上还有 工程 / 视图 / 图层管理器 / 参考图 / 操作 五个菜单（`menuProjectBtn` 等） | `SidePanel`：工程标题 + 播放控制 + 原型列表 + 选中摘要 + 骨架树 | 缺"工程 / 图层"两级视图与菜单条；我们的原型列表 ≈ draw 的素材列表 |
+| 画布 `main#cvBox` | 铺满、世界坐标、滚轮缩放 | `CanvasArea` | 结构同形；缩放 / 适配视图的入口未统一到一条工具组 |
+| 模式与工具 | 模式（选择/点/边/面…）+ 当前工具组，随模式切；快捷键 Tab/Esc/1 2 3 | `useKeys` 只做了三态与空格播放 | 工具组没有；三态键有了 |
+| 右侧坞 `aside.dock[data-dock]` | 16 个坞：layer / ref / shape / edit-point / edit-edge / edit-face / field / create / brush / **rigtree** / **rig** / pose / weight / selection / view / log；**按模式与选中物切换显示** | 底部两个坞：`props`（Inspector，含骨面板）/ `timeline` | 位置（右 vs 底）、数量（16 vs 2）、切换逻辑（按上下文 vs 常驻）都不同 |
+| 骨架相关坞 | `dock-rigtree`（骨架树）、`dock-rig`（骨属性：骨长 / 角度 / 父骨 / 绑定到… / ＋子骨 / 删骨）、`dock-pose`（姿态：deg / 复位）、`dock-weight`（权重笔刷） | 全挤在 `props` 坞的 `BonePanel` + 侧栏 `BoneTree` | 能力已对齐（#072 / #073），**分区**没对齐；权重笔刷按"不做"处理（`wts` 不进 schema） |
+| 底部时间轴 | draw 是单素材、无时间轴（`#popStep` 只是步进弹层） | `TimelineDock` + `BehaviorTrack` | 这是我们多出来的（一工程多 clip 的必然），保留 |
+| 弹层 `popOps` / `popStep` | 操作菜单 / 步进（步长） | 无 | 低优先，先不做 |
+
+**建议的搬运顺序（一块一提交，每块都出截图对）**
+
+1. 竖条回归 draw 的语义：竖条只放"新建 / 素材 / 图层 / 收起"，模式与工具另起一条工具条（`mode + tools`）。
+2. 侧栏补两视图：`工程`（素材列表，现成）/ `图层`（本段的实例 + 组，`groups` 已有数据）；
+3. 坞从底部挪到右侧，并按"当前模式 + 选中的是什么"决定显示哪几个 —— 骨架三块（树 / 骨属性 / 姿态）先拆开，`props` 只留实例与行为；
+4. 工具组按 draw 的三态补齐（这一条与 B6d 的"子工具"是同一件事，合并做）；
+5. 最后统一缩放 / 适配视图 / 快捷键入口。
+
+顺序理由：1、2 只动外壳，不碰画布与语义；3 把"能力已对齐但分区没对齐"的部分归位；4、5 才是新能力。每步跑 `npm run check`，界面对照用 playwright 截同尺寸的图。
