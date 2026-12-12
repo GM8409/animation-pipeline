@@ -32,7 +32,8 @@ describe('init · 骨架', () => {
     const proto = scene.prototypes[0]?.proto;
     expect(proto?.engine).toBe('fig');
     expect(proto?.engine === 'fig' ? proto.bones.map((bone: { id: string }) => bone.id) : []).toEqual(['root']);
-    expect(proto?.engine === 'fig' ? proto.parts.map((part) => [part.id, part.bone]) : []).toEqual([['body', 'root']]);
+    expect(proto?.engine === 'fig' ? proto.layers : []).toEqual([{ id: 'layer1', name: '图层 1' }]);
+    expect(proto?.engine === 'fig' ? proto.parts.map((part) => [part.id, part.bone, part.layer]) : []).toEqual([['body', 'root', 'layer1']]);
   });
 
   it('目录名带空格 → id 里没有空格（否则过不了 IdSchema）', async () => {

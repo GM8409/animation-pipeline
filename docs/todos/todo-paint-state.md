@@ -14,7 +14,9 @@
 - 第 4 步已落（姿态 FK / IK）：`paint-pose.ts` 纯函数 `poseAfterDrag` / `ikChainFrom` / `solvePoseTo`；姿态 `{骨id: 增量度}` 只活在会话，拖完不写 `proto.json`。画布在姿态下命中骨关节：拖末端转自己、拖起点转父骨；设了 IK 链且链尾被拖时走 CCD。姿态坞加「设为 IK 链 / 取消 IK / IK 开/关」与链显示。浏览器实测：FK 拖动 `-119.1°`、IK 拖动 `-13.6°`，`proto.json` 均未变；截图 `docs/shots/2026-12-12-paint-pose-fk.png`、`...-paint-pose-ik.png`。IK 链只存会话，不写素材——`arch-1.6/1.7` 没有 `ik` 字段，不擅自加。
 - 第 5 步已落（对象态绑定入口）：顶栏对象态加「绑定」，点后画布只拾骨、状态行切「对象 · 拾取骨」，Esc 退出；点骨把当前部件写成 `part.bone`，再点一次「取消绑定」退出。侧栏图层行改成可点选部件，不再是死列表。浏览器实测：`part1` 点「绑定」再点 `bone1`，磁盘 `part1.bone === 'bone1'`，状态行报「已把部件 part1 绑到 bone1（几何没动）」；截图 `docs/shots/2026-12-12-paint-bind-pick.png`、`...-paint-bound.png`。
 - 第 6 步已落（编辑·骨架增删骨）：顶栏编辑子态补「骨架」；结构坞的「＋ 子骨」与「删骨」都走编辑草稿，不再直写磁盘。删骨遵循 draw：有子骨直接拒绝并报出子骨名，无子骨才删；删完只解绑该骨上的部件、清掉包含它的 IK，没有重挂。草稿里加出的 `bone3` 能选中、能删，结构面板的 `node` 也随草稿树重算。浏览器实测：先在 `b2` 下加 `bone3`，删 `b2` 被拒且磁盘仍为 `bone1,b2`；删 `bone3` 后再删 `b2`，树只剩 `bone1`，磁盘在「完成」前仍不变；截图 `docs/shots/2026-12-12-paint-delete-parent-refused.png`、`...-paint-delete-bones-draft.png`。
-- 未做：归点笔刷、`paintPolicy` 全面接管坞的显隐与置灰、侧栏图层树（draw 的 layer → shape 结构）。
+- 第 7 步已落（图层落 proto + 层级树）：`contract/schema/fig-layer.ts` 定义 `Layer` 并校验层 id / part 归属；`FigProto.layers`（数组顺序 = 整层 z，底→顶）与 `Part.layer` 进 schema；`runtime/interpreters/layers.ts` 的 `layersOf / orderedPartsOf / partsOfLayer / layerSeedOf` 供渲染与侧栏共用；`drawFig` / `partBoxesOf` 按层序；新建工程与新建空白素材带默认层 `layer1`；侧栏 `图层管理器` 改成 `layer → part` 树（顶层在上、层内倒序）。旧 `proto.json` 没有 `layers` 时折成单默认层，不在加载期改盘。实测两层工程：`顶层 5 / 底层 1`、部件行尾显示 `未绑骨 / bone1`，截图 `docs/shots/2026-12-12-paint-layer-two.png`。
+- 职责分离补丁（2026-12-12）：素材页竖条删掉「剪辑 →」出口，剪辑页竖条删掉「← 素材」出口；两个入口只共享工程，不在页面上互链。测试改成反方向守：`tests/host/paint.test.tsx` / `tests/host/rail.test.tsx` 断言两边都没有去对方页面的链接。
+- 未做：归点笔刷、`paintPolicy` 全面接管坞的显隐与置灰、层的新增 / 复制 / 删除 / 拖拽排序、层锁 / 眼图标、层选中与“新部件落到当前层”、旧 proto 的一次性迁移。
 
 
 ---
@@ -332,7 +334,7 @@ interface PaintPolicy {
 | G7 | 骨架态仍画全部部件 | 骨架只看 `bound`；编辑骨架看当前骨树 | 加可见性输入，不只 `showBones` |
 | G8 | 工具条「选择」永远可用，无 disabledReason | 每个动作有可用性 / 原因 | 全部读 `actions` |
 | G9 | `changeMode` 只清 create/pending，不清 part/绑定 | 迁移表统一清场 | 收进 `transition()` |
-| G10 | 侧栏是平铺部件列表 | draw 是图层树 + 每行锚定/锁定/隐藏 | **等 layer 映射拍板**；不拿现状当“不变” |
+| G10 | 侧栏是平铺部件列表 | draw 是图层树 + 每行锚定/锁定/隐藏 | **已落 2026-12-12**：`layers` 进 `proto.json`，侧栏 `layer → part` 树；锁 / 眼 / 增删拖拽仍欠 |
 
 ---
 
@@ -343,7 +345,7 @@ interface PaintPolicy {
 3. **接动作**：工具条、坞、画布、键盘全部读 `actions`；handler 同表再守。**部分**：骨架 tab / 进入骨架编辑 / 添加根骨入口已按面切；`paintPolicy` 尚未全面接管置灰。
 4. **挪入口**：`添加根骨` → 编辑骨架空骨架；绑定 → 只对象态；骨架姿态 → 只 pose。**添加根骨已挪；绑定的对象态入口未补。**
 5. **接可见性**：骨架 `bound`、编辑骨架 `tree`、编辑几何 `active`；画布只按传入的 surface 画。
-6. **最后才动侧栏**：先定 `FigProto.parts` 扁平模型怎么映射 draw 的 layer 树；文档没写就单独拍板，不在策略层里臆造。
+6. **最后才动侧栏**：先定 `FigProto.parts` 扁平模型怎么映射 draw 的 layer 树；文档没写就单独拍板，不在策略层里臆造。**已落**：`FigProto.layers` + `Part.layer` + 侧栏 `layer → part` 树；层操作（增删 / 排序 / 锁眼）下一批。
 
 ---
 

@@ -19,6 +19,35 @@
 
 ---
 
+## #110 · 2026-12-12 · 图层落 proto / 侧栏层级树 / 两个入口不互链
+
+**做了什么**
+- `contract/schema/fig-layer.ts`（新）：`LayerShape`（id / name / visible / locked）、`assertLayers`——层 id 唯一；有真实 `layers` 时每个 part 必须有 `layer`，且指向存在的层。
+- `contract/schema/fig.ts`：`FigProto.layers?: Layer[]`（数组顺序 = 整层 z，底→顶）与 `Part.layer?: string`；`assertFig` 调 `assertLayers`。
+- `runtime/interpreters/layers.ts`（新，从 `runtime/layers.ts` 挪进解释器私有区过 `check-layers`）：`layersOf / layerIdOf / partsOfLayer / orderedPartsOf / layerSeedOf`；旧 proto 没有 `layers` 时折成单默认层 `layer1`。
+- `runtime/interpreters/fig.ts` / `fig-part.ts`：`drawFig`、`partBoxesOf` 改走 `orderedPartsOf`——先层序、再层内 `parts` 顺序；隐藏层整层跳过。`addPartOf` 新部件写 `layer` 并补默认 `layers`。
+- `writer/projectops.mjs`：`initProject` 的第一份素材与 `createProto` 的空白素材都带 `layers:[{id:'layer1',name:'图层 1'}]`；首个 `body` 带 `layer:'layer1'`。
+- `host/paint/PaintSide.tsx` / `index.html`：`图层管理器` 从平铺 parts 改成 `layer → part` 树；层与层内部件都倒序显示（顶层在上）；行尾显示 `未绑骨 / 骨 id`，层行显示成员数，支持展开 / 收起（收起只是 UI，不写盘）。
+- `host/paint/PaintChrome.tsx`：素材页竖条删掉「剪辑 →」出口；`host/app/Rail.tsx`：剪辑页竖条删掉「← 素材」出口。两个入口只共享工程，不再页面互链。
+- 测试：`tests/unit/layers.test.ts` 3 条（层序 / 层内序 / 隐藏层 / 旧文件默认层）、`tests/schema/proto.test.ts` +2 条（层 id / 归属 / 多层合法）、`tests/host/paint.test.tsx` 与 `tests/host/rail.test.tsx` 改成断言两边都没有对方页面的链接；`tests/projectops/init.test.ts` / `proto.test.ts` / `tests/unit/fig-shape.test.ts` 锁默认层与新部件落层。
+
+**为什么这么做**
+- 用户的口径：图层必须落进 `proto.json`，“不落下次进来怎么显示层级树”；`layer` 是容器 + 整层 z，层内可以多个 shape，不是“一个 part 当一层”。
+- 两个入口的职责线：画素材的人从画实例到出素材完全不知道剪辑存在；剪辑只从工程拿素材、按素材接口编排。页面上互链就是让对方看见自己，和这条线冲突。
+- `layers` 是引擎私有形状，放在 `runtime/interpreters/` 才不会让 `fig.ts` 的 Part / Bone 漏到宿主；没有抽 `lib/` 或公共 render。
+
+**怎么验的**
+- 两层临时工程：`顶层 5 / 底层 1`，层内部件倒序、行尾 `bone1 / 未绑骨`；截图 `docs/shots/2026-12-12-paint-layer-two.png`。旧单层工程回退截图 `docs/shots/2026-12-12-paint-layer-tree.png`；draw 原样对照 `docs/shots/draw/2026-12-12-draw-layer-tree.png`。
+- 浏览器里实测 `orderedPartsOf`：`["body","part1","part3","part2","part4","part5"]`（底层 body 先画，顶层五个后画），与文件 `layers:[layer1,layer2]` 一致。
+- `npm run check`：**81 文件 / 750 tests 全绿**；`check-layers` / `check-size` / `check-migrate` 全绿。
+
+**下一步**
+- 层操作：新增 / 复制 / 删除 / 拖拽排序（整层 z）、层锁 / 眼图标、层选中后“新部件落到当前层”。
+- 旧 `proto.json` 的迁移口径：读时折默认层已经稳定；是否在首次写操作时把 `layers` 写回，留给下一批拍板。
+- `paintPolicy` 接管层相关按钮的 `enabled/reason`；侧栏选中 layer 与画布选中 part 的联动。
+
+---
+
 ## #109 · 2026-12-12 · 编辑·骨架：加子骨 / 删骨收进同一份草稿
 
 **做了什么**

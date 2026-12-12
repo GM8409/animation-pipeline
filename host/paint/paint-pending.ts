@@ -4,6 +4,7 @@
 // `取消` 删除。这里不把待定实例写进 `proto.json`，避免取消在撤销栈里留一条空记录。
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { partFromDrag, partFromPoints } from './paint-create.ts';
+import { layerSeedOf } from '../../runtime/interpreters/layers.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 
 type Part = Extract<Prototype, { engine: 'fig' }>['parts'][number];
@@ -60,7 +61,8 @@ export function partOfPending(pending: PendingCreate): Part {
 /** 把待定实例合进当前原型（只在宿主里，不写盘）。 */
 export function withPendingPart(proto: Prototype, pending: PendingCreate | null): Prototype {
   if (pending === null || proto.engine !== 'fig') return proto;
-  return { ...proto, parts: [...proto.parts, partOfPending(pending)] };
+  const seed = layerSeedOf(proto);
+  return { ...proto, layers: seed.layers, parts: [...proto.parts, { ...partOfPending(pending), layer: seed.id }] };
 }
 
 /** 选项改了：用同一组原始点重算待定实例；名字与 id 保持。 */

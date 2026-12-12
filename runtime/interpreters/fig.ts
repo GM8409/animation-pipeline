@@ -10,6 +10,7 @@ import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
+import { orderedPartsOf } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
@@ -336,7 +337,7 @@ export function drawFig(
   raster.save();
   raster.translate(at.x, at.y);
 
-  for (const part of proto.parts) {
+  for (const part of orderedPartsOf(proto)) {
     const frame = frameOfPart(frames, part);
 
     raster.save();

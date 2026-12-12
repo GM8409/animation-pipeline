@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { PoseParamsSchema } from './verbs.ts';
 import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
+import { LayerShape, assertLayers } from './fig-layer.ts';
 
 const Num = z.number().finite();
 const Vec2 = z.tuple([Num, Num]);
@@ -180,6 +181,11 @@ const PartShape = z
   .object({
     id: IdSchema,
     /**
+     * 所在图层 id。层是容器，数组顺序决定整层 z；部件在层内的前后仍按 `parts` 数组顺序。
+     * 旧原型没有 `layers` 时缺省为单默认层；新写入的部件必须带这一项。
+     */
+    layer: IdSchema.optional(),
+    /**
      * 别名（给人看的），抄 draw 的 `shape.name`（默认「矩形 1」这种带空格的标签）。
      * **id 才是引用键**：`part.bone`、撤销、测试都按 `id`；改名只写这里，不动 id。
      * 与 `Bone.name` 同一条：显示层优先用它，没有就退回 `id`。
@@ -249,6 +255,11 @@ export const FigProtoShape = z
      * 不会有人误以为"有画面"。所以约束从 schema 挪进了 measure，schema 只描述形状。
      */
     parts: z.array(PartShape),
+    /**
+     * 图层容器，**数组顺序 = 整层 z（底→顶）**；每层的成员是 `parts` 里 `layer` 指向它的部件。
+     * 旧原型可以没有这个字段：加载时按单个默认层处理，下一次写入新部件时补成真实层。
+     */
+    layers: z.array(LayerShape).optional(),
     sockets: z.array(SocketShape).optional(),
   })
   .strict();
@@ -256,6 +267,7 @@ export const FigProtoShape = z
 export type FigProto = z.infer<typeof FigProtoShape>;
 export type Bone = FigProto['bones'][number];
 export type Part = FigProto['parts'][number];
+export type { Layer } from './fig-layer.ts';
 export type Socket = NonNullable<FigProto['sockets']>[number];
 export type Paint = Part['paint'];
 
@@ -348,6 +360,7 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
   });
 
   const partIds = new Set<string>();
+  assertLayers(proto, ctx);
   proto.parts.forEach((part, i) => {
     // `bone` 可空（无骨原型）；给了就必须真的存在——挂到一根不存在的骨上，
     // 运行时只能静默画在原点，那是"看起来对、其实错了"的一类。

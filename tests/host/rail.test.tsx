@@ -60,6 +60,14 @@ describe('Rail · 面板入口（F11-1）', () => {
     await unmount();
   });
 
+  it('剪辑页不知道绘画页：竖条没有回素材页的链接', async () => {
+    mount();
+    await render(createElement(Rail, base));
+    expect(document.querySelector('[data-testid="rail-paint"]')).toBeNull();
+    expect(document.querySelector('a[href*="/host/paint/"]')).toBeNull();
+    await unmount();
+  });
+
   it('点"图层"交回 layers；素材计数画在按钮上', async () => {
     mount();
     const views: string[] = [];

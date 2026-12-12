@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // B8e · 绘画台的两条硬约束：它是**另一个页面**，不是剪辑页里的一个视图
 //
-// 1. 竖条里有"剪辑 →"这条出口（两个入口互达），且它带上了 `root` 与 `writer`；
-// 2. 台面上不出现"段 / 时间轴 / 播放"这些词——它们属于剪辑页，回到绘画台就是职责耦合。
+// 1. 竖条照 draw：新建素材 / 选择素材 / 图层管理器，**没有去剪辑的出口**——素材页不知道剪辑存在；
+// 2. 台面上不出现"段 / 时间轴 / 播放 / 剪辑"这些词——它们属于剪辑页，回到绘画台就是职责耦合。
 import { describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -30,13 +30,14 @@ const unmount = () => {
 };
 
 describe('绘画台', () => {
-  it('竖条照 draw：新建素材 / 选择素材 / 图层管理器 / 剪辑→，没有模式键与工程动作', () => {
+  it('竖条照 draw：新建素材 / 选择素材 / 图层管理器，没有模式键与工程动作', () => {
     mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined, onNewProto: () => undefined }));
     const rail = document.querySelector('[data-testid="paint-rail"]') as HTMLElement;
     expect(rail.textContent).toContain('新建素材');
     expect(rail.textContent).toContain('选择素材');
     expect(rail.textContent).toContain('图层管理器');
-    expect(rail.textContent).toContain('剪辑 →');
+    expect(rail.textContent).not.toContain('剪辑');
+    expect(rail.querySelector('[data-testid="paint-to-edit"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-new"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-object"]')).toBeNull();
     unmount();
@@ -61,11 +62,11 @@ describe('绘画台', () => {
     unmount();
   });
 
-  it('剪辑出口带 root 与 writer：换页不改工程、不改写服务', () => {
+  it('素材页不知道剪辑：竖条没有去剪辑的链接，也不带剪辑页的参数', () => {
     history.replaceState(null, '', '/host/paint/index.html?root=E%3A%2Fdemo&writer=http%3A%2F%2F127.0.0.1%3A5180');
     mount(createElement(PaintRail, { open: true, view: 'layers', count: 0, onView: () => undefined, onToggle: () => undefined, onNewProto: () => undefined }));
-    const link = document.querySelector('[data-testid="paint-to-edit"]') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/host/app/index.html?root=E%3A%2Fdemo&writer=http%3A%2F%2F127.0.0.1%3A5180');
+    expect(document.querySelector('[data-testid="paint-to-edit"]')).toBeNull();
+    expect(document.querySelector('a[href*="/host/app/"]')).toBeNull();
     unmount();
   });
 

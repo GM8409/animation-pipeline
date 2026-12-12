@@ -106,7 +106,7 @@ export function PaintStage({
   if (found.proto.engine !== 'fig') {
     return (
       <main className="stage" data-testid="paint-stage">
-        <p className="empty">「{found.proto.kind}」是 code 素材：没有部件与骨，素材页不画它（剪辑页照常能用）。</p>
+        <p className="empty">「{found.proto.kind}」是 code 素材：这一页只画 fig 素材。</p>
       </main>
     );
   }

@@ -32,6 +32,8 @@ describe('proto · 建素材', () => {
     const proto = scene.prototypes.find((item) => item.proto.kind === 'proto1')?.proto;
     expect(proto?.engine === 'fig' ? proto.bones : null).toEqual([]);
     expect(proto?.engine === 'fig' ? proto.parts : null).toEqual([]);
+    // 空白素材也带默认层：下次进来图层树有落点，不是运行时假树
+    expect(proto?.engine === 'fig' ? proto.layers : null).toEqual([{ id: 'layer1', name: '图层 1' }]);
   });
 
   it('连续建两份 → proto1、proto2，各自登记一次', async () => {

@@ -131,6 +131,9 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     const added = next.parts[1]!;
     expect(added.id).toBe('part2');
     expect(added.bone).toBe('b');
+    // 新部件落在默认层，且这份 proto 从此有可落盘的 layers（不是只在前端假树）
+    expect(added.layer).toBe('layer1');
+    expect(next.layers).toEqual([{ id: 'layer1', name: '图层 1' }]);
     expect(added.paint.type).toBe('shape');
     if (added.paint.type !== 'shape') throw new Error('画法变了');
     expect(added.paint.points).toEqual([

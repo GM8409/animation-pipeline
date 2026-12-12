@@ -56,6 +56,14 @@
       .side button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
       .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
       .paint-list .row { justify-content: space-between; }
+      .paint-tree summary { list-style: none; cursor: pointer; }
+      .paint-tree summary::-webkit-details-marker { display: none; }
+      .paint-tree summary::marker { content: ''; }
+      .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: #1a1a22; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; }
+      .paint-layer-row::before { content: '▸'; color: #8a8a96; font-size: 10px; margin-right: 2px; }
+      details[open] > .paint-layer-row::before { content: '▾'; }
+      .paint-tree ul { padding-left: 14px; margin-top: 3px; }
+      .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
       .badge { margin-left: 6px; color: #8a8a96; border: 1px solid #2c2c36; border-radius: 3px; padding: 0 4px; font-size: 10px; }
       .row { display: flex; justify-content: space-between; gap: 8px; }
       .muted { color: #8a8a96; }

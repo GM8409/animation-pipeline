@@ -75,9 +75,11 @@ export async function initProject(targetDir, options = {}) {
     engine: 'fig',
     unit: 1,
     bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+    layers: [{ id: 'layer1', name: '图层 1' }],
     parts: [
       {
         id: 'body',
+        layer: 'layer1',
         bone: 'root',
         box: { x: 0, y: 0, w: 320, h: 200 },
         paint: {
@@ -152,7 +154,7 @@ export async function createProto(rootDir, options = {}) {
   }
 
   const file = `prototypes/${kind}/proto.json`;
-  const blank = { kind, engine: 'fig', unit: 1, bones: [], parts: [] };
+  const blank = { kind, engine: 'fig', unit: 1, bones: [], parts: [], layers: [{ id: 'layer1', name: '图层 1' }] };
   const project = { ...scene.project, prototypes: [...scene.project.prototypes, file] };
   for (const [schema, doc, at] of [
     [PrototypeSchema, blank, file],

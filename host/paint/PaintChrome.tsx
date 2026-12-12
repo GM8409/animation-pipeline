@@ -91,9 +91,6 @@ export function PaintRail({
         图层管理器
       </button>
       <span className="rail-gap" />
-      <a className="rail-link" data-testid="paint-to-edit" href={cutUrl()} title="去剪辑：把本工程的素材排成片子">
-        剪辑 →
-      </a>
       <button type="button" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
         {open ? '‹' : '›'}
       </button>
@@ -369,15 +366,4 @@ export function PaintDocks({
       {edit ? null : <ViewDock show={show} onShow={onShow} />}
     </aside>
   );
-}
-
-/** 去剪辑页：只带 `root` 与 `writer`（工程是同一份，页面是另一个入口）。 */
-function cutUrl(): string {
-  const params = new URLSearchParams(location.search);
-  const query = new URLSearchParams();
-  const root = params.get('root');
-  const writer = params.get('writer');
-  if (root !== null) query.set('root', root);
-  if (writer !== null) query.set('writer', writer);
-  return `/host/app/index.html?${query.toString()}`;
 }

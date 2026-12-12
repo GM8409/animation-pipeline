@@ -122,6 +122,37 @@ describe('H2.2 骨图四条', () => {
   });
 });
 
+describe('图层 · layer 归属与整层 z', () => {
+  it('层 id 唯一；每个部件必须选真实层', () => {
+    const dup = figWith((d) => {
+      d.layers = [{ id: 'L' }, { id: 'L' }];
+      d.parts.forEach((part: any) => { part.layer = 'L'; });
+    });
+    expect(paths(dup)).toEqual(['layers[1].id']);
+
+    const missing = figWith((d) => {
+      d.layers = [{ id: 'L' }];
+      d.parts[0].layer = 'L';
+    });
+    expect(paths(missing)).toContain('parts[1].layer');
+
+    const unknown = figWith((d) => {
+      d.layers = [{ id: 'L' }];
+      d.parts.forEach((part: any, i: number) => { part.layer = i === 0 ? 'nope' : 'L'; });
+    });
+    expect(paths(unknown)).toContain('parts[0].layer');
+  });
+
+  it('多部件同层、多层按数组顺序合法', () => {
+    const ok = figWith((d) => {
+      d.layers = [{ id: 'back', name: '底' }, { id: 'front', name: '顶', visible: true }];
+      d.parts.forEach((part: any, i: number) => { part.layer = i % 2 === 0 ? 'back' : 'front'; });
+    });
+    const result = validate(PrototypeSchema, ok, 'prototypes/person/proto.json');
+    expect(result.ok, result.ok ? '' : JSON.stringify(result.errors)).toBe(true);
+  });
+});
+
 describe('画法三型', () => {
   it('未知的画法 type 报在 parts[0].paint.type', () => {
     const bad = figWith((d) => {

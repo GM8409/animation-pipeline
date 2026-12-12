@@ -5,6 +5,7 @@
 // 把可点的骨树塞在侧栏里，会让人分不清"选中"与"改结构"发生在哪一层。
 import type { SceneState } from '../app/state.ts';
 import { partBindsOf } from '../../runtime/bones.ts';
+import { layersOf, partsOfLayer } from '../../runtime/interpreters/layers.ts';
 import { findProto } from '../app/lookup.ts';
 import type { PaintView } from './PaintChrome.tsx';
 
@@ -95,33 +96,45 @@ function Assets({
 }
 
 /**
- * 图层管理器：这份素材的部件（各自绑在哪根骨上）。
+ * 图层管理器：draw 的 layer → shape 树。
  *
- * 与 draw 的差：draw 的图层是"形状 + 点 + 边 + 面"，我们的素材现在只有部件（没有点边面），
- * 所以这里只列部件；骨在右侧的「骨架树」坞里。
+ * 数据里的 `layers` 数组是整层 z（底→顶），`parts` 数组是层内前后；侧栏按 draw 的方式
+ * **反着列**（顶层在上、层内顶层在上）。层可以展开 / 收起，但收起状态只是本页 UI，不写盘。
  */
 function Layers({ state, kind, part, onPickPart }: { readonly state: SceneState; readonly kind: string | null; readonly part: string | null; readonly onPickPart: (part: string) => void }) {
   const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
-  const parts = found === null ? [] : partBindsOf(found.proto);
-  // 别名只影响显示：行的 key / data 仍按 `id`（那是引用键，见 fig.ts 的 `Part.name`）。
-  const alias = new Map(
-    found !== null && found.proto.engine === 'fig'
-      ? found.proto.parts.map((part) => [part.id, part.name ?? part.id] as const)
-      : [],
-  );
+  const proto = found?.proto.engine === 'fig' ? found.proto : null;
+  const layers = proto === null ? [] : layersOf(proto);
+  const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
   return (
     <>
       <h2>图层（{kind ?? '未选素材'}）</h2>
-      <ul className="paint-list" data-testid="paint-parts">
-        {parts.map((item) => (
-          <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={item.bone ?? ''} data-on={item.id === part ? '1' : '0'}>
-            <button type="button" onClick={() => onPickPart(item.id)} title="选中这块部件">
-              <span>{alias.get(item.id) ?? item.id}</span>
-              <span className="muted">{item.bone ?? '未绑骨'}</span>
-            </button>
-          </li>
-        ))}
-        {parts.length === 0 ? <li className="muted">这份素材没有可列的部件</li> : null}
+      <ul className="paint-list paint-tree" data-testid="paint-parts">
+        {layers.slice().reverse().map((layer) => {
+          const members = proto === null ? [] : partsOfLayer(proto, layer.id);
+          return (
+            <li key={layer.id} data-testid={`paint-layer-${layer.id}`} data-on={members.some((item) => item.id === part) ? '1' : '0'}>
+              <details open>
+                <summary className="paint-layer-row">
+                  <span>{layer.name ?? layer.id}</span>
+                  <span className="badge">{members.length}</span>
+                </summary>
+                <ul className="paint-list">
+                  {members.slice().reverse().map((item) => (
+                    <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={binds.get(item.id) ?? ''} data-on={item.id === part ? '1' : '0'}>
+                      <button type="button" className="paint-part-row" onClick={() => onPickPart(item.id)} title="选中这块部件">
+                        <span>{item.name ?? item.id}</span>
+                        <span className="muted">{binds.get(item.id) ?? '未绑骨'}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {members.length === 0 ? <li className="muted">这一层还没有部件</li> : null}
+                </ul>
+              </details>
+            </li>
+          );
+        })}
+        {layers.length === 0 ? <li className="muted">这份素材没有层</li> : null}
       </ul>
     </>
   );

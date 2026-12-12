@@ -5,6 +5,7 @@
 // 仍在 `runtime/interpreters/` 下，`check-layers` 认这个前缀；切文件不等于多一层。
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
+import { layerSeedOf, orderedPartsOf } from './layers.ts';
 import { cornersOf, frameOfPart, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
@@ -19,7 +20,7 @@ export function partBoxesOf(
 ): readonly { readonly id: string; readonly box: Box }[] {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
-  return proto.parts.map((part) => {
+  return orderedPartsOf(proto).map((part) => {
     const frame = frameOfPart(frames, part);
     let x0 = Infinity;
     let y0 = Infinity;
@@ -308,8 +309,10 @@ function addPartOf(
   const wires: [number, number][] | undefined = edit.wires === undefined
     ? undefined
     : edit.wires.map(([a, b]) => [a, b]);
+  const seed = layerSeedOf(proto);
   const part: Part = {
     id: edit.id,
+    layer: seed.id,
     name: edit.name ?? `矩形 ${proto.parts.length + 1}`,
     ...(edit.bone === null ? {} : { bone: edit.bone }),
     box: edit.box,
@@ -324,5 +327,5 @@ function addPartOf(
       lineWidth: 1,
     },
   };
-  return { ...proto, parts: [...proto.parts, part] };
+  return { ...proto, layers: seed.layers, parts: [...proto.parts, part] };
 }
