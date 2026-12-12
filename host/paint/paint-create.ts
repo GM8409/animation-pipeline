@@ -14,13 +14,15 @@ export interface CreateOptions {
   readonly fillet?: number;
   readonly segs?: number;
   readonly verts?: number;
+  /** 多边形逐点吸附（draw `shapekit.js` 的 `snap`，默认开）；线没有这项。 */
+  readonly snap?: boolean;
 }
 
 export const CREATE_DEFAULTS: Record<PaintCreateTool, CreateOptions> = {
   line: { fillet: 0, segs: 4 },
   rect: { rectShape: 'free', fillet: 0, segs: 4 },
   circle: { verts: 24 },
-  poly: { fillet: 0, segs: 4 },
+  poly: { snap: true, fillet: 0, segs: 4 },
   bone: {},
 };
 

@@ -13,7 +13,7 @@ const NOTES: Record<PaintCreateTool, string> = {
   line: '线：逐点点击，不自动闭合；回车 / 右键 / 双击结束，Esc 取消。',
   rect: '矩形：在画布上拖框，抬手落四角一面；工具不退出，可接着拖。',
   circle: '圆形：在画布上拖框，按顶点数落一圈；不自动圆滑。',
-  poly: '多边形：逐点点击，首尾相接闭合成面；回车 / 右键 / 双击结束。',
+  poly: '多边形：逐点点击，吸附附近点；首点可吸附闭合，回车 / 右键 / 双击结束。',
   bone: '骨链创建还没接：当前运行时只能把新骨挂到父骨末端。',
 };
 
@@ -93,6 +93,17 @@ function Options({
             正方形
           </button>
         </div>
+      ) : null}
+      {tool === 'poly' ? (
+        <label className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="muted">点吸附</span>
+          <input
+            type="checkbox"
+            data-testid="paint-opt-snap"
+            checked={opts.snap !== false}
+            onChange={(event) => onOpt({ snap: event.target.checked })}
+          />
+        </label>
       ) : null}
       <Slider label="圆角" testId="paint-opt-fillet" value={opts.fillet ?? 0} min={0} max={50} suffix="%" onCommit={(fillet) => onOpt({ fillet })} />
       <Slider label="插值点" testId="paint-opt-segs" value={opts.segs ?? 4} min={0} max={32} suffix=" 点" onCommit={(segs) => onOpt({ segs })} />

@@ -6,11 +6,13 @@ import { useEffect, useRef } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import { boneLocalPointOf } from './paint-geom.ts';
+import { nearestSnap, snapPointsOf } from './paint-snap.ts';
+import type { SnapPoint } from './paint-snap.ts';
 import { partFromDrag, partFromPoints } from './paint-create.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
 import { drawRectPreview } from './paint-overlay.ts';
-import { drawEllipsePreview, drawPolyPreview } from './paint-create-overlay.ts';
+import { drawEllipsePreview, drawPolyPreview, drawSnapMark } from './paint-create-overlay.ts';
 
 interface CreateHookOptions {
   readonly proto: Extract<Prototype, { engine: 'fig' }>;
@@ -23,7 +25,32 @@ interface CreateHookOptions {
 
 export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, repaint }: CreateHookOptions) {
   const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
-  const polyRef = useRef<{ points: { x: number; y: number }[]; hover: { x: number; y: number } | null } | null>(null);
+  const polyRef = useRef<{
+    points: { x: number; y: number }[];
+    hover: { x: number; y: number } | null;
+    snap: { x: number; y: number } | null;
+  } | null>(null);
+
+  /** 当前多边形能吸的骨局部候选：已有实例的点 + 本次首点（首点用于闭合）。 */
+  const snapTargets = (first: SnapPoint | null): SnapPoint[] => {
+    const out = snapPointsOf(proto).map((point) => boneLocalPointOf(proto, bone, point));
+    if (first !== null) out.push(first);
+    return out;
+  };
+
+  /** 吸到最近点；`snap` 关或没有候选时返回原位。 */
+  const snapLocal = (
+    point: SnapPoint,
+    first: SnapPoint | null,
+    tol: number,
+  ): { point: SnapPoint; first: boolean } | null => {
+    if (createOpts.snap === false) return null;
+    const targets = snapTargets(first);
+    const hit = nearestSnap(targets, point, tol);
+    if (hit === null) return null;
+    return { point: hit, first: first !== null && hit === first };
+  };
+
 
   const finish = (): void => {
     if (createTool !== 'line' && createTool !== 'poly') return;
@@ -42,7 +69,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     repaint();
   };
   /** 指针按下：拖框类开框，逐点类追加一个点；返回 true 表示这指针归创建工具。 */
-  const down = (point: { x: number; y: number }): boolean => {
+  const down = (point: { x: number; y: number }, tol: number): boolean => {
     if (createTool === 'rect' || createTool === 'circle') {
       rectRef.current = { a: point, b: point, moved: false };
       return true;
@@ -50,23 +77,33 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     if (createTool === 'line' || createTool === 'poly') {
       const local = boneLocalPointOf(proto, bone, point);
       const pending = polyRef.current;
-      if (pending === null) polyRef.current = { points: [local], hover: local };
-      else polyRef.current = { points: [...pending.points, local], hover: local };
+      const first = pending?.points[0] ?? null;
+      const hit = createTool === 'poly' ? snapLocal(local, first, tol) : null;
+      if (hit !== null && hit.first) {
+        if (pending !== null && pending.points.length >= 3) finish();
+        return true;
+      }
+      const q = hit?.point ?? local;
+      if (pending === null) polyRef.current = { points: [q], hover: q, snap: hit?.point ?? null };
+      else polyRef.current = { points: [...pending.points, q], hover: q, snap: hit?.point ?? null };
       repaint();
       return true;
     }
     return false;
   };
   /** 指针移动：拖框更尺寸 / 逐点更悬停预览；返回 true 时不走平移与命中。 */
-  const move = (point: { x: number; y: number }): boolean => {
+  const move = (point: { x: number; y: number }, tol: number): boolean => {
     const rect = rectRef.current;
     if (rect !== null) {
       rectRef.current = { ...rect, b: point, moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2 };
       repaint();
       return true;
     }
-    if ((createTool === 'line' || createTool === 'poly') && polyRef.current !== null) {
-      polyRef.current = { ...polyRef.current, hover: boneLocalPointOf(proto, bone, point) };
+    const pending = polyRef.current;
+    if ((createTool === 'line' || createTool === 'poly') && pending !== null) {
+      const local = boneLocalPointOf(proto, bone, point);
+      const hit = createTool === 'poly' ? snapLocal(local, pending.points[0] ?? null, tol) : null;
+      polyRef.current = { ...pending, hover: hit?.point ?? local, snap: hit?.point ?? null };
       repaint();
       return true;
     }
@@ -98,6 +135,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     const poly = polyRef.current;
     if (poly !== null && poly.points.length > 0) {
       drawPolyPreview(ctx, [...poly.points, ...(poly.hover === null ? [] : [poly.hover])], createTool === 'poly', cam);
+      if (poly.snap !== null) drawSnapMark(ctx, poly.snap, cam);
     }
   };
 
@@ -113,7 +151,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [createTool, bone, proto]);
+  }, [createTool, bone, proto, createOpts]);
   useEffect(() => {
     polyRef.current = null;
     rectRef.current = null;

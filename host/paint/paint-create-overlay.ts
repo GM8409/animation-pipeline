@@ -46,3 +46,18 @@ export function drawPolyPreview(
   if (closed && points.length > 2) ctx.fill();
   ctx.restore();
 }
+
+/** 吸附指示：draw `render.js:1552` 的 7px 空心圆，颜色同为 `#ffce6e`。 */
+export function drawSnapMark(
+  ctx: CanvasRenderingContext2D,
+  point: { readonly x: number; readonly y: number },
+  cam: Viewport,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(point.x * cam.scale + cam.ox, point.y * cam.scale + cam.oy, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = '#ffce6e';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+}

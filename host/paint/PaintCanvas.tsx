@@ -185,7 +185,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
     if (point === null || fit === null) return;
     const cam = viewRef.current ?? fit;
     if (!showBones) {
-      if (create.down(point)) {
+      if (create.down(point, 9 / cam.scale)) {
         event.currentTarget.setPointerCapture(event.pointerId);
         return;
       }
@@ -257,7 +257,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, edit 
   const move = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     if (createTool !== null) {
       const point = localOf(event);
-      if (point !== null && create.move(point)) return;
+      const cam = viewRef.current ?? fitRef.current;
+      if (point !== null && cam !== null && create.move(point, 9 / cam.scale)) return;
     }
     const pan = panRef.current;
     if (pan !== null) {

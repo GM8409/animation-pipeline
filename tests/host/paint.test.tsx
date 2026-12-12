@@ -367,5 +367,42 @@ describe('绘画台', () => {
     expect({ done, cancel }).toEqual({ done: 1, cancel: 1 });
     unmount();
   });
+
+  it('多边形创建坞有「点吸附」，默认开、可关；线没有这项', () => {
+    const proto = PrototypeSchema.parse({
+      kind: 'card',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'body', box: { x: 0, y: 0, w: 100, h: 100 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    const opts: { snap?: boolean }[] = [];
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: null,
+        tree: [],
+        bone: null,
+        part: null,
+        skeleton: false,
+        createTool: 'poly',
+        createOpts: { snap: true },
+        onCreateOpt: (next) => opts.push(next),
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    const snap = document.querySelector('[data-testid="paint-opt-snap"]') as HTMLInputElement;
+    expect(snap).not.toBeNull();
+    expect(snap.checked).toBe(true);
+    act(() => { snap.click(); });
+    expect(opts).toEqual([{ snap: false }]);
+    unmount();
+  });
 });
 
