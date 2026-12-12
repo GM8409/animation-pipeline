@@ -1393,3 +1393,12 @@
 - 测试：`tests/host/paint-pose.test.ts` 3 条；`tests/host/paint.test.tsx` +1 条姿态坞 IK 控件。
 - 实测：FK 拖骨 `-119.1°`、IK 拖链尾 `-13.6°`，两次 `proto.json` 均未变；截图 `docs/shots/2026-12-12-paint-pose-fk.png`、`docs/shots/2026-12-12-paint-pose-ik.png`。
 - `npm run check`：80 文件 / 744 tests 全绿。
+
+## #108 绘画台对象态绑定入口
+
+- `host/paint/PaintChrome.tsx`：对象态顶栏加「绑定 / 取消绑定」，无选中部件时置灰。
+- `host/paint/usePaintBind.ts`（新）：绑定拾取只存会话；点骨写入，Esc / 切态 / 换部件退出。
+- `host/paint/PaintCanvas.tsx` / `PaintStage.tsx`：绑定拾取时显示骨，点骨只做绑定、不再选部件。
+- `host/paint/PaintSide.tsx`：图层行改成按钮，点行选中部件；绑定后行尾直接显示骨 id。
+- 实测：`part1` → 「绑定」→ 点 `bone1`，磁盘 `part1.bone === "bone1"`，几何不动；Esc 能退出拾取。截图 `docs/shots/2026-12-12-paint-bind-pick.png`、`docs/shots/2026-12-12-paint-bound.png`。
+- `npm run check`：80 文件 / 744 tests 全绿。

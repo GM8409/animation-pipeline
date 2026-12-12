@@ -12,7 +12,8 @@
 - 第 2 步已落：`host/paint/paint-transition.ts` + `tests/host/paint-transition.test.ts`（8 条），纯迁移表；进入骨架默认姿态、骨架内切 tab 不清姿态、编辑骨架 / 几何草稿的暂存与作用域清场都已写成 effects。完整门禁 79 文件 / 740 tests。
 - 第 3 步已落：`host/paint/usePaintMode.ts` 把 `PaintShell` 的 `mode / editSub / skeletonTab` 交给迁移表；骨架态拆 `骨架树 / 姿态` tab，姿态面板给「进入骨架编辑」，`添加根骨` 只留在编辑·骨架且 `tree.length === 0`；骨架态不再挂「部件绑定」，画布只在编辑·骨架允许拖骨改静息角。空骨架实测：骨架姿态无添加根骨 → 进入骨架编辑 → 添加根骨 → 骨架树 / 结构面板出现。
 - 第 4 步已落（姿态 FK / IK）：`paint-pose.ts` 纯函数 `poseAfterDrag` / `ikChainFrom` / `solvePoseTo`；姿态 `{骨id: 增量度}` 只活在会话，拖完不写 `proto.json`。画布在姿态下命中骨关节：拖末端转自己、拖起点转父骨；设了 IK 链且链尾被拖时走 CCD。姿态坞加「设为 IK 链 / 取消 IK / IK 开/关」与链显示。浏览器实测：FK 拖动 `-119.1°`、IK 拖动 `-13.6°`，`proto.json` 均未变；截图 `docs/shots/2026-12-12-paint-pose-fk.png`、`...-paint-pose-ik.png`。IK 链只存会话，不写素材——`arch-1.6/1.7` 没有 `ik` 字段，不擅自加。
-- 未做：归点笔刷、编辑·骨架的加子骨 / 删骨入口守卫、对象态部件绑定入口、`paintPolicy` 全面接管坞的显隐与置灰、侧栏图层树。
+- 第 5 步已落（对象态绑定入口）：顶栏对象态加「绑定」，点后画布只拾骨、状态行切「对象 · 拾取骨」，Esc 退出；点骨把当前部件写成 `part.bone`，再点一次「取消绑定」退出。侧栏图层行改成可点选部件，不再是死列表。浏览器实测：`part1` 点「绑定」再点 `bone1`，磁盘 `part1.bone === 'bone1'`，状态行报「已把部件 part1 绑到 bone1（几何没动）」；截图 `docs/shots/2026-12-12-paint-bind-pick.png`、`...-paint-bound.png`。
+- 未做：归点笔刷、编辑·骨架的加子骨 / 删骨入口守卫、`paintPolicy` 全面接管坞的显隐与置灰、侧栏图层树（draw 的 layer → shape 结构）。
 
 
 ---
