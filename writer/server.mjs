@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { listDir } from './fslist.mjs';
 import { PathError, resolveRootWithin } from './paths.mjs';
-import { ProjectOpError, exportFilm, initProject } from './projectops.mjs';
+import { ProjectOpError, createProto, exportFilm, initProject } from './projectops.mjs';
 import { ReadError, readProject } from './read.mjs';
 import { WriteError, undo, writeDoc } from './write.mjs';
 
@@ -120,6 +120,12 @@ export function createWriterServer(options = {}) {
       if (req.method === 'GET' && url.pathname === '/scene') {
         const scene = await readProject(root);
         send(res, 200, { ok: true, ...scene });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/proto') {
+        const body = await readBody(req);
+        send(res, 200, await createProto(root, { kind: typeof body.kind === 'string' && body.kind !== '' ? body.kind : undefined }));
         return;
       }
 

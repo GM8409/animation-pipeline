@@ -131,3 +131,31 @@ export async function postDoc(
   }
   return { doc: body.doc ?? doc, ms: elapsed(start), hash: body.hash ?? '' };
 }
+
+/**
+ * 建一份空白素材（writer 的 `POST /proto`）。**只建骨架**：0 骨 0 部件，不碰画布。
+ *
+ * 为什么不是"拼一份 proto 再 postDoc"：登记表（`project.json.prototypes`）与素材文件必须
+ * 一起落地，两份文档在客户端拼就是两个 op、两次可能失败中的一次——那是"存在但未登记"。
+ * 所以这件事只有 writer 能保证原子性，宿主只发一条命令、再重读 scene。
+ */
+export async function createProto(
+  target: WriterTarget,
+  kind?: string,
+): Promise<{ /** 素材名（= `prototypes/` 下的目录名）。 */ readonly kind: string; /** 工程根相对路径。 */ readonly file: string }> {
+  const response = await fetch(`${target.base}/proto`, {
+    method: 'POST',
+    headers: { ...headersOf(target), 'content-type': 'application/json' },
+    body: JSON.stringify(kind === undefined ? {} : { kind }),
+  });
+  const body = (await response.json()) as {
+    ok?: boolean;
+    kind?: string;
+    file?: string;
+    errors?: { path: string; message: string }[];
+  };
+  if (!response.ok || body.ok !== true || body.kind === undefined || body.file === undefined) {
+    throw new SceneError(`POST /proto ${response.status}`, body.errors ?? []);
+  }
+  return { kind: body.kind, file: body.file };
+}

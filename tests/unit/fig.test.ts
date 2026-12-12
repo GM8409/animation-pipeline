@@ -205,6 +205,13 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
     expect(measureFig(proto, undefined)).toEqual({ x: 48, y: 0, w: 48, h: 48 });
   });
 
+  it('空白素材（0 骨 0 部件）：schema 收，量出 0×0，不抛', () => {
+    // B8j：新建素材的起点就是空白，所以"没有部件"从 schema 的错变成合法的空盒子。
+    const blank: FigProto = { kind: 'blank', engine: 'fig', unit: 1, bones: [], parts: [] };
+    expect(validate(PrototypeSchema, blank, 'proto.json').ok).toBe(true);
+    expect(measureFig(blank, undefined)).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+
   it('同一个姿态量两次，结果全等（纯函数）', () => {
     const proto = armProto();
     expect(measureFig(proto, { arm: 37 })).toEqual(measureFig(proto, { arm: 37 }));

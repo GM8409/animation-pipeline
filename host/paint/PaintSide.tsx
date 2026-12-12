@@ -13,15 +13,22 @@ export function PaintSide({
   kind,
   view,
   onPick,
+  onNewProto,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
   readonly view: PaintView;
   readonly onPick: (kind: string) => void;
+  /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
+  readonly onNewProto: () => void;
 }) {
   return (
     <section className="side" data-testid="paint-side" data-view={view}>
-      {view === 'assets' ? <Assets state={state} kind={kind} onPick={onPick} /> : <Layers state={state} kind={kind} />}
+      {view === 'assets' ? (
+        <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} />
+      ) : (
+        <Layers state={state} kind={kind} />
+      )}
     </section>
   );
 }
@@ -31,15 +38,22 @@ function Assets({
   state,
   kind,
   onPick,
+  onNewProto,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
   readonly onPick: (kind: string) => void;
+  readonly onNewProto: () => void;
 }) {
   const scene = state.scene;
   return (
     <>
-      <h2>选择素材</h2>
+      <h2 className="side-head">
+        选择素材
+        <button type="button" className="side-add" data-testid="paint-add-proto" title="新建素材：空白原型（0 骨 0 部件）" onClick={onNewProto}>
+          ＋
+        </button>
+      </h2>
       <ul className="paint-list" data-testid="paint-assets-list">
         {(scene?.prototypes ?? []).map((proto) => (
           <li key={proto.kind}>

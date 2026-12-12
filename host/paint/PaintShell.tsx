@@ -13,6 +13,7 @@ import type { SceneState } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useBoneDelete } from '../app/hooks/useBoneDelete.ts';
+import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
@@ -85,14 +86,24 @@ function usePaintState() {
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
+  const protoCreate = useProtoCreate();
   usePaintKeys(skeleton, setSkeleton, setBone);
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
+  /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
+  const newProto = (): void => {
+    void protoCreate.create().then((made) => {
+      if (made === null) return;
+      setKind(made);
+      setBone(null);
+      setPart(null);
+    });
+  };
   const openProject = (next: string): void => {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, scene, actions };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
 }
 
 /**
@@ -101,7 +112,7 @@ function usePaintState() {
  * 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
  */
 function PaintBody() {
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, scene, actions } =
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } =
     usePaintState();
   const { current, found, tree, node, total, width, height } = scene;
   return (
@@ -123,12 +134,13 @@ function PaintBody() {
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
         onNew={() => setPicker('new')}
+        onNewProto={newProto}
         onOpen={() => setPicker('open')}
       />
       <PaintToolbar
         skeleton={skeleton}
         current={current}
-        status={boneDrop.status ?? bones.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角'}
+        status={protoCreate.status ?? boneDrop.status ?? bones.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角'}
         onSkeleton={setSkeleton}
       />
       <PaintStage
@@ -167,6 +179,7 @@ function PaintBody() {
             setKind(next);
             setBone(null);
           }}
+          onNewProto={newProto}
         />
       ) : null}
       {picker === null ? null : (

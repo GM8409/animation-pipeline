@@ -35,7 +35,8 @@ export function measureFig(proto: FigProto, pose: Pose): Box {
     x1 = Math.max(x1, box.x + box.w);
     y1 = Math.max(y1, box.y + box.h);
   }
-  if (!Number.isFinite(x0)) throw new Error(`原型 "${proto.kind}" 没有部件，量不出盒子`);
+  // 空白素材（0 部件）量出 0×0：它是"新建素材"的合法起点，画布空着，但不该让量盒抛错。
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, w: 0, h: 0 };
   return { x: round4(x0), y: round4(y0), w: round4(x1 - x0), h: round4(y1 - y0) };
 }
 

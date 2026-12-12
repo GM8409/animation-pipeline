@@ -1,19 +1,22 @@
-// B0b2 · 工程层 POST /init · POST /export（arch-5 I9 第 6 / 7 条）
+// B0b2 · 工程层 POST /init · POST /export（arch-5 I9 第 6 / 7 条）· POST /proto（建素材，B8j）
 //
-// 这两条**不进 op / undo**：op 只承载"一整份文档"，把建目录与写产物塞进去，
+// 这几条**不进 op / undo**：op 只承载"一整份文档"，把建目录与写产物塞进去，
 // 撤销链里就会有一半文件、一半目录的东西（arch-5 I9 第 7 条结尾）。
 //
-// 也不走 writeDoc：那份函数会造 .bak。建骨架与导出都没有"上一版"可言——
-// 第一次 init 没有旧文件，导出不该出现在撤销里。
+// init/export 不走 writeDoc：那份函数会造 .bak。建骨架与导出都没有"上一版"可言——
+// 第一次 init 没有旧文件，导出不该出现在撤销里。`/proto` 是例外的一半：素材文件新建无旧版，
+// 但 **`project.json` 有旧版**（登记表），所以那一份必须走 writeDoc（原子写 + .bak）。
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { validate } from '../contract/validate.ts';
 import { SCHEMA_VERSION } from '../contract/version.ts';
 import { isInside, resolveWithin } from './paths.mjs';
+import { readProject } from './read.mjs';
+import { writeDoc } from './write.mjs';
 
 export class ProjectOpError extends Error {
   constructor(message, issues, status = 400) {
@@ -113,6 +116,68 @@ export async function initProject(targetDir, options = {}) {
   await writeJson(path.join(abs, protoFile), proto);
 
   return { ok: true, root: abs, id, clips: ['intro'], prototypes: [id] };
+}
+
+/**
+ * 在**已有工程**里建一份素材（绘画台"新建素材"的后端）：空白 fig（0 骨 0 部件），
+ * 自动编号 `proto1`、`proto2`…（跳已被占用的名字），写 `prototypes/<kind>/proto.json`
+ * 并把这条路径登记进 `project.json.prototypes`。
+ *
+ * 为什么不是"两个 op"：登记与建文件是同一件事的两半，落一半就是"存在但未登记"或
+ * "登记但不存在"的报错态（arch-2 E13 第 4 条）。所以这里一次做完；`project.json` 走
+ * `writeDoc`（原子写 + `.bak`），素材文件新建没有上一版，不该造 bak。
+ * 名字可以传，但**不在这里猜用户的命名**：缺省只做自动编号。
+ * @param {string} rootDir 工程根（已解析过、在 fsRoot 内）
+ * @param {{ kind?: string }} [options]
+ */
+export async function createProto(rootDir, options = {}) {
+  const root = path.resolve(rootDir);
+  const scene = await readProject(root);
+  const taken = new Set(scene.project.prototypes.map((file) => path.basename(path.dirname(file))));
+  const kind = (options.kind ?? nextProtoKind(taken)).trim();
+  if (taken.has(kind)) {
+    throw new ProjectOpError(`素材 "${kind}" 已经有了`, [
+      { path: 'project.json', message: '同一个工程里素材名（= 目录名）不能重复；换一个或留空走自动编号' },
+    ], 409);
+  }
+
+  const file = `prototypes/${kind}/proto.json`;
+  const blank = { kind, engine: 'fig', unit: 1, bones: [], parts: [] };
+  const project = { ...scene.project, prototypes: [...scene.project.prototypes, file] };
+  for (const [schema, doc, at] of [
+    [PrototypeSchema, blank, file],
+    [ProjectSchema, project, 'project.json'],
+  ]) {
+    const checked = validate(schema, doc, at);
+    if (!checked.ok) {
+      throw new ProjectOpError('素材名过不了 schema', checked.errors, 400);
+    }
+  }
+
+  const dir = path.join(root, 'prototypes', kind);
+  if (existsSync(dir) && (await readdir(dir)).length > 0) {
+    throw new ProjectOpError('目标目录不是空的', [
+      { path: dir, message: '这个素材目录已有内容：不覆盖别人的东西，换一个名字' },
+    ], 409);
+  }
+
+  await writeDoc(root, file, blank);
+  try {
+    await writeDoc(root, 'project.json', project);
+  } catch (error) {
+    // 登记失败就把刚建的素材撤掉：宁可什么都没有，也不留一个"存在但未登记"的目录
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
+  return { ok: true, kind, file, prototypes: scene.project.prototypes.length + 1 };
+}
+
+/** 下一个没被占用的 `protoN`（从 1 起找最小空号，名字尽量短）。 */
+function nextProtoKind(taken) {
+  for (let n = 1; ; n += 1) {
+    const kind = `proto${n}`;
+    if (!taken.has(kind)) return kind;
+  }
 }
 
 function run(command, args) {

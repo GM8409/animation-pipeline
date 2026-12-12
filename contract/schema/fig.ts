@@ -165,8 +165,15 @@ export const FigProtoShape = z
      * 根在前，父必须已出现。
      */
     bones: z.array(BoneShape),
-    /** 绘制顺序 = 数组顺序。没有部件就没有盒子，进不了片子（arch-1 A2）。 */
-    parts: z.array(PartShape).min(1, 'fig 至少要有一个部件，否则量不出盒子'),
+    /**
+     * 绘制顺序 = 数组顺序。**允许 0 个**（2026-12-12 改口）：空白素材是"新建素材"的起点，
+     * 建出来就是 0 骨 0 部件、画布空白，靠对象态再往里加。
+     *
+     * 旧口径是 `min(1, '至少要有一个部件，否则量不出盒子')`——那句话的前提是"盒子只能由部件量"。
+     * 空白素材把前提改了：0 部件量出 0×0 盒（`measureFig`），实例在片子里也就占一个点，
+     * 不会有人误以为"有画面"。所以约束从 schema 挪进了 measure，schema 只描述形状。
+     */
+    parts: z.array(PartShape),
     sockets: z.array(SocketShape).optional(),
   })
   .strict();

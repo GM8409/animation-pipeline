@@ -6,19 +6,18 @@ import { partBindsOf, parentChoicesOf } from '../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { Field } from '../components/atoms/Field.tsx';
-import { NumberInput } from '../components/atoms/NumberInput.tsx';
 import { BonePanel } from '../app/docks/BonePanel.tsx';
 import { PartBinds } from '../app/docks/PartBinds.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintCanvas } from './PaintCanvas.tsx';
+import { PartBox } from './PartBox.tsx';
 
 export type PaintView = 'assets' | 'layers';
 
 /**
- * 路径面板（打开 / 新建）。新建走 `initProject`，那边顺手建第一份素材并登记——
- * draw 的"新建工程"就是"建素材"，这里不另造一套。
+ * 路径面板（打开 / 新建）。新建走 `initProject`：那边会顺手建一份素材并登记，
+ * 但**只是省一步**——"新建工程"不等于"建素材"，已有工程里用竖条「＋ 新建素材」再加（B8j）。
  */
 export function PaintPicker({
   mode,
@@ -49,6 +48,7 @@ export function PaintRail({
   onView,
   onToggle,
   onNew,
+  onNewProto,
   onOpen,
 }: {
   readonly open: boolean;
@@ -58,6 +58,8 @@ export function PaintRail({
   readonly onToggle: () => void;
   /** 新建工程 = 建一份素材（draw 的 `railNew`）。 */
   readonly onNew: () => void;
+  /** 在这个工程里**再**建一份空白素材（一份素材一张骨，不是给现有素材加骨）。 */
+  readonly onNewProto: () => void;
   readonly onOpen: () => void;
 }) {
   return (
@@ -71,6 +73,14 @@ export function PaintRail({
         onClick={() => onView('assets')}
       >
         选择素材 <span className="rail-count">{count}</span>
+      </button>
+      <button
+        type="button"
+        data-testid="paint-new-proto"
+        title="新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
+        onClick={onNewProto}
+      >
+        ＋ 新建素材
       </button>
       <button
         type="button"
@@ -130,7 +140,9 @@ export function PaintStage({
   if (found === null) {
     return (
       <main className="stage" data-testid="paint-stage">
-        <p className="empty">这个工程没有 fig 素材：先在另一边建一份原型。</p>
+        <p className="empty">
+          这个工程还没有 fig 素材：竖条「＋ 新建素材」建一份（空白），再在对象态往里加部件。
+        </p>
       </main>
     );
   }
@@ -138,6 +150,16 @@ export function PaintStage({
     return (
       <main className="stage" data-testid="paint-stage">
         <p className="empty">「{found.proto.kind}」是 code 素材：没有部件与骨，绘画台不画它（剪辑页照常能用）。</p>
+      </main>
+    );
+  }
+  if (found.proto.engine === 'fig' && found.proto.parts.length === 0) {
+    return (
+      <main className="stage" data-testid="paint-stage" data-blank="1">
+        <p className="empty">
+          「{found.proto.kind}」是空白素材：0 骨 0 部件。骨架态可以加根骨；加部件还没有入口——那是
+          draw 的点 / 边 / 面工具组（F11 第 4 步），未搬之前这里画不出东西，B8j 只到"建"。
+        </p>
       </main>
     );
   }
@@ -234,7 +256,7 @@ export function PaintDocks({
     return (
       <aside className="docks" data-testid="paint-dock" data-mode="none">
         <p className="empty" style={{ padding: 12 }}>
-          先选一份素材。
+          先选一份素材（这个工程还没有素材时，竖条「＋ 新建素材」建一份）。
         </p>
       </aside>
     );
@@ -256,7 +278,11 @@ export function PaintDocks({
                 ))
               : null}
           </ul>
-          {part === null ? (
+          {found.proto.engine === 'fig' && found.proto.parts.length === 0 ? (
+            <p className="muted" style={{ margin: '6px 0 0' }}>
+              空白素材：没有部件可改。加骨在骨架态；加部件属绘画工具组，未做。
+            </p>
+          ) : part === null ? (
             <p className="muted" style={{ margin: '6px 0 0' }}>
               点画布上的一块部件（或上面一行）：改它的盒与圆角。
             </p>
@@ -313,53 +339,6 @@ export function PaintDocks({
         </DockFrame>
       ) : null}
     </aside>
-  );
-}
-
-/** 部件盒与圆角：draw 对象态"拖角缩放"的数值面（画布拖角是同一个 `{k:'box'}` 编辑）。 */
-function PartBox({
-  found,
-  part,
-  onBox,
-  onRadius,
-}: {
-  readonly found: { readonly proto: Prototype; readonly path: string };
-  readonly part: string;
-  readonly onBox: (part: string, box: Box) => void;
-  readonly onRadius: (part: string, radius: number) => void;
-}) {
-  if (found.proto.engine !== 'fig') return null;
-  const def = found.proto.parts.find((item) => item.id === part);
-  if (def === undefined) return null;
-  const box = def.box;
-  const paint = def.paint;
-  const radius = paint.type === 'shape' ? paint.radius : undefined;
-  const keys = ['x', 'y', 'w', 'h'] as const;
-  return (
-    <div data-testid="part-box" data-part={part} style={{ marginTop: 6 }}>
-      {keys.map((key) => (
-        <Field key={key} label={key}>
-          <NumberInput
-            label={`${part} ${key}`}
-            testId={`part-${key}`}
-            value={box[key]}
-            step={key === 'w' || key === 'h' ? 5 : 2}
-            min={key === 'w' || key === 'h' ? 1 : undefined}
-            onCommit={(next) =>
-              onBox(
-                part,
-                key === 'x' ? { ...box, x: next } : key === 'y' ? { ...box, y: next } : key === 'w' ? { ...box, w: next } : { ...box, h: next },
-              )
-            }
-          />
-        </Field>
-      ))}
-      {radius === undefined ? null : (
-        <Field label="圆角">
-          <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
-        </Field>
-      )}
-    </div>
   );
 }
 
