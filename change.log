@@ -25,6 +25,7 @@
 - 运行时：`fig-topo.ts` 加 `connectPoints`（两点不同、在点表内、之间没有边——面环 / 洞环 / wire 一并查 → 追加 `wires:[a,b]`）；`PartEdit` 加 `pointConnect`，`fig.ts` 分派。
 - 运行时：新建 `fig-poly.ts`（`pointInPoly` even-odd 射线、`segmentsCross` 严格相交、`chainRings` 无向边串环、`ringArea` shoelace）与 `fig-cut.ts`（`cutByEdges` → `chainRings` 必须恰好一环；`cutFaceByLoop` 照 draw `topo.js:866-1060`：环边异或面边界、横穿边界 / 单点相接 / 没圈住面都拒、面积 + 嵌套深度分外层 / 洞、旧面边不在新面里的降级 wire）。
 - `PartEdit` 加 `holeCut`（收边集合），`fig.ts` 放行，坞文案“已把部件 X 的闭合环从面上减掉”。
+- 弦切面：`fig-cut.ts` 加 `splitFaceByChord`（照 draw `topo.js:729-793`：同面外环两点、弦不穿边界 / 洞、中点面内 → 两条弧各成一面，wire 吸收）与 `connectAndSplit`；`pointConnect` 改为“先连 wire，再尝试切面”，切不动只留 wire（draw `edit.js:784-808`）。
 - 宿主：边选择从单选改为多条（普通点选替换、Shift 加减，`paint-mutations.ts` 的 `nextEdges`）；选中边围成单一闭环后坞里「删除内面」可用。新增写盘动作 `onHoleCut`。
 - 拆分：`fig-cut.ts` 分 `contextOf / cutOneFace / facesOfRings / rebuildWires` 压 80 行函数线；`PaintShell` 的边多选逻辑移进 `paint-mutations` 压 400 行文件线。
 
@@ -34,14 +35,13 @@
 - 被切掉的面边照 draw 降级成 wire（`topo.js:1040-1053` 同口径），不擅自丢弃拓扑。
 
 **怎么验的**
-- `npm run check`：**73 文件 / 687 passed**（678 + 9），tsc×2 / layers / size / migrate 全绿。
-- 新测 9 条：`fig-cut` 洞（外环不动、洞挂同面）、贴边缺口（少一角、旧面边降 wire）、整圈删面（面 0、四边降 wire）、横穿边界拒、开口线拒、环在面外拒；`fig-topo` / `fig-part` 的连接两点写回与拒绝。
-- 真机（临时工程 `card/part1` 四角一面）：面内加 4 个点 → 依次连接成闭环 → 切「边」Shift 选 4 条 wire → 「删除内面」，坞显示“已选 4 条边（4-5 / 5-6 / 6-7 / 7-4）”，状态“已把部件 part1 的闭合环从面上减掉（23.9 ms）”，磁盘上 `faces[0].holes=[[4,5,6,7]]`。
-- 截图：`docs/shots/2026-12-12-paint-connect.png`、`...-paint-hole-cut.png`（内框透出底色，外四点不动）。
-- 已知差异：draw 的 `connectSelectedPoints`（`edit.js:784-808`）连线后会尝试 `meshSplitFaceByChord` 切面，我们只连 wire，切面未做。
+- `npm run check`：**73 文件 / 690 passed**（678 + 12），tsc×2 / layers / size / migrate 全绿。
+- 新测 12 条：`fig-cut` 洞（外环不动、洞挂同面）、贴边缺口（少一角、旧面边降 wire）、整圈删面（面 0、四边降 wire）、横穿边界拒、开口线拒、环在面外拒；`splitFaceByChord` 对角切成两个三角面且 wire 被吸收、弦穿洞不切、两点不同面不切；`fig-topo` / `fig-part` 的连接两点写回与拒绝。
+- 真机（临时工程 `card/part1` 四角一面）：面内加 4 个点 → 依次连接成闭环 → 切「边」Shift 选 4 条 wire → 「删除内面」，坞显示“已选 4 条边（4-5 / 5-6 / 6-7 / 7-4）”，状态“已把部件 part1 的闭合环从面上减掉（23.9 ms）”，磁盘上 `faces[0].holes=[[4,5,6,7]]`。另一轮把对角两点连接 → 坞“4 个点 · 2 个面”，磁盘上两个三角面。
+- 截图：`docs/shots/2026-12-12-paint-connect.png`、`...-paint-hole-cut.png`（内框透出底色，外四点不动）、`...-paint-chord-split.png`（对角切成两面）。
 
 **下一步**
-- 连接后的 chord split；合并 / 分割、圆 / 多边形创建；编辑事务（草稿 → commit/cancel → 合成一步撤销）。
+- 合并 / 分割、圆 / 多边形创建；编辑事务（草稿 → commit/cancel → 合成一步撤销）。
 
 ---
 

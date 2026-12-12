@@ -225,10 +225,10 @@ draw 的**几何实例**是 **points + faces**。这决定了：
 - `fig-topo.ts` 加 `connectPoints`：两点都合法且之间还没有边（面环 / 洞环 / wire 一并查）就追加一条 wire；`fig-part` / `fig.ts` 分派，坞里「连接两点」需要主点 + Shift 第二点。
 - `fig-cut.ts` 照 draw `topo.js:866-1060` 的 `meshCutFaceByLoop`：环边异或面边界求剩余边界、chainRings 成环、面积 + 嵌套深度分外层 / 洞、旧面边不在新面里的降级 wire；横穿边界 / 只在单点相接 / 没圈住任何面都明确拒。
 - 画布边选择改为多条：普通点选替换，Shift 加减；选中边围成单一闭环后坞里「删除内面」才可用。
-- 与 draw 的已知差异：draw 的 `connectSelectedPoints`（`edit.js:784-808`）连线后会尝试 `meshSplitFaceByChord` 把同一外环上的面切开；我们目前只连 wire，切面另做。
-- 截图：`docs/shots/2026-12-12-paint-connect.png`（两个面内孤立点之间 wire）、`...-paint-hole-cut.png`（4 条环边 → 内面挖空，外边 4 点不动）。
+- 连接两点照 draw `edit.js:784-808`：先连 wire，再尝试 `splitFaceByChord`（`topo.js:729-793`）；同一面外环上的两点会把面切成两个，切不动（穿边界 / 穿洞 / 不同面）就只留 wire。
+- 截图：`docs/shots/2026-12-12-paint-connect.png`（两个面内孤立点之间 wire）、`...-paint-hole-cut.png`（4 条环边 → 内面挖空，外边 4 点不动）、`...-paint-chord-split.png`（对角连线切成两面，坞“2 个面”）。
 
-**第 3b-2 步余下（未做）：连接后切面（chord split）、合并 / 分割、圆 / 多边形创建。**
+**第 3b-2 步余下（未做）：合并 / 分割、圆 / 多边形创建。**
 - 这些都要先有 `topo` 的完整索引重排（draw 的 `doc/topo.js` 还有拆边、拆面、溶解、填充、连通、裁面），以及“编辑事务（草稿 → commit/cancel → 合成一步撤销）”；不能靠“一次操作一次落盘”硬拼。
 
 **第 2 步：调色板 token、alpha/压暗/实色预览、fill/line 面板。**
