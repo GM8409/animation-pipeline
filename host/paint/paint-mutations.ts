@@ -51,6 +51,15 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onBox: (part: string, box: Box): void => {
       if (current !== null) void bones.edit(current, { k: 'box', part, box });
     },
+    /** 整组拖动：逐块提交，任何一块失败就停（后面的不再写，避免写一半）。 */
+    onBoxes: async (items: readonly { readonly id: string; readonly box: Box }[]): Promise<boolean> => {
+      if (current === null) return false;
+      for (const item of items) {
+        const ok = await bones.edit(current, { k: 'box', part: item.id, box: item.box });
+        if (!ok) return false;
+      }
+      return true;
+    },
     onRadius: (part: string, radius: number): void => {
       if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
     },
@@ -63,6 +72,15 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onDeletePart: (part: string): Promise<boolean> => {
       if (current === null) return Promise.resolve(false);
       return bones.edit(current, { k: 'partDelete', part });
+    },
+    /** 批量删实例（选中坞）：逐块提交，失败就停。 */
+    onDeleteParts: async (parts: readonly string[]): Promise<boolean> => {
+      if (current === null) return false;
+      for (const part of parts) {
+        const ok = await bones.edit(current, { k: 'partDelete', part });
+        if (!ok) return false;
+      }
+      return true;
     },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });

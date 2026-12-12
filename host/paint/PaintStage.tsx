@@ -47,6 +47,7 @@ export function PaintStage({
   onAng,
   onPose,
   onBox,
+  onBoxes = () => undefined,
   onDraftPart,
   onDraftBone,
   onBoneDraft,
@@ -91,6 +92,7 @@ export function PaintStage({
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onBox: (part: string, box: Box) => void;
+  readonly onBoxes?: (boxes: readonly { readonly id: string; readonly box: Box }[]) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
@@ -166,6 +168,7 @@ export function PaintStage({
         onPickPart={onPickPart}
         onPickParts={onPickParts}
         onBox={onBox}
+        onBoxes={onBoxes}
         onDraftPart={onDraftPart}
         onDraftBone={onDraftBone}
         onBoneDraft={onBoneDraft}

@@ -43,6 +43,16 @@ export function withBox(proto: CanvasProto, part: string, box: Box): CanvasProto
   }
 }
 
+/** 整组盒预览：逐块 `withBox`（每块自己缩放点集），对象态拖动整组时画这一份。 */
+export function withBoxes(proto: CanvasProto, boxes: readonly { readonly id: string; readonly box: Box }[]): CanvasProto {
+  return boxes.reduce((out, item) => withBox(out, item.id, item.box), proto);
+}
+
+/** 平移一个盒：整组拖动只改 x / y，宽高不动。 */
+export function offsetBox(box: Box, dx: number, dy: number): Box {
+  return { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
+}
+
 /** 拖点预览：与落盘同一个 `editPartOf`，把新点集先画出来；失败就保持原样。 */
 export function withPoints(
   proto: CanvasProto,

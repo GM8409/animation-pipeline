@@ -12,6 +12,7 @@ export function PaintSelectionDock({
   bones,
   onRemovePart,
   onRemoveBone,
+  onDeleteSelected,
   onClear,
 }: {
   readonly found: Found;
@@ -19,6 +20,8 @@ export function PaintSelectionDock({
   readonly bones: readonly string[];
   readonly onRemovePart: (id: string) => void;
   readonly onRemoveBone: (id: string) => void;
+  /** 删除选中的实例（逐块提交；骨不在这里删，删骨走骨架结构）。 */
+  readonly onDeleteSelected: () => void;
   readonly onClear: () => void;
 }) {
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
@@ -59,6 +62,11 @@ export function PaintSelectionDock({
       <button type="button" data-testid="paint-selection-clear" style={{ marginTop: 8, width: '100%' }} onClick={onClear}>
         清空选择
       </button>
+      {parts.length === 0 ? null : (
+        <button type="button" data-testid="paint-selection-delete" style={{ marginTop: 6, width: '100%' }} onClick={onDeleteSelected}>
+          删除选中实例（{parts.length}）
+        </button>
+      )}
     </DockFrame>
   );
 }

@@ -19,6 +19,31 @@
 
 ---
 
+## #126 · 2026-12-13 · 对象多选阶段 C（一）：整组拖动 + 批量删除 + 冻结适配视图
+
+**做了什么**
+- 对象态拖动：`paint-canvas-down.ts` 的 `MoveDrag` + `usePaintMoveDrag.ts`——按下一块记录原盒，移动只改 `dx/dy` 预览（`paint-canvas-move.ts` 的 `movedProto`），抬手才按块落盘；多选时按在任一已选块上拖整组，未选块先替换选择再拖。
+- 批量写盘：`paintActions.onBoxes` / `onDeleteParts` 逐块 `await` 提交，任一块失败就停（HTTP 层仍是"每次一条 `box` / `partDelete`"，没有新的批量 op）。
+- 选中坞加「删除选中实例（N）」：删完清空选择；骨仍走骨架结构坞删，不在选中坞里给删骨。
+- **视图冻结**：`PaintCanvas` 首次 pointerdown 把 `viewRef.current` 固成当前 fit。此前每帧都按内容重算 fit，拖动时内容跟着镜头跑，视觉上像没动（数据其实已经改了）；现在缩放 / 平移 / 拖动都不再自动 fit，只有顶栏「适配」与双击还原。
+- 拆文件压门禁：`PaintCanvas` 394 行；`paint-canvas-geom` 只留盒变换（导出 7），坐标换算 / 拖动盒算式进 `paint-canvas-move.ts`，拖动会话进 `usePaintMoveDrag.ts`。
+
+**为什么这么做**
+- draw 的 `startGroupDrag(gmove)` 就是"整组只改盒、抬手落一次"；单块与整组共用同一条盒写盘路，才不会长出两套拖动。
+- 没有批量 op 就先顺序提交——doc 冲突用返回的新 hash 续写，不自己造事务；失败即停，避免写一半。
+- 冻结 fit 是拖动的前提：视图自己追内容时，人看到的是"素材没动、背景在动"，这属于观感 bug，不是数据问题。
+
+**怎么验的**
+- `npm run check`：83 文件 / 781 passed；`check-size`（`PaintShell` 400 / `PaintCanvas` 394）与两套 tsc 全绿。
+- 实机临时工程 `projects/_multi-drag`（`bones` 副本，测完删除）：选 upperArm + foreArm → 从 upperArm 内拖 +100/+50 屏幕像素 → 两块 `box` 同步 +49.5 / +24.75，选择仍是 2；取消选择后拖 upperArm 单块 → 只有 upperArm 变（`49.5,10.75` → `79.2,30.55`），foreArm 不动；「删除选中实例（2）」→ 两块都从 `proto.json` 消失、已选 0。
+- 截图 `docs/shots/2026-12-13-paint-group-dragging.png`、`...-paint-group-drag.png`、`...-paint-single-drag.png`、`...-paint-seldeleted.png`。
+
+**下一步**
+- 组缩放 / 旋转（`groupCornerAt` 的 8 柄 + 旋转柄）还没做；拖动目前只平移，不给"看起来能缩放"的假把手。
+- 批量绑定 / 解绑 / 多骨平移 / 多骨半径应用未做；多选时其余骨仍未点亮。
+
+---
+
 ## #125 · 2026-12-13 · 对象多选阶段 B：选中坞（列表 / 单项移除 / 清空）
 
 **做了什么**

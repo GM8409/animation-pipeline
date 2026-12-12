@@ -27,12 +27,14 @@ import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
 import { usePaintCreate } from './paint-canvas-create.ts';
 import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-geom.ts';
+import { canvasLocalOf, movedProto } from './paint-canvas-move.ts';
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
 import { useCanvasVersion } from './paint-canvas-size.ts';
 import { useCanvasZoom } from './paint-canvas-zoom.ts';
 import { useSpacePan } from './useSpacePan.ts';
 import { usePaintMarquee } from './usePaintMarquee.ts';
-export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
+export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -74,6 +76,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
   const { spaceRef, space } = useSpacePan();
   const marquee = usePaintMarquee(partsRef, onPickParts, repaint);
   const marqueeRef = marquee.marqueeRef;
+  const dragMove = usePaintMoveDrag(repaint);
   const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint });
   const lockedPart = (id: string): boolean => {
     const item = proto.parts.find((partOf) => partOf.id === id);
@@ -108,10 +111,12 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const over = overrideRef.current;
     const resize = resizeRef.current;
+    const moveDrag = dragMove.moveRef.current;
     const pointPreview = pointPreviewRef.current;
     const angled = over === null ? proto : withAng(proto, over.bone, over.ang);
     const shaped = resize === null ? angled : withBox(angled, resize.part, resize.box);
-    const view = pointPreview === null ? shaped : withPoints(shaped, pointPreview.part, pointPreview.points);
+    const dragged = moveDrag === null || !moveDrag.changed ? shaped : movedProto(shaped, moveDrag);
+    const view = pointPreview === null ? dragged : withPoints(dragged, pointPreview.part, pointPreview.points);
     const box = measureFig(view, {});
     const fit = fitOf(box, w, h);
     fitRef.current = fit;
@@ -163,14 +168,12 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => {
     const el = ref.current;
-    const fit = fitRef.current;
-    if (el === null || fit === null) return null;
-    const rect = el.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) * el.width) / rect.width;
-    const y = ((event.clientY - rect.top) * el.height) / rect.height;
-    return toLocal(x, y, viewRef.current ?? fit);
+    const cam = viewRef.current ?? fitRef.current;
+    return el === null || cam === null ? null : canvasLocalOf(el, event, cam);
   };
   const down = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    // 首次按下就把"适配"冻住：拖动 / 缩放时视图不能跟着内容重新 fit。
+    if (viewRef.current === null && fitRef.current !== null) viewRef.current = fitRef.current;
     const point = localOf(event);
     const fit = fitRef.current;
     if (point === null || fit === null) return;
@@ -180,6 +183,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       cam: viewRef.current ?? fit,
       proto,
       part,
+      parts,
       multi: parts.length > 1,
       space: spaceRef.current,
       showBones,
@@ -199,6 +203,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       poseDragRef,
       pointDragRef,
       resizeRef,
+      moveRef: dragMove.moveRef,
       marqueeRef,      ikRef,
       ikOnRef,
       poseRef,
@@ -234,6 +239,8 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     }
     const pan = panRef.current;
     if (point !== null && marquee.move(point, (viewRef.current ?? fitRef.current)?.scale ?? 1)) return;
+    const drop = point !== null && dragMove.move(point, (viewRef.current ?? fitRef.current)?.scale ?? 1);
+    if (drop) return;
     if (pan !== null) {
       const el = ref.current;
       const fit = fitRef.current;
@@ -317,6 +324,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
       marquee.finish();
       return;
     }
+    if (dragMove.finish(onBoxes)) return;
     const drag = dragRef.current;
     const over = overrideRef.current;
     const resize = resizeRef.current;

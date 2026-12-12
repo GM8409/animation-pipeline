@@ -274,6 +274,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       onAng={actions.onAng}
       onPose={(_boneId, next) => setPose(next)}
       onBox={actions.onBox}
+      onBoxes={actions.onBoxes}
       onDraftPart={beginPending}
       onDraftBone={boneChain.draft}
       onBoneDraft={boneChain.onCount}
@@ -299,7 +300,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
   const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, layer, setLayer, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
   const { found, tree, node } = scene;
-  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onClear={clearSelection} /> : null;
+  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onDeleteSelected={() => { void actions.onDeleteParts(selParts).then((ok) => { if (ok) clearSelection(); }); }} onClear={clearSelection} /> : null;
   return (
     <>
       <PaintDocks

@@ -84,6 +84,8 @@ export interface PaintCanvasProps {
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
   readonly onBox: (part: string, box: Box) => void;
+  /** 对象态整组拖动抬手：逐块落盘（按顺序提交）。 */
+  readonly onBoxes?: (boxes: readonly { readonly id: string; readonly box: Box }[]) => void;
   /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
 }

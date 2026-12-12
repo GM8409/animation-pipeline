@@ -33,6 +33,16 @@ interface ResizeDrag {
   changed: boolean;
 }
 
+/** 对象态拖动：一块或整组，抬手才写盘（多块按顺序逐条提交）。 */
+export interface MoveDrag {
+  readonly start: Point;
+  readonly ids: readonly string[];
+  readonly boxes: readonly { readonly id: string; readonly box: Box }[];
+  dx: number;
+  dy: number;
+  changed: boolean;
+}
+
 interface BoxHit {
   readonly id: string;
   readonly box: Box;
@@ -53,6 +63,8 @@ export interface CanvasDownOptions {
   readonly cam: Viewport;
   readonly proto: CanvasProto;
   readonly part: string | null;
+  /** 对象态多选的整组（含 active）。 */
+  readonly parts: readonly string[];
   /** 对象态多选：>1 时不画单块把手、空白左键起框选。 */
   readonly multi: boolean;
   readonly space: boolean;
@@ -73,6 +85,8 @@ export interface CanvasDownOptions {
   readonly poseDragRef: { current: { readonly bone: string; readonly joint: Point; readonly a0: number; readonly p0: number; readonly ik: boolean } | null };
   readonly pointDragRef: { current: PointDrag | null };
   readonly resizeRef: { current: ResizeDrag | null };
+  /** 对象态拖动（一块 / 整组）的临时盒。 */
+  readonly moveRef: { current: MoveDrag | null };
   /** 框选：起手点在素材局部坐标，抬手按实例任一角是否落在框内选。 */
   readonly marqueeRef: { current: { a: Point; b: Point; add: boolean; moved: boolean } | null };
   readonly ikRef: { current: readonly string[] | null };
@@ -165,7 +179,20 @@ function downNoBones(options: CanvasDownOptions): void {
   }
   const hit = [...options.boxes].reverse().find((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box)) ?? null;
   if (hit !== null) {
-    options.onPickPart(hit.id, event.shiftKey);
+    // Shift 只加减选；其余情况按下即准备拖动：已选的整组一起动，未选的先替换选择再动。
+    if (event.shiftKey) {
+      options.onPickPart(hit.id, true);
+      return;
+    }
+    const inGroup = options.parts.length > 1 && options.parts.includes(hit.id);
+    if (!inGroup) options.onPickPart(hit.id);
+    const ids = inGroup ? options.parts : [hit.id];
+    const boxes = ids
+      .map((id) => proto.parts.find((item) => item.id === id))
+      .filter((item) => item !== undefined)
+      .map((item) => ({ id: item.id, box: item.box }));
+    options.moveRef.current = { start: point, ids, boxes, dx: 0, dy: 0, changed: false };
+    options.capture();
     return;
   }
   // 空白：中键 / 空格 = 平移（不动选择集）；其余左键不按 Shift 先清空（draw 同）再起框选。
