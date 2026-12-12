@@ -17,6 +17,7 @@ import type { BoneRef } from '../session.ts';
 import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
+import { PartBinds } from './PartBinds.tsx';
 
 export function BonePanel({
   clip,
@@ -202,43 +203,11 @@ export function BonePanel({
       ) : null}
       {/* 部件绑定（2026-12-12，draw 的 `shape.binds` / `#bindInfo` / `#unbindBtn`）：
           列出这份素材的部件与各自的骨，点一下绑/解绑。写 proto.json，几何一格不动。
-          剪辑侧看不到这一区——它只认 `pose:<骨>`。 */}
-      {/* 用 div 不用 `Field`：`Field` 是 `<label>`，里面装一排按钮时
-          点按钮会顺着 label 的激活行为再点一次（jsdom 里是实打实的双触发）。 */}
-      {path !== null && parts !== undefined && onBindPart !== undefined && parts.length > 0 ? (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '2px 0' }}>
-          <span style={{ width: 56, flex: 'none', color: '#8a8a96' }}>部件</span>
-          <div data-testid="part-binds" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-            {parts.map((part) => (
-              <div key={part.id} data-testid={`part-${part.id}`} data-bone={part.bone ?? ''} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ minWidth: 72 }}>{part.id}</span>
-                <span style={{ color: '#6f6f7a', flex: 1 }}>{part.bone ?? '未绑骨'}</span>
-                {part.bone === bone ? (
-                  <button
-                    type="button"
-                    data-testid={`unbind-part-${part.id}`}
-                    title={`把 ${part.id} 从 ${bone} 上解绑（几何停在原处，不再跟姿态）`}
-                    style={{ background: '#2b1c1c', color: 'inherit', border: '1px solid #4a2a2a', borderRadius: 4, padding: '1px 6px' }}
-                    onClick={() => onBindPart(path, part.id, null)}
-                  >
-                    解绑
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    data-testid={`bind-part-${part.id}`}
-                    title={`把 ${part.id} 绑到 ${bone}（几何不动）`}
-                    style={{ background: '#1c2620', color: 'inherit', border: '1px solid #2a4a34', borderRadius: 4, padding: '1px 6px' }}
-                    onClick={() => onBindPart(path, part.id, bone)}
-                  >
-                    绑到 {bone}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
+          剪辑侧看不到这一区——它只认 `pose:<骨>`。
+          2026-12-12（B8f）抽成 `PartBinds.tsx`：绘画台把"骨结构"与"部件绑定"拆成两个坞。 */}
+      {parts === undefined || onBindPart === undefined ? null : (
+        <PartBinds parts={parts} bone={bone} path={path} onBindPart={onBindPart} />
+      )}
         </>
       )}
       {/* 绑定入口只在素材侧（2026-12-12）：clip 里已经没有 `binds` 这个字段，

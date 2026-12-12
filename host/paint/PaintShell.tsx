@@ -16,7 +16,7 @@ import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { PaintSide } from './PaintSide.tsx';
-import { PaintDock, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
+import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from './PaintChrome.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -71,7 +71,7 @@ function PaintBody() {
       data-bone={bone ?? ''}
       data-mode={skeleton ? 'skeleton' : 'object'}
       data-side={open ? view : 'closed'}
-      style={{ gridTemplateColumns: `152px minmax(0, 1fr)${open ? ' 260px' : ''}` }}
+      style={{ gridTemplateColumns: `152px ${open ? '260px' : '0px'} minmax(0, 1fr) 300px` }}
     >
       <PaintRail
         open={open}
@@ -90,10 +90,13 @@ function PaintBody() {
         onPick={setBone}
         onAng={(id, ang) => { if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang }); }}
       />
-      <PaintDock
+      <PaintDocks
         found={found}
         node={node}
         tree={tree}
+        bone={bone}
+        skeleton={skeleton}
+        onPick={setBone}
         onBone={(path, change) => {
           if (current !== null) void bones.edit(current, change);
         }}
@@ -110,13 +113,10 @@ function PaintBody() {
           state={state}
           kind={current}
           view={view}
-          bone={bone}
-          tree={tree}
           onPick={(next) => {
             setKind(next);
             setBone(null);
           }}
-          onBone={setBone}
         />
       ) : null}
     </div>

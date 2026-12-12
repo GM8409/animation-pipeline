@@ -6,16 +6,17 @@
     <link rel="icon" href="data:," />
     <title>anim · 绘画台</title>
     <style>
-      /* 与剪辑页同一套尺寸（arch-4 G1），但这一页没有时间轴：竖条 | 工具条 / 画布 / 骨坞 | 侧栏。 */
+      /* 四层（B8f 起与 draw 同向）：竖条 | 侧栏 | 画布 | 右侧坞；工具条在画布顶上。
+         坞按模式切（对象态 = 素材概览；骨架态 = 骨架树 / 骨架结构 / 部件绑定）。 */
       :root { color-scheme: dark; }
       html, body, #root { height: 100%; margin: 0; }
       body { background: #101014; color: #d8d8de; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; }
       .shell {
         display: grid; height: 100%;
-        grid-template-columns: 152px minmax(0, 1fr) 260px;
-        grid-template-rows: 40px minmax(0, 1fr) auto;
+        grid-template-columns: 152px 260px minmax(0, 1fr) 300px;
+        grid-template-rows: 40px minmax(0, 1fr);
       }
-      .rail { grid-row: 1 / 4; grid-column: 1; border-right: 1px solid #24242c; background: #14141a;
+      .rail { grid-row: 1 / 3; grid-column: 1; border-right: 1px solid #24242c; background: #14141a;
         display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 10px; }
       .rail-title { padding: 0 4px 10px; color: #8a8a96; font-size: 12px; }
       .rail button, .rail-link { width: 100%; text-align: left; padding: 7px 8px; background: transparent; color: #c8c8d2;
@@ -25,17 +26,21 @@
       .rail-count { color: #8a8a96; }
       .rail button[data-on="1"] .rail-count { color: #cfe0f5; }
       .rail-gap { flex: 1; }
-      .toolbar { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: 6px;
+      .toolbar { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: 6px;
         padding: 0 10px; border-bottom: 1px solid #24242c; background: #14141a; min-width: 0; }
       .toolbar button { background: #1e1e26; color: #c8c8d2; border: 1px solid #2c2c36; border-radius: 4px;
         padding: 3px 10px; cursor: pointer; font-size: 12px; }
       .toolbar button:hover { background: #26262f; }
       .toolbar button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
       .toolbar-gap { flex: 1; }
-      .stage { grid-column: 2; grid-row: 2; min-width: 0; display: flex; flex-direction: column; background: #0b0b0f; overflow: hidden; }
+      .stage { grid-column: 3; grid-row: 2; min-width: 0; display: flex; flex-direction: column; background: #0b0b0f; overflow: hidden; }
       .stage canvas { width: 100%; height: auto; display: block; }
-      .docks { grid-column: 2; grid-row: 3; border-top: 1px solid #24242c; background: #14141a; max-height: 280px; overflow: auto; }
-      .side { grid-row: 1 / 4; grid-column: 3; border-left: 1px solid #24242c; padding: 12px; overflow: auto; }
+      /* 右侧坞（B8f）：与 draw 的 `aside.dock` 同位置，按模式切块，不是底部常驻条。 */
+      .docks { grid-column: 4; grid-row: 1 / 3; border-left: 1px solid #24242c; background: #14141a; overflow: auto; }
+      .docks .dock { border-top: 1px solid #24242c; }
+      .docks .dock:first-child { border-top: 0; }
+      .docks button { white-space: nowrap; }
+      .side { grid-row: 1 / 3; grid-column: 2; border-right: 1px solid #24242c; padding: 12px; overflow: auto; }
       .side h2 { font-size: 12px; font-weight: 600; color: #8a8a96; margin: 16px 0 6px; }
       .side h2:first-child { margin-top: 0; }
       .side button { background: #1e1e26; color: inherit; border: 1px solid #2c2c36; border-radius: 4px; padding: 2px 8px; cursor: pointer; }

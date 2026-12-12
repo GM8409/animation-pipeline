@@ -132,13 +132,15 @@ function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], fit
     const y2 = stick.y2 * fit.scale + fit.oy;
     ctx.beginPath();
     ctx.strokeStyle = on ? '#ffd166' : '#39d98a';
-    ctx.lineWidth = on ? 3 : 1.5;
+    // 画布内部分辨率是工程输出尺寸（这里 1920×1080），显示时被 CSS 缩到几百像素：
+    // 线宽按"显示后还要看得见"给（2.5 / 4），否则骨链会缩成半像素。
+    ctx.lineWidth = on ? 4 : 2.5;
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
     ctx.beginPath();
     ctx.fillStyle = on ? '#ffd166' : '#2a8a5c';
-    ctx.arc(x1, y1, on ? 4 : 2.5, 0, Math.PI * 2);
+    ctx.arc(x1, y1, on ? 7 : 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
 }

@@ -6,6 +6,8 @@ import { partBindsOf, parentChoicesOf } from '../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { BonePanel } from '../app/docks/BonePanel.tsx';
+import { PartBinds } from '../app/docks/PartBinds.tsx';
+import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { clearRoot } from '../app/openProject.ts';
 import { sceneStore } from '../app/state.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
@@ -153,15 +155,21 @@ export function PaintStage({
 }
 
 /**
- * 骨坞：选中一根骨之后的五组控件（长 / 静息角 / 骨名 / 父骨 / 部件绑定）。
+ * 右侧坞（B8f，F11 第 3 步）：按模式与选中物切，不是一个常驻大坞。
  *
- * `clip={null}` 是这一页与剪辑页的分水岭：素材里没有姿态，只有静息角——
- * 这里多出来的每个 `pose:` 都是替剪辑做主。
+ * draw 的同位块是 `aside.dock[data-dock]` 里按模式显示的 `rigtree` / `rig` / `pose` / `layer`。
+ * 我们这一页只有素材，所以：
+ *   · 对象态 → `shape`（这份素材的概览；形状属性还没做成可编的，先如实只读）
+ *   · 骨架态 → `rigtree`（骨架树）/ `rig`（骨结构）/ `bind`（部件绑定）三块拆开
+ * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
-export function PaintDock({
+export function PaintDocks({
   found,
   node,
   tree,
+  bone,
+  skeleton,
+  onPick,
   onBone,
   onDeleteBone,
   onBindPart,
@@ -169,38 +177,88 @@ export function PaintDock({
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
   readonly tree: readonly BoneNode[];
+  readonly bone: string | null;
+  readonly skeleton: boolean;
+  /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
+  readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone: (bone: string) => void;
   readonly onBindPart: (part: string, bone: string | null) => void;
 }) {
-  if (found === null || node === null) {
+  if (found === null) {
     return (
-      <div className="docks" data-testid="paint-dock">
+      <aside className="docks" data-testid="paint-dock" data-mode="none">
         <p className="empty" style={{ padding: 12 }}>
-          切到"骨架"、点一根骨：骨长 / 静息角 / 骨名 / 换父骨 / 部件绑定都在这里。
+          先选一份素材。
         </p>
-      </div>
+      </aside>
     );
   }
+  const parts = partBindsOf(found.proto);
   return (
-    <div className="docks" data-testid="paint-dock">
-      <div style={{ padding: 12 }}>
-        <BonePanel
-          clip={null}
-          bone={node.id}
-          onEdit={() => undefined}
-          path={found.path}
-          len={node.len}
-          restAng={node.ang}
-          name={node.name}
-          parent={parentChoicesOf(tree, node.id)}
-          onBone={onBone}
-          onDeleteBone={(path, bone) => onDeleteBone(bone)}
-          parts={partBindsOf(found.proto)}
-          onBindPart={(path, part, bone) => onBindPart(part, bone)}
-        />
-      </div>
-    </div>
+    <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : 'object'}>
+      {skeleton ? null : (
+        <DockFrame id="shape" title="素材">
+          <p style={{ margin: '2px 0' }}>
+            {found.proto.kind}
+            <span className="badge">{found.proto.engine}</span>
+          </p>
+          <p className="muted" style={{ margin: '2px 0' }}>
+            部件 {parts.length} · 骨 {tree.length}
+          </p>
+          <p className="muted" style={{ margin: '2px 0' }}>
+            切到「骨架」看骨链、改结构、绑部件。
+          </p>
+        </DockFrame>
+      )}
+      {skeleton ? (
+        <DockFrame id="rigtree" title="骨架树">
+          {tree.length === 0 ? <p className="muted">这份素材还没有骨</p> : null}
+          <ul className="paint-list" data-testid="paint-bones">
+            {tree.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  data-testid={`paint-bone-${item.id}`}
+                  data-on={item.id === bone ? '1' : '0'}
+                  style={{ paddingLeft: 6 + item.depth * 12 }}
+                  title={`${item.id}｜长 ${Math.round(item.len)}｜静息角 ${Math.round(item.ang)}°`}
+                  onClick={() => onPick(item.id)}
+                >
+                  {item.name === null ? item.id : `${item.name}（${item.id}）`}
+                  <span className="badge">{Math.round(item.len)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DockFrame>
+      ) : null}
+      {skeleton ? (
+        // `emptyHint` 与 `children` 在 `DockFrame` 里是互斥的（给了 emptyHint 就不挂子组件），
+        // 所以"没选骨"才给 hint，选了骨就老实挂面板。
+        <DockFrame id="rig" title="骨架结构" {...(node === null ? { emptyHint: '点一根骨（画布上或骨架树里）' } : {})}>
+          {node === null ? undefined : (
+            <BonePanel
+              clip={null}
+              bone={node.id}
+              onEdit={() => undefined}
+              path={found.path}
+              len={node.len}
+              restAng={node.ang}
+              name={node.name}
+              parent={parentChoicesOf(tree, node.id)}
+              onBone={onBone}
+              onDeleteBone={(path, id) => onDeleteBone(id)}
+            />
+          )}
+        </DockFrame>
+      ) : null}
+      {skeleton ? (
+        <DockFrame id="bind" title="部件绑定">
+          <PartBinds parts={parts} bone={node === null ? null : node.id} path={found.path} onBindPart={(_path, part, next) => onBindPart(part, next)} />
+        </DockFrame>
+      ) : null}
+    </aside>
   );
 }
 

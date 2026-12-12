@@ -19,6 +19,34 @@
 
 ---
 
+## #078 · 2026-12-12 · F11 第 3 步：坞挪到右侧、按模式切、骨架拆成三块
+
+**做了什么**
+- 绘画台布局改成 draw 的四层：`竖条(152) | 侧栏(260) | 画布 | 右侧坞(300)`；工具条在画布顶上（`host/paint/index.html` 的 grid 重写）。
+- `PaintDock` → `PaintDocks`（`host/paint/PaintChrome.tsx`），按模式切：
+  - 对象态 → `shape`（素材概览：kind / 部件数 / 骨数 + "切到骨架"的提示）；
+  - 骨架态 → `rigtree`（骨架树，点一下选骨）/ `rig`（骨架结构）/ `bind`（部件绑定）三块，各用 `DockFrame` 折叠。
+- 部件绑定从 `BonePanel.tsx` 抽成 `host/app/docks/PartBinds.tsx`：一份实现两处用（剪辑页的骨面板、绘画台的 `bind` 坞）。`BonePanel` 改为渲染它。
+- 侧栏的"图层"视图只留部件（骨树搬到右侧 `rigtree` 坞）：侧栏是"列东西"，坞是"改东西"。
+- `PaintCanvas` 的骨线加粗（2.5 / 选中 4，关节 4.5 / 7）：画布内部是 1920×1080、CSS 缩到几百像素，细线会缩成半像素看不见。
+- `DockFrame` 的一个坑记下来：`emptyHint` 与 `children` 互斥（给了 hint 就不挂子组件），所以"没选骨"才给 hint。
+
+**为什么这么做**
+- draw 的同位块是右侧 `aside.dock[data-dock]` 的 16 个坞、按模式与选中物显示；我们的能力已经对齐（#072 / #073），差的只是分区。三块拆开后，"树里点骨"与"改这根骨"才在视觉上分成两步，不会让人以为点树节点就是在改结构。
+- 对象态只放素材概览、不放骨架三块：draw 的对象态没有骨架坞，混在一起等于把三态又揉回一态。
+
+**怎么验的**
+- `npm run check`：`64 files / 596 tests` 全过（`check-layers` / `check-size` / `check-migrate` ok）。
+- `tests/host/paint.test.tsx` 第 4 条改成"对象态坞只说素材的事"：断言没有 `data-dock="rigtree"`、文案不出现"这一段"。
+- 截图（1440×900）：`docs/shots/2026-12-12-paint-object-docks.png`（对象态只有一个 `shape` 坞）、`-paint-skeleton-docks.png`（骨架树 / 骨架结构 / 部件绑定三块；画布上骨链与选中骨）。
+- 实测坞数量与名字：`["rigtree","rig","bind"]`（骨架态）。
+
+**下一步**
+- F11 第 4 步：工具组（选择 / 点 / 边 / 面）——前置是先让素材的"形"有可编辑的点边面，否则只能放死按钮。
+- 第 5 步：缩放 / 适配视图 / 快捷键入口统一。
+
+---
+
 ## #077 · 2026-12-12 · 两个入口真的拆开：`host/paint` 绘画台（默认）/ `host/app` 剪辑页
 
 **做了什么**

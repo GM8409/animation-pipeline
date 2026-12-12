@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { PaintDock, PaintRail, PaintStage } from '../../host/paint/PaintChrome.tsx';
+import { PaintDocks, PaintRail, PaintStage } from '../../host/paint/PaintChrome.tsx';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,10 +66,23 @@ describe('绘画台', () => {
     unmount();
   });
 
-  it('骨坞在没选骨时只给一句提示（不出现 clip 的 pose 文案）', () => {
-    mount(createElement(PaintDock, { found: null, node: null, tree: [], onBone: () => undefined, onDeleteBone: () => undefined, onBindPart: () => undefined }));
+  it('对象态坞只说素材的事：不出现骨架三块', () => {
+    mount(
+      createElement(PaintDocks, {
+        found: null,
+        node: null,
+        tree: [],
+        bone: null,
+        skeleton: false,
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+      }),
+    );
     const text = (document.querySelector('[data-testid="paint-dock"]') as HTMLElement).textContent ?? '';
-    expect(text).toContain('点一根骨');
+    expect(text).toContain('先选一份素材');
+    expect(document.querySelector('[data-dock="rigtree"]')).toBeNull();
     expect(text).not.toContain('这一段');
     unmount();
   });
