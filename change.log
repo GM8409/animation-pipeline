@@ -19,6 +19,31 @@
 
 ---
 
+## #102 · 2026-12-12 · 创建几何：任意折点骨链
+
+**做了什么**
+- `BoneEdit` 新增 `{ k: 'chain', points }`：点是**原型局部**折点，一次校验、一次落盘；首段成根骨（起点 + 世界角 + 段长），后续每段成上一段的子骨（`x = 父长, y = 0`，`ang` 存相对父骨角差）。任一段 < 0.02 或点数 < 2 直接拒绝，不写半截。
+- 素材页创建坞的「骨」不再禁用：连续点击画链，虚线橙色 + 白点预览；已经点过至少一个点就亮「完成 / 取消」，状态行显示「骨链：N 点 · 未保存」。
+- 建完把首骨设为当前选中，并在骨工具激活时把骨链叠在实例上（draw 的建骨态画法）；切走工具后回到普通对象态。
+
+**为什么这么做**
+- draw `rig/bone.js:291-317` 的 `createBoneChain` 就是“首点根骨 + 后续子骨、逐段算长度/相对角”；`create.js:429-456` 规定整链由「完成 / 回车」一次创建。旧 `BoneEdit.add` 只能挂父骨末端、角度固定 0，任意折点无处表达，所以必须扩创建契约，不能 UI 里连续调 `add` 拼。
+- 点用 `screenToView` 后的折点；我们的画布 `localOf` 已经是原型局部，所以 `chain.points` 直接落 `proto.json` 的骨 x/y，不经过实例/剪辑层。
+
+**架构核对**：骨链是**素材结构**，只写 `proto.json`；没有进 clip、没有进 `InstanceView`，也没有抽 `lib/`。UI 仍然只走 `usePaintCreate`（指针/预览）→ `bones.edit`（写盘）这条路，没有新增第二套骨架状态。
+
+**怎么验的**
+- 单元：`fig-struct-extra` 新增 3 条（两段链的字段与世界折点、短段/点数不足拒绝、已有骨树追加时旧骨与部件不动）。
+- draw 对照（`pw/draw-bone-chain.mjs`）：8778 创建坞选「骨」，点 3 点后 `#createFinish` 可用；完成后 `skeleton.bones` 从 0 → 2 节，首骨根、次骨 `x=父长`、相对角与折点一致。截图 `docs/shots/draw/2026-12-12-draw-bone-chain.png`、`...-done.png`。
+- 素材页（临时工程 `%TEMP%\anim-create-test3`，`pw/paint-bone-chain.mjs`）：连续点 3 点，状态行「骨链：3 点 · 未保存」；点「完成」后 `proto.json` 多出 `bone2/bone3`，首骨被选中、画布显示骨链。截图 `docs/shots/2026-12-12-paint-bone-chain.png`、`...-done.png`。
+- `npm run check`：**77 文件 / 721 passed**；tsc×2 / layers / size / migrate 全绿（`fig-struct` 收内部 `inTreeOrder`、`useBoneEdit` 拆出 `useProtoWrite`、`PaintCanvas` 压回 400 行）。
+
+**下一步**
+- 侧栏图层树仍待拍板（arch-1.6 扁平 parts vs arch-4 G1 侧栏不变）。
+- 骨架树里的「添加子骨 / 换父 / 删骨」已有运行时入口，但 UI 还未接；这是骨架结构面板的下一批，不是创建坞。
+
+---
+
 ## #101 · 2026-12-12 · 创建几何：多边形点吸附 / 首点闭合
 
 **做了什么**
