@@ -81,6 +81,7 @@ describe('绘画台', () => {
         createTool: null,
         onPick: () => undefined,
         onAng: () => undefined,
+        onPose: () => undefined,
         onPickPart: () => undefined,
         onBox: () => undefined,
         onDraftPart: () => undefined,
@@ -460,6 +461,47 @@ describe('绘画台', () => {
     expect(root).not.toBeNull();
     act(() => { root?.click(); });
     expect(calls).toEqual([['prototypes/card/proto.json', { k: 'root' }]]);
+    unmount();
+  });
+
+  it('姿态坞的 IK 链：显示链、可设 / 清 / 开关，缺链时置灰', () => {
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const tree = [
+      { id: 'a', parent: null, depth: 0, len: 60, ang: 90, name: null },
+      { id: 'b', parent: 'a', depth: 1, len: 60, ang: 0, name: null },
+    ];
+    let set = 0;
+    let clear = 0;
+    let toggle = 0;
+    mount(
+      createElement(PaintDocks, {
+        found: { proto, path: 'prototypes/card/proto.json' },
+        node: tree[1]!,
+        tree,
+        bone: 'b',
+        part: null,
+        skeleton: true,
+        skeletonTab: 'pose',
+        ik: ['a', 'b'],
+        ikOn: true,
+        onSetIk: () => { set += 1; },
+        onClearIk: () => { clear += 1; },
+        onToggleIk: () => { toggle += 1; },
+        onPick: () => undefined,
+        onBone: () => undefined,
+        onDeleteBone: () => undefined,
+        onBindPart: () => undefined,
+        onPickPart: () => undefined,
+        onBox: () => undefined,
+        onRadius: () => undefined,
+        onStyle: () => undefined,
+      }),
+    );
+    expect(document.querySelector('[data-testid="paint-ik-chain"]')?.textContent).toContain('a → b');
+    act(() => { (document.querySelector('[data-testid="paint-ik-set"]') as HTMLButtonElement).click(); });
+    act(() => { (document.querySelector('[data-testid="paint-ik-toggle"]') as HTMLButtonElement).click(); });
+    act(() => { (document.querySelector('[data-testid="paint-ik-clear"]') as HTMLButtonElement).click(); });
+    expect({ set, toggle, clear }).toEqual({ set: 1, toggle: 1, clear: 1 });
     unmount();
   });
 });

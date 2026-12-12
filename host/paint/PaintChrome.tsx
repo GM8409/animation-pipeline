@@ -223,6 +223,8 @@ export function PaintDocks({
   found, node, tree, bone, part, skeleton,
   edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
+  pose = {}, onResetPose = () => undefined,
+  ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
   onTool = () => undefined, onCreateOpt,
@@ -243,6 +245,13 @@ export function PaintDocks({
   readonly skeletonTab?: 'tree' | 'pose';
   readonly onSkeletonTab?: (next: 'tree' | 'pose') => void;
   readonly onEnterBone?: () => void;
+  readonly pose?: Readonly<Record<string, number>>;
+  readonly onResetPose?: () => void;
+  readonly ik?: readonly string[] | null;
+  readonly ikOn?: boolean;
+  readonly onSetIk?: () => void;
+  readonly onClearIk?: () => void;
+  readonly onToggleIk?: () => void;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
@@ -321,7 +330,7 @@ export function PaintDocks({
         <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} />
       ) : null}
       {edit && editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={onPick} /> : null}
-      {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} onEnterBone={onEnterBone} /> : null}
+      {skeleton && skeletonTab === 'pose' ? <SkeletonPoseDock tree={tree} node={node} pose={pose} ik={ik} ikOn={ikOn} onReset={onResetPose} onSetIk={onSetIk} onClearIk={onClearIk} onToggleIk={onToggleIk} onEnterBone={onEnterBone} /> : null}
       {edit && editSub === 'bone' ? (
         <RigDock path={found.path} tree={tree} node={node} onBone={onBone} onDeleteBone={onDeleteBone} onAddRoot={onAddRoot} />
       ) : null}

@@ -62,17 +62,58 @@ export function SkeletonTreeDock({
 export function SkeletonPoseDock({
   tree,
   node,
+  pose,
+  ik,
+  ikOn,
+  onReset,
+  onSetIk,
+  onClearIk,
+  onToggleIk,
   onEnterBone,
 }: {
   readonly tree: readonly BoneNode[];
   readonly node: BoneNode | null;
+  readonly pose: Readonly<Record<string, number>>;
+  readonly ik: readonly string[] | null;
+  readonly ikOn: boolean;
+  readonly onReset: () => void;
+  readonly onSetIk: () => void;
+  readonly onClearIk: () => void;
+  readonly onToggleIk: () => void;
   readonly onEnterBone: () => void;
 }) {
+  const delta = node === null ? 0 : pose[node.id] ?? 0;
+  const posed = Object.values(pose).some((value) => Math.abs(value) > 0.0001);
   return (
     <DockFrame id="pose" title="姿态">
       <p className="muted" style={{ marginTop: 0 }}>
         {tree.length === 0 ? '空骨架：先进入骨架编辑，添加第一条根骨。' : node === null ? '在骨架树里选一根骨，再看它的姿态。' : `当前骨：${node.name ?? node.id}`}
       </p>
+      {node === null ? null : (
+        <div className="row" data-testid="paint-pose-delta">
+          <span>姿态增量</span>
+          <b>{Math.round(delta * 10) / 10}°</b>
+        </div>
+      )}
+      <div className="btns">
+        <button type="button" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
+          复位姿态
+        </button>
+        <button type="button" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
+          设为 IK 链
+        </button>
+        <button type="button" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
+          取消 IK
+        </button>
+        <button type="button" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : '0'} disabled={ik === null} onClick={onToggleIk}>
+          IK {ikOn ? '开' : '关'}
+        </button>
+      </div>
+      {ik === null ? null : (
+        <p className="muted" data-testid="paint-ik-chain">
+          链：{ik.join(' → ')}
+        </p>
+      )}
       <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
         进入骨架编辑
       </button>

@@ -26,6 +26,7 @@ interface PaintModeOptions {
   readonly cancelPending: () => void;
   readonly cancelBoneChain: () => void;
   readonly setCreateTool: (tool: PaintCreateTool | null) => void;
+  readonly resetPose: () => void;
 }
 
 function runEffect(effect: PaintEffect, opt: PaintModeOptions): void {
@@ -41,6 +42,8 @@ function runEffect(effect: PaintEffect, opt: PaintModeOptions): void {
   } else if (effect === 'select-first-bone') {
     const first = opt.tree[0];
     if (opt.bone === null && first !== undefined) opt.setBone(first.id);
+  } else if (effect === 'reset-pose') {
+    opt.resetPose();
   }
 }
 

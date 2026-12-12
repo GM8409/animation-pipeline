@@ -15,7 +15,7 @@ export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditS
         ? '编辑（线）：点线选中，Shift 加减选；闭合环可「删除内面」；Delete 删线。'
         : '编辑（面）：点面内选中；Delete 只删面，边界留成 wire。';
   }
-  if (mode === 'skeleton') return '骨架模式：点骨选中；骨架树 / 姿态切 tab；进入骨架编辑才改结构。';
+  if (mode === 'skeleton') return '骨架模式：骨架树选骨；姿态下拖骨做 FK，设 IK 链后拖末端解算；改结构进骨架编辑。';
   return '对象模式：点部件选中；拖四角改盒；滚轮缩放，空白拖平移，双击适配。';
 }
 

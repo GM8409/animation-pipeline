@@ -1,0 +1,76 @@
+// 画布 props 的形状：从 `PaintCanvas.tsx` 拆出来只为压 400 行硬线。
+//
+// 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。
+import type { Box } from '../../contract/types.ts';
+import type { CanvasProto } from './paint-canvas-geom.ts';
+import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
+import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
+import type { CreateSource } from './paint-pending.ts';
+
+type FigProto = CanvasProto;
+
+export interface PaintCanvasProps {
+  readonly proto: FigProto;
+  readonly width: number;
+  readonly height: number;
+  readonly bone: string | null;
+  readonly part: string | null;
+  readonly showBones: boolean;
+  readonly boneEdit?: boolean;
+  /** 骨架姿态：拖关节只改临时 pose，不写静息角。 */
+  readonly poseMode?: boolean;
+  readonly pose?: Readonly<Record<string, number>>;
+  /** IK 链（骨 id，从根到末端）；只在姿态拖链末端时解算。 */
+  readonly ik?: readonly string[] | null;
+  readonly ikOn?: boolean;
+  /** 编辑态：只对**选中部件**的显式点集给点把手；点一下选中、拖动预览，抬手落一次盘。 */
+  readonly edit?: boolean;
+  /** 编辑子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
+  readonly editSub?: PaintEditSub;
+  /** 加点工具：非空时左键 = 加点（面内 / 边中点 / 边自由点），不做选择。 */
+  readonly addMode?: PaintAddMode | null;
+  readonly point?: number | null;
+  /** 按住 Shift 点中的第二个点（连接两点用）；与 `point` 一起高亮。 */
+  readonly point2?: number | null;
+  /** 选中的边（可多条，闭合环 → 挖洞）与面（faces 下标）。 */
+  readonly edges?: readonly (readonly [number, number])[] | null;
+  readonly face?: number | null;
+  /** 创建几何：矩形 / 圆形拖框；线 / 多边形逐点点击。 */
+  readonly createTool: PaintCreateTool | null;
+  readonly createOpts?: CreateOptions;
+  /** 显示 / 视图：网格与坐标轴是"人此刻怎么看"，只活在这一层。 */
+  readonly showGrid?: boolean;
+  readonly showAxes?: boolean;
+  /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
+  readonly fitKey?: number;
+  readonly onPick: (bone: string) => void;
+  readonly onAng: (bone: string, ang: number) => void;
+  readonly onPose: (bone: string, pose: Record<string, number>) => void;
+  /** 对象态点中一块部件（点空白 = null）。 */
+  readonly onPickPart: (part: string | null) => void;
+  /** 骨链完成：一次交出原型局部折点。 */
+  readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
+  /** 骨链待定点数（0 = 没有待定链）。 */
+  readonly onBoneDraft?: (count: number) => void;
+  /** 加一 = 让创建坞的「完成」落链（骨链 / 待定实例共用这把钥匙）。 */
+  readonly finishKey?: number;
+  /** 加一 = 让创建坞的「取消」丢掉当前链。 */
+  readonly cancelKey?: number;
+  /** 编辑态点中一个点（点空白 = null）。 */
+  readonly onPickPoint?: (point: number | null) => void;
+  /** Shift 点中的第二个点（再点一次同一个 / 点空白 = null）。 */
+  readonly onPickSecond?: (point: number | null) => void;
+  /** 面内自由加点：落点已是骨局部。 */
+  readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
+  /** 编辑态点中一条边（`additive` = Shift 加选 / 减选）或空白。 */
+  readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
+  readonly onPickFace?: (face: number | null) => void;
+  /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
+  readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
+  /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */
+  readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
+  /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
+  readonly onBox: (part: string, box: Box) => void;
+  /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
+  readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
+}
