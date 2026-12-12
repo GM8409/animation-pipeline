@@ -120,6 +120,8 @@ export function PaintToolbar({
   dirty,
   onDone,
   onCancel,
+  onUndo,
+  undoBusy,
 }: {
   readonly skeleton: boolean;
   readonly edit: boolean;
@@ -136,6 +138,9 @@ export function PaintToolbar({
   readonly dirty: boolean;
   readonly onDone: () => void;
   readonly onCancel: () => void;
+  /** 撤销上一次写盘（文档层 `.bak`，一级；多级留给 git，architecture arch-1.7 D9）。 */
+  readonly onUndo: () => void;
+  readonly undoBusy: boolean;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
@@ -182,6 +187,9 @@ export function PaintToolbar({
       <span className="muted" data-testid="paint-selected">
         已选 {selected} 项
       </span>
+      <button type="button" data-testid="paint-undo" disabled={undoBusy} title="撤销上一次写盘（文档层 .bak，一级）" onClick={onUndo}>
+        撤销
+      </button>
       <button type="button" data-testid="paint-fit" title="适配素材（双击画布同一条）" onClick={onFit}>
         适配
       </button>

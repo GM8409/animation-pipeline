@@ -218,6 +218,8 @@ describe('绘画台', () => {
       onFit: () => undefined,
       onDone: () => hits.push('done'),
       onCancel: () => hits.push('cancel'),
+      onUndo: () => hits.push('undo'),
+      undoBusy: false,
     };
     mount(createElement(PaintToolbar, { ...base, dirty: false }));
     const done = document.querySelector('[data-testid="paint-done"]') as HTMLButtonElement;
@@ -230,8 +232,9 @@ describe('绘画台', () => {
     act(() => {
       (document.querySelector('[data-testid="paint-done"]') as HTMLButtonElement).click();
       (document.querySelector('[data-testid="paint-cancel"]') as HTMLButtonElement).click();
+      (document.querySelector('[data-testid="paint-undo"]') as HTMLButtonElement).click();
     });
-    expect(hits).toEqual(['done', 'cancel']);
+    expect(hits).toEqual(['done', 'cancel', 'undo']);
     unmount();
   });
 

@@ -18,6 +18,7 @@ import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
+import { usePaintUndo } from './usePaintUndo.ts';
 import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
@@ -143,6 +144,11 @@ function usePaintState() {
     : baseScene;
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones, boneDrop, setBone);
+  const undo = usePaintUndo(draft, () => {
+    setBone(null);
+    pickPart(null);
+    changeMode('object');
+  });
   /** 编辑态 Delete / Backspace：按子态删点 / 删边 / 删面；输入框里不抢键。 */
   useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
     if (kind === 'point') {
@@ -152,7 +158,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, changeMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode: changeMode, skeleton, edit, rectTool, setRectTool, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy };
 }
 
 /**
@@ -161,7 +167,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode } = paint;
+  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -197,10 +203,12 @@ function PaintBody() {
         dirty={draftDirty}
         onDone={commitDraft}
         onCancel={cancelDraft}
+        onUndo={undo}
+        undoBusy={undoBusy}
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : statusOf(paint)} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
     </div>
   );
 }
