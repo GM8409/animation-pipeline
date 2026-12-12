@@ -13,11 +13,15 @@ import type { Stick } from '../../runtime/bones.ts';
   readonly oy: number;
 }
 
-/** 把素材包围盒居中塞进画布，四周留 6% 边。盒宽高为 0 时按 1 处理（空素材不炸）。 */
+/**
+ * 把素材包围盒居中塞进画布，四周各留 22% 边（draw 的 `view.js:132-141`：`pad = 0.22`，
+ * 即内容占画布的 `1 / (1 + 0.22*2) ≈ 69.4%`）。盒宽高为 0 时按 1 处理（空素材不炸）。
+ */
 export function fitOf(box: Box, width: number, height: number): Fit {
   const w = box.w === 0 ? 1 : box.w;
   const h = box.h === 0 ? 1 : box.h;
-  const scale = Math.min((width * 0.88) / w, (height * 0.88) / h);
+  const pad = 0.22;
+  const scale = Math.min(width / (w * (1 + pad * 2)), height / (h * (1 + pad * 2)));
   return {
     scale,
     ox: width / 2 - (box.x + box.w / 2) * scale,

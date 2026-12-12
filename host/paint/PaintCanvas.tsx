@@ -21,6 +21,7 @@ import { panBy, zoomAt } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import { angleAt, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
+import { drawBackdrop } from './backdrop.ts';
 
 /** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
@@ -67,8 +68,6 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     el.width = width;
     el.height = height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0b0b0f';
-    ctx.fillRect(0, 0, width, height);
     const over = overrideRef.current;
     const resize = resizeRef.current;
     const angled = over === null ? proto : withAng(proto, over.bone, over.ang);
@@ -77,6 +76,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     const fit = fitOf(box, width, height);
     fitRef.current = fit;
     const cam = viewRef.current ?? fit;
+    // 底色 / 网格 / 坐标轴先画，实例盖在上面——与 draw 的 `paint()` 同序。
+    drawBackdrop(ctx, width, height, cam);
     const raster: Raster = contextRaster(ctx);
     ctx.save();
     ctx.translate(cam.ox, cam.oy);
