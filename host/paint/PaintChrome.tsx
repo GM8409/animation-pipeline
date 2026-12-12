@@ -116,6 +116,8 @@ export function PaintToolbar({
   onSkeleton,
   onEdit,
   onFit,
+  bindPick = false,
+  onBind = () => undefined,
   dirty,
   onDone,
   onCancel,
@@ -133,6 +135,9 @@ export function PaintToolbar({
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
   readonly onFit: () => void;
+  /** 对象态绑定拾取：点「绑定」再点骨。 */
+  readonly bindPick?: boolean;
+  readonly onBind?: () => void;
   /** 编辑草稿有没有改过：没改过时「完成 / 取消」置灰，同 draw。 */
   readonly dirty: boolean;
   readonly onDone: () => void;
@@ -179,6 +184,18 @@ export function PaintToolbar({
       <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 线 / 面" onClick={() => undefined}>
         选择
       </button>
+      {!skeleton && !edit ? (
+        <button
+          type="button"
+          data-testid="paint-bind"
+          data-on={bindPick ? '1' : '0'}
+          disabled={part === null}
+          title="绑定：把选中部件挂到画布上的骨"
+          onClick={onBind}
+        >
+          {bindPick ? '取消绑定' : '绑定'}
+        </button>
+      ) : null}
       <span className="muted" style={{ marginLeft: 8 }} data-testid="paint-breadcrumb">
         {current === null ? '没有素材' : part === null ? current : `${current} · ${part}`}
       </span>

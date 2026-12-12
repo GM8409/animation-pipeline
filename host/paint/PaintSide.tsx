@@ -12,7 +12,9 @@ export function PaintSide({
   state,
   kind,
   view,
+  part,
   onPick,
+  onPickPart,
   onNewProto,
   onNewProject,
   onOpenProject,
@@ -20,7 +22,9 @@ export function PaintSide({
   readonly state: SceneState;
   readonly kind: string | null;
   readonly view: PaintView;
+  readonly part: string | null;
   readonly onPick: (kind: string) => void;
+  readonly onPickPart: (part: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
   readonly onNewProto: () => void;
   /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
@@ -32,7 +36,7 @@ export function PaintSide({
       {view === 'assets' ? (
         <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} onNewProject={onNewProject} onOpenProject={onOpenProject} />
       ) : (
-        <Layers state={state} kind={kind} />
+        <Layers state={state} kind={kind} part={part} onPickPart={onPickPart} />
       )}
     </section>
   );
@@ -96,7 +100,7 @@ function Assets({
  * 与 draw 的差：draw 的图层是"形状 + 点 + 边 + 面"，我们的素材现在只有部件（没有点边面），
  * 所以这里只列部件；骨在右侧的「骨架树」坞里。
  */
-function Layers({ state, kind }: { readonly state: SceneState; readonly kind: string | null }) {
+function Layers({ state, kind, part, onPickPart }: { readonly state: SceneState; readonly kind: string | null; readonly part: string | null; readonly onPickPart: (part: string) => void }) {
   const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
   const parts = found === null ? [] : partBindsOf(found.proto);
   // 别名只影响显示：行的 key / data 仍按 `id`（那是引用键，见 fig.ts 的 `Part.name`）。
@@ -109,10 +113,12 @@ function Layers({ state, kind }: { readonly state: SceneState; readonly kind: st
     <>
       <h2>图层（{kind ?? '未选素材'}）</h2>
       <ul className="paint-list" data-testid="paint-parts">
-        {parts.map((part) => (
-          <li key={part.id} className="row" data-testid={`paint-part-${part.id}`} data-bone={part.bone ?? ''}>
-            <span>{alias.get(part.id) ?? part.id}</span>
-            <span className="muted">{part.bone ?? '未绑骨'}</span>
+        {parts.map((item) => (
+          <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={item.bone ?? ''} data-on={item.id === part ? '1' : '0'}>
+            <button type="button" onClick={() => onPickPart(item.id)} title="选中这块部件">
+              <span>{alias.get(item.id) ?? item.id}</span>
+              <span className="muted">{item.bone ?? '未绑骨'}</span>
+            </button>
           </li>
         ))}
         {parts.length === 0 ? <li className="muted">这份素材没有可列的部件</li> : null}

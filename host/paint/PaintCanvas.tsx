@@ -27,7 +27,7 @@ import type { PaintCanvasProps } from './paint-canvas-props.ts';
 import { useCanvasVersion } from './paint-canvas-size.ts';
 import { useCanvasZoom } from './paint-canvas-zoom.ts';
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, boneEdit = false, poseMode = false, pose = {}, ik = null, ikOn = true, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, boneEdit = false, poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -49,6 +49,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
   angRef.current = onAng;
   const onPoseRef = useRef(onPose);
   onPoseRef.current = onPose;
+  const onBindRef = useRef(onBindPart);
+  onBindRef.current = onBindPart;
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const ikRef = useRef(ik);
@@ -142,6 +144,11 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
     const fit = fitRef.current;
     if (point === null || fit === null) return;
     const cam = viewRef.current ?? fit;
+    if (bindPick) {
+      const id = hitBone(sticksRef.current, point, 10 / cam.scale);
+      if (id !== null) onBindRef.current(id);
+      return;
+    }
     if (!showBones) {
       if (create.down(point, 9 / cam.scale)) {
         event.currentTarget.setPointerCapture(event.pointerId);

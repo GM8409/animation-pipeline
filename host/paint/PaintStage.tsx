@@ -22,6 +22,7 @@ export function PaintStage({
   pose = {},
   ik = null,
   ikOn = true,
+  bindPick = false,
   addMode = null,
   point = null,
   point2 = null,
@@ -35,6 +36,7 @@ export function PaintStage({
   finishKey = 0,
   cancelKey = 0,
   onPick,
+  onBindPart,
   onPickPart,
   onAng,
   onPose,
@@ -62,6 +64,7 @@ export function PaintStage({
   readonly pose?: Readonly<Record<string, number>>;
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
+  readonly bindPick?: boolean;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
@@ -75,6 +78,7 @@ export function PaintStage({
   readonly finishKey?: number;
   readonly cancelKey?: number;
   readonly onPick: (bone: string) => void;
+  readonly onBindPart?: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
@@ -121,12 +125,14 @@ export function PaintStage({
         height={height}
         bone={bone}
         part={part}
-        showBones={skeleton || (edit && editSub === 'bone')}
+        showBones={skeleton || (edit && editSub === 'bone') || bindPick}
         boneEdit={edit && editSub === 'bone'}
         poseMode={skeleton && skeletonTab === 'pose'}
         pose={pose}
         ik={ik}
         ikOn={ikOn}
+        bindPick={bindPick}
+        onBindPart={onBindPart}
         edit={edit}
         editSub={editSub}
         addMode={addMode}

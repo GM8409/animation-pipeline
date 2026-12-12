@@ -1,10 +1,6 @@
-// B8e · 绘画台：**这份素材**的台面（draw 原样的那一半）
-//
-// 与 `host/app`（剪辑）的分界只有一条：这一页不知道"段 / 时间轴 / 播放 / 实例"这几个词。
-// 它只认"一工程里的若干份素材"——选中一份、画它的部件与骨、改骨架结构、绑部件；
-// 剪辑从工程里拿素材、按素材给的 `pose:<骨>` 编排，那是另一页的事（用户第 4 次讲的职责线）。
-// 素材 = 本工程里的一份原型（`proto.json`）。draw 一份工程只有一份素材、一套骨；
-// 这里的"一工程多素材"由**选择**解决，不是把多份素材塞进同一张骨——每份素材自己一张骨。
+// B8e · 绘画台：**这份素材**的台面（draw 原样的那一半），不知道"段 / 时间轴 / 播放 / 实例"。
+// 素材 = 本工程里的一份原型（`proto.json`），每份素材自己一张骨；一工程多素材由**选择**解决。
+// 剪辑从工程拿素材、按 `pose:<骨>` 编排，是另一页（用户第 4 次讲的职责线）。
 import { useEffect, useState } from 'react';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../app/state.ts';
@@ -34,6 +30,8 @@ import { nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
 import { usePaintBoneChain } from './usePaintBoneChain.ts';
 import { usePaintIk } from './usePaintIk.ts';
+import { usePaintPose } from './usePaintPose.ts';
+import { usePaintBind } from './usePaintBind.ts';
 import type { PaintShow } from './ViewDock.tsx';
 import { usePaintDisplay } from './paint-display.ts';
 
@@ -108,10 +106,7 @@ function usePaintState() {
     setAddMode(null);
   };
   const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
-  /** 骨架姿态只活在会话里：`{ 骨id: 增量度 }`，不写 `proto.json`。 */
-  const [pose, setPose] = useState<Record<string, number>>({});
-  const resetPose = (): void => setPose({});
-  useEffect(() => { setPose({}); }, [kind]);
+  const { pose, setPose, resetPose } = usePaintPose(kind);
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
@@ -151,6 +146,7 @@ function usePaintState() {
     : pendingScene;
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones, boneDrop, setBone);
+  const bind = usePaintBind(actions.onBindPart, part, mode);
   const undo = usePaintUndo(draft, () => {
     setBone(null);
     pickPart(null);
@@ -165,16 +161,15 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, setMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, boneDrop, protoCreate, newProto, scene, actions, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
-
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
  * 快捷键与按钮同源：Tab 对象↔编辑，Esc 逐级退，1 进编辑（draw 的 Tab / Esc / 1/2/3，见 draw-interact §10）。
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
+  const { view, setView, open, setOpen, bone, part, setPart, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -207,6 +202,8 @@ function PaintBody() {
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
         onFit={fit}
+        bindPick={bindPick}
+        onBind={paint.toggleBind}
         dirty={draftDirty}
         onDone={commitDraft}
         onCancel={cancelDraft}
@@ -215,14 +212,14 @@ function PaintBody() {
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode)} status={boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick)} status={boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? statusOf(paint))} />
     </div>
   );
 }
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain } = paint;
+  const { bone, part, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain, bindPick } = paint;
   const { pose, setPose, skeletonTab, ik, ikOn } = paint;
   const { found, width, height } = scene;
   return (
@@ -239,6 +236,8 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       pose={pose}
       ik={ik}
       ikOn={ikOn}
+      bindPick={bindPick}
+      onBindPart={paint.bindPart}
       addMode={addMode}
       point={point}
       point2={point2}
@@ -350,6 +349,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           state={state}
           kind={kind}
           view={view}
+          part={part} onPickPart={setPart}
           onPick={(next) => {
             setKind(next);
             setBone(null);

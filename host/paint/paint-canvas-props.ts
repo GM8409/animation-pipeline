@@ -23,6 +23,8 @@ export interface PaintCanvasProps {
   /** IK 链（骨 id，从根到末端）；只在姿态拖链末端时解算。 */
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
+  /** 对象态绑定拾取：点骨把选中部件挂上去。 */
+  readonly bindPick?: boolean;
   /** 编辑态：只对**选中部件**的显式点集给点把手；点一下选中、拖动预览，抬手落一次盘。 */
   readonly edit?: boolean;
   /** 编辑子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */
@@ -44,6 +46,7 @@ export interface PaintCanvasProps {
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
   readonly onPick: (bone: string) => void;
+  readonly onBindPart?: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   /** 对象态点中一块部件（点空白 = null）。 */

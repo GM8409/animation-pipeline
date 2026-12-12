@@ -5,7 +5,8 @@ import type { PaintCreateTool } from './paint-create.ts';
 import { CREATE_LABELS } from './paint-create.ts';
 
 /** 左下提示条：比状态句更长的一句操作提示（draw 的 hint）。 */
-export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null): string {
+export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null, bindPick = false): string {
+  if (bindPick) return '绑定拾取：点骨架上的骨完成绑定，再点「取消绑定」或 Esc 退出。';
   if (addMode !== null) return '加点中：Esc 退出；落点后自动选中新点。';
   if (mode === 'edit') {
     if (editSub === 'bone') return '编辑·骨架：选骨改静息角 / 骨长 / 父骨；Tab 回对象。';
@@ -28,7 +29,9 @@ export function statusOf(paint: {
   readonly editSub: PaintEditSub;
   readonly protoCreate: { readonly status?: string };
   readonly boneDrop: { readonly status?: string };
+  readonly bindPick?: boolean;
 }): string {
+  if (paint.bindPick === true) return '对象 · 拾取骨 · 点骨架上的骨完成绑定';
   if (paint.createTool !== null) {
     if (paint.createTool === 'rect' || paint.createTool === 'circle') return `${CREATE_LABELS[paint.createTool]}工具：在画布上拖框创建；再点类型或 Esc 退出`;
     return `${CREATE_LABELS[paint.createTool]}工具：逐点点击；回车 / 右键 / 双击结束`;
