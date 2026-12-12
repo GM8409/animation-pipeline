@@ -522,6 +522,12 @@ describe('绘画台', () => {
         skeleton: true,
         skeletonTab: 'pose',
         weightMarks: {
+          method: 'range',
+          onMethod: () => undefined,
+          wtR: 0,
+          onWtR: () => undefined,
+          onApplyRange: () => undefined,
+          message: null,
           showBuffer: true,
           showPreOutline: true,
           onShowBuffer: (next) => { seen.push(next); },
@@ -539,6 +545,12 @@ describe('绘画台', () => {
     const buffer = document.querySelector('[data-testid="paint-pose-buffer"]') as HTMLInputElement;
     const outline = document.querySelector('[data-testid="paint-pose-preoutline"]') as HTMLInputElement;
     expect([buffer.checked, outline.checked]).toEqual([true, true]);
+    const brush = document.querySelector('[data-testid="paint-pose-method-brush"]') as HTMLButtonElement;
+    const range = document.querySelector('[data-testid="paint-pose-method-range"]') as HTMLButtonElement;
+    expect([brush.disabled, range.getAttribute('data-on')]).toEqual([true, '1']);
+    const wtr = document.querySelector('[data-testid="paint-pose-wtr"]') as HTMLInputElement;
+    expect(wtr.value).toBe('0');
+    expect((document.querySelector('[data-testid="paint-pose-apply"]') as HTMLButtonElement).disabled).toBe(true);
     act(() => { buffer.click(); });
     expect(seen).toEqual([false]);
     unmount();

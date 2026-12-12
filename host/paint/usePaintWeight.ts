@@ -32,6 +32,9 @@ export interface PaintWeightHandle {
   readonly active: boolean;
   readonly canActivate: boolean;
   readonly reason: string;
+  /** 归点方法：range 看半径、brush 刷点；由 active 派生，退出笔刷立刻回 range（draw 同）。 */
+  readonly method: 'range' | 'brush';
+  readonly setMethod: (next: 'range' | 'brush') => void;
   readonly weightMode: 'add' | 'remove';
   readonly weightKind: 'normal' | 'zero';
   /** 屏幕滑杆值：相对素材长边的比例。 */
@@ -213,7 +216,7 @@ function useWeightActions(options: {
     if (bone === null || proto === null || kind === null) return;
     const patches = rangeWeightPatchesOf(proto, bone);
     if (patches.length === 0) {
-      setMessage('范围半径内没有可写的点：先设影响半径，或把点靠近骨');
+      setMessage('半径内没有可改的权重：单骨点已经是 1，或点都不在半径内');
       return;
     }
     void edit(kind, { k: 'weightsAll', edits: patches }).then((ok) => {
@@ -224,15 +227,41 @@ function useWeightActions(options: {
   return { press, drag, release, applyRange };
 }
 
-export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
-  const { proto, kind, bone, mode, editSub, action, edit } = options;
-  const canActivate = mode === 'edit' && editSub === 'bone' && action.enabled;
+/** 会话开关与提示：只存值，不碰视图或写盘。 */
+function useWeightKnobs() {
   const [active, setActive] = useState(false);
   const [weightMode, setWeightMode] = useState<'add' | 'remove'>('add');
   const [weightKind, setWeightKind] = useState<'normal' | 'zero'>('normal');
+  const [message, setMessage] = useState<string | null>(null);
+  return { active, setActive, weightMode, setWeightMode, weightKind, setWeightKind, message, setMessage };
+}
+
+/** 离开可刷面 / 换骨时清场：笔刷关掉，临时表与提示一起清。 */
+function useWeightReset(
+  canActivate: boolean,
+  bone: string | null,
+  clear: () => void,
+  setActive: (next: boolean) => void,
+  setMessage: (next: string | null) => void,
+): void {
+  useEffect(() => {
+    if (!canActivate) {
+      setActive(false);
+      clear();
+    }
+  }, [canActivate, clear, setActive]);
+  useEffect(() => {
+    clear();
+    setMessage(null);
+  }, [bone, clear, setMessage]);
+}
+
+export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
+  const { proto, kind, bone, mode, editSub, action, edit } = options;
+  const canActivate = mode === 'edit' && editSub === 'bone' && action.enabled;
+  const { active, setActive, weightMode, setWeightMode, weightKind, setWeightKind, message, setMessage } = useWeightKnobs();
   const [showBuffer, setShowBuffer] = useState(true);
   const [showPreOutline, setShowPreOutline] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
   const brush = useWeightRadius(proto);
   const session = useWeightView(proto, bone);
   const actions = useWeightActions({
@@ -252,16 +281,7 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     weightKind,
     radius: brush.radius,
   });
-  useEffect(() => {
-    if (!canActivate) {
-      setActive(false);
-      session.clear();
-    }
-  }, [canActivate, session.clear]);
-  useEffect(() => {
-    session.clear();
-    setMessage(null);
-  }, [bone, session.clear]);
+  useWeightReset(canActivate, bone, session.clear, setActive, setMessage);
 
   const toggle = useCallback(() => {
     if (active) {
@@ -278,10 +298,17 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     setMessage(null);
   }, [active, action.reason, canActivate, session.clear]);
 
+  const setMethod = useCallback((next: 'range' | 'brush') => {
+    if ((next === 'brush') === active) return;
+    toggle();
+  }, [active, toggle]);
+
   return {
     active,
     canActivate,
     reason: action.reason,
+    method: active ? 'brush' : 'range',
+    setMethod,
     weightMode,
     weightKind,
     radiusRatio: brush.ratio,

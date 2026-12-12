@@ -35,6 +35,7 @@ import { usePaintBind } from './usePaintBind.ts';
 import { useEditDelete } from './usePaintEditDelete.ts';
 import { usePaintWeightFor } from './usePaintWeightFor.ts';
 import { PaintWeightDock } from './PaintWeightDock.tsx';
+import { poseWeightMarks } from './paint-weight-marks.ts';
 import type { PaintShow } from './ViewDock.tsx';
 import { usePaintDisplay } from './paint-display.ts';
 
@@ -314,7 +315,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         ik={ik}
         ikOn={ikOn}
         weightDock={<PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} />}
-        weightMarks={{ showBuffer: weight.showBuffer, showPreOutline: weight.showPreOutline, onShowBuffer: weight.setShowBuffer, onShowPreOutline: weight.setShowPreOutline }}
+        weightMarks={poseWeightMarks({ weight, node, path: found?.path ?? '', onBone: actions.onBone })}
         onResetPose={resetPose}
         onSetIk={setIkChain}
         onClearIk={clearIk}

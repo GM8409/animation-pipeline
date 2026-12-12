@@ -26,6 +26,7 @@
 - 归点笔刷已落（2026-12-13）：`runtime/interpreters/fig-weight.ts` + `runtime/weights.ts` 出可显示 / 可写点视图与范围补丁；`usePaintWeight` 管笔刷开关 / 添加 / 移除 / 0 权 / 半径 / 临时权重表；`PaintCanvas` 接按下 / 拖动 / 抬手，点状态、缓冲区、前置轮廓、刷圈画在 `paint-weight-overlay.ts`；编辑 · 骨架新增归点坞。`bindPartOf` 换骨时同步铺全刚体 `wts`；`bone.wtR` 进 schema / `BoneEdit` / 骨架树。实测：`upper` 骨 32 点，移除刷掉 10 点后 summary 变「单 22 / 空 10」，「取消」立刻可用；取消后磁盘 `proto.json` 未变。多骨另用临时工程 `_weight-multi` 验过：22 点长条前 11 点单 `upper`、后 11 点 `upper .4 + fore .6`，选 `upper` / `fore` 都显示「单 11 / 多 11」，multi 点带外圈与骨数 `2`；截图 `docs/shots/2026-12-13-paint-weight-multi-upper.png`、`...-multi-fore.png`。
 - 未做：`unbind` 有策略但真实入口在 `PartBinds`（未读策略）；旧 proto 的一次性写回迁移。
 - 骨架姿态叠层已落（2026-12-13）：`drawWeightMarks` 从归点叠加层拆出，姿态下只画骨缓冲与前置轮廓、不画点状态；`SkeletonPoseDock` 加「显示缓冲区 / 前置轮廓」，和编辑·骨架共用同一份会话开关。实测 `upper.wtR = 45` 时胶囊与两端虚线圆出现，取消勾选后消失、前置轮廓保留；截图 `docs/shots/2026-12-13-paint-pose-buffer.png`、`...-paint-pose-buffer-off.png`。
+- 归点方式已对齐 draw（2026-12-13）：`method` 由 `active` 派生，退出笔刷回 `range`；坞改成「方式：范围 / 手动」，范围态只出影响半径 + 应用，手动态只出添加 / 移除 / 0 权 / 笔刷大小。姿态坞补同一套范围面板（手动置灰），影响半径写 `bone.wtR`、应用范围走 `weightsAll`。实机：范围 / 手动互切正常，姿态改半径 60 落盘，多骨工程姿态应用写入 `band.wts[21] = upper .607 / fore .393`。
 
 
 ---

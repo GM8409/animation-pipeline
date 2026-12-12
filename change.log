@@ -19,6 +19,32 @@
 
 ---
 
+## #120 · 2026-12-13 · 归点方式对齐 draw：范围 / 手动不并列常驻
+
+**做了什么**
+- `usePaintWeight` 增 `method`（`active ? 'brush' : 'range'`）与 `setMethod`；笔刷关掉即回 `range`，不再有独立常驻的方法状态。`useWeightKnobs` / `useWeightReset` 拆出，函数回到 80 行内。
+- 归点坞改成 draw 的「方式：范围 / 手动」：范围态只显示影响半径 + 应用范围权重；手动态只显示添加 / 移除、正常 / 0 权、笔刷大小；统计与缓冲 / 前置轮廓两态都在。点「范围」等价于退出笔刷。
+- 姿态坞补归点面板：范围 / 手动（手动置灰，title 写“进入骨架编辑后刷点”）、影响半径（写 `bone.wtR`，经 `actions.onBone` 直接落盘）、应用范围权重（`weightsAll`）、提示行。
+- 新 `host/paint/paint-weight-marks.ts`：`PaintWeightMarks` 类型、`DEFAULT_WEIGHT_MARKS`、`poseWeightMarks()`；`PaintChrome` 417→400 内、`PaintShell` 406→400 内、`usePaintWeight` 87→80 内。
+- 范围空补丁文案改成“半径内没有可改的权重：单骨点已经是 1，或点都不在半径内”——旧文案把“无变化”说成“没有可写的点”。
+
+**为什么这么做**
+- draw 的 `setWeightBrush(false)` 里直接 `weightMethod='range'`；「手动」只是进笔刷的入口，不是并列的常驻开关。此前我们的坞同时摆着笔刷开关、半径与应用，两个方法的状态混在一起。
+- draw 的骨架面板有「归点方法 + 影响半径 + 应用」，骨架态能检查也能改半径；我们之前在姿态里只有两个显示开关，半径只能回编辑面改。
+- 范围应用对“单骨且已是 1”的部件确实无可写；draw 会照写一份等值的 `wts`，我们选择不制造等值表，只把理由说清楚。
+
+**怎么验的**
+- 实机（临时 `_weight-ui`，`upper.wtR = 45`）：编辑 · 骨架范围态没有「添加影响」、影响半径显示 45；点「手动」出现添加 / 移除与笔刷大小、影响半径收起；点「范围」回 range。姿态坞「手动」禁用，`影响半径` 改 60 后磁盘 `proto.json` 为 60。截图 `docs/shots/2026-12-13-paint-weight-method-range.png`、`...-method-brush.png`、`...-paint-pose-weight-panel.png`。
+- 实机（临时 `_multi-apply`，22 点长条 + `upper.wtR = 60`）：姿态下点「应用范围权重」，提示“已按范围写入 1 个部件”；磁盘 `band.wts[21]` 变 `upper .607 / fore .393`。截图 `docs/shots/2026-12-13-paint-pose-apply.png`。
+- `tests/host/paint.test.tsx` 15 条全绿（姿态坞 1 条扩成：两开关默认开、手动禁用、半径 0、应用置灰）。
+- `npm run check`：83 文件 / 776 tests 全绿。
+
+**下一步**
+- draw 范围态还有「半径内 N 点」计数与“重置为自动”入口，未搬。
+- 姿态坞与编辑坞现在各有一份半径输入；draw 也只有一份（骨架面板），是否合成一个共用组件待定。
+
+---
+
 ## #119 · 2026-12-13 · 骨架姿态的缓冲区 / 前置轮廓
 
 **做了什么**

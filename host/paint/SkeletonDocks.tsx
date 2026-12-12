@@ -65,6 +65,12 @@ export function SkeletonPoseDock({
   pose,
   ik,
   ikOn,
+  weightMethod,
+  onWeightMethod,
+  wtR,
+  onWtR,
+  onApplyRange,
+  weightMessage,
   showBuffer,
   showPreOutline,
   onShowBuffer,
@@ -80,6 +86,12 @@ export function SkeletonPoseDock({
   readonly pose: Readonly<Record<string, number>>;
   readonly ik: readonly string[] | null;
   readonly ikOn: boolean;
+  readonly weightMethod: 'range' | 'brush';
+  readonly onWeightMethod: (next: 'range' | 'brush') => void;
+  readonly wtR: number;
+  readonly onWtR: (next: number) => void;
+  readonly onApplyRange: () => void;
+  readonly weightMessage: string | null;
   readonly showBuffer: boolean;
   readonly showPreOutline: boolean;
   readonly onShowBuffer: (next: boolean) => void;
@@ -120,6 +132,39 @@ export function SkeletonPoseDock({
       {ik === null ? null : (
         <p className="muted" data-testid="paint-ik-chain">
           链：{ik.join(' → ')}
+        </p>
+      )}
+      <div className="row">
+        <span className="muted">归点</span>
+        <button type="button" data-testid="paint-pose-method-range" data-on={weightMethod === 'range' ? '1' : '0'} onClick={() => onWeightMethod('range')}>
+          范围
+        </button>
+        <button type="button" data-testid="paint-pose-method-brush" data-on={weightMethod === 'brush' ? '1' : '0'} disabled title="进入骨架编辑后刷点">
+          手动
+        </button>
+      </div>
+      <label className="row" style={{ alignItems: 'center' }}>
+        <span>影响半径</span>
+        <input
+          key={`${node?.id ?? ''}:${wtR}`}
+          type="number"
+          data-testid="paint-pose-wtr"
+          min={0}
+          step={0.01}
+          defaultValue={wtR}
+          disabled={node === null}
+          onBlur={(event) => onWtR(Math.max(0, Number(event.currentTarget.value) || 0))}
+          style={{ width: 72 }}
+        />
+      </label>
+      <div className="btns">
+        <button type="button" data-testid="paint-pose-apply" disabled={node === null || wtR <= 0} onClick={onApplyRange}>
+          应用范围权重
+        </button>
+      </div>
+      {weightMessage === null ? null : (
+        <p className="muted" data-testid="paint-pose-weight-msg" style={{ margin: '4px 0', color: '#d8b46a' }}>
+          {weightMessage}
         </p>
       )}
       <label className="row">
