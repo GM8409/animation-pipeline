@@ -88,7 +88,11 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return change.name === null ? `已清掉 ${change.bone} 的骨名（${ms} ms）` : `已把 ${change.bone} 改名为「${change.name}」（${ms} ms）`;
     case 'parentAll':
       return `已把 ${change.bones.length} 根骨挂到 ${change.parent ?? '根'} 下（世界位置没动，${ms} ms）`;
-    default:
-      return `已加骨 ${bone}（挂在 ${(change as { parent: string }).parent} 下，${ms} ms）`;
+    case 'box':
+      return `已改部件 ${change.part} 的盒 → ${change.box.w}×${change.box.h}（${ms} ms）`;
+    case 'radius':
+      return `已改部件 ${change.part} 圆角 → ${change.radius}（${ms} ms）`;
+    case 'add':
+      return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
   }
 }

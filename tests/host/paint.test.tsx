@@ -60,6 +60,7 @@ describe('绘画台', () => {
         onPick: () => undefined,
         onAng: () => undefined,
         onPickPart: () => undefined,
+        onBox: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-stage"]') as HTMLElement).textContent ?? '';

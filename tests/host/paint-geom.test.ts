@@ -1,0 +1,86 @@
+// B8i · 绘画台的"拖角改盒"几何：把手位置、世界点 → 局部、拖角 → 新盒
+//
+// 只测纯函数（`partHandlesOf`）：画布上的指针事件是薄壳，把几何算对才是这事的核心。
+// 三条硬要求：把手落在**画出来的**四个角上（含骨转与 unit）、带 `rot` 的部件不给把手、
+// 拖角时对角固定且宽高至少 1。
+import { describe, expect, it } from 'vitest';
+import { PrototypeSchema } from '../../contract/schema/index';
+import { partHandlesOf } from '../../host/paint/paint-geom';
+
+const parse = (raw: unknown) => {
+  const result = PrototypeSchema.safeParse(raw);
+  if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+  if (result.data.engine !== 'fig') throw new Error('不是 fig 原型');
+  return result.data;
+};
+
+const rig = (ang = 0, extra: Record<string, unknown> = {}) =>
+  parse({
+    kind: 'arm',
+    engine: 'fig',
+    bones: [
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'upper', parent: 'root', x: 0, y: 0, ang, len: 120 },
+    ],
+    parts: [{ id: 'hand', bone: 'upper', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' }, ...extra }],
+  });
+
+describe('partHandlesOf · 把手', () => {
+  it('无骨件：把手就是盒的四角，与 figPartBoxes 的盒一致', () => {
+    const proto = parse({
+      kind: 'card',
+      engine: 'fig',
+      bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+      parts: [{ id: 'body', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    const handles = partHandlesOf(proto, 'body')!;
+    expect(handles.corners).toEqual([
+      { x: 0, y: 0 },
+      { x: 320, y: 0 },
+      { x: 320, y: 200 },
+      { x: 0, y: 200 },
+    ]);
+  });
+
+  it('挂骨且骨转 90°：把手跟着骨转（不是屏幕上的轴对齐盒）', () => {
+    const handles = partHandlesOf(rig(90), 'hand')!;
+    // (x,y) → (-y,x)：左上 (0,-10) → (10,0)；右上 (20,-10) → (10,20)
+    expect(handles.corners[0]!.x).toBeCloseTo(10, 6);
+    expect(handles.corners[0]!.y).toBeCloseTo(0, 6);
+    expect(handles.corners[1]!.x).toBeCloseTo(10, 6);
+    expect(handles.corners[1]!.y).toBeCloseTo(20, 6);
+  });
+
+  it('`unit` 要进把手：unit=2 时角点翻倍', () => {
+    const handles = partHandlesOf(parse({ ...rig(0), unit: 2 }), 'hand')!;
+    expect(handles.corners[1]).toMatchObject({ x: 40, y: -20 });
+  });
+
+  it('带 `rot` 的部件不给把手（拖斜边回写 x/y/w/h 只能靠猜）', () => {
+    expect(partHandlesOf(rig(0, { rot: 30 }), 'hand')).toBeNull();
+    expect(partHandlesOf(rig(), 'nope')).toBeNull();
+  });
+});
+
+describe('partHandlesOf · 拖角', () => {
+  it('拖右下角：左上固定，盒跟着指针', () => {
+    const handles = partHandlesOf(rig(), 'hand')!;
+    expect(handles.boxFrom(2, { x: 60, y: 40 })).toEqual({ x: 0, y: -10, w: 60, h: 50 });
+  });
+
+  it('拖过对角：不出现负宽高，盒翻到另一侧（对角仍固定）', () => {
+    const handles = partHandlesOf(rig(), 'hand')!;
+    expect(handles.boxFrom(2, { x: -30, y: -50 })).toEqual({ x: -30, y: -50, w: 30, h: 40 });
+  });
+
+  it('拖到对角上：宽高收到 1，不退化成 0（0 宽的盒量出来看不见）', () => {
+    const handles = partHandlesOf(rig(), 'hand')!;
+    expect(handles.boxFrom(2, { x: 0, y: -10 })).toEqual({ x: 0, y: -10, w: 1, h: 1 });
+  });
+
+  it('骨转 90° 时指针换算回局部再改盒：世界里的点先减骨帧、再反转', () => {
+    const handles = partHandlesOf(rig(90), 'hand')!;
+    // 骨转 90°：局部 (60,40) 在世界是 (-40,60)。拖右下角到那里 = 盒扩到 60×50，左上不动。
+    expect(handles.boxFrom(2, { x: -40, y: 60 })).toEqual({ x: 0, y: -10, w: 60, h: 50 });
+  });
+});

@@ -4,7 +4,7 @@
 // 这边只有一份 **static** 适配——素材没有时间轴，画布永远停在静息态。
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { boneTreeOf } from '../../runtime/bones.ts';
+import { boneSticksOf, boneTreeOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 
 /** 素材局部坐标 → 画布像素：`p * scale + o`。 */export interface Fit {
@@ -80,6 +80,70 @@ export function withAng(proto: FigProto, bone: string, ang: number): FigProto {
     ...proto,
     bones: proto.bones.map((item) => (item.id === bone ? { ...item, ang } : item)),
   };
+}
+
+
+/**
+ * 对象态"拖角改盒"的四个把手（世界坐标）与反算。
+ *
+ * 为什么只对 `rot` 为空/0 的部件给把手：`drawFig` 的画法是"骨帧 → 缩放 → 绕盒中心转 `rot`"，
+ * 而 `box` 的 x/y/w/h 是**转之前**的轴对齐矩形。带着 `rot` 拖角，屏幕上拖的是斜的边，
+ * 落到 `box` 上却要同时改 x/y/w/h 三个量，怎么映射都得替人猜。`rot` 只在删骨解绑时写入，
+ * 那种部件用右栏数值改，不给一个会乱跳的把手。
+ */
+interface PartHandles {
+  /** 顺序 = 盒的四角：左上 / 右上 / 右下 / 左下（按**局部**轴，随骨转）。 */
+  readonly corners: readonly { readonly x: number; readonly y: number }[];
+  /** 世界点 → 这块部件的局部坐标（`toLocal` 的逆，含骨帧与 `unit`）。 */
+  toLocal(point: { x: number; y: number }): { x: number; y: number };
+  /** 拖第 `index` 个角到 `point`：对角固定，宽高至少 1。 */
+  boxFrom(index: number, point: { x: number; y: number }): Box;
+}
+
+export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
+  const part = proto.parts.find((item) => item.id === partId);
+  if (part === undefined || (part.rot ?? 0) !== 0) return null;
+  const unit = proto.unit ?? 1;
+  const stick = part.bone === undefined ? undefined : boneSticksOf(proto, {}).find((item) => item.id === part.bone);
+  const frame = stick === undefined ? { x: 0, y: 0, ang: 0 } : { x: stick.x1, y: stick.y1, ang: angleAt({ x: stick.x1, y: stick.y1 }, { x: stick.x2, y: stick.y2 }) };
+  const cos = Math.cos((frame.ang * Math.PI) / 180);
+  const sin = Math.sin((frame.ang * Math.PI) / 180);
+  const { x, y, w, h } = part.box;
+  const corners = [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + h },
+    { x, y: y + h },
+  ].map((point) => {
+    const px = point.x * unit;
+    const py = point.y * unit;
+    return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
+  });
+  const toLocal = (point: { x: number; y: number }): { x: number; y: number } => {
+    const dx = point.x - frame.x;
+    const dy = point.y - frame.y;
+    return { x: (dx * cos + dy * sin) / unit, y: (-dx * sin + dy * cos) / unit };
+  };
+  return {
+    corners,
+    toLocal,
+    boxFrom: (index, point) => {
+      const fixed = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }][(index + 2) % 4]!;
+      const moving = toLocal(point);
+      const x0 = Math.min(fixed.x, moving.x);
+      const y0 = Math.min(fixed.y, moving.y);
+      return {
+        x: round1(x0),
+        y: round1(y0),
+        w: Math.max(1, round1(Math.abs(moving.x - fixed.x))),
+        h: Math.max(1, round1(Math.abs(moving.y - fixed.y))),
+      };
+    },
+  };
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;

@@ -19,7 +19,7 @@ import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
 import { panBy, zoomAt } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
-import { angleAt, fitOf, hitBone, parentWorldAng, toLocal, withAng } from './paint-geom.ts';
+import { angleAt, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
 
 /** 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。 */
@@ -36,14 +36,19 @@ export interface PaintCanvasProps {
   readonly onAng: (bone: string, ang: number) => void;
   /** 对象态点中一块部件（点空白 = null）。 */
   readonly onPickPart: (part: string | null) => void;
+  /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
+  readonly onBox: (part: string, box: Box) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, onPick, onAng, onPickPart }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, onPick, onAng, onPickPart, onBox }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
+  const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
   const dragRef = useRef<{ bone: string; joint: { x: number; y: number } } | null>(null);
   const panRef = useRef<{ x: number; y: number } | null>(null);
+  /** 拖角预览：`box` 是这一块的局部盒，抬 pointer 才落盘。 */
+  const resizeRef = useRef<{ part: string; index: number; box: Box; changed: boolean } | null>(null);
   /** `null` = 用"适配素材"那一份；一旦缩放/平移过就换成自己的值。 */
   const viewRef = useRef<Viewport | null>(null);
   const fitRef = useRef<Fit | null>(null);
@@ -51,6 +56,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
   const partsRef = useRef<readonly { readonly id: string; readonly box: Box }[]>([]);
   const angRef = useRef(onAng);
   angRef.current = onAng;
+  const boxRef = useRef(onBox);
+  boxRef.current = onBox;
 
   useEffect(() => {
     const el = ref.current;
@@ -63,7 +70,9 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     ctx.fillStyle = '#0b0b0f';
     ctx.fillRect(0, 0, width, height);
     const over = overrideRef.current;
-    const view = over === null ? proto : withAng(proto, over.bone, over.ang);
+    const resize = resizeRef.current;
+    const angled = over === null ? proto : withAng(proto, over.bone, over.ang);
+    const view = resize === null ? angled : withBox(angled, resize.part, resize.box);
     const box = measureFig(view, {});
     const fit = fitOf(box, width, height);
     fitRef.current = fit;
@@ -78,8 +87,13 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     sticksRef.current = sticks;
     const boxes = figPartBoxes(view, {});
     partsRef.current = boxes;
-    if (showBones) drawSticks(ctx, sticks, cam, bone);
-    else if (part !== null) drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
+    if (showBones) {
+      drawSticks(ctx, sticks, cam, bone);
+      return;
+    }
+    drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
+    const handles = part === null ? null : partHandlesOf(view, part);
+    if (handles !== null) drawHandles(ctx, handles.corners, cam);
   }, [proto, width, height, bone, part, showBones, version]);
 
   // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
@@ -125,7 +139,16 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     if (point === null || fit === null) return;
     const cam = viewRef.current ?? fit;
     if (!showBones) {
-      // 对象态：先看点中了哪一块（后画的在上面，所以倒序），点空白 = 放下选中并开始平移。
+      // 对象态：先看有没有抓住选中块的四角（拖角改盒），再看点中了哪一块（后画的在上面，所以倒序），
+      // 点空白 = 放下选中并开始平移。
+      const handles = part === null ? null : partHandlesOf(proto, part);
+      const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
+      const target = proto.parts.find((item) => item.id === part);
+      if (handles !== null && index >= 0 && target !== undefined) {
+        resizeRef.current = { part: part!, index, box: target.box, changed: false };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
       const hit = [...partsRef.current].reverse().find((item) => inBox(point, item.box)) ?? null;
       onPickPart(hit === null ? null : hit.id);
       if (hit !== null) return;
@@ -162,8 +185,24 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
       return;
     }
     const drag = dragRef.current;
-    if (drag === null) return;
+    const resize = resizeRef.current;
     const point = localOf(event);
+    if (resize !== null) {
+      const handles = partHandlesOf(proto, resize.part);
+      if (handles === null || point === null) return;
+      resizeRef.current = { ...resize, box: handles.boxFrom(resize.index, point), changed: true };
+      setVersion((value) => value + 1);
+      return;
+    }
+    if (drag === null) {
+      // 只在没拖的时候换光标：拖到一半光标跳来跳去会让人以为抓丢了。
+      const cam = viewRef.current ?? fitRef.current;
+      if (cam === null) return;
+      const handles = part !== null && !showBones ? partHandlesOf(proto, part) : null;
+      const onCorner = handles !== null && point !== null && hitHandle(handles.corners, point, 12 / cam.scale) >= 0;
+      setCursor(showBones ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
+      return;
+    }
     if (point === null) return;
     const ang = round1(angleAt(drag.joint, point) - parentWorldAng(proto, drag.bone));
     overrideRef.current = { bone: drag.bone, ang };
@@ -174,8 +213,15 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     panRef.current = null;
     const drag = dragRef.current;
     const over = overrideRef.current;
+    const resize = resizeRef.current;
     dragRef.current = null;
     overrideRef.current = null;
+    resizeRef.current = null;
+    if (resize !== null) {
+      if (resize.changed) boxRef.current(resize.part, resize.box);
+      setVersion((value) => value + 1);
+      return;
+    }
     if (drag !== null && over !== null && over.bone === drag.bone) angRef.current(drag.bone, over.ang);
   };
 
@@ -187,7 +233,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      style={{ width: '100%', height: 'auto', display: 'block', cursor: showBones ? 'crosshair' : 'grab', touchAction: 'none' }}
+      style={{ width: '100%', height: 'auto', display: 'block', cursor, touchAction: 'none' }}
     />
   );
 }
@@ -223,6 +269,40 @@ function round1(value: number): number {
 /** 点在不在部件盒里（盒是骨解算后的世界 AABB，与 `figPartBoxes` 同一条链）。 */
 function inBox(point: { x: number; y: number }, box: Box): boolean {
   return point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h;
+}
+
+/** 对象态选中一块时的四个拖角把手：8px 实心方块，比虚线框显眼（draw 的 shape 把手同形）。 */
+function drawHandles(ctx: CanvasRenderingContext2D, corners: readonly { readonly x: number; readonly y: number }[], cam: Viewport): void {
+  ctx.save();
+  ctx.fillStyle = '#ffd166';
+  ctx.strokeStyle = '#0b0b0f';
+  ctx.lineWidth = 1;
+  for (const point of corners) {
+    const x = point.x * cam.scale + cam.ox;
+    const y = point.y * cam.scale + cam.oy;
+    ctx.fillRect(x - 4, y - 4, 8, 8);
+    ctx.strokeRect(x - 4, y - 4, 8, 8);
+  }
+  ctx.restore();
+}
+
+/** 离哪个角最近（`tol` 是素材局部单位）；都没碰到 = -1。 */
+function hitHandle(corners: readonly { readonly x: number; readonly y: number }[], point: { x: number; y: number }, tol: number): number {
+  let best = -1;
+  let bestD = tol;
+  corners.forEach((corner, index) => {
+    const d = Math.hypot(point.x - corner.x, point.y - corner.y);
+    if (d <= bestD) {
+      best = index;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+/** 拖角预览：只改这一块的盒，其余原样（落盘走 `onBox`，校验在 `editPartOf`）。 */
+function withBox(proto: FigProto, part: string, box: Box): FigProto {
+  return { ...proto, parts: proto.parts.map((item) => (item.id === part ? { ...item, box } : item)) };
 }
 
 /** 对象态的选中框：虚线，不挡几何（draw 对象态选中一块形状时的观感）。 */

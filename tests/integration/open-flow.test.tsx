@@ -45,6 +45,19 @@ const flush = async (): Promise<void> => {
   });
 };
 
+/**
+ * 等条件成立（最多 `ms`）：这里真起 writer 读盘，等"两个 60ms"是赌机器不忙——
+ * 并行跑门禁时被打断过两次。轮询到条件成立就往下走，才是这条测试要的语义。
+ */
+const until = async (ok: () => boolean, ms = 3000): Promise<void> => {
+  const end = Date.now() + ms;
+  while (Date.now() < end && !ok()) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+  }
+};
+
 beforeAll(async () => {
   work = mkdtempSync(path.join(tmpdir(), 'anim-open-'));
   // happy-dom 里 `import.meta.url` 不是 file://（是 http://localhost/…），只能拼 cwd
@@ -79,6 +92,7 @@ describe('没有工程 → 面板 → 打开 → store 有段', () => {
       root.render(<Harness />);
     });
     await flush();
+    await until(() => document.querySelector('[data-testid="dir-demo"]') !== null);
     expect(document.querySelector('[data-testid="project-modal"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="dir-demo"]')?.getAttribute('data-project')).toBe('1');
   });
@@ -88,11 +102,11 @@ describe('没有工程 → 面板 → 打开 → store 有段', () => {
       root.render(<Harness />);
     });
     await flush();
+    await until(() => document.querySelector('[data-testid="dir-demo"]') !== null);
     await act(async () => {
       document.querySelector<HTMLElement>('[data-testid="dir-demo"]')?.click();
     });
-    await flush();
-    await flush();
+    await until(() => sceneStore.get().scene !== null);
     const state = sceneStore.get();
     expect(state.error).toBeNull();
     expect(state.root).toBe(path.join(work, 'demo'));

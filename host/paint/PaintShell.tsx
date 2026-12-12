@@ -84,7 +84,6 @@ function PaintBody() {
   usePaintKeys(skeleton, setSkeleton, setBone);
   const { current, found, tree, node, total, width, height } = paintScene(state, kind, bone);
   const actions = paintActions(current, bones, boneDrop, setBone);
-
   return (
     <div
       className="shell"
@@ -120,6 +119,7 @@ function PaintBody() {
         onPick={setBone}
         onPickPart={setPart}
         onAng={actions.onAng}
+        onBox={actions.onBox}
       />
       <PaintDocks
         found={found}

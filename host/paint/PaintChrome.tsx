@@ -90,6 +90,7 @@ export function PaintStage({
   onPick,
   onPickPart,
   onAng,
+  onBox,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -99,6 +100,7 @@ export function PaintStage({
   readonly skeleton: boolean;
   readonly onPick: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
+  readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
 }) {
   if (found === null) {
@@ -128,6 +130,7 @@ export function PaintStage({
         onPick={onPick}
         onAng={onAng}
         onPickPart={onPickPart}
+        onBox={onBox}
       />
     </main>
   );
