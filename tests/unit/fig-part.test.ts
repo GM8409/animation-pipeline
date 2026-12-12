@@ -7,6 +7,7 @@ import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import { measureFig } from '../../runtime/interpreters/fig';
 import { editPartOf, partBoxesOf } from '../../runtime/interpreters/fig-part';
+import { cornersOf, IDENTITY_FRAME } from '../../runtime/interpreters/fig-frames';
 
 const parse = (raw: unknown): Extract<Prototype, { engine: 'fig' }> => {
   const result = PrototypeSchema.safeParse(raw);
@@ -221,6 +222,111 @@ describe('editPartOf · 拖点', () => {
 
   it('加点找不到边：明确抛', () => {
     expect(() => editPartOf(square(), { k: 'pointInsert', part: 'body', a: 0, b: 2, point: [10, 10] })).toThrow(/没有边/);
+  });
+});
+
+describe('editPartOf · 刚性自转', () => {
+  it('绕自身盒中心转 90°：rot 记 90、pivot 落在盒中心、盒不动', () => {
+    const out = parse(editPartOf(rigged(), { k: 'rotate', part: 'hand', deg: 90, origin: [10, 0] }));
+    expect(out.parts[0]?.rot).toBe(90);
+    expect(out.parts[0]?.pivot).toEqual([10, 0]);
+    expect(out.parts[0]?.box).toEqual({ x: 0, y: -10, w: 20, h: 20 });
+    expect(out.bones).toEqual(rigged().bones);
+  });
+
+  it('绕远处点转 90°：原始点整体平移、支点跟着搬，角点落到刚体旋转的位置', () => {
+    const before = parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [],
+      parts: [
+        {
+          id: 'body',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] },
+        },
+      ],
+    });
+    const out = parse(editPartOf(before, { k: 'rotate', part: 'body', deg: 90, origin: [50, 0] }));
+    const part = out.parts[0]!;
+    // 支点 (10,10) 绕 (50,0) 转 90° → (40,-40)；原始点跟着平移 (30,-50)
+    expect(part.rot).toBe(90);
+    expect(part.pivot).toEqual([40, -40]);
+    expect(part.box).toEqual({ x: 30, y: -50, w: 20, h: 20 });
+    expect(part.paint).toMatchObject({ points: [[30, -50], [50, -50], [50, -30], [30, -30]] });
+    // 渲染口径：原始点 (30,-50) 绕 pivot (40,-40) 转 90° → 刚体旋转后的 (50,-50)
+    const corners = cornersOf(part, IDENTITY_FRAME, 1);
+    expect(corners[0]![0]).toBeCloseTo(50, 6);
+    expect(corners[0]![1]).toBeCloseTo(-50, 6);
+  });
+
+  it('同一支点转 +90 再 -90：回到原形（rot / pivot 都删掉）', () => {
+    const before = parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [],
+      parts: [
+        {
+          id: 'body',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] },
+        },
+      ],
+    });
+    const once = editPartOf(before, { k: 'rotate', part: 'body', deg: 90, origin: [50, 0] });
+    const back = parse(editPartOf(once, { k: 'rotate', part: 'body', deg: -90, origin: [50, 0] }));
+    const part = back.parts[0]!;
+    expect(part.rot).toBeUndefined();
+    expect(part.pivot).toBeUndefined();
+    expect(part.box).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+    part.paint.type === 'shape' &&
+      part.paint.points?.forEach(([x, y], i) => {
+        const base = [[0, 0], [20, 0], [20, 20], [0, 20]][i]!;
+        expect(x).toBeCloseTo(base[0]!, 3);
+        expect(y).toBeCloseTo(base[1]!, 3);
+      });
+  });
+
+  it('0° 是空操作；未知部件 / 非有限数 / path 画法明确抛', () => {
+    const before = rigged();
+    expect(editPartOf(before, { k: 'rotate', part: 'hand', deg: 0, origin: [0, 0] })).toBe(before);
+    expect(() => editPartOf(before, { k: 'rotate', part: 'nope', deg: 10, origin: [0, 0] })).toThrow(/没有部件/);
+    expect(() => editPartOf(before, { k: 'rotate', part: 'hand', deg: Number.NaN, origin: [0, 0] })).toThrow(/有限数/);
+    const pathy = parse({
+      kind: 'star',
+      engine: 'fig',
+      bones: [],
+      parts: [{ id: 'star', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', path: 'M0 0 L10 10' } }],
+    });
+    expect(() => editPartOf(pathy, { k: 'rotate', part: 'star', deg: 10, origin: [0, 0] })).toThrow(/path/);
+  });
+
+  it('转过的块平移：支点跟着盒中心一起搬；缩放不动支点（draw 的 instMove / instScale）', () => {
+    const before = parse({
+      kind: 'box',
+      engine: 'fig',
+      bones: [],
+      parts: [{ id: 'body', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] } }],
+    });
+    const turned = editPartOf(before, { k: 'rotate', part: 'body', deg: 90, origin: [50, 0] });
+    const moved = editPartOf(turned, { k: 'box', part: 'body', box: { x: 40, y: 10, w: 20, h: 20 } });
+    expect(moved.parts[0]?.pivot).toEqual([50, 20]);
+    const scaled = editPartOf(moved, { k: 'box', part: 'body', box: { x: 40, y: 10, w: 40, h: 40 } });
+    expect(scaled.parts[0]?.pivot).toEqual([50, 20]);
+  });
+
+  it('rotateAll 是原子操作：有一块不认识就整批不写', () => {
+    const before = rigged();
+    expect(() =>
+      editPartOf(before, {
+        k: 'rotateAll',
+        edits: [
+          { part: 'hand', deg: 10, origin: [0, 0] },
+          { part: 'nope', deg: 10, origin: [0, 0] },
+        ],
+      }),
+    ).toThrow(/没有部件/);
+    expect(before.parts[0]?.rot).toBeUndefined();
   });
 });
 

@@ -273,8 +273,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       onPickPart={setPart}
       onAng={actions.onAng}
       onPose={(_boneId, next) => setPose(next)}
-      onBox={actions.onBox}
-      onBoxes={actions.onBoxes}
+      onBox={actions.onBox} onBoxes={actions.onBoxes} onRotates={actions.onRotates}
       onDraftPart={beginPending}
       onDraftBone={boneChain.draft}
       onBoneDraft={boneChain.onCount}

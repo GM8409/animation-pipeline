@@ -5,7 +5,7 @@
 import type { Box } from '../../contract/types.ts';
 import { shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { boneSticksOf, boneTreeOf } from '../../runtime/bones.ts';
+import { boneSticksOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 
 /** 素材局部坐标 → 画布像素：`p * scale + o`。 */export interface Fit {
@@ -63,21 +63,7 @@ export function angleAt(joint: { x: number; y: number }, point: { x: number; y: 
  * 一根骨的父链世界角（度）：`Bone.ang` 是相对父骨的角度，指针量出来的是世界角，
  * 两者差一个"父链累计"。找不到骨时按 0（根骨）。
  */
-export function parentWorldAng(proto: Prototype, bone: string): number {
-  if (proto.engine !== 'fig') return 0;
-  const nodes = boneTreeOf(proto);
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  let cursor = byId.get(bone)?.parent ?? null;
-  let sum = 0;
-  // 树的深度有限，但坏数据成环时别死循环：走满一圈就停。
-  for (let guard = 0; cursor !== null && guard < nodes.length; guard += 1) {
-    const node = byId.get(cursor);
-    if (node === undefined) break;
-    sum += node.ang;
-    cursor = node.parent;
-  }
-  return sum;
-}
+
 
 /** 拖骨预览：只改这一根的 `ang`，其余原样。不改入参。 */
 export function withAng(proto: FigProto, bone: string, ang: number): FigProto {
@@ -115,35 +101,51 @@ interface PartHandles {
   readonly faces: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[] | null;
 }
 
-export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
+/** 一块部件的"摆位帧"：局部（盒 / 点 / 支点）↔ 世界，含骨静息角与 `unit`。不含 `rot`（自转在渲染时绕支点做）。 */
+export interface PartFrame {
+  /** 骨静息世界角（度）——组旋转的整组框要拿它 + `part.rot` 当朝向。 */
+  readonly ang: number;
+  toWorld(point: { readonly x: number; readonly y: number }): { x: number; y: number };
+  toLocal(point: { readonly x: number; readonly y: number }): { x: number; y: number };
+}
+
+export function partFrameOf(proto: FigProto, partId: string): PartFrame | null {
   const part = proto.parts.find((item) => item.id === partId);
-  if (part === undefined || (part.rot ?? 0) !== 0) return null;
+  if (part === undefined) return null;
   const unit = proto.unit ?? 1;
   const stick = part.bone === undefined ? undefined : boneSticksOf(proto, {}).find((item) => item.id === part.bone);
   const frame = stick === undefined ? { x: 0, y: 0, ang: 0 } : { x: stick.x1, y: stick.y1, ang: angleAt({ x: stick.x1, y: stick.y1 }, { x: stick.x2, y: stick.y2 }) };
   const cos = Math.cos((frame.ang * Math.PI) / 180);
   const sin = Math.sin((frame.ang * Math.PI) / 180);
+  return {
+    ang: frame.ang,
+    toLocal: (point) => {
+      const dx = point.x - frame.x;
+      const dy = point.y - frame.y;
+      return { x: (dx * cos + dy * sin) / unit, y: (-dx * sin + dy * cos) / unit };
+    },
+    toWorld: (point) => {
+      const px = point.x * unit;
+      const py = point.y * unit;
+      return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
+    },
+  };
+}
+
+export function partHandlesOf(proto: FigProto, partId: string): PartHandles | null {
+  const part = proto.parts.find((item) => item.id === partId);
+  if (part === undefined || (part.rot ?? 0) !== 0) return null;
+  const frame = partFrameOf(proto, partId);
+  if (frame === null) return null;
   const { x, y, w, h } = part.box;
   const corners = [
     { x, y },
     { x: x + w, y },
     { x: x + w, y: y + h },
     { x, y: y + h },
-  ].map((point) => {
-    const px = point.x * unit;
-    const py = point.y * unit;
-    return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
-  });
-  const toLocal = (point: { x: number; y: number }): { x: number; y: number } => {
-    const dx = point.x - frame.x;
-    const dy = point.y - frame.y;
-    return { x: (dx * cos + dy * sin) / unit, y: (-dx * sin + dy * cos) / unit };
-  };
-  const toWorld = (point: { readonly x: number; readonly y: number }): { x: number; y: number } => {
-    const px = point.x * unit;
-    const py = point.y * unit;
-    return { x: frame.x + px * cos - py * sin, y: frame.y + px * sin + py * cos };
-  };
+  ].map((point) => frame.toWorld(point));
+  const toLocal = frame.toLocal;
+  const toWorld = frame.toWorld;
   const shapePaint = part.paint.type === 'shape' ? part.paint : null;
   const raw = shapePaint !== null && shapePaint.path === undefined && shapePaint.points !== undefined ? shapePaint.points : null;
   const edges = shapePaint !== null && raw !== null ? shapeEdges(shapePaint) : null;

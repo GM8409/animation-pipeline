@@ -8,6 +8,7 @@ import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-creat
 import type { CreateSource } from './paint-pending.ts';
 import type { BoneNode } from '../../runtime/bones.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
+import type { RotateEdit } from './paint-canvas-rotate.ts';
 
 type FigProto = CanvasProto;
 
@@ -86,6 +87,8 @@ export interface PaintCanvasProps {
   readonly onBox: (part: string, box: Box) => void;
   /** 对象态整组拖动抬手：逐块落盘（按顺序提交）。 */
   readonly onBoxes?: (boxes: readonly { readonly id: string; readonly box: Box }[]) => void;
+  /** 对象态整组旋转抬手：一次 `rotateAll` 原子提交（撤销也是一步）。 */
+  readonly onRotates?: (edits: readonly RotateEdit[]) => void;
   /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
 }

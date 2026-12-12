@@ -7,6 +7,7 @@ import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
 import type { Pose } from './fig-frames.ts';
+import { rotatePartOf } from './fig-part-rotate.ts';
 import { meshBoxOf } from './fig-shape.ts';
 import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
@@ -41,6 +42,17 @@ export function partBoxesOf(
 /** 部件"形"的两类编辑：盒（缩放几何）、圆角（只对紧凑写法的矩形）。都只改 `Part`，不碰骨。 */
 export type PartEdit =
   | { readonly k: 'box'; readonly part: string; readonly box: Box }
+  /**
+   * 刚性自转：绕局部点 `origin` 转 `deg` 度（正 = 屏幕上顺时针，与 draw 同向）。
+   *
+   * 与 `box` 平级的一次几何编辑，不是"只改 rot"：draw 的
+   * `applySimilarityToInstance` 在纯旋转时把原始点整体平移 `P1 - P0`、支点搬到 `P1`、
+   * `rot += deg`，三件事一起做才等价于"整块绕 origin 刚性转"。
+   * 只改 rot 会把旋转中心留在原地，画面表现为"原地自转 + 位置漂移"。
+   */
+  | { readonly k: 'rotate'; readonly part: string; readonly deg: number; readonly origin: readonly [number, number] }
+  /** 整组旋转：一组 rotate 原子提交，任何一块失败就整批不写（撤销也是一步）。 */
+  | { readonly k: 'rotateAll'; readonly edits: readonly { readonly part: string; readonly deg: number; readonly origin: readonly [number, number] }[] }
   | { readonly k: 'radius'; readonly part: string; readonly radius: number }
   /** 拖点：点集是几何权威，`box` 由新点集重算。这一版只允许同数量替换（增删点要重排面环）。 */
   | { readonly k: 'points'; readonly part: string; readonly points: readonly (readonly [number, number])[] }
@@ -107,6 +119,8 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'rename') return renameOf(proto, edit);
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
   if (edit.k === 'points') return setPointsOf(proto, edit);
+  if (edit.k === 'rotate') return rotatePartOf(proto, edit.part, edit.deg, edit.origin);
+  if (edit.k === 'rotateAll') return edit.edits.reduce((out, item) => rotatePartOf(out, item.part, item.deg, item.origin), proto);
   if (edit.k === 'weights') return setWeightsOf(proto, edit);
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
@@ -126,19 +140,26 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
     }
     const parts = proto.parts.map((part, i) => {
       if (i !== index) return part;
+      const old = part.box;
+      // 平移（宽高不变）必须把支点一起搬：draw 的 `instMove` 就是 `pivot += d`。
+      // 缩放（宽高变了）支点不动：draw 的 `instScale` 明确保留 pivot，换中心会让已转的实例漂移。
+      const sameSize = Math.abs(old.w - edit.box.w) < 1e-6 && Math.abs(old.h - edit.box.h) < 1e-6;
+      const dx = edit.box.x + edit.box.w / 2 - (old.x + old.w / 2);
+      const dy = edit.box.y + edit.box.h / 2 - (old.y + old.h / 2);
+      const moved: { pivot?: [number, number] } =
+        part.pivot !== undefined && sameSize ? { pivot: [round4(part.pivot[0] + dx), round4(part.pivot[1] + dy)] } : {};
       // 有显式点集：整组点按旧盒 → 新盒做一次仿射缩放，形状（含圆角）保持不变。
       // 只改 box 不改点，会立刻变成"画在这里、选中框在那里"。
       if (part.paint.type === 'shape' && part.paint.points !== undefined) {
-        const old = part.box;
         const sx = edit.box.w / old.w;
         const sy = edit.box.h / old.h;
         const points = part.paint.points.map(([px, py]): [number, number] => [
           edit.box.x + (px - old.x) * sx,
           edit.box.y + (py - old.y) * sy,
         ]);
-        return { ...part, box: edit.box, paint: { ...part.paint, points } };
+        return { ...part, box: edit.box, ...moved, paint: { ...part.paint, points } };
       }
-      return { ...part, box: edit.box };
+      return { ...part, box: edit.box, ...moved };
     });
     return { ...proto, parts };
   }

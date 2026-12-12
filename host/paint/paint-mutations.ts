@@ -5,6 +5,7 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
+import type { RotateEdit } from './paint-canvas-rotate.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -48,6 +49,13 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
     },
+    ...partActions(current, bones),
+  };
+}
+
+/** 部件形 / 点 / 删除的写盘动作：与骨动作分开只为把 `paintActions` 压在 80 行内。 */
+function partActions(current: string | null, bones: BoneEditHandle) {
+  return {
     onBox: (part: string, box: Box): void => {
       if (current !== null) void bones.edit(current, { k: 'box', part, box });
     },
@@ -59,6 +67,11 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
         if (!ok) return false;
       }
       return true;
+    },
+    /** 整组旋转：一次 `rotateAll`，失败就一条都不写（与逐块提交的拖动不同）。 */
+    onRotates: (edits: readonly RotateEdit[]): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'rotateAll', edits });
     },
     onRadius: (part: string, radius: number): void => {
       if (current !== null) void bones.edit(current, { k: 'radius', part, radius });

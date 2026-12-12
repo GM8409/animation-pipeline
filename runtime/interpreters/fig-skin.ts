@@ -13,7 +13,7 @@
 // `part.bone` 仍是坐标基准帧：点集写在这个骨的静息局部坐标里。没有 `wts` 时它就是
 // "全部顶点权重 1"的退化形式，与旧变换链逐点等价。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { DEG, IDENTITY_FRAME, frameOfPart } from './fig-frames.ts';
+import { DEG, IDENTITY_FRAME, frameOfPart, pivotOf } from './fig-frames.ts';
 import type { Frame } from './fig-frames.ts';
 import { cornersOf, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
@@ -60,12 +60,11 @@ export function skinFramesOf(proto: FigProto, pose: Pose): SkinFrames {
   return { rest: framesOf(proto, undefined), now: framesOf(proto, pose) };
 }
 
-/** 绕 box 中心自转（与 `fig-frames.ts` 的 `cornersOf` 同一条顺序）。 */
+/** 绕支点自转（与 `fig-frames.ts` 的 `cornersOf` 同一条顺序）。 */
 function withPartRot(part: Part, [px, py]: MeshPoint): MeshPoint {
   const rad = (part.rot ?? 0) * DEG;
   if (rad === 0) return [px, py];
-  const cx = part.box.x + part.box.w / 2;
-  const cy = part.box.y + part.box.h / 2;
+  const [cx, cy] = pivotOf(part);
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   return [cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos];

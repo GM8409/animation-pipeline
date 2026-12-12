@@ -12,6 +12,7 @@ import { hitBoneJoint } from './paint-bone-hit.ts';
 import { addHitOf } from './paint-add.ts';
 import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
 import { hitHandle, inBox } from './paint-canvas-geom.ts';
+import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
 
 interface Point {
   readonly x: number;
@@ -40,6 +41,16 @@ export interface MoveDrag {
   readonly boxes: readonly { readonly id: string; readonly box: Box }[];
   dx: number;
   dy: number;
+  changed: boolean;
+}
+
+/** 组旋转会话：中心与起手角定死，拖动只算增量；预览与落盘都按 `proto0` 重算，不累积误差。 */
+export interface RotateDrag {
+  readonly center: Point;
+  readonly a0: number;
+  readonly ids: readonly string[];
+  readonly proto0: CanvasProto;
+  da: number;
   changed: boolean;
 }
 
@@ -87,6 +98,8 @@ export interface CanvasDownOptions {
   readonly resizeRef: { current: ResizeDrag | null };
   /** 对象态拖动（一块 / 整组）的临时盒。 */
   readonly moveRef: { current: MoveDrag | null };
+  /** 对象态整组旋转：只在多选且都能平移局部几何时起手。 */
+  readonly rotateRef: { current: RotateDrag | null };
   /** 框选：起手点在素材局部坐标，抬手按实例任一角是否落在框内选。 */
   readonly marqueeRef: { current: { a: Point; b: Point; add: boolean; moved: boolean } | null };
   readonly ikRef: { current: readonly string[] | null };
@@ -168,6 +181,8 @@ function downNoBones(options: CanvasDownOptions): void {
     }
     return;
   }
+  // 多选：先看组旋转柄（draw 的 `groupCornerAt` 在选中 <2 时直接不给柄）。
+  if (rotateDown(options)) return;
   // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 框选 / 平移。
   const handles = part === null || options.multi || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
   const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
@@ -204,6 +219,27 @@ function downNoBones(options: CanvasDownOptions): void {
   if (!event.shiftKey) options.onPickPart(null);
   options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
   options.capture();
+}
+
+/** 多选时的组旋转柄命中：柄在组 OBB 顶边中点外侧 24px，命中半径 10px。 */
+function rotateDown(options: CanvasDownOptions): boolean {
+  const { event, point, cam, proto } = options;
+  if (!options.multi || event.button !== 0) return false;
+  const obb = groupObbOf(proto, options.parts);
+  if (obb === null || !rotatableOf(proto, options.parts)) return false;
+  const handle = obbHandleOf(obb, cam);
+  if (Math.hypot(point.x - handle.knob.x, point.y - handle.knob.y) > 10 / cam.scale) return false;
+  const center = { x: obb.cx, y: obb.cy };
+  options.rotateRef.current = {
+    center,
+    a0: angleAt(center, point),
+    ids: [...options.parts],
+    proto0: proto,
+    da: 0,
+    changed: false,
+  };
+  options.capture();
+  return true;
 }
 
 function downBones(options: CanvasDownOptions): void {

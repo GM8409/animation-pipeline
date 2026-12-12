@@ -14,7 +14,7 @@ import { isLayerEdit, layerEditOf, orderedPartsOf } from './layers.ts';
 import type { LayerEdit } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
-import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
+import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
 import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
@@ -249,6 +249,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     return { proto: editPartOf(proto, edit), bone: edit.part };
   }
   if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
+  if (edit.k === 'rotate' || edit.k === 'rotateAll') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
@@ -327,9 +328,8 @@ export function drawFig(
     raster.scale(unit);
     const rot = part.rot ?? 0;
     if (rot !== 0) {
-      // 绕 box 中心自转：`scale` 之后 translate 仍在原型单位里，正好对上 box 的坐标
-      const cx = part.box.x + part.box.w / 2;
-      const cy = part.box.y + part.box.h / 2;
+      // 绕支点自转：`scale` 之后 translate 仍在原型单位里，正好对上 box / pivot 的坐标
+      const [cx, cy] = pivotOf(part);
       raster.translate(cx, cy);
       raster.rotate(rot * DEG);
       raster.translate(-cx, -cy);

@@ -241,6 +241,15 @@ const PartShape = z
      * 那不是保留几何，是用实现便利改写语义。**注意 measure 也要认它**（四角先转再量）。
      */
     rot: Num.optional(),
+    /**
+     * 自转支点（骨局部，与 `box` 同一坐标系）；缺省 = `box` 中心。
+     *
+     * 为什么不能只让 `rot` 绕盒中心：组旋转时每块要绕**组中心**转，支点跟着转走，
+     * 而局部几何只平移不转（draw 的 `applySimilarityToInstance` 同一条：支点走、
+     * 原始点只缩放）。如果支点永远等于盒中心，"绕组中心"就会退化成"每块各自原地转"。
+     * `rot` 为 0 时没有意义，编辑层应把两个键一起删掉（draw 的 `instSetRot` 也这样）。
+     */
+    pivot: Vec2.optional(),
     paint: PaintShape,
   })
   .strict();

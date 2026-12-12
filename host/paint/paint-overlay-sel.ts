@@ -1,18 +1,38 @@
-// 多选 / 框选的两块"选择观感"：其余成员的细框、空白拖出来的虚线框。
+// 多选 / 框选的两块"选择观感"：整组 OBB + 旋转柄、空白拖出来的虚线框。
 //
 // 与 `paint-overlay.ts` 分开只为把导出数压回 8 以内；同样只吃世界坐标与视图。
-import type { Box } from '../../contract/types.ts';
 import type { Viewport } from '../app/canvas/view.ts';
+import type { CanvasProto } from './paint-canvas-geom.ts';
+import { drawHandles, drawRotateHandle } from './paint-overlay.ts';
+import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
+import type { Obb } from './paint-canvas-rotate.ts';
+import { partHandlesOf } from './paint-geom.ts';
 
-/** 多选时其余成员的细框：只提示"这块也选了"，把手只在单块时给。 */
-export function drawPartBoxThin(ctx: CanvasRenderingContext2D, box: Box | null, cam: Viewport): void {
-  if (box === null) return;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,209,102,.55)';
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
-  ctx.strokeRect(box.x * cam.scale + cam.ox, box.y * cam.scale + cam.oy, box.w * cam.scale, box.h * cam.scale);
-  ctx.restore();
+/** 对象态选中观感：多选 = 整组 OBB + 旋转柄；单块 = OBB 虚线框 + 四角把手。 */
+export function drawObjectSelection(
+  ctx: CanvasRenderingContext2D,
+  view: CanvasProto,
+  part: string | null,
+  parts: readonly string[],
+  cam: Viewport,
+): void {
+  if (parts.length > 1) {
+    const obb = groupObbOf(view, parts);
+    if (obb !== null) drawGroupSelection(ctx, obb, cam, rotatableOf(view, parts));
+    return;
+  }
+  const obb = part === null ? null : groupObbOf(view, [part]);
+  if (obb !== null) drawObbBox(ctx, obb, cam);
+  const handles = part === null ? null : partHandlesOf(view, part);
+  if (handles !== null) drawHandles(ctx, handles.corners, cam);
+}
+
+/** 多选整组：虚线 OBB + 顶部旋转柄（draw 的组框只有整组柄，不给单块把手）。 */
+export function drawGroupSelection(ctx: CanvasRenderingContext2D, obb: Obb, cam: Viewport, canRotate: boolean): void {
+  drawObbBox(ctx, obb, cam);
+  if (!canRotate) return;
+  const handle = obbHandleOf(obb, cam);
+  drawRotateHandle(ctx, handle.top, handle.knob, handle.radius, cam);
 }
 
 /** 空白框选：世界坐标的起止点，画成屏幕空间虚线框。 */
@@ -33,5 +53,17 @@ export function drawMarquee(
   ctx.setLineDash([6, 4]);
   ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
   ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+  ctx.restore();
+}
+
+/** 带朝向的虚线框：把 ctx 转到框轴上再画矩形，避免手算四条边。 */
+function drawObbBox(ctx: CanvasRenderingContext2D, obb: Obb, cam: Viewport): void {
+  ctx.save();
+  ctx.translate(obb.cx * cam.scale + cam.ox, obb.cy * cam.scale + cam.oy);
+  ctx.rotate((obb.rot * Math.PI) / 180);
+  ctx.strokeStyle = 'rgba(255,209,102,.85)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(-obb.hw * cam.scale, -obb.hh * cam.scale, obb.hw * 2 * cam.scale, obb.hh * 2 * cam.scale);
   ctx.restore();
 }

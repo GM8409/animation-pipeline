@@ -89,19 +89,23 @@ export function frameOfPart(frames: ReadonlyMap<string, Frame>, part: Part): Fra
 // 没有一个实例级的开关——部件挂在哪根骨，就跟着那根骨的姿态（`part.bone` 空 = 不跟，
 // 按实例局部画，等同 draw 的 `binds: null`）。`framesOf` 永远用全部姿态算，
 // "只给 upper 摆姿态"时 fore 照样被父骨带走——draw 的 `solve` 也是这样。
+/** 部件自转的支点（骨局部）；没有显式 `pivot` 就退回盒中心（schema 的缺省语义）。 */
+export function pivotOf(part: Part): [number, number] {
+  if (part.pivot !== undefined) return [part.pivot[0], part.pivot[1]];
+  return [part.box.x + part.box.w / 2, part.box.y + part.box.h / 2];
+}
+
 /** 部件几何的局部点集：几何实例用点集（含 box+radius 展开），其余画法用盒四角。 */
 export function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
-  const { x, y, w, h } = part.box;
   const raw: [number, number][] = shapePointsOf(part).map(([px, py]) => [px, py]);
-  // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕 box 中心转"，
-  // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上（删骨解绑会写 `rot`）。
+  // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕支点转"，
+  // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上。
   const rad = (part.rot ?? 0) * DEG;
   const local =
     rad === 0
       ? raw
       : (() => {
-          const cx = x + w / 2;
-          const cy = y + h / 2;
+          const [cx, cy] = pivotOf(part);
           const cos = Math.cos(rad);
           const sin = Math.sin(rad);
           return raw.map(([px, py]): [number, number] => [

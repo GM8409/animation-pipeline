@@ -29,6 +29,35 @@ export function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick
   }
 }
 
+/** 组旋转柄：顶边中点伸出的细线 + 小圆（draw 的 `rotateHandlePos` 观感）。 */
+export function drawRotateHandle(
+  ctx: CanvasRenderingContext2D,
+  top: { readonly x: number; readonly y: number },
+  knob: { readonly x: number; readonly y: number },
+  radius: number,
+  cam: Viewport,
+): void {
+  const tx = top.x * cam.scale + cam.ox;
+  const ty = top.y * cam.scale + cam.oy;
+  const kx = knob.x * cam.scale + cam.ox;
+  const ky = knob.y * cam.scale + cam.oy;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,206,110,.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(kx, ky);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.fillStyle = '#141821';
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 1.4;
+  ctx.arc(kx, ky, Math.max(3, radius * cam.scale), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** 对象态的选中框：虚线，不挡几何（draw 对象态选中一块形状时的观感）。 */
 export function drawPartBox(ctx: CanvasRenderingContext2D, box: Box | null, cam: Viewport): void {
   if (box === null) return;

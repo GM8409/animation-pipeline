@@ -19,6 +19,28 @@
 
 ---
 
+## #127 · 2026-12-13 · 对象多选阶段 C（二）：组旋转（pivot 落 schema、刚性转编辑、OBB 组框）
+
+**做了什么**
+- `Part` 补 `pivot`（骨局部、缺省 = 盒中心）；`rot` 的渲染 / 量盒 / 蒙皮统一改成“绕 pivot 转”，`fig-frames.pivotOf` 是唯一取支点处。此前 `rot` 只用于删骨解绑保朝向，绕盒中心转；组旋转需要“支点跟着组中心转走”，所以支点必须能离开盒中心。
+- 新编辑 `rotate` / `rotateAll`（`runtime/interpreters/fig-part-rotate.ts`）：绕局部点刚性转一块——**原始点整体平移 `P1-P0` → 支点搬 `P1` → `rot += deg`**，三件事一次提交；`rotateAll` 原子，任何一块失败整批不写。公式与 draw `applySimilarityToInstance`（`transform.js` 41–71）逐字对应；只改 `rot` 会变成原地自转 + 位置漂移。
+- 画布多选：组框换成 **OBB**（`paint-canvas-rotate.ts` 的 `groupObbOf`，朝向取第一块世界角，成员实际角点投影取包围；用 AABB 投影在 45° 会撑大一整圈），顶边中点沿高轴外伸 24 屏幕像素画旋转柄（`obbHandleOf` + `paint-overlay-sel.drawGroupSelection`）。拖动会话 `usePaintRotate.ts`：起手锁 proto 快照与组中心，拖动只算增量，预览与落盘都走同一个 `rotateAll`；抬手一次提交，撤销也是一步。
+- 单块选中仍只给四角把手（`partHandlesOf` 对 `rot ≠ 0` 返回 null 的口径没改），单块旋转柄留到下一批；path / 文字 / 媒体部件不参与组旋转（没有可平移的局部点集），`rotatableOf` 直接不给柄。
+
+**为什么这么做**
+- draw 的组旋转不是“转点集”，是“每块支点绕组中心走 + 每块 `rot += da` + 原始点跟着支点平移”；本仓库要“原样前端”，就必须把 `pivot` 补进契约，否则只能退化成“每块原地转”，视觉上是一把断掉的折尺。
+- 预览和落盘共用 `editPartOf`，避免画布自己再写一套旋转公式，出现“看到的和写下去的不一样”。
+
+**怎么验的**
+- 单测：`tests/unit/fig-part.test.ts` 新增 5 条（绕自身中心 / 绕远点转 90° 的角点落位 / +90 再 -90 回原形 / 0° 与非法输入 / rotateAll 原子），`tests/host/paint-rotate.test.ts` 5 条（OBB 包围、柄的 24px/7px 比例、path 拒绝、世界中心 → 骨局部、两块绕同一中心刚性转）。`npm run check`：84 文件 / 792 tests，仅 `dispatch.test.ts` 的热连接时延在机器忙时超线（单跑仍会随负载抖动，属环境噪声，非本次改动）；`check-size` / `check-layers` / `check-migrate` 全绿。
+- 实机：draw 侧先用 Playwright 选中两条椅腿拖旋转柄，确认组框是“跟着转的 OBB + 柄在顶边法线外 24px”，记录 `docs/shots/2026-12-13-draw-grot-sel.png`、`...-draw-grot-dragging.png`、`...-draw-grot-done.png`。本仓库用 `projects/bones` 的临时副本（`_grot-test`，测完已删）跑同一动作：两块选中 → 出现组 OBB + 柄 → 拖 -44.45° → 磁盘 `upperArm / foreArm` 都写 `rot=-44.4459`、支点分别绕组中心落到 `(74.3044,35.0118)` / 相对 fore 骨 `(32.8347,-42.0141)`，视觉仍是一条连续的斜杆；截图 `docs/shots/2026-12-13-grot-sel.png`、`...-grot-dragging.png`、`...-grot-done.png`，单块选中回归 `...-grot-single.png`。
+
+**下一步**
+- 组缩放（8 柄 + 批量盒算式）、单块旋转柄（`partHandlesOf` 要能对 `rot ≠ 0` 给旋转后的角点）、批量绑定 / 解绑 / 多骨平移 / 多骨半径。
+- 带 `rot` 的单块拖角缩放尚未定义（盒是轴对齐的，拖角只能改轴对齐盒）；draw 是 OBB 8 柄 + 支点不动，这一块还差。
+
+---
+
 ## #126 · 2026-12-13 · 对象多选阶段 C（一）：整组拖动 + 批量删除 + 冻结适配视图
 
 **做了什么**
@@ -1874,3 +1896,4 @@
 - `host/paint/PaintSide.tsx`：图层行改成按钮，点行选中部件；绑定后行尾直接显示骨 id。
 - 实测：`part1` → 「绑定」→ 点 `bone1`，磁盘 `part1.bone === "bone1"`，几何不动；Esc 能退出拾取。截图 `docs/shots/2026-12-12-paint-bind-pick.png`、`docs/shots/2026-12-12-paint-bound.png`。
 - `npm run check`：80 文件 / 744 tests 全绿。
+
