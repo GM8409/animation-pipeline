@@ -17,7 +17,7 @@ import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
-import { paintPolicy } from './paint-policy.ts';
+import type { PaintPolicy } from './paint-policy.ts';
 
 export type PaintView = 'assets' | 'layers';
 
@@ -115,6 +115,7 @@ export function PaintToolbar({
   onEdit,
   onFit,
   bindPick = false,
+  bindAction,
   onBind = () => undefined,
   dirty,
   onDone,
@@ -135,6 +136,7 @@ export function PaintToolbar({
   readonly onFit: () => void;
   /** 对象态绑定拾取：点「绑定」再点骨。 */
   readonly bindPick?: boolean;
+  readonly bindAction?: { readonly enabled: boolean; readonly reason: string };
   readonly onBind?: () => void;
   /** 编辑草稿有没有改过：没改过时「完成 / 取消」置灰，同 draw。 */
   readonly dirty: boolean;
@@ -190,8 +192,8 @@ export function PaintToolbar({
           type="button"
           data-testid="paint-bind"
           data-on={bindPick ? '1' : '0'}
-          disabled={part === null}
-          title="绑定：把选中部件挂到画布上的骨"
+          disabled={bindAction?.enabled === false || (bindAction === undefined && part === null)}
+          title={bindAction?.reason || (part === null ? '先选一个部件，再点绑定' : '绑定：把选中部件挂到画布上的骨')}
           onClick={onBind}
         >
           {bindPick ? '取消绑定' : '绑定'}
@@ -238,7 +240,7 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
  * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
 export function PaintDocks({
-  found, node, tree, bone, part, skeleton,
+  found, node, tree, bone, part, skeleton, policy,
   layer = null,
   edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
@@ -261,6 +263,7 @@ export function PaintDocks({
   /** 对象态选中的部件（`null` = 没选）。 */
   readonly part: string | null;
   readonly skeleton: boolean;
+  readonly policy: PaintPolicy;
   readonly edit?: boolean;
   readonly editSub?: PaintEditSub;
   readonly skeletonTab?: 'tree' | 'pose';
@@ -313,27 +316,7 @@ export function PaintDocks({
       </aside>
     );
   }
-  const proto = found.proto.engine === 'fig' ? found.proto : null;
-  const layerCount = proto === null ? 0 : (proto.layers?.length ?? 1);
-  const partDef = proto?.parts.find((item) => item.id === part) ?? null;
-  const partLocked = partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true;
-  const activeLayer = layer ?? partDef?.layer ?? proto?.layers?.[0]?.id;
-  const layerLocked = activeLayer !== undefined && proto?.layers?.find((item) => item.id === activeLayer)?.locked === true;
-  const actions = paintPolicy({
-    mode: skeleton ? 'skeleton' : (edit ? 'edit' : 'object'),
-    editSub,
-    skeletonTab,
-    tool: 'select',
-    hasProject: true,
-    hasSkeleton: tree.length > 0,
-    boneCount: tree.length,
-    selection: { shapes: part === null ? 0 : 1, bones: bone === null ? 0 : 1 },
-    partLocked,
-    layerLocked,
-    selectedBoneBound: bone !== null && (proto?.parts.some((item) => item.bone === bone) ?? false),
-    layerCount,
-    hasActiveLayer: layerCount > 0,
-  }).actions;
+  const actions = policy.actions;
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (

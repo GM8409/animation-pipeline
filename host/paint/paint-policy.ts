@@ -148,17 +148,19 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
     createBoneChain: act(object, input.hasProject, noProject !== '' ? noProject : '创建只在对象模式可用'),
     bind: act(
       caps.bind,
-      input.hasProject && input.hasSkeleton && selected > 0,
+      input.hasProject && input.hasSkeleton && selected > 0 && !input.partLocked,
       !caps.bind ? '绑定只在对象模式可用'
         : (noProject !== '' ? noProject
-          : (!input.hasSkeleton ? '工程还没有骨架，请先创建骨'
-            : '先选骨或实例，再点「绑定」')),
+          : (input.partLocked ? '选中实例所在图层已锁定，请先解锁'
+            : (!input.hasSkeleton ? '工程还没有骨架，请先创建骨'
+              : '先选骨或实例，再点「绑定」'))),
     ),
     unbind: act(
       caps.bind,
-      input.hasProject && input.selection.shapes > 0,
+      input.hasProject && input.selection.shapes > 0 && !input.partLocked,
       !caps.bind ? '解绑只在对象模式可用'
-        : (noProject !== '' ? noProject : '先选择要解绑的实例'),
+        : (noProject !== '' ? noProject
+          : (input.partLocked ? '选中实例所在图层已锁定，请先解锁' : '先选择要解绑的实例')),
     ),
     editGeometry: act(
       editShape,

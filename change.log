@@ -19,6 +19,28 @@
 
 ---
 
+## #115 · 2026-12-13 · 策略只剩一个取数点，绑定按钮接上
+
+**做了什么**
+- `host/paint/paint-policy-input.ts`（新）：`paintPolicyFor` 从场景 / 模式 / 选中物 / 当前层生成 `PaintPolicy`；Shell 和坞不再各算一份。
+- `host/paint/PaintShell.tsx`：`usePaintState` 只算一次 `policy`，随 `paint` 传给工具条和右侧坞；Shell 回到 400 行内。
+- `host/paint/PaintChrome.tsx`：`PaintDocks` 吃 `policy`，删掉坞内重复的层 / 选中推断；`PaintToolbar` 的「绑定」读 `bind.enabled / reason`，没选中或锁层都直接灰。
+- `paint-policy.ts`：绑定 / 解绑都看 `partLocked`，锁定层不能再改 `part.bone`。
+- 测试：`tests/host/paint.test.tsx` 传默认 `dockPolicy`；`paint-policy` 补锁层绑定断言。
+
+**为什么这么做**
+- 状态策略如果每个组件自己取数，很快又会散回 JSX；取数收成一个适配器，策略仍是纯函数。
+- 绑定改的是实例属性，锁层必须挡住，不能只在画布命中层挡。
+
+**怎么验的**
+- 浏览器（临时工程）：无选中时 `paint-bind` 禁用，`title="先选骨或实例，再点「绑定」"`；选 `body` 后可点；锁 `layer1` 后禁用，`title="选中实例所在图层已锁定，请先解锁"`。
+- `tsc` 两套、`check-size`、`paint-policy` 11 条、`paint` 14 条全绿。
+
+**下一步**
+- 骨架加子骨 / 删骨还走 `BonePanel` 自己的禁用；`unbind` 只有策略与文案，没有真实解绑按钮。
+
+---
+
 ## #114 · 2026-12-13 · 创建 / 实例删除接策略，锁层不用选中也灰
 
 **做了什么**

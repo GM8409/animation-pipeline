@@ -25,6 +25,7 @@ import { usePaintKeys } from './paint-keys.ts';
 import type { PaintMode } from './paint-keys.ts';
 import { usePaintMode } from './usePaintMode.ts';
 import { hintOf, statusOf } from './paint-status.ts';
+import { paintPolicyFor } from './paint-policy-input.ts';
 import { nextEdges, paintActions, pointCountOf } from './paint-mutations.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
 import { usePaintBoneChain } from './usePaintBoneChain.ts';
@@ -153,6 +154,7 @@ function usePaintState() {
     : pendingScene;
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones);
+  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer);
   const bind = usePaintBind(actions.onBindPart, part, mode);
   const undo = usePaintUndo(draft, () => {
     setBone(null);
@@ -168,7 +170,7 @@ function usePaintState() {
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, pickPart, setMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart: pickPart, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
@@ -176,7 +178,7 @@ function usePaintState() {
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, setPart, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, bindPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
+  const { view, setView, open, setOpen, bone, part, setPart, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, policy, bindPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain } = paint;
   const { current, total } = scene;
   return (
     <div
@@ -210,6 +212,7 @@ function PaintBody() {
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
         onFit={fit}
         bindPick={bindPick}
+        bindAction={policy.actions.bind}
         onBind={paint.toggleBind}
         dirty={draftDirty}
         onDone={commitDraft}
@@ -297,6 +300,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         part={part}
         layer={layer}
         skeleton={skeleton}
+        policy={paint.policy}
         edit={edit}
         editSub={editSub}
         skeletonTab={skeletonTab}

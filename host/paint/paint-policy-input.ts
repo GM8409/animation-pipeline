@@ -1,0 +1,38 @@
+// 绘画台策略的取数适配：把素材 / 模式 / 选中物 / 当前层收成 `PaintPolicyInput`。
+// 策略本身仍在 `paint-policy.ts`；这里只做“从场景里找”，不判断能不能做。
+import type { Prototype } from '../../contract/schema/prototype.ts';
+import type { PaintEditSub } from './paint-points.ts';
+import type { PaintMode, PaintPolicy, PaintSkeletonTab } from './paint-policy.ts';
+import { paintPolicy } from './paint-policy.ts';
+
+export function paintPolicyFor(
+  scene: {
+    readonly found: { readonly proto: Prototype } | null;
+    readonly tree: readonly { readonly id: string }[];
+  },
+  mode: PaintMode,
+  editSub: PaintEditSub,
+  skeletonTab: PaintSkeletonTab,
+  bone: string | null,
+  part: string | null,
+  layer: string | null,
+): PaintPolicy {
+  const proto = scene.found?.proto.engine === 'fig' ? scene.found.proto : null;
+  const partDef = proto?.parts.find((item) => item.id === part) ?? null;
+  const layerId = layer ?? partDef?.layer ?? proto?.layers?.[0]?.id;
+  return paintPolicy({
+    mode,
+    editSub,
+    skeletonTab,
+    tool: 'select',
+    hasProject: scene.found !== null,
+    hasSkeleton: scene.tree.length > 0,
+    boneCount: scene.tree.length,
+    selection: { shapes: part === null ? 0 : 1, bones: bone === null ? 0 : 1 },
+    partLocked: partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true,
+    layerLocked: layerId !== undefined && proto?.layers?.find((item) => item.id === layerId)?.locked === true,
+    selectedBoneBound: bone !== null && (proto?.parts.some((item) => item.bone === bone) ?? false),
+    layerCount: proto === null ? 0 : (proto.layers?.length ?? 1),
+    hasActiveLayer: proto !== null,
+  });
+}

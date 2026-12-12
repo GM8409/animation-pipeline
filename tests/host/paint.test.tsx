@@ -9,6 +9,15 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from '../../host/paint/PaintChrome.tsx';
 import { PrototypeSchema } from '../../contract/schema/index';
+import { paintPolicy } from '../../host/paint/paint-policy.ts';
+
+const dockPolicy = paintPolicy({
+  mode: 'object', editSub: 'point', skeletonTab: 'tree', tool: 'select',
+  hasProject: true, hasSkeleton: true, boneCount: 1,
+  selection: { shapes: 1, bones: 0 },
+  partLocked: false, layerLocked: false, selectedBoneBound: false,
+  layerCount: 1, hasActiveLayer: true,
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,7 +106,7 @@ describe('绘画台', () => {
 
   it('对象态坞只说素材的事：不出现骨架三块', () => {
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: null,
         node: null,
         tree: [],
@@ -135,7 +144,7 @@ describe('绘画台', () => {
       ],
     });
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/box/proto.json' },
         node: null,
         tree: [],
@@ -176,7 +185,7 @@ describe('绘画台', () => {
       ],
     });
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/box/proto.json' },
         node: null,
         tree: [],
@@ -246,7 +255,7 @@ describe('绘画台', () => {
     });
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -296,7 +305,7 @@ describe('绘画台', () => {
     });
     const deleted: string[] = [];
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -336,7 +345,7 @@ describe('绘画台', () => {
     let done = 0;
     let cancel = 0;
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -373,7 +382,7 @@ describe('绘画台', () => {
     });
     const opts: { snap?: boolean }[] = [];
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -405,7 +414,7 @@ describe('绘画台', () => {
     const calls: [string, unknown][] = [];
     let entered = 0;
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -431,7 +440,7 @@ describe('绘画台', () => {
     unmount();
 
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: null,
         tree: [],
@@ -466,7 +475,7 @@ describe('绘画台', () => {
     let clear = 0;
     let toggle = 0;
     mount(
-      createElement(PaintDocks, {
+      createElement(PaintDocks, { policy: dockPolicy,
         found: { proto, path: 'prototypes/card/proto.json' },
         node: tree[1]!,
         tree,

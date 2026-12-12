@@ -118,6 +118,11 @@ describe('绘画台状态策略', () => {
     const edit = paintPolicy(input({ mode: 'edit', editSub: 'point', selection: { shapes: 1, bones: 0 } }));
     expect(edit.actions.bind.visible).toBe(false);
     expect(edit.actions.bind.reason).toContain('只在对象模式');
+
+    const locked = paintPolicy(input({ selection: { shapes: 1, bones: 0 }, partLocked: true }));
+    expect(locked.actions.bind.enabled).toBe(false);
+    expect(locked.actions.bind.reason).toContain('锁定');
+    expect(locked.actions.unbind.enabled).toBe(false);
   });
 
   it('创建几何受对象态与图层锁限制；骨链不受图层锁影响', () => {

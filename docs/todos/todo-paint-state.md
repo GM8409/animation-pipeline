@@ -20,7 +20,8 @@
 - 职责分离补丁（2026-12-12）：素材页竖条删掉「剪辑 →」出口，剪辑页竖条删掉「← 素材」出口；两个入口只共享工程，不在页面上互链。测试改成反方向守：`tests/host/paint.test.tsx` / `tests/host/rail.test.tsx` 断言两边都没有去对方页面的链接。
 - 层按钮已接策略（2026-12-13）：`paintLayerActions` 统一给 `layerAdd / layerDup / layerDelete / layerRename / layerVisible / layerLock` 的 `enabled / reason`，`PaintLayers` 只读结果，不再在内联 `disabled` 里算层数。
 - 创建 / 删除已接策略（2026-12-13）：`paintPolicy` 区分 `partLocked` 与 `layerLocked`；`CreateDock` 读 `createShape / createBoneChain`，`PartBox` 读 `deleteSelection`。不选实例、只锁当前层时，创建键也会灰。
-- 未做：顶栏绑定 / 解绑与骨架加子骨 / 删骨仍有内联条件；`unbind` 有策略但没有真实解绑入口；归点笔刷、旧 proto 的一次性写回迁移。
+- 绑定已接策略（2026-12-13）：`paintPolicyFor` 是唯一取数点，工具条「绑定」读 `bind.enabled / reason`；没选中、锁层都灰，锁定层不能再改 `part.bone`。
+- 未做：骨架加子骨 / 删骨仍走 `BonePanel` 自己的禁用；`unbind` 有策略但没有真实解绑入口；归点笔刷、旧 proto 的一次性写回迁移。
 
 
 ---
