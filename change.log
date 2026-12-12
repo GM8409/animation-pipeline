@@ -19,6 +19,30 @@
 
 ---
 
+## #124 · 2026-12-13 · 对象多选阶段 A：选择集 + Shift 加减选 + 空白框选
+
+**做了什么**
+- `host/paint/usePaintSelection.ts`（新）：`part / bone` 是 active，另存 `selParts / selBones` 整组；Shift 加选、再 Shift 同一项减选、单选换掉整组、空白不按 Shift 清空；effect 在删部件 / 删骨 / 换素材后剔除失效 id（draw 的 `reconcileSelection`）。`layer` 跟随最后选中的一块。
+- `host/paint/usePaintMarquee.ts`（新）：对象态空白左键起框选，超过 3px 才算真框；命中口径同 draw（实例**任一角**落在框内）；Shift 追加、不按 Shift 覆盖；抬手落一次选择集。
+- `host/paint/useSpacePan.ts`（新）：空格 = 临时平移（keyup / blur 复位）；空白左键让给框选，中键也平移，两者都不动选择集。
+- `paint-canvas-down.ts`：对象态空白从「清空 + 平移」改成「中键 / 空格平移 → 否则清空 + 起框选」；点块、拖角仍优先；骨架态 Shift 点关节 / 骨段只加减选、不触发拖骨。
+- `PaintCanvas.tsx` / `PaintStage.tsx` / `paint-canvas-props.ts` / `paint-policy-input.ts` / `PaintShell.tsx`：`parts` 整组下传；多选时只画 active 实线框 + 其余成员细框，不给单块把手；`已选 N 项` 读整组；`paintPolicyFor` 的 `selection.shapes / bones` 接整组计数。
+- 拆文件压门禁：`PaintCanvas` 的骨架叠加层搬 `paint-canvas-draw.ts` 的 `drawBonesMode`，框选 / 细框搬 `paint-overlay-sel.ts`；`PaintCanvas` 466 → 387 行，`PaintShell` 458 → 396 行，`paint-overlay` 导出回到 7。
+
+**为什么这么做**
+- draw 的多选不是“再存一个 part”，而是选择集 + active 投影（`objsel.js`）。只多存一个值会让 Shift、框选、批量操作都无处落。
+- 空白左键在 draw 是框选，平移在中键 / 空格；先按 draw 改手感，避免“想框选却把画面拖走”。
+
+**怎么验的**
+- `npm run check`：83 文件 / 781 passed；两套 tsc、`check-layers` / `check-size` / `check-migrate` 全绿。
+- 实机（`projects/bones`，只做选择、未改工程数据）：点 upperArm → 已选 1；Shift 点 foreArm → 2；再 Shift 点 foreArm → 1；点空白 → 0；框选两块 → 2；只框 foreArm → 1（覆盖）；Shift 框 upperArm → 2；空格 + 左键拖 → 画面平移、选择仍为 2。截图 `docs/shots/2026-12-13-paint-multisel-shift.png`、`...-multisel-dragging.png`、`...-multisel-marquee.png`、`...-multisel-space-pan.png`。
+
+**下一步**
+- 阶段 B：选中坞（多选切「选中」、逐项移除、清空）、整组外框 / 组缩放旋转；阶段 C：批量删除 / 绑定 / 解绑 / 多骨平移 / 多骨半径应用。
+- 多选时右坞仍显示 active 单块属性（draw 会换成选中列表），阶段 B 一并换。
+
+---
+
 ## #123 · 2026-12-13 · 单骨绑定判定改看基准骨，不再把影响骨当绑定
 
 **做了什么**

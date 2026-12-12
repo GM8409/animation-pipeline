@@ -11,6 +11,9 @@ import { partHandlesOf } from './paint-geom.ts';
 import { hitEdge } from './paint-points.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
 import { drawWeightOverlay } from './paint-weight-overlay.ts';
+import { drawSticks } from './paint-overlay.ts';
+import { drawWeightMarks } from './paint-weight-overlay.ts';
+import { boneSticksOf } from '../../runtime/bones.ts';
 
 export function canvasDoubleClick(
   event: MouseEvent<HTMLCanvasElement>,
@@ -40,6 +43,58 @@ export function canvasDoubleClick(
   const a = handles.local[hit.a]!;
   const b = handles.local[hit.b]!;
   options.onInsertPoint?.(options.part, hit.a, hit.b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+}
+
+/** 骨架这一档的叠加层：归点笔刷 / 骨线 / 姿态缓冲与前置轮廓（从画布 effect 里搬出来）。 */
+export function drawBonesMode(
+  ctx: CanvasRenderingContext2D,
+  options: {
+    readonly view: CanvasProto;
+    readonly cam: Viewport;
+    readonly sticks: readonly Stick[];
+    readonly tree: readonly BoneNode[];
+    readonly bone: string | null;
+    readonly boneEdit: boolean;
+    readonly poseMode: boolean;
+    readonly weight: PaintWeightHandle | null;
+    readonly restPoint: { readonly x: number; readonly y: number } | null;
+  },
+): void {
+  const { cam, bone, weight } = options;
+  if (weight === null) {
+    drawSticks(ctx, options.sticks, cam, bone);
+    return;
+  }
+  const restStick = boneSticksOf(options.view, {}).find((item) => item.id === bone) ?? null;
+  if (options.boneEdit) {
+    ctx.save();
+    drawWeightLayer(ctx, options.sticks, {
+      weight,
+      view: weight.view,
+      cam,
+      tree: options.tree,
+      bone,
+      unit: options.view.unit ?? 1,
+      restPoint: options.restPoint,
+      restStick,
+    });
+    ctx.restore();
+    return;
+  }
+  drawSticks(ctx, options.sticks, cam, bone);
+  // 姿态态只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
+  if (options.poseMode) {
+    drawWeightMarks(ctx, {
+      view: weight.view,
+      cam,
+      tree: options.tree,
+      bone,
+      unit: options.view.unit ?? 1,
+      showBuffer: weight.showBuffer,
+      showPreOutline: weight.showPreOutline,
+      restStick,
+    });
+  }
 }
 
 export function drawWeightLayer(

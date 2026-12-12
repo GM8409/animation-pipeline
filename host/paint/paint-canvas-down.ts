@@ -53,6 +53,9 @@ export interface CanvasDownOptions {
   readonly cam: Viewport;
   readonly proto: CanvasProto;
   readonly part: string | null;
+  /** 对象态多选：>1 时不画单块把手、空白左键起框选。 */
+  readonly multi: boolean;
+  readonly space: boolean;
   readonly showBones: boolean;
   readonly boneEdit: boolean;
   readonly poseMode: boolean;
@@ -70,14 +73,17 @@ export interface CanvasDownOptions {
   readonly poseDragRef: { current: { readonly bone: string; readonly joint: Point; readonly a0: number; readonly p0: number; readonly ik: boolean } | null };
   readonly pointDragRef: { current: PointDrag | null };
   readonly resizeRef: { current: ResizeDrag | null };
+  /** 框选：起手点在素材局部坐标，抬手按实例任一角是否落在框内选。 */
+  readonly marqueeRef: { current: { a: Point; b: Point; add: boolean; moved: boolean } | null };
   readonly ikRef: { current: readonly string[] | null };
   readonly ikOnRef: { current: boolean };
   readonly poseRef: { current: Readonly<Record<string, number>> };
   readonly createDown: (point: Point, tolerance: number) => boolean;
   readonly capture: () => void;
   readonly onBind: (bone: string) => void;
-  readonly onPick: (bone: string) => void;
-  readonly onPickPart: (part: string | null) => void;
+  readonly onPick: (bone: string, additive?: boolean) => void;
+  readonly onPickPart: (part: string | null, additive?: boolean) => void;
+  readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
@@ -148,8 +154,8 @@ function downNoBones(options: CanvasDownOptions): void {
     }
     return;
   }
-  // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 放下选中并平移。
-  const handles = part === null || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
+  // 对象态：先看四角（拖角改盒），再看点中哪块（后画的在上，倒序），空白 = 框选 / 平移。
+  const handles = part === null || options.multi || lockedPart(proto, part) || hiddenPart(proto, part) ? null : partHandlesOf(proto, part);
   const index = handles === null ? -1 : hitHandle(handles.corners, point, 12 / cam.scale);
   const target = proto.parts.find((item) => item.id === part);
   if (handles !== null && index >= 0 && target !== undefined) {
@@ -158,9 +164,18 @@ function downNoBones(options: CanvasDownOptions): void {
     return;
   }
   const hit = [...options.boxes].reverse().find((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box)) ?? null;
-  options.onPickPart(hit === null ? null : hit.id);
-  if (hit !== null) return;
-  panRef.current = { x: event.clientX, y: event.clientY };
+  if (hit !== null) {
+    options.onPickPart(hit.id, event.shiftKey);
+    return;
+  }
+  // 空白：中键 / 空格 = 平移（不动选择集）；其余左键不按 Shift 先清空（draw 同）再起框选。
+  if (event.button === 1 || options.space) {
+    panRef.current = { x: event.clientX, y: event.clientY };
+    options.capture();
+    return;
+  }
+  if (!event.shiftKey) options.onPickPart(null);
+  options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
   options.capture();
 }
 
@@ -175,11 +190,15 @@ function downBones(options: CanvasDownOptions): void {
   if (joint === null) {
     const seg = hitBone(sticks, point, 7 / cam.scale);
     if (seg !== null) {
-      options.onPick(seg);
+      options.onPick(seg, event.shiftKey);
       return;
     }
     panRef.current = { x: event.clientX, y: event.clientY };
     options.capture();
+    return;
+  }
+  if (event.shiftKey) {
+    options.onPick(joint.id, true);
     return;
   }
   options.onPick(joint.id);

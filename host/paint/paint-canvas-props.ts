@@ -17,6 +17,8 @@ export interface PaintCanvasProps {
   readonly height: number;
   readonly bone: string | null;
   readonly part: string | null;
+  /** 对象态多选的整组（含 active）；只用于画每块的细框与整组框。 */
+  readonly parts?: readonly string[];
   readonly showBones: boolean;
   readonly boneEdit?: boolean;
   /** 归点笔刷会话；只在编辑 · 骨架传，空 = 这一页没有点权重入口。 */
@@ -51,12 +53,14 @@ export interface PaintCanvasProps {
   readonly showAxes?: boolean;
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
-  readonly onPick: (bone: string) => void;
+  readonly onPick: (bone: string, additive?: boolean) => void;
   readonly onBindPart?: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
-  /** 对象态点中一块部件（点空白 = null）。 */
-  readonly onPickPart: (part: string | null) => void;
+  /** 对象态点中一块部件（点空白 = null）；`additive` = Shift 加减选。 */
+  readonly onPickPart: (part: string | null, additive?: boolean) => void;
+  /** 框选抬手：整组 id 与是否追加（Shift）。 */
+  readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   /** 骨链完成：一次交出原型局部折点。 */
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   /** 骨链待定点数（0 = 没有待定链）。 */

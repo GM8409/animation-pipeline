@@ -17,6 +17,8 @@ export function PaintStage({
   height,
   bone,
   part,
+  parts = [],
+  onPickParts,
   skeleton,
   edit = false,
   editSub = 'point',
@@ -61,6 +63,7 @@ export function PaintStage({
   readonly height: number;
   readonly bone: string | null;
   readonly part: string | null;
+  readonly parts?: readonly string[];
   readonly skeleton: boolean;
   readonly edit?: boolean;
   readonly editSub?: PaintEditSub;
@@ -85,7 +88,8 @@ export function PaintStage({
   readonly cancelKey?: number;
   readonly onPick: (bone: string) => void;
   readonly onBindPart?: (bone: string) => void;
-  readonly onPickPart: (part: string | null) => void;
+  readonly onPickPart: (part: string | null, additive?: boolean) => void;
+  readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
@@ -131,6 +135,7 @@ export function PaintStage({
         height={height}
         bone={bone}
         part={part}
+        parts={parts}
         showBones={skeleton || (edit && editSub === 'bone') || bindPick}
         boneEdit={edit && editSub === 'bone'}
         weight={weight}
@@ -159,6 +164,7 @@ export function PaintStage({
         onAng={onAng}
         onPose={onPose}
         onPickPart={onPickPart}
+        onPickParts={onPickParts}
         onBox={onBox}
         onDraftPart={onDraftPart}
         onDraftBone={onDraftBone}

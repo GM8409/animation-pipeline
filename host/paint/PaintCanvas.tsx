@@ -19,9 +19,9 @@ import { hitBoneJoint } from './paint-bone-hit.ts';
 import { addHitOf } from './paint-add.ts';
 import { poseAfterDrag, solvePoseTo } from './paint-pose.ts';
 import { drawBackdrop } from './backdrop.ts';
-import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints, drawSticks } from './paint-overlay.ts';
-import { drawWeightMarks } from './paint-weight-overlay.ts';
-import { canvasDoubleClick, drawWeightLayer } from './paint-canvas-draw.ts';
+import { drawEdgePick, drawFacePick, drawHandles, drawPartBox, drawPoints } from './paint-overlay.ts';
+import { drawMarquee, drawPartBoxThin } from './paint-overlay-sel.ts';
+import { canvasDoubleClick, drawBonesMode } from './paint-canvas-draw.ts';
 import { canvasPointerDown } from './paint-canvas-down.ts';
 import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';
 import { hitEdge, hitFace, hitPoint, movedPoint } from './paint-points.ts';
@@ -30,7 +30,9 @@ import { hitHandle, inBox, round1, withBox, withPoints } from './paint-canvas-ge
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
 import { useCanvasVersion } from './paint-canvas-size.ts';
 import { useCanvasZoom } from './paint-canvas-zoom.ts';
-export function PaintCanvas({ proto, width, height, bone, part, showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+import { useSpacePan } from './useSpacePan.ts';
+import { usePaintMarquee } from './usePaintMarquee.ts';
+export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -69,6 +71,9 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
     viewRef.current = null;
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
+  const { spaceRef, space } = useSpacePan();
+  const marquee = usePaintMarquee(partsRef, onPickParts, repaint);
+  const marqueeRef = marquee.marqueeRef;
   const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, repaint });
   const lockedPart = (id: string): boolean => {
     const item = proto.parts.find((partOf) => partOf.id === id);
@@ -85,6 +90,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
   useEffect(() => {
     setCursor(addMode === null ? 'grab' : 'crosshair');
   }, [addMode]);
+
+  useEffect(() => {
+    if (space) setCursor('grab');
+  }, [space]);
 
   useEffect(() => {
     const el = ref.current;
@@ -120,36 +129,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
     const boxes = figPartBoxes(view, pose);
     partsRef.current = boxes;
     if (showBones || createTool === 'bone') {
-      if (boneEdit && weight !== null) {
-        const restStick = boneSticksOf(view, {}).find((item) => item.id === bone) ?? null;
-        ctx.save();
-        drawWeightLayer(ctx, sticks, {
-          weight,
-          view: weight.view,
-          cam,
-          tree,
-          bone,
-          unit: view.unit ?? 1,
-          restPoint: weightAtRef.current,
-          restStick,
-        });
-        ctx.restore();
-      } else {
-        drawSticks(ctx, sticks, cam, bone);
-        // 骨架态（姿态）只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
-        if (poseMode && weight !== null) {
-          drawWeightMarks(ctx, {
-            view: weight.view,
-            cam,
-            tree,
-            bone,
-            unit: view.unit ?? 1,
-            showBuffer: weight.showBuffer,
-            showPreOutline: weight.showPreOutline,
-            restStick: boneSticksOf(view, {}).find((item) => item.id === bone) ?? null,
-          });
-        }
-      }
+      drawBonesMode(ctx, { view, cam, sticks, tree, bone, boneEdit, poseMode, weight, restPoint: weightAtRef.current });
       // 建骨是对象态的画法：骨链预览要压在骨链上，不能因为画了骨就提前收笔。
       create.preview(ctx, cam);
       return;
@@ -166,10 +146,20 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       return;
     }
     drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
-    const handles = part === null ? null : partHandlesOf(view, part);
+    // 多选：其余成员细框提示；只要选择集 >1 就不给单块把手（draw 只有整组柄）。
+    if (parts.length > 1) {
+      for (const id of parts) {
+        if (id === part) continue;
+        drawPartBoxThin(ctx, boxes.find((item) => item.id === id)?.box ?? null, cam);
+      }
+    }
+    const handles = part === null || parts.length > 1 ? null : partHandlesOf(view, part);
     if (handles !== null) drawHandles(ctx, handles.corners, cam);
+    // 框选进行中的虚线框。
+    const marquee = marqueeRef.current;
+    if (marquee !== null && marquee.moved) drawMarquee(ctx, marquee.a, marquee.b, cam);
     create.preview(ctx, cam);
-  }, [proto, width, height, bone, part, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree]);
+  }, [proto, width, height, bone, part, parts, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree]);
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => {
     const el = ref.current;
@@ -190,6 +180,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       cam: viewRef.current ?? fit,
       proto,
       part,
+      multi: parts.length > 1,
+      space: spaceRef.current,
       showBones,
       boneEdit,
       poseMode,
@@ -207,7 +199,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       poseDragRef,
       pointDragRef,
       resizeRef,
-      ikRef,
+      marqueeRef,      ikRef,
       ikOnRef,
       poseRef,
       createDown: (next, tolerance) => create.down(next, tolerance),
@@ -215,6 +207,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       onBind: (id) => onBindRef.current(id),
       onPick,
       onPickPart,
+      onPickParts,
       onPickPoint,
       onPickSecond,
       onAddPoint,
@@ -240,6 +233,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
       repaint();
     }
     const pan = panRef.current;
+    if (point !== null && marquee.move(point, (viewRef.current ?? fitRef.current)?.scale ?? 1)) return;
     if (pan !== null) {
       const el = ref.current;
       const fit = fitRef.current;
@@ -317,6 +311,10 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, boneE
     }
     if (createTool !== null && create.up()) {
       repaint();
+      return;
+    }
+    if (marqueeRef.current !== null) {
+      marquee.finish();
       return;
     }
     const drag = dragRef.current;

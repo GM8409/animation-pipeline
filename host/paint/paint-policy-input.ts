@@ -16,6 +16,8 @@ export function paintPolicyFor(
   bone: string | null,
   part: string | null,
   layer: string | null,
+  shapes: number = part === null ? 0 : 1,
+  bonesSel: number = bone === null ? 0 : 1,
 ): PaintPolicy {
   const proto = scene.found?.proto.engine === 'fig' ? scene.found.proto : null;
   const partDef = proto?.parts.find((item) => item.id === part) ?? null;
@@ -34,7 +36,7 @@ export function paintPolicyFor(
     hasProject: scene.found !== null,
     hasSkeleton: scene.tree.length > 0,
     boneCount: scene.tree.length,
-    selection: { shapes: part === null ? 0 : 1, bones: bone === null ? 0 : 1 },
+    selection: { shapes: shapes, bones: bonesSel },
     partLocked: partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true,
     layerLocked: layerId !== undefined && proto?.layers?.find((item) => item.id === layerId)?.locked === true,
     selectedBoneBound: weightable,
