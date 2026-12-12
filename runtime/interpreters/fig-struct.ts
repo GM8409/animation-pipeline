@@ -227,6 +227,34 @@ function rebind(proto: FigProto, part: Part, boneId: string | null): Part {
   const rot = round6((part.rot ?? 0) + (from.ang - to.ang));
 
   const { bone: _dropped, rot: _rot, ...rest0 } = part;
+
+  // 有最终点集：点集和 box 必须一起换参照系。只改 box 不改点，会立刻变成
+  // "画在旧骨那里、选中框在新骨这里"；点集做过与 box 同一个仿射后，box 再从点集派生。
+  if (part.paint.type === 'shape' && part.paint.points !== undefined) {
+    const cos = Math.cos(delta);
+    const sin = Math.sin(delta);
+    const points = part.paint.points.map(([px, py]): [number, number] => [
+      round6(px * cos - py * sin + tx),
+      round6(px * sin + py * cos + ty),
+    ]);
+    const xs = points.map(([px]) => px);
+    const ys = points.map(([, py]) => py);
+    const box = {
+      x: Math.min(...xs),
+      y: Math.min(...ys),
+      w: Math.max(...xs) - Math.min(...xs),
+      h: Math.max(...ys) - Math.min(...ys),
+    };
+    return {
+      ...rest0,
+      ...(boneId === null ? {} : { bone: boneId }),
+      box,
+      paint: { ...part.paint, points },
+      // 点已经转过 delta，`rot` 是"点集相对新盒"的自转，保持原值；再加 delta 会转两遍。
+      ...(part.rot === undefined ? {} : { rot: part.rot }),
+    };
+  }
+
   return {
     ...rest0,
     ...(boneId === null ? {} : { bone: boneId }),

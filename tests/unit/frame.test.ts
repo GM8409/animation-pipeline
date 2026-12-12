@@ -47,6 +47,7 @@ function recorder(): { raster: Raster; ops: string[] } {
       ops.push(`rect ${x},${y},${w},${h} ${color}${radius === undefined ? '' : ` r${radius}`}`),
     path: (d) => ops.push(`path ${d}`),
     text: (t, x, y, o) => ops.push(`text ${t} ${x},${y} ${o.align} ${o.font} ${o.color}`),
+    mesh: (points, faces, wires) => ops.push(`mesh ${points.length}/${faces.length}/${wires.length}`),
   };
   return { raster, ops };
 }
@@ -132,7 +133,7 @@ describe('render · 世界 → 画布', () => {
     expect(ops.slice(0, 3)).toEqual(['save', 'rect 0,0,1920,1080 #101014', 'restore']);
     expect(ops.slice(3, 6)).toEqual(['save', 'translate 960,540', 'scale 1']);
     expect(ops).toContain('alpha 0');
-    expect(ops).toContain('rect 0,0,320,200 #e8e8ef r12');
+    expect(ops).toContain('mesh 32/1/0');
     expect(ops[0]).toBe('save');
     expect(ops[ops.length - 1]).toBe('restore');
   });

@@ -45,6 +45,7 @@ const recorder = (): { raster: Raster; ops: string[] } => {
     rect: () => ops.push('rect'),
     path: () => ops.push('path'),
     text: () => ops.push('text'),
+    mesh: () => ops.push('mesh'),
   };
   return { raster, ops };
 };

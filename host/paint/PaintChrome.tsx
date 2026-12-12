@@ -121,10 +121,12 @@ export function PaintStage({
   bone,
   part,
   skeleton,
+  rectTool,
   onPick,
   onPickPart,
   onAng,
   onBox,
+  onAddPart,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -132,10 +134,12 @@ export function PaintStage({
   readonly bone: string | null;
   readonly part: string | null;
   readonly skeleton: boolean;
+  readonly rectTool: boolean;
   readonly onPick: (bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
   readonly onAng: (bone: string, ang: number) => void;
+  readonly onAddPart: (box: Box, bone: string | null) => void;
 }) {
   if (found === null) {
     return (
@@ -153,18 +157,14 @@ export function PaintStage({
       </main>
     );
   }
-  if (found.proto.engine === 'fig' && found.proto.parts.length === 0) {
-    return (
-      <main className="stage" data-testid="paint-stage" data-blank="1">
-        <p className="empty">
-          「{found.proto.kind}」是空白素材：0 骨 0 部件。骨架态可以加根骨；加部件还没有入口——那是
-          draw 的点 / 边 / 面工具组（F11 第 4 步），未搬之前这里画不出东西，B8j 只到"建"。
-        </p>
-      </main>
-    );
-  }
+  const blank = found.proto.parts.length === 0;
   return (
-    <main className="stage" data-testid="paint-stage">
+    <main className="stage" data-testid="paint-stage" data-blank={blank ? '1' : undefined} style={blank ? { position: 'relative' } : undefined}>
+      {blank ? (
+        <p className="empty" style={{ position: 'absolute', left: 12, top: 12, pointerEvents: 'none' }}>
+          「{found.proto.kind}」是空白素材：对象态点工具条「矩形」，在画布上拖一个框；骨架态可以加根骨。
+        </p>
+      ) : null}
       <PaintCanvas
         key={found.proto.kind}
         proto={found.proto}
@@ -173,10 +173,12 @@ export function PaintStage({
         bone={bone}
         part={part}
         showBones={skeleton}
+        rectTool={rectTool}
         onPick={onPick}
         onAng={onAng}
         onPickPart={onPickPart}
         onBox={onBox}
+        onAddPart={onAddPart}
       />
     </main>
   );
@@ -184,14 +186,18 @@ export function PaintStage({
 
 /** 工具条：对象 / 骨架（draw 的模式条在画布顶上）+ 当前素材 + 一句状态。 */export function PaintToolbar({
   skeleton,
+  rectTool,
   current,
   status,
   onSkeleton,
+  onRect,
 }: {
   readonly skeleton: boolean;
+  readonly rectTool: boolean;
   readonly current: string | null;
   readonly status: string;
   readonly onSkeleton: (next: boolean) => void;
+  readonly onRect: (next: boolean) => void;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
@@ -200,6 +206,16 @@ export function PaintStage({
       </button>
       <button type="button" data-testid="paint-skeleton" data-on={skeleton ? '1' : '0'} onClick={() => onSkeleton(true)}>
         骨架
+      </button>
+      <button
+        type="button"
+        data-testid="paint-rect"
+        data-on={rectTool ? '1' : '0'}
+        disabled={skeleton}
+        title="矩形工具：在画布上拖一个框，抬手落一块四角一面的几何"
+        onClick={() => onRect(!rectTool)}
+      >
+        矩形
       </button>
       <span className="muted" style={{ marginLeft: 8 }}>
         {current === null ? '没有素材' : `素材 ${current}`}
@@ -284,7 +300,7 @@ export function PaintDocks({
             </p>
           ) : part === null ? (
             <p className="muted" style={{ margin: '6px 0 0' }}>
-              点画布上的一块部件（或上面一行）：改它的盒与圆角。
+              点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
             <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} />

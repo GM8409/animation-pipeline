@@ -150,4 +150,40 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/**
+ * 画布上拖出的两点（世界）→ 某根骨局部里的正盒。
+ * 与 `partHandlesOf` 的 `toLocal` 同一条逆变换；骨为空 = 世界局部。
+ * 创建矩形时用：新部件的点集必须落在它将要绑的那根骨的坐标里。
+ */
+export function boneLocalBoxOf(
+  proto: FigProto,
+  boneId: string | null,
+  a: { readonly x: number; readonly y: number },
+  b: { readonly x: number; readonly y: number },
+): Box {
+  const unit = proto.unit ?? 1;
+  const stick = boneId === null ? undefined : boneSticksOf(proto, {}).find((item) => item.id === boneId);
+  const frame =
+    stick === undefined
+      ? { x: 0, y: 0, ang: 0 }
+      : { x: stick.x1, y: stick.y1, ang: angleAt({ x: stick.x1, y: stick.y1 }, { x: stick.x2, y: stick.y2 }) };
+  const cos = Math.cos((frame.ang * Math.PI) / 180);
+  const sin = Math.sin((frame.ang * Math.PI) / 180);
+  const toLocal = (point: { readonly x: number; readonly y: number }): { x: number; y: number } => {
+    const dx = point.x - frame.x;
+    const dy = point.y - frame.y;
+    return { x: (dx * cos + dy * sin) / unit, y: (-dx * sin + dy * cos) / unit };
+  };
+  const p1 = toLocal(a);
+  const p2 = toLocal(b);
+  const x0 = Math.min(p1.x, p2.x);
+  const y0 = Math.min(p1.y, p2.y);
+  return {
+    x: round1(x0),
+    y: round1(y0),
+    w: Math.max(1, round1(Math.abs(p2.x - p1.x))),
+    h: Math.max(1, round1(Math.abs(p2.y - p1.y))),
+  };
+}
+
 type FigProto = Extract<Prototype, { engine: 'fig' }>;

@@ -140,10 +140,20 @@ export interface Raster {
   scale(factor: number): void;
   /** 整层不透明度（0..1）。入场淡入靠它，不靠改每个 paint 的颜色。 */
   alpha(value: number): void;
-  /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角。 */
+  /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角；只给程序化/文本/媒体用，几何实例走 `mesh`。 */
   rect(x: number, y: number, w: number, h: number, color: string, radius?: number): void;
   /** 填充/描一条 SVG path（当前坐标系）。 */
   path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number }): void;
+  /**
+   * 几何实例的 mesh：点集 + 面（可带洞）+ 不闭合线。
+   * 面按 `evenodd` 填充；`stroke` 有值才描边，线宽是当前坐标系的单位。
+   */
+  mesh(
+    points: readonly (readonly [number, number])[],
+    faces: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[],
+    wires: readonly (readonly [number, number])[],
+    paint: { readonly fill?: string; readonly stroke?: string; readonly lineWidth?: number },
+  ): void;
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
 }

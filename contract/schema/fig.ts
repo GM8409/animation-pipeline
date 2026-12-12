@@ -10,6 +10,15 @@ import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
 
 const Num = z.number().finite();
 const Vec2 = z.tuple([Num, Num]);
+const Index = z.number().int().nonnegative();
+
+/** 面：外环 + 若干洞环；索引指向 `ShapePaintShape.points`。 */
+const FaceShape = z
+  .object({
+    loop: z.array(Index).min(3, '面至少 3 个点'),
+    holes: z.array(z.array(Index).min(3, '洞环至少 3 个点')).optional(),
+  })
+  .strict();
 
 const BoneShape = z
   .object({
@@ -51,9 +60,23 @@ const BoneShape = z
 const ShapePaintShape = z
   .object({
     type: z.literal('shape'),
-    /** SVG path d；坐标即骨局部。给了 path 就不再画 box 那个矩形。 */
+    /**
+     * 几何实例的点集（骨局部坐标）。**有它时它就是几何权威**：`box` 必须是这组点的包围盒，
+     * 渲染按面 evenodd 走，`measure` 也按点集算（draw 的 `shape.points` / `doc/normalize.js`）。
+     *
+     * 没有 `points` 时允许 `box + radius` 这种紧凑写法：渲染前展开成点，仍然只走 mesh 一条路。
+     * 这不是第二套渲染——`raster.rect` 不再被 shape 使用；展开由 `fig-shape.ts` 一处做。
+     */
+    points: z.array(Vec2).min(3, '点集至少 3 个点').optional(),
+    /** 面（可带洞）；不写 = 把全部点按顺序当成一个闭合面。 */
+    faces: z.array(FaceShape).optional(),
+    /** 不闭合的线（只有线、没有面时用）；索引对。 */
+    wires: z.array(z.tuple([Index, Index])).optional(),
+    /** 实例态平滑强度 0–1.6（draw 的 `tension`）：只在渲染时把折线画圆，不回写点。 */
+    tension: Num.min(0).max(1.6).optional(),
+    /** SVG path d；坐标即骨局部。给了 path 就不再画点集（旧的可选画法，与 points 互斥）。 */
     path: z.string().min(1, 'path 不能为空串').optional(),
-    /** 圆角半径（骨局部单位）；只在没有 path 时有意义。 */
+    /** 圆角半径（骨局部单位）；只对"没有 points 的 box 矩形"有意义，渲染前展开成圆角点。 */
     radius: Num.nonnegative('radius 不能为负').optional(),
     fill: z.string().min(1).optional(),
     stroke: z.string().min(1).optional(),
@@ -61,6 +84,20 @@ const ShapePaintShape = z
   })
   .strict()
   .superRefine((paint, ctx) => {
+    if (paint.path !== undefined && paint.points !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['points'],
+        message: 'path 与 points 是两种几何来源，不能同时出现',
+      });
+    }
+    if (paint.path !== undefined && (paint.faces !== undefined || paint.wires !== undefined || paint.tension !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['path'],
+        message: 'path 画法没有 faces/wires/tension；这些只对 points 有意义',
+      });
+    }
     if (paint.path !== undefined && paint.radius !== undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -68,6 +105,38 @@ const ShapePaintShape = z
         message: 'path 自带形状，radius 只对 box 矩形生效，两者不能同时出现',
       });
     }
+    if (paint.points !== undefined && paint.radius !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['radius'],
+        message: 'points 已经是最终点集，不再叠 radius；圆角应在创建/编辑时写进 points',
+      });
+    }
+    if (paint.points === undefined && (paint.faces !== undefined || paint.wires !== undefined || paint.tension !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['points'],
+        message: 'faces/wires/tension 需要 points；box 矩形没有可索引的点',
+      });
+    }
+    const points = paint.points;
+    if (points === undefined) return;
+    const check = (indices: readonly number[], path: (string | number)[]): void => {
+      indices.forEach((index, i) => {
+        if (index >= points.length) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...path, i],
+            message: `点索引 ${index} 越界：points 只有 ${points.length} 个`,
+          });
+        }
+      });
+    };
+    (paint.faces ?? []).forEach((face, i) => {
+      check(face.loop, ['faces', i, 'loop']);
+      (face.holes ?? []).forEach((hole, j) => check(hole, ['faces', i, 'holes', j]));
+    });
+    (paint.wires ?? []).forEach((wire, i) => check(wire, ['wires', i]));
   });
 
 const TextPaintShape = z
@@ -218,6 +287,28 @@ interface RefineCtx {
  * `_reparent(page,'armR',None)` 断言成功、属性面板的父骨下拉有 "" 这一项）——一个素材可以是
  * **多棵独立的骨架**（森林）。旧检查会把 draw 合法的数据判成非法，等于语义上比 draw 少一条。
  */
+/** 有显式点集时，`box` 只能是派生缓存：它必须就是这组点的包围盒。 */
+function assertPartBox(part: Part, index: number, ctx: RefineCtx): void {
+  if (part.paint.type !== 'shape' || part.paint.points === undefined) return;
+  const xs = part.paint.points.map(([x]) => x);
+  const ys = part.paint.points.map(([, y]) => y);
+  const bounded = {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys),
+  };
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6;
+  if (near(part.box.x, bounded.x) && near(part.box.y, bounded.y) && near(part.box.w, bounded.w) && near(part.box.h, bounded.h)) {
+    return;
+  }
+  ctx.addIssue({
+    code: 'custom',
+    path: ['parts', index, 'box'],
+    message: `box 必须等于 points 的包围盒：points 是 ${JSON.stringify(bounded)}，box 是 ${JSON.stringify(part.box)}`,
+  });
+}
+
 export function assertFig(proto: FigProto, ctx: RefineCtx): void {
   const boneIds = new Set<string>();
 
@@ -271,6 +362,7 @@ export function assertFig(proto: FigProto, ctx: RefineCtx): void {
       ctx.addIssue({ code: 'custom', path: ['parts', i, 'id'], message: `部件 id "${part.id}" 重复` });
     }
     partIds.add(part.id);
+    assertPartBox(part, i, ctx);
   });
 
   const socketIds = new Set<string>();

@@ -81,10 +81,12 @@ describe('绘画台', () => {
         bone: null,
         part: null,
         skeleton: false,
+        rectTool: false,
         onPick: () => undefined,
         onAng: () => undefined,
         onPickPart: () => undefined,
         onBox: () => undefined,
+        onAddPart: () => undefined,
       }),
     );
     const text = (document.querySelector('[data-testid="paint-stage"]') as HTMLElement).textContent ?? '';

@@ -13,6 +13,7 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart } from './fig-frames.ts';
+import { shapeMeshOf } from './fig-shape.ts';
 import { addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
@@ -208,6 +209,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
   if (edit.k === 'box' || edit.k === 'radius') return { proto: editPartOf(proto, edit), bone: edit.part };
+  if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
@@ -262,7 +264,16 @@ function paintPart(part: Part, raster: Raster, label: string | undefined): void 
         });
         return;
       }
-      raster.rect(box.x, box.y, box.w, box.h, paint.fill ?? '#000000', paint.radius);
+      // 几何实例只有一条路：点集 → 面 evenodd。box+radius 也在 `shapeMeshOf` 里先展开成点。
+      {
+        const mesh = shapeMeshOf(part);
+        if (mesh === null) return;
+        raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+          fill: paint.fill ?? '#000000',
+          stroke: paint.stroke,
+          lineWidth: paint.lineWidth,
+        });
+      }
       return;
     case 'text': {
       // 实例级文案（`type` 写的 content）优先；没写就用原型自己的（静态文案）。

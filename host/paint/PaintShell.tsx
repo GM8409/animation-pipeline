@@ -80,14 +80,16 @@ function usePaintState() {
   const [open, setOpen] = useState(true);
   const [bone, setBone] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>(null);
-  // draw 进来是对象态（骨不显形）；要看骨、拖骨，切"骨架"。
+  /** draw 进来是对象态（骨不显形）；要看骨、拖骨，切"骨架"。 */
   const [skeleton, setSkeleton] = useState(false);
+  /** 矩形工具：对象态在画布上拖框；切骨架态自动收起。 */
+  const [rectTool, setRectTool] = useState(false);
   /** 路径面板：`new` 从"新建…"进来（新建工程 = 建第一份素材），`open` 从"打开…"进来。 */
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const bones = useBoneEdit();
   const boneDrop = useBoneDelete();
   const protoCreate = useProtoCreate();
-  usePaintKeys(skeleton, setSkeleton, setBone);
+  usePaintKeys(skeleton, setSkeleton, setBone, () => setRectTool(false));
   const scene = paintScene(state, kind, bone);
   const actions = paintActions(scene.current, bones, boneDrop, setBone);
   /** 建完空白素材 → 选中它（对象态、没骨没部件，画布空着等加部件）。 */
@@ -103,7 +105,26 @@ function usePaintState() {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions };
+}
+
+/** 矩形工具抬手：生成 id、写 `partAdd`、落盘成功后选中新块并退出工具。 */
+function makeAddPart(
+  current: string | null,
+  found: ReturnType<typeof usePaintState>['scene']['found'],
+  bones: ReturnType<typeof useBoneEdit>,
+  setPart: (part: string | null) => void,
+  setRectTool: (on: boolean) => void,
+): (box: Box, boneId: string | null) => void {
+  return (box, boneId) => {
+    if (current === null || found === null || found.proto.engine !== 'fig') return;
+    const id = nextPartId(found.proto.parts.map((item) => item.id));
+    void bones.edit(current, { k: 'partAdd', id, box, bone: boneId }).then((ok) => {
+      if (!ok) return;
+      setPart(id);
+      setRectTool(false);
+    });
+  };
 }
 
 /**
@@ -112,9 +133,10 @@ function usePaintState() {
  * 只有两态是因为"编辑"还没有可编的几何——先不放一个点了没东西的第三态。
  */
 function PaintBody() {
-  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } =
-    usePaintState();
+  const paint = usePaintState();
+  const { state, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, skeleton, setSkeleton, rectTool, setRectTool, picker, setPicker, openProject, bones, boneDrop, protoCreate, newProto, scene, actions } = paint;
   const { current, found, tree, node, total, width, height } = scene;
+  const addPart = makeAddPart(current, found, bones, setPart, setRectTool);
   return (
     <div
       className="shell"
@@ -139,9 +161,14 @@ function PaintBody() {
       />
       <PaintToolbar
         skeleton={skeleton}
+        rectTool={rectTool}
         current={current}
-        status={protoCreate.status ?? boneDrop.status ?? bones.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角'}
-        onSkeleton={setSkeleton}
+        status={rectTool ? '矩形工具：在画布上拖一个框，抬手落部件（Esc / 再点「矩形」退出）' : protoCreate.status ?? boneDrop.status ?? bones.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态 · 拖骨改静息角'}
+        onSkeleton={(next) => {
+          setSkeleton(next);
+          if (next) setRectTool(false);
+        }}
+        onRect={setRectTool}
       />
       <PaintStage
         found={found}
@@ -150,11 +177,24 @@ function PaintBody() {
         bone={bone}
         part={part}
         skeleton={skeleton}
+        rectTool={rectTool}
         onPick={setBone}
         onPickPart={setPart}
         onAng={actions.onAng}
         onBox={actions.onBox}
+        onAddPart={addPart}
       />
+      <PaintRight paint={paint} />
+    </div>
+  );
+}
+
+/** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
+function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
+  const { state, kind, view, open, picker, bone, part, skeleton, setBone, setPart, setKind, setPicker, newProto, openProject, actions, scene } = paint;
+  const { found, tree, node } = scene;
+  return (
+    <>
       <PaintDocks
         found={found}
         node={node}
@@ -173,7 +213,7 @@ function PaintBody() {
       {open ? (
         <PaintSide
           state={state}
-          kind={current}
+          kind={kind}
           view={view}
           onPick={(next) => {
             setKind(next);
@@ -185,7 +225,7 @@ function PaintBody() {
       {picker === null ? null : (
         <PaintPicker mode={picker} root={state.root} onDone={openProject} onClose={() => setPicker(null)} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -219,11 +259,21 @@ function paintActions(
   };
 }
 
-/** Tab 轮转两态、Esc 放骨。输入框里不抢键（与剪辑页 `useKeys` 同一条判据）。 */
+/** 下一个没占用的部件 id：不复用已删 id（旧引用会跟错块），从 1 找最小空号。 */
+function nextPartId(ids: readonly string[]): string {
+  const taken = new Set(ids);
+  for (let n = 1; ; n += 1) {
+    const id = `part${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** Tab 轮转两态、Esc 放骨 / 退出矩形工具。输入框里不抢键（与剪辑页 `useKeys` 同一条判据）。 */
 function usePaintKeys(
   skeleton: boolean,
   setSkeleton: (next: boolean) => void,
   setBone: (bone: string | null) => void,
+  onEscape?: () => void,
 ): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -234,9 +284,12 @@ function usePaintKeys(
         setSkeleton(!skeleton);
         return;
       }
-      if (event.code === 'Escape') setBone(null);
+      if (event.code === 'Escape') {
+        setBone(null);
+        onEscape?.();
+      }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [skeleton, setSkeleton, setBone]);
+  }, [skeleton, setSkeleton, setBone, onEscape]);
 }

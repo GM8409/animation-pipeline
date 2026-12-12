@@ -13,13 +13,14 @@ import { world } from '../../contract/types.ts';
 import type { Raster } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { drawFig, figPartBoxes, measureFig } from '../../runtime/interpreters/fig.ts';
+import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
 import type { Box } from '../../contract/types.ts';
 import { boneSticksOf } from '../../runtime/bones.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
 import { panBy, zoomAt } from '../app/canvas/view.ts';
 import type { Viewport } from '../app/canvas/view.ts';
-import { angleAt, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
+import { angleAt, boneLocalBoxOf, fitOf, hitBone, parentWorldAng, partHandlesOf, toLocal, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
 import { drawBackdrop } from './backdrop.ts';
 
@@ -33,15 +34,19 @@ export interface PaintCanvasProps {
   readonly bone: string | null;
   readonly part: string | null;
   readonly showBones: boolean;
+  /** 矩形工具：对象态在画布上拖一个框，抬手就落一块四角一面的几何。 */
+  readonly rectTool: boolean;
   readonly onPick: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   /** 对象态点中一块部件（点空白 = null）。 */
   readonly onPickPart: (part: string | null) => void;
   /** 拖角改盒（对象态）：落盘仍是"改这块的形"，与右栏数值同一条写盘路。 */
   readonly onBox: (part: string, box: Box) => void;
+  /** 矩形工具抬手：`box` 已换算到 `bone` 的局部坐标（`bone` 空 = 世界局部）。 */
+  readonly onAddPart: (box: Box, bone: string | null) => void;
 }
 
-export function PaintCanvas({ proto, width, height, bone, part, showBones, onPick, onAng, onPickPart, onBox }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, part, showBones, rectTool, onPick, onAng, onPickPart, onBox, onAddPart }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [version, setVersion] = useState(0);
   const [cursor, setCursor] = useState('grab');
@@ -50,6 +55,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
   const panRef = useRef<{ x: number; y: number } | null>(null);
   /** 拖角预览：`box` 是这一块的局部盒，抬 pointer 才落盘。 */
   const resizeRef = useRef<{ part: string; index: number; box: Box; changed: boolean } | null>(null);
+  /** 矩形工具：世界坐标的两个角；`moved` 用来区分"点一下"和"真拖了"。 */
+  const rectRef = useRef<{ a: { x: number; y: number }; b: { x: number; y: number }; moved: boolean } | null>(null);
   /** `null` = 用"适配素材"那一份；一旦缩放/平移过就换成自己的值。 */
   const viewRef = useRef<Viewport | null>(null);
   const fitRef = useRef<Fit | null>(null);
@@ -95,6 +102,8 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     drawPartBox(ctx, boxes.find((item) => item.id === part)?.box ?? null, cam);
     const handles = part === null ? null : partHandlesOf(view, part);
     if (handles !== null) drawHandles(ctx, handles.corners, cam);
+    const pending = rectRef.current;
+    if (pending !== null) drawRectPreview(ctx, pending.a, pending.b, cam);
   }, [proto, width, height, bone, part, showBones, version]);
 
   // 滚轮缩放与双击适配挂原生监听：`passive: false` 才能拦住页面滚动，双击也不经过 React 的合成事件。
@@ -140,6 +149,11 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
     if (point === null || fit === null) return;
     const cam = viewRef.current ?? fit;
     if (!showBones) {
+      if (rectTool) {
+        rectRef.current = { a: point, b: point, moved: false };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
       // 对象态：先看有没有抓住选中块的四角（拖角改盒），再看点中了哪一块（后画的在上面，所以倒序），
       // 点空白 = 放下选中并开始平移。
       const handles = part === null ? null : partHandlesOf(proto, part);
@@ -172,6 +186,14 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
   };
 
   const move = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    const rect = rectRef.current;
+    if (rect !== null) {
+      const point = localOf(event);
+      if (point === null) return;
+      rectRef.current = { ...rect, b: point, moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2 };
+      setVersion((value) => value + 1);
+      return;
+    }
     const pan = panRef.current;
     if (pan !== null) {
       const el = ref.current;
@@ -201,7 +223,7 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
       if (cam === null) return;
       const handles = part !== null && !showBones ? partHandlesOf(proto, part) : null;
       const onCorner = handles !== null && point !== null && hitHandle(handles.corners, point, 12 / cam.scale) >= 0;
-      setCursor(showBones ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
+      setCursor(showBones ? 'crosshair' : rectTool ? 'crosshair' : onCorner ? 'nwse-resize' : 'grab');
       return;
     }
     if (point === null) return;
@@ -212,12 +234,19 @@ export function PaintCanvas({ proto, width, height, bone, part, showBones, onPic
 
   const up = (): void => {
     panRef.current = null;
+    const rect = rectRef.current;
     const drag = dragRef.current;
     const over = overrideRef.current;
     const resize = resizeRef.current;
+    rectRef.current = null;
     dragRef.current = null;
     overrideRef.current = null;
     resizeRef.current = null;
+    if (rect !== null) {
+      if (rect.moved) onAddPart(boneLocalBoxOf(proto, bone, rect.a, rect.b), bone);
+      setVersion((value) => value + 1);
+      return;
+    }
     if (resize !== null) {
       if (resize.changed) boxRef.current(resize.part, resize.box);
       setVersion((value) => value + 1);
@@ -287,6 +316,27 @@ function drawHandles(ctx: CanvasRenderingContext2D, corners: readonly { readonly
   ctx.restore();
 }
 
+/** 矩形工具拖到一半的预览：屏幕空间虚线框，抬手才写 proto。 */
+function drawRectPreview(
+  ctx: CanvasRenderingContext2D,
+  a: { readonly x: number; readonly y: number },
+  b: { readonly x: number; readonly y: number },
+  cam: Viewport,
+): void {
+  const x1 = a.x * cam.scale + cam.ox;
+  const y1 = a.y * cam.scale + cam.oy;
+  const x2 = b.x * cam.scale + cam.ox;
+  const y2 = b.y * cam.scale + cam.oy;
+  ctx.save();
+  ctx.fillStyle = 'rgba(226,100,77,.10)';
+  ctx.strokeStyle = 'rgba(226,100,77,.9)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+  ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+  ctx.restore();
+}
+
 /** 离哪个角最近（`tol` 是素材局部单位）；都没碰到 = -1。 */
 function hitHandle(corners: readonly { readonly x: number; readonly y: number }[], point: { x: number; y: number }, tol: number): number {
   let best = -1;
@@ -301,9 +351,13 @@ function hitHandle(corners: readonly { readonly x: number; readonly y: number }[
   return best;
 }
 
-/** 拖角预览：只改这一块的盒，其余原样（落盘走 `onBox`，校验在 `editPartOf`）。 */
+/** 拖角预览：走和落盘同一个 `editPartOf`（点集会跟着盒缩放）；path 画法没有可缩的点，退回只改盒。 */
 function withBox(proto: FigProto, part: string, box: Box): FigProto {
-  return { ...proto, parts: proto.parts.map((item) => (item.id === part ? { ...item, box } : item)) };
+  try {
+    return editPartOf(proto, { k: 'box', part, box });
+  } catch {
+    return { ...proto, parts: proto.parts.map((item) => (item.id === part ? { ...item, box } : item)) };
+  }
 }
 
 /** 对象态的选中框：虚线，不挡几何（draw 对象态选中一块形状时的观感）。 */

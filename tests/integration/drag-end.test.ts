@@ -37,7 +37,7 @@ const stageOf = async () => {
 
 const recorder = (): Raster => {
   const noop = (): void => {};
-  return { save: noop, restore: noop, translate: noop, rotate: noop, scale: noop, alpha: noop, rect: noop, path: noop, text: noop };
+  return { save: noop, restore: noop, translate: noop, rotate: noop, scale: noop, alpha: noop, rect: noop, path: noop, text: noop, mesh: noop };
 };
 
 const pointer = (x: number, y: number): PointerEvent =>

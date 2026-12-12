@@ -32,12 +32,15 @@ export function partBoxesOf(
   });
 }
 
-/** 部件"形"的两类编辑：矩形盒、圆角。都只改 `Part`，不碰骨（draw 的 shape 面板同此）。 */
+/** 部件"形"的两类编辑：盒（缩放几何）、圆角（只对紧凑写法的矩形）。都只改 `Part`，不碰骨。 */
 export type PartEdit =
   | { readonly k: 'box'; readonly part: string; readonly box: Box }
-  | { readonly k: 'radius'; readonly part: string; readonly radius: number };
+  | { readonly k: 'radius'; readonly part: string; readonly radius: number }
+  /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨。 */
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
+  if (edit.k === 'partAdd') return addPartOf(proto, edit);
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
   const target = proto.parts[index]!;
@@ -45,7 +48,25 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
     if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
       throw new Error(`部件盒必须宽高为正，收到 ${edit.box.w}×${edit.box.h}`);
     }
-    const parts = proto.parts.map((part, i) => (i === index ? { ...part, box: edit.box } : part));
+    if (target.paint.type === 'shape' && target.paint.path !== undefined) {
+      throw new Error(`部件 "${edit.part}" 是 path 画法：改盒不知道该怎么改路径，先不给这个入口`);
+    }
+    const parts = proto.parts.map((part, i) => {
+      if (i !== index) return part;
+      // 有显式点集：整组点按旧盒 → 新盒做一次仿射缩放，形状（含圆角）保持不变。
+      // 只改 box 不改点，会立刻变成"画在这里、选中框在那里"。
+      if (part.paint.type === 'shape' && part.paint.points !== undefined) {
+        const old = part.box;
+        const sx = edit.box.w / old.w;
+        const sy = edit.box.h / old.h;
+        const points = part.paint.points.map(([px, py]): [number, number] => [
+          edit.box.x + (px - old.x) * sx,
+          edit.box.y + (py - old.y) * sy,
+        ]);
+        return { ...part, box: edit.box, paint: { ...part.paint, points } };
+      }
+      return { ...part, box: edit.box };
+    });
     return { ...proto, parts };
   }
   if (!Number.isFinite(edit.radius) || edit.radius < 0) {
@@ -54,8 +75,46 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (target.paint.type !== 'shape' || target.paint.path !== undefined) {
     throw new Error(`部件 "${edit.part}" 不是"矩形 + 圆角"的画法：圆角只对它有意义`);
   }
+  if (target.paint.points !== undefined) {
+    throw new Error(`部件 "${edit.part}" 已有最终点集：圆角应在创建/编辑时写进 points，不能再改 radius`);
+  }
   const parts = proto.parts.map((part, i) =>
     i === index ? { ...part, paint: { ...part.paint, radius: edit.radius } } : part,
   );
   return { ...proto, parts };
+}
+
+/** 新建一块矩形：四角 + 一个面，`box` 是它的骨局部包围盒。 */
+function addPartOf(proto: FigProto, edit: { readonly id: string; readonly box: Box; readonly bone: string | null }): FigProto {
+  if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
+    throw new Error(`新部件盒必须宽高为正，收到 ${edit.box.w}×${edit.box.h}`);
+  }
+  if (proto.parts.some((part) => part.id === edit.id)) {
+    throw new Error(`部件 id "${edit.id}" 已经存在`);
+  }
+  if (edit.bone !== null && !proto.bones.some((bone) => bone.id === edit.bone)) {
+    throw new Error(`原型里没有骨 "${edit.bone}"`);
+  }
+  const { x, y, w, h } = edit.box;
+  const points: [number, number][] = [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ];
+  const part: Part = {
+    id: edit.id,
+    name: `矩形 ${proto.parts.length + 1}`,
+    ...(edit.bone === null ? {} : { bone: edit.bone }),
+    box: edit.box,
+    paint: {
+      type: 'shape',
+      points,
+      faces: [{ loop: [0, 1, 2, 3] }],
+      fill: '#e8e8ef',
+      stroke: '#1c2431',
+      lineWidth: 1,
+    },
+  };
+  return { ...proto, parts: [...proto.parts, part] };
 }

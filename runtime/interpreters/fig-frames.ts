@@ -4,6 +4,7 @@
 // 文件仍在 `runtime/interpreters/` 下——`check-layers` 的引擎私有区认的是这个前缀，
 // 切文件不等于把 fig 形状漏给渲染器。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
+import { shapePointsOf } from './fig-shape.ts';
 
 export const DEG = Math.PI / 180;
 
@@ -88,15 +89,10 @@ export function frameOfPart(frames: Map<string, Frame>, part: Part): Frame {
 // 没有一个实例级的开关——部件挂在哪根骨，就跟着那根骨的姿态（`part.bone` 空 = 不跟，
 // 按实例局部画，等同 draw 的 `binds: null`）。`framesOf` 永远用全部姿态算，
 // "只给 upper 摆姿态"时 fore 照样被父骨带走——draw 的 `solve` 也是这样。
-/** 部件盒子的四角，经骨链变换后的世界坐标（从 `fig.ts` 挪来：它只吃帧与部件）。 */
+/** 部件几何的局部点集：几何实例用点集（含 box+radius 展开），其余画法用盒四角。 */
 export function cornersOf(part: Part, frame: Frame, unit: number): [number, number][] {
   const { x, y, w, h } = part.box;
-  const raw: [number, number][] = [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
+  const raw: [number, number][] = shapePointsOf(part).map(([px, py]) => [px, py]);
   // 部件自转（draw 的 `shape.rot`）：`drawFig` 是"骨帧 → 缩放 → 绕 box 中心转"，
   // 这里必须照同一个顺序把角点先转过去，否则量出来的盒子和画出来的形状对不上（删骨解绑会写 `rot`）。
   const rad = (part.rot ?? 0) * DEG;

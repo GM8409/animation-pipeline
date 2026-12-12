@@ -39,6 +39,7 @@ function recorder(): { raster: Raster; ops: string[] } {
       ops.push(`rect ${x},${y},${w},${h} ${color}${radius === undefined ? '' : ` r${radius}`}`),
     path: (d) => ops.push(`path ${d}`),
     text: (t, x, y, o) => ops.push(`text ${t} ${x},${y} ${o.align} ${o.font} ${o.color}`),
+    mesh: (points, faces, wires) => ops.push(`mesh ${points.length}/${faces.length}/${wires.length}`),
   };
   return { raster, ops };
 }

@@ -37,6 +37,7 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
         ctx.stroke(path);
       }
     },
+    mesh: (...args) => paintMesh(ctx, ...args),
     text: (text, x, y, opts) => {
       ctx.font = opts.font;
       ctx.fillStyle = opts.color;
@@ -45,4 +46,52 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
       ctx.fillText(text, x, y);
     },
   };
+}
+
+type MeshArgs = Parameters<Raster['mesh']>;
+
+/** 面按 evenodd 填/描；没填也没描时给一条可见轮廓；最后画不闭合的线。 */
+function paintMesh(ctx: CanvasRenderingContext2D, ...args: MeshArgs): void {
+  const [points, faces, wires, paint] = args;
+  const trace = (indices: readonly number[]): void => {
+    const first = points[indices[0]!];
+    if (first === undefined) return;
+    ctx.moveTo(first[0], first[1]);
+    for (let i = 1; i < indices.length; i += 1) {
+      const point = points[indices[i]!];
+      if (point !== undefined) ctx.lineTo(point[0], point[1]);
+    }
+    ctx.closePath();
+  };
+  for (const face of faces) {
+    ctx.beginPath();
+    trace(face.loop);
+    for (const hole of face.holes ?? []) trace(hole);
+    if (paint.fill !== undefined) {
+      ctx.fillStyle = paint.fill;
+      ctx.fill('evenodd');
+    }
+    if (paint.stroke !== undefined) {
+      ctx.strokeStyle = paint.stroke;
+      ctx.lineWidth = Math.max(0.6, paint.lineWidth ?? 1);
+      ctx.stroke();
+    } else if (paint.fill === undefined) {
+      // 没填也没描：给一条可见的轮廓，否则空面在画布上等于消失（draw 同此）。
+      ctx.strokeStyle = 'rgba(150,170,200,.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  if (wires.length === 0) return;
+  ctx.strokeStyle = paint.stroke ?? 'rgba(150,170,200,.55)';
+  ctx.lineWidth = paint.stroke === undefined ? 1 : Math.max(0.6, paint.lineWidth ?? 1);
+  for (const [a, b] of wires) {
+    const pa = points[a];
+    const pb = points[b];
+    if (pa === undefined || pb === undefined) continue;
+    ctx.beginPath();
+    ctx.moveTo(pa[0], pa[1]);
+    ctx.lineTo(pb[0], pb[1]);
+    ctx.stroke();
+  }
 }

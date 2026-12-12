@@ -63,6 +63,25 @@ function extentRecorder(): { raster: Raster; extent: () => Box | null } {
     m[0] * x + m[2] * y + m[4],
     m[1] * x + m[3] * y + m[5],
   ];
+  const grow = (pts: readonly [number, number][]): void => {
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const next = {
+      x: Math.min(...xs),
+      y: Math.min(...ys),
+      w: Math.max(...xs) - Math.min(...xs),
+      h: Math.max(...ys) - Math.min(...ys),
+    };
+    box =
+      box === null
+        ? next
+        : {
+            x: Math.min(box.x, next.x),
+            y: Math.min(box.y, next.y),
+            w: Math.max(box.x + box.w, next.x + next.w) - Math.min(box.x, next.x),
+            h: Math.max(box.y + box.h, next.y + next.h) - Math.min(box.y, next.y),
+          };
+  };
 
   const raster: Raster = {
     save: () => void stack.push(m),
@@ -75,26 +94,8 @@ function extentRecorder(): { raster: Raster; extent: () => Box | null } {
     },
     scale: (k) => void (m = mul(m, [k, 0, 0, k, 0, 0])),
     alpha: () => {},
-    rect: (x, y, w, h) => {
-      const pts = [at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)];
-      const xs = pts.map((p) => p[0]);
-      const ys = pts.map((p) => p[1]);
-      const grow = {
-        x: Math.min(...xs),
-        y: Math.min(...ys),
-        w: Math.max(...xs) - Math.min(...xs),
-        h: Math.max(...ys) - Math.min(...ys),
-      };
-      box =
-        box === null
-          ? grow
-          : {
-              x: Math.min(box.x, grow.x),
-              y: Math.min(box.y, grow.y),
-              w: Math.max(box.x + box.w, grow.x + grow.w) - Math.min(box.x, grow.x),
-              h: Math.max(box.y + box.h, grow.y + grow.h) - Math.min(box.y, grow.y),
-            };
-    },
+    rect: (x, y, w, h) => grow([at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)]),
+    mesh: (points) => grow(points.map(([x, y]) => at(x, y))),
     path: () => {},
     text: () => {},
   };
@@ -114,6 +115,7 @@ function recorder(): { raster: Raster; ops: string[] } {
       ops.push(`rect ${x},${y},${w},${h} ${color}${radius === undefined ? '' : ` r${radius}`}`),
     path: (d) => ops.push(`path ${d}`),
     text: (t, x, y, o) => ops.push(`text ${t} ${x},${y} ${o.align} ${o.font} ${o.color}`),
+    mesh: (points, faces, wires) => ops.push(`mesh ${points.length}/${faces.length}/${wires.length}`),
   };
   return { raster, ops };
 }
@@ -252,7 +254,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     spec: {},
   });
 
-  it('card 平移到 at 后画一个 320×200 的圆角矩形', () => {
+  it('card 平移到 at 后画一个 320×200 的圆角 mesh（32 点一面）', () => {
     const { raster, ops } = recorder();
     createFig(card()).draw(raster, view({ x: 10, y: 20 }));
     expect(ops).toEqual([
@@ -262,7 +264,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
       'translate 0,0',
       'rotate 0.0000',
       'scale 1',
-      'rect 0,0,320,200 #e8e8ef r12',
+      'mesh 32/1/0',
       'restore',
       'restore',
     ]);
