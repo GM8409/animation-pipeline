@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>anim · 绘画台</title>
+    <style>
+      /* 与剪辑页同一套尺寸（arch-4 G1），但这一页没有时间轴：竖条 | 工具条 / 画布 / 骨坞 | 侧栏。 */
+      :root { color-scheme: dark; }
+      html, body, #root { height: 100%; margin: 0; }
+      body { background: #101014; color: #d8d8de; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; }
+      .shell {
+        display: grid; height: 100%;
+        grid-template-columns: 152px minmax(0, 1fr) 260px;
+        grid-template-rows: 40px minmax(0, 1fr) auto;
+      }
+      .rail { grid-row: 1 / 4; grid-column: 1; border-right: 1px solid #24242c; background: #14141a;
+        display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 10px; }
+      .rail-title { padding: 0 4px 10px; color: #8a8a96; font-size: 12px; }
+      .rail button, .rail-link { width: 100%; text-align: left; padding: 7px 8px; background: transparent; color: #c8c8d2;
+        cursor: pointer; border: 1px solid transparent; border-radius: 4px; font-size: 12px; text-decoration: none; }
+      .rail button:hover, .rail-link:hover { background: #1e1e26; border-color: #2c2c36; }
+      .rail button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
+      .rail-count { color: #8a8a96; }
+      .rail button[data-on="1"] .rail-count { color: #cfe0f5; }
+      .rail-gap { flex: 1; }
+      .toolbar { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: 6px;
+        padding: 0 10px; border-bottom: 1px solid #24242c; background: #14141a; min-width: 0; }
+      .toolbar button { background: #1e1e26; color: #c8c8d2; border: 1px solid #2c2c36; border-radius: 4px;
+        padding: 3px 10px; cursor: pointer; font-size: 12px; }
+      .toolbar button:hover { background: #26262f; }
+      .toolbar button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
+      .toolbar-gap { flex: 1; }
+      .stage { grid-column: 2; grid-row: 2; min-width: 0; display: flex; flex-direction: column; background: #0b0b0f; overflow: hidden; }
+      .stage canvas { width: 100%; height: auto; display: block; }
+      .docks { grid-column: 2; grid-row: 3; border-top: 1px solid #24242c; background: #14141a; max-height: 280px; overflow: auto; }
+      .side { grid-row: 1 / 4; grid-column: 3; border-left: 1px solid #24242c; padding: 12px; overflow: auto; }
+      .side h2 { font-size: 12px; font-weight: 600; color: #8a8a96; margin: 16px 0 6px; }
+      .side h2:first-child { margin-top: 0; }
+      .side button { background: #1e1e26; color: inherit; border: 1px solid #2c2c36; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+      .side button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
+      .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+      .paint-list .row { justify-content: space-between; }
+      .badge { margin-left: 6px; color: #8a8a96; border: 1px solid #2c2c36; border-radius: 3px; padding: 0 4px; font-size: 10px; }
+      .row { display: flex; justify-content: space-between; gap: 8px; }
+      .muted { color: #8a8a96; }
+      .empty { padding: 24px; color: #8a8a96; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/host/paint/main.tsx"></script>
+  </body>
+</html>

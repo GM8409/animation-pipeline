@@ -19,33 +19,35 @@
 
 ---
 
-## #073 · 2026-12-12 · F6 / F7：骨架坞补上 draw 的五条（加根骨、静息角、骨名、复位姿态、批量换父）
+## #077 · 2026-12-12 · 两个入口真的拆开：`host/paint` 绘画台（默认）/ `host/app` 剪辑页
 
 **做了什么**
-- 契约：`contract/schema/fig.ts` 的 `BoneShape` 加 `name?: string`（1–24 字；抄 draw 的 `boneNameInp` / `setBoneMeta('name')`，改名不动 `id`）。`docs/archs/arch-1.6.md` 的 `interface Bone` 同步加 `name?`。
-- 运行时 `fig-struct.ts` 新增三条（文件导出到 8 个，正好卡在 `check-size` 的线上）：
-  - `addRootOf`（F6，`#skAddRoot`）：`bone<N>` 新 id、`parent:null`、竖直 `ang:90`、默认长 60，多棵按 24 错开；加完走 `inTreeOrder`；
-  - `setAttrsOf`（F7）：改静息 `ang`（有限数才收）与 `name`（空串/`null` = 删字段）；
-  - `reparentAllOf`（F7，`reparentChildren`）：逐根走 `reparentOf`，各自世界姿态不动；父在选中集里 / 空选集直接抛，整批不落。
-- `fig.ts`：`BoneEdit` 加 `{k:'root'}` / `{k:'ang'}` / `{k:'name'}` / `{k:'parentAll'}` 四支并分派；`figTree` 的节点带上 `ang` / `name`。
-- `runtime/bones.ts`：`BoneNode` 加 `ang` / `name`（`id` 才是引用键，`name` 只给人看）。
-- 姿态归零（F7，`#skPoseReset`）：`patch.ts` 加 `clearPose(clip)`（删这一段全部 `pose:<骨>`，一块不剩时返回原对象）；`commit.ts` 加 `commitClearPose`（0 块不写盘）；`useEditClip` 加 `clearPose(clipId)`，状态文案报"删掉 N 块"。
-- 多骨选择（F7 的前置）：`session.ts` 加 `boneSelection(prev, instance, bone, additive)`——Shift 累加 / 再点摘掉；**只收同一实例的骨**（骨名只在素材内唯一），Shift 点到另一只实例时整组换过去。`commands.ts` 的 `select.bone` 带 `additive`；`pointer.ts` 的 `grabBone` 把 `shiftKey` 传下去，并按 Shift 时不起拖动。
-- 坞：`BonePanel.tsx` 加"静息角"（`ang-<骨>`）、"骨名"（`name-<骨>`）、"复位姿态"（`pose-reset`）；选中的骨多于一根时整块换成 `BatchParent`（`parent-all`，候选剪掉选中集自己，`挂过去` 交回 `{k:'parentAll'}`），单骨那几行（骨长 / 父骨 / 部件）在多选下不出现。`BoneTree.tsx` 的空态加"＋ 根骨"（`add-root`），树上有名字时显示 `名字（id）`。
-- 壳：`AppShell` 把 `clearPose` / `picked` / `nodes` / `boneRestAng` / `boneName` / `onAddRoot` 递到坞与侧栏；`Inspector.tsx` 透传。
+- 新增 `host/paint/`（绘画台，draw 原样的那一半）：
+  - `index.html`：竖条 | 工具条 / 画布 / 骨坞 | 侧栏；**没有**段、时间轴、播放。
+  - `PaintShell.tsx`：四态（没工程 / 读 / 错 / 就绪）+ 取数（`useSceneLoad`、`useBoneEdit`、`useBoneDelete`）；当前素材 = 本工程的一份原型，`kind` 用本地 state 选。
+  - `PaintCanvas.tsx`：只画一份素材的静息态（`measureFig` + `drawFig` + `boneSticksOf`），对象/骨架两态；骨架态点骨选中、拖骨改**静息角**（`{k:'ang'}`），松手才落一次 `postDoc`。
+  - `PaintChrome.tsx`：`PaintRail`（素材 / 图层 / 剪辑→ / 打开… / 收起）、`PaintToolbar`（对象 / 骨架）、`PaintStage`（code 素材不画）、`PaintDock`（`BonePanel`，`clip={null}`）。
+  - `PaintSide.tsx`：素材列表（一份素材一张骨，点行换台面）/ 图层管理器（这份素材的部件与骨，骨树可点选）。
+  - `paint-geom.ts`：`fitOf` / `toLocal` / `hitBone` / `angleAt` / `parentWorldAng` / `withAng`（静息角是相对父骨的，指针量的是世界角，差一条父链累计）。
+- `host/app` 收成**剪辑页**：竖条标题改「剪辑」，加「← 绘画台」出口；`host/app/index.html` 标题改「anim · 剪辑」。
+- 两页互跳只带 `root` 与 `writer`（`Rail.tsx` 的 `paintUrl` / `PaintChrome.tsx` 的 `cutUrl`），换页不改工程、不改写服务。
+- `BonePanel` 的 `clip === null` 分支改成**什么都不显示**：原来会打印"这一段没有 pose 行为"，那句话是给剪辑页说的；素材侧没有"段"这个词。
+- `tools/check-layers.mjs` 的 `TSX_ROOTS` 加 `host/paint`（与 app / cam / play 并列的"页面"，不是笼统放行 host）。
+- 文档：`arch-4 G2` 加"落地（B8e）"段：两块 = 两个页面，默认入口是绘画台。
 
 **为什么这么做**
-- 依据是 `todo-8` 的 B8 表与审阅 F6 / F7：draw 有 `#skAddRoot`、`#skAng`、`#skPoseReset`、`boneNameInp`、`reparentChildren` 五个 UI 入口（读了 `web/index.html` 与 `ui/skeletonPanel.js` 逐个对过），我们之前一个都没有。`bones:[]` 是 B8a 特意放开的合法态，没有"显式创建第一根骨"的入口，放开就等于放开成死角。
-- **role / limit 不做**：draw 的 `setBoneMeta` 认这两个键，但 `web/index.html` 里根本没有 role/limit 控件——是没入口的死分支。按"接入前先查它有没有 UI 入口"的规矩不吸纳；`limit` 的 schema 与 `fig-frames` 夹取本来就在，缺的只是写入口。
-- 批量换父的入口方向与 draw 相反（draw 先选父再拾取子骨，我们先 Shift 攒子骨再选父），因为我们的多骨选择是 Shift 点骨攒出来的；语义同一个"一批骨挂同一父"。
+- 用户第 5 次提同一条：进入就看到剪辑区，说明"两个入口"被我做成了"一个壳里两个视图"——左边竖条换成 draw 的语义，播放 / 段 / 时间轴 / 行为属性还挂在同一页。
+- 与 draw 对照：draw 的台面上没有"段"，因为它一份工程就是一份素材；我们的工程是多素材 + 多 clip，所以"素材"与"片子"必须落在两个页面上——绘画台只认素材（`proto.json`），剪辑才认实例与时间。
+- 拖骨只写静息角：素材里没有姿态。写 `pose:<骨>` 等于替剪辑编排，是第 4 次讲的职责线（"我 draw 画出实例一直到出素材完全不知道视频剪辑存在"）。
 
 **怎么验的**
-- `npm run check`：`[check-layers] ok`、`[check-size] ok`（fig-struct 导出正好 8）、`[check-migrate] ok`，`62 files / 588 tests` 全过。
-- `npm run check:baseline`：`intro 8 / body 9 / outro 8 帧一致，ok：3 段全绿`（这轮只加编辑入口，没动求值链）。
-- 新用例：`tests/unit/fig-struct-extra.test.ts` 10 条（根骨 id/朝向/错开；角度与名字的写入与清除；批量换父世界位姿不动、成环与空选集被拒、挂回根）；`tests/host/bonetree.test.tsx` 3 条（空态入口、无原型不出按钮、名字优先显示）；`tests/unit/patch.test.ts` 加 2 条（`clearPose` 只删姿态块、空则原样返回）；`tests/host/session.test.ts` 加 4 条（`boneSelection` 的单选 / 累加 / 跨实例 / 清空）；`tests/host/inspector.test.ts` 加 3 条（静息角与骨名交回 `(kind, change)`、复位姿态交回、多选换成批量面并交回 `parentAll`）。
+- `npm run check`：`[check-layers] ok`（`.tsx 只在允许的四处` 的提示文本已改成五处）、`[check-size] ok`、`[check-migrate] ok`，`63 files / 592 tests` 全过。
+- 新用例 `tests/host/paint.test.tsx` 4 条：竖条四入口且无模式键；`剪辑 →` 的 href 原样带 `root` / `writer`；台面文案不出现"时间轴 / 播放"；没选骨时骨坞只有一句提示、不出现"这一段"。
+- 截图（1440×900）：`docs/shots/2026-12-12-paint-entry.png`（进入即素材台面）、`-paint-skeleton.png`（`projects/bones` 的 arm：骨链、选中骨高亮、骨坞五组控件）、`-paint-layers.png`（部件与骨树）、`-cut-entry.png`（剪辑页，竖条有「← 绘画台」）。
 
 **下一步**
-- 界面按"draw 原样"逐块对（轨 / 侧栏 / 画布 / 坞 / 工具组）——本轮只补了骨架坞的能力，布局对照还没做。
+- 绘画台还缺 draw 的对象态工具组（点 / 边 / 面 / 画笔）与"新建素材"；目前只能改骨结构、绑部件、拖静息角。
+- 剪辑页的坞按模式与选中物切（F11 第 3 步）未做。
 
 ---
 
@@ -106,6 +108,36 @@
 
 **下一步**
 - 界面按"draw 原样"逐块对（轨 / 侧栏 / 画布 / 坞 / 工具组）：这是剩下唯一没做的一类，先出一份"逐块对照表"再动手。
+
+---
+
+## #073 · 2026-12-12 · F6 / F7：骨架坞补上 draw 的五条（加根骨、静息角、骨名、复位姿态、批量换父）
+
+**做了什么**
+- 契约：`contract/schema/fig.ts` 的 `BoneShape` 加 `name?: string`（1–24 字；抄 draw 的 `boneNameInp` / `setBoneMeta('name')`，改名不动 `id`）。`docs/archs/arch-1.6.md` 的 `interface Bone` 同步加 `name?`。
+- 运行时 `fig-struct.ts` 新增三条（文件导出到 8 个，正好卡在 `check-size` 的线上）：
+  - `addRootOf`（F6，`#skAddRoot`）：`bone<N>` 新 id、`parent:null`、竖直 `ang:90`、默认长 60，多棵按 24 错开；加完走 `inTreeOrder`；
+  - `setAttrsOf`（F7）：改静息 `ang`（有限数才收）与 `name`（空串/`null` = 删字段）；
+  - `reparentAllOf`（F7，`reparentChildren`）：逐根走 `reparentOf`，各自世界姿态不动；父在选中集里 / 空选集直接抛，整批不落。
+- `fig.ts`：`BoneEdit` 加 `{k:'root'}` / `{k:'ang'}` / `{k:'name'}` / `{k:'parentAll'}` 四支并分派；`figTree` 的节点带上 `ang` / `name`。
+- `runtime/bones.ts`：`BoneNode` 加 `ang` / `name`（`id` 才是引用键，`name` 只给人看）。
+- 姿态归零（F7，`#skPoseReset`）：`patch.ts` 加 `clearPose(clip)`（删这一段全部 `pose:<骨>`，一块不剩时返回原对象）；`commit.ts` 加 `commitClearPose`（0 块不写盘）；`useEditClip` 加 `clearPose(clipId)`，状态文案报"删掉 N 块"。
+- 多骨选择（F7 的前置）：`session.ts` 加 `boneSelection(prev, instance, bone, additive)`——Shift 累加 / 再点摘掉；**只收同一实例的骨**（骨名只在素材内唯一），Shift 点到另一只实例时整组换过去。`commands.ts` 的 `select.bone` 带 `additive`；`pointer.ts` 的 `grabBone` 把 `shiftKey` 传下去，并按 Shift 时不起拖动。
+- 坞：`BonePanel.tsx` 加"静息角"（`ang-<骨>`）、"骨名"（`name-<骨>`）、"复位姿态"（`pose-reset`）；选中的骨多于一根时整块换成 `BatchParent`（`parent-all`，候选剪掉选中集自己，`挂过去` 交回 `{k:'parentAll'}`），单骨那几行（骨长 / 父骨 / 部件）在多选下不出现。`BoneTree.tsx` 的空态加"＋ 根骨"（`add-root`），树上有名字时显示 `名字（id）`。
+- 壳：`AppShell` 把 `clearPose` / `picked` / `nodes` / `boneRestAng` / `boneName` / `onAddRoot` 递到坞与侧栏；`Inspector.tsx` 透传。
+
+**为什么这么做**
+- 依据是 `todo-8` 的 B8 表与审阅 F6 / F7：draw 有 `#skAddRoot`、`#skAng`、`#skPoseReset`、`boneNameInp`、`reparentChildren` 五个 UI 入口（读了 `web/index.html` 与 `ui/skeletonPanel.js` 逐个对过），我们之前一个都没有。`bones:[]` 是 B8a 特意放开的合法态，没有"显式创建第一根骨"的入口，放开就等于放开成死角。
+- **role / limit 不做**：draw 的 `setBoneMeta` 认这两个键，但 `web/index.html` 里根本没有 role/limit 控件——是没入口的死分支。按"接入前先查它有没有 UI 入口"的规矩不吸纳；`limit` 的 schema 与 `fig-frames` 夹取本来就在，缺的只是写入口。
+- 批量换父的入口方向与 draw 相反（draw 先选父再拾取子骨，我们先 Shift 攒子骨再选父），因为我们的多骨选择是 Shift 点骨攒出来的；语义同一个"一批骨挂同一父"。
+
+**怎么验的**
+- `npm run check`：`[check-layers] ok`、`[check-size] ok`（fig-struct 导出正好 8）、`[check-migrate] ok`，`62 files / 588 tests` 全过。
+- `npm run check:baseline`：`intro 8 / body 9 / outro 8 帧一致，ok：3 段全绿`（这轮只加编辑入口，没动求值链）。
+- 新用例：`tests/unit/fig-struct-extra.test.ts` 10 条（根骨 id/朝向/错开；角度与名字的写入与清除；批量换父世界位姿不动、成环与空选集被拒、挂回根）；`tests/host/bonetree.test.tsx` 3 条（空态入口、无原型不出按钮、名字优先显示）；`tests/unit/patch.test.ts` 加 2 条（`clearPose` 只删姿态块、空则原样返回）；`tests/host/session.test.ts` 加 4 条（`boneSelection` 的单选 / 累加 / 跨实例 / 清空）；`tests/host/inspector.test.ts` 加 3 条（静息角与骨名交回 `(kind, change)`、复位姿态交回、多选换成批量面并交回 `parentAll`）。
+
+**下一步**
+- 界面按"draw 原样"逐块对（轨 / 侧栏 / 画布 / 坞 / 工具组）——本轮只补了骨架坞的能力，布局对照还没做。
 
 ---
 

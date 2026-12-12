@@ -31,7 +31,10 @@ const ALLOWED_PACKAGES = {
   writer: [],
   host: ['react', 'react-dom', 'zod'],
 };
-const TSX_ROOTS = ['host/components', 'host/app', 'host/cam', 'host/play'];
+// 允许出现 JSX 的根：一个个**页面**，不是一个笼统的 host。
+// 2026-12-12：`host/paint` 是绘画台（draw 原样的那一页），与 app（剪辑）/ cam / play 同级——
+// 两个入口是两个页面，不是同一个壳里的两个视图。
+const TSX_ROOTS = ['host/components', 'host/app', 'host/paint', 'host/cam', 'host/play'];
 
 /**
  * 引擎私有区（arch-1.6 H2.1）：fig 的骨 / 部件 / 画法只许被解释器读。
@@ -101,7 +104,7 @@ export function checkLayers(rootDir = ROOT) {
       if (file.endsWith('.tsx') && !TSX_ROOTS.some((allowed) => rel.startsWith(`${allowed}/`))) {
         violations.push({
           file: rel,
-          message: '.tsx 只许出现在 host/components · host/app · host/cam · host/play',
+          message: '.tsx 只许出现在 host/components · host/app · host/paint · host/cam · host/play',
           fix: '把组件移到 host/components/ 下；contract / runtime / writer 里出现 JSX 说明表现层漏进了核心层',
         });
       }

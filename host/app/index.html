@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- 空 favicon：否则探针会把一条 404 记成 console.error，真错误被它淹没 -->
     <link rel="icon" href="data:," />
-    <title>anim · 编排</title>
+    <title>anim · 剪辑</title>
     <style>
       /* 四层布局（arch-4 G1）：竖条 | 工具条 / 画布 / 坞 | 侧板。
          F11-1 起竖条只管"打开哪个面板"（draw 的 `aside.rail`），模式与播放挪到画布顶上的工具条。
@@ -21,9 +21,9 @@
       .rail { grid-row: 1 / 4; grid-column: 1; border-right: 1px solid #24242c; background: #14141a;
         display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 10px; }
       .rail-title { padding: 0 4px 10px; color: #8a8a96; font-size: 12px; }
-      .rail button { width: 100%; text-align: left; padding: 7px 8px; background: transparent; color: #c8c8d2;
-        cursor: pointer; border: 1px solid transparent; border-radius: 4px; font-size: 12px; }
-      .rail button:hover { background: #1e1e26; border-color: #2c2c36; }
+      .rail button, .rail-link { width: 100%; text-align: left; padding: 7px 8px; background: transparent; color: #c8c8d2;
+        cursor: pointer; border: 1px solid transparent; border-radius: 4px; font-size: 12px; text-decoration: none; }
+      .rail button:hover, .rail-link:hover { background: #1e1e26; border-color: #2c2c36; }
       .rail button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
       .rail-count { color: #8a8a96; }
       .rail button[data-on="1"] .rail-count { color: #cfe0f5; }
