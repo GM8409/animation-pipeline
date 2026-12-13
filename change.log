@@ -2211,3 +2211,10 @@
 - `tests/integration/dispatch.test.ts`：冷路径去掉不可复现的 `< 250`，只留“时序确实上报（有限正数）”；热路径改成同进程相对基线——同一时刻量 `/fs`（只列目录、不解析工程）的中位数为“这台机器此刻一次往返的成本”，要求 `/scene` 热中位不超过它的 15 倍。实测空载比值 6.4 / 6.7 / 8.1 / 8.2（最坏单次配对 10.8），全量并发时两边一起胀、比值收敛。没有放宽断言：`/scene` 真退化（重复读盘 / 重复校验）只胀自己，比值翻倍即越线。
 - `tests/integration/track.test.tsx`：`afterEach` 原来只 `document.body.innerHTML = ''`，`createRoot` 的 root 没 unmount；`isolate:false` 下同一 worker 复用模块，残留 root 的调度会串到下一个测试文件的 act 队列。改成 `act(() => root.unmount())` + `host.remove()`，与 `cam-drag` / `store` / `bonetree` 的清理一致。
 - 验证：改动后 `npm run check` 连跑 3 次，132 文件 / 1105 tests 全绿，`RUN 1/2/3 EXIT=0`（日志 `Temp\anim-flake\runs2.log`）。未开 `isolate:true`，未加 retry / try-catch。
+
+## #150 · 2026-12-14 · 性能测试从全量套件里拆出去（`npm run bench`）
+
+- `tests/integration/dispatch.test.ts`：删掉两条墙钟断言（冷 `< 250`、热中位 `< 200`），热连接那条改成功能断言——连发 5 次 `loadScene`，clip id 序列与 `hashes` 必须一致、每次 `ms` 是有限正数。全量套件里不再有任何按毫秒判绿的用例。
+- 新增 `tools/bench-scene.mjs`（`npm run bench`）：起真 writer、走真 `loadScene`，同进程先量 `/fs`（只列目录、不读工程）中位数当基线，再量 7 次 `/scene` 取中位，比值 ≥ 15 退出码 1；冷路径只报数不判。参数 `--runs`、`--max-ratio`。
+- 依据：同一台机器上 `/scene` 热中位实测 87.8 / 104.9 / 172.5 / 233.2 ms，`/fs` 15.9–31.0 ms，比值稳定在 6.4–8.2（全量并发时单样本会蹿到 738 ms，比值仍 7.5）——绝对毫秒不可跨负载比较，比值可以。
+- 验证：`npm run bench` 比值 7.5 通过；`dispatch.test.ts` 5 条通过；`tsc -p tsconfig.json` 通过；`npm run check` 连跑 3 次前两次 132 文件 / 1105 tests 全绿（第三次红在 `check-size`，是另一侧正在拆 `paint-canvas-create.ts` 的 `debt.json` 名单滞后，与本改动无关）。

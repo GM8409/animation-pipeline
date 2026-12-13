@@ -18,7 +18,8 @@
     "test": "vitest run",
     "check:baseline": "node --experimental-strip-types tools/check-baseline.mjs",
     "baseline:write": "node --experimental-strip-types tools/check-baseline.mjs --write",
-    "shots": "node tools/shots.mjs"
+    "shots": "node tools/shots.mjs",
+    "bench": "node tools/bench-scene.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
