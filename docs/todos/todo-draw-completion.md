@@ -122,7 +122,7 @@
 | M3-06 | E2 色板 token | ✅ 2026-12-13 | 新增 `runtime/interpreters/fig-palette.ts`（draw `PALETTE` 十色 + `paletteOf` 默认打底/工程覆盖 + `colorOf` token→色值 + `paintedProto` 画前换色、WeakMap 按原型缓存、没人用 token 零拷贝）；schema 加可选 `palette`；`drawFig` 开头 `proto = paintedProto(proto)`，画布与产物同一份颜色；实例属性加「色板」下拉（`part-fill-token`，选中写回色值 + 保留 α，与 draw `#fillToken` 同口径；fill 本身是 token 时下拉显示它） | `tests/unit/fig-palette.test.ts`（5 条：默认十色 + 覆盖 / `colorOf` 三态 / 无 token 同对象 / fill+stroke+笔迹三处换色且缓存 / `drawFig` 画出的 fill 已是色值）、`docs/shots/m3/m3-palette.py` + `17-palette-before/navy.png` / `18-palette-token-file.png`：选 navy → fill `#2f4d6e`、蓝面像素 142926→0、撤销复原；文件里写 `"fill":"white"` → 下拉显示 white、画布全白 |
 | M3-07 | E7 素材页透明度 | ✅ 2026-12-13 | schema 加 `PartShape.alpha`（0–1 可选）；编辑 `partAlpha`（1 / null 删键、越界抛错）；`drawFig` 按 `压暗 × 层opacity × part.alpha` 相乘（不改 `InstanceView.alpha`，不双写）；实例属性加「透明度」0–100 滑杆。**引出对象态预览通道**：`usePaintPreview` + `paint-live-edit.ts`（`shownSceneOf`：编辑草稿 > 预览 > 已提交；`objectLiveEditOf`：input 只改替身、松手写一条），M3-03 图层不透明度也迁过来；提交落地后才撤替身，画布不闪回旧值 | `tests/unit/fig-part-alpha.test.ts`（4 条）、`docs/shots/m3/m3-part-alpha.py` + `19-part-alpha-100/40.png` / `20-part-alpha-0.png`：拖动中磁盘 `alpha=null`、画面已 40%（蓝面 142926→31）、松手写 0.4、撤销**一步**回 100%、0 整件不画；回归 `m3-layer-opacity.py`（判据换成中心像素色 `122,162,255`→`49,63,95`）：拖动不写盘、松手写 0.3、撤销回 100% |
 | M3-08 | D9 方向键微移 | ✅ 2026-12-13 | 新文件 `paint-nudge.ts`（`nudgeStepOf` 夹 0.1–40 / `nudgeDeltaOf` 屏幕 px ÷ 视图缩放 / `nudgeBoxesOf` 对象态整组平移 / `nudgePointsOf` 编辑态只挪选中点）+ `usePaintNudge`（步长内存态、画布经 `scaleRef` 回填缩放）+ 新编辑 `boxAll`（一组盒原子提交，一次按键一步撤销）+ `usePaintKeys` 接方向键（draw `onArrow` 四方向）+ 右键菜单「步长」行（`paint-step-px`，只在选中实例时露出，提示「方向键移动 <名字>」） | 步长是**屏幕像素**，1px 步长在小缩放下只挪零点几个素材单位（draw `dxPx / state.scale` 同口径）；锁层整批不动（按每块判，多选可跨层）；编辑态没选点就什么都不动（不像 draw 那样兜底移实例——本工程拖点也是这个口径）；带自转的块点编辑本来就被 `editableShapeOf` 拦着，微移一并 return null | `tests/unit/fig-nudge.test.ts`（9 条：夹取 / 折算含除零 / 单块与多选各一条 `boxAll` / 锁层 null / 空选择 null / 未自转点集只动选中点 / 自转 null）、`docs/shots/m3/m3-nudge.py` + `21-nudge-menu-empty.png` / `22-nudge-menu-step.png` / `23-nudge-moved.png` / `24-nudge-edit-point.png`：未选中时菜单无步长行、选中 board 后出现（默认 1、提示「方向键移动 board」）；步长 5 右两次 `x 0→7.2158`、左一次 `→5.4079`、撤销一步回到 `7.2158`；锁层后方向键不动；编辑态没选点按方向键点集不变、选中 1 点后只有该点 `x +1.8079` |
-| M3-09 | B13/M5 参考图 | `refImage` 0 命中 | `media/ref/<hash>.<ext>` + `project.json` 相对路径 + 定标元数据；ref 坞：选图/三线定标/移除/显示/透明度 45%；不参与导出 | 换工程路径可读；404 不发生；定标线跟随视图；截图 |
+| M3-09 | B13/M5 参考图 | ✅ 2026-12-13 | schema 加 `ProjectSchema.ref`（`RefSchema`：`url / name? / calibrated / scale / x0 / y0`）+ `writer/asset.mjs`（`saveAsset / readAsset / removeAsset`，落 `media/ref/<hash>.<ext>`，只认 `media/` 前缀、12 MB）+ writer 三条 `/asset` 路由（POST 二进制 / GET 字节 + `?root=` / DELETE）+ `host/app/commit-project.ts`（写 `project.json` 回校验）+ `paint-ref.ts`（`refFitRect` / `imagePxOf` / `nextCalStep` / `calFromClicks`）+ `paint-canvas-ref.ts`（底图 + 三条定标虚线）+ `usePaintRef` / `usePaintRefActions` / `paint-ref-apply` + `RefDock.tsx`（选图 / 三线定标 / 移除 / 显示 / 透明度 45%） | **字段不复刻 draw**：draw 的 `bh / cx / hip` 立在"世界单位 = 头高"上，本工程世界单位是像素（素材盒就是像素、`unit` 全 1），照抄定标后的图只有一两像素大；改存 `world = (imagePx - (x0,y0)) * scale`，定标时 `scale = 素材包围盒高 / 身高`、中线贴包围盒中线、脚底贴底边（没有部件时退 1:1）。`<img>` 发不出请求头，writer 的 `/asset` 破例收 `?root=`（头优先）；跨源图会把画布判成 tainted（`getImageData` 抛 SecurityError），像素验收走元素截图而不是读画布 | 单测 `tests/unit/paint-ref.test.ts`（11 条：86% 居中 / 身高换算 / 无部件退 1:1 / 身高 <10 拒绝 / 反向点也认 / 三步状态机 / 脚底太近拒绝 / 两个方向的映射互逆）、`tests/integration/asset.test.ts`（4 条：同图同 hash 不涨文件 / GET 字节 + 类型 / DELETE / `media/` 外与坏类型拒绝）、`docs/shots/m3/m3-ref.py`（上传 `calibrated=false` → 三点定标 `scale=0.217` → 板上方那块像素 `18,21,27`→`27,101,68` → 取消显示 / 透明 0 回底色 / 100% 回纯绿 → 从画布中心滚轮放大后同一绿带从 y≈268 移到 243–269 → 移除后 `project.json` 无 `ref`、`media/ref` 清空），截图 `25~29` + `28b` |
 | M3-10 | M6 日志 | 无 | 视图菜单勾“日志”；日志面板只读，不落工程 | 开关可见；日志不影响渲染/导出 |
 
 ### M4 · 工程管理与导入兼容（P2/P3）
@@ -245,3 +245,19 @@ M3-03（图层不透明度）原先每 `input` 就 `editLive` 一次，靠"同�
 
 **测试账**：`tests/host/paint.test.tsx` 里"面板不出现透明度"的旧断言与 M3-07 冲突（原来用它保证不出现剪辑侧 alpha），改成"有 `part-alpha` 且 title 说明是素材属性、面板不出现『实例透明度』字样"。注意 `vitest.config.ts` 是 `isolate: false`（同一个 worker 跑完所有文件）：旧断言抛错时没走到 `unmount()`，残留 DOM 会把 `paint-bind` 的两条用例一起带挂——断言失败要顺手查有没有这种"没清理就抛"的路径。
 
+
+### M3-09 追加：参考图为什么不抄 draw 的三个字段
+
+draw `refimage.js` 的换算全立在"世界单位 = 头高"上：`bh`（头顶→脚底像素）就是 1 单位，`cx / hip` 是中线与胯线折算到这一单位里的比例。本工程的世界单位是**像素**（`projects/` 里所有 `proto.json` 的 `unit` 都是 1、盒就是像素），照抄那三个数算出来的图只有一两个像素大，等于没做。
+
+所以改存换算的**结果**：`world = (imagePx - (x0, y0)) * scale`，三个字段都能单独验。
+
+- 定标：`scale = 素材包围盒高 / 身高`（三次点击的身高是图像像素）；中线点贴包围盒中线、脚底点贴底边；没有部件可对齐时退 1:1、头顶落世界原点——空白素材也能先摆好图再画。
+- 未定标：按视口 86% 居中预览（draw `refFitRect` 同一条），定标前后点在同一屏位置时换算到同一图像像素，所以"重新定标"不会以刚算的结果为基准跑偏（`imagePxOf` 与 `imageToScreen` 互逆，单测里两个方向各验一次）。
+
+**两条实现账**（都是实测踩出来的）：
+
+1. `<img>` 发不了请求头，writer 的 `/asset` 破例收 `?root=`（`x-project-root` 头仍优先，文档层其它路由不变）。不加这个，参考图只能靠 writer 的 `--project` 默认根，换工程就 404。
+2. 图在 5180、页面在 5199，跨源画上去的画布会被判 **tainted**（`getImageData` 抛 SecurityError）。`crossOrigin='anonymous'` 试过反而加载失败（缓存里那份不带 CORS 的响应会顶掉），最后验收改成**画布元素截图 + PIL 取色**——这也顺带避免了"为了验收去改产品代码"。
+
+**坞不随编辑态隐藏**：`ViewDock` 在编辑态收起（它是"怎么看场景"），参考图是"照着什么画"，编辑态恰恰最需要它；只随对象/编辑态切换保留，不做开关。

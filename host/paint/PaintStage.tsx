@@ -15,6 +15,7 @@ import type { PaintWeightHandle } from './usePaintWeight.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
 import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
+import type { PaintRefHandle } from './usePaintRef.ts';
 
 export function PaintStage({
   found,
@@ -89,6 +90,7 @@ export function PaintStage({
   onReorder = () => Promise.resolve(false),
   onDuplicate = () => Promise.resolve([]),
   onDeleteSelected = () => undefined,
+  refs = null,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -166,6 +168,8 @@ export function PaintStage({
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
+  /** 参考图（M3-09）：画布底图 + 定标点击。 */
+  readonly refs?: PaintRefHandle | null;
 }) {
   const [ops, setOps] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const objectMode = !skeleton && !edit;
@@ -302,6 +306,7 @@ export function PaintStage({
         fieldR={fieldR}
         onFieldPoints={onFieldPoints}
         previewPart={previewPart}
+        refView={refs === null ? null : { ref: refs.ref, img: refs.img, w: refs.natural.w, h: refs.natural.h, show: refs.show, alpha: refs.alpha, cal: refs.cal, onCalAt: refs.calAt }}
       />
       {ops !== null && objectMode ? (
         <PaintOpsMenu

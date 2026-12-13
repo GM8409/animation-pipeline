@@ -12,6 +12,7 @@ import type { PaintWeightHandle } from './usePaintWeight.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
 import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
+import type { PaintRefView } from './paint-ref-types.ts';
 
 type FigProto = CanvasProto;
 
@@ -113,6 +114,8 @@ export interface PaintCanvasProps {
   readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 手绘预览块（未完成的本批笔迹）：只参与绘制，不参与命中 / 量盒。 */
   readonly previewPart?: Part | null;
+  /** 参考图（M3-09）：底图 + 定标点击；cal 非空时画布第一件事就是把它吃掉。 */
+  readonly refView?: PaintRefView | null;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */

@@ -206,6 +206,20 @@ export interface Op {
 
 **冲突检测不归 op。** 属性集相交（B9）在**发 op 之前**由前端判，判完才写；writer 只校验 schema。这样后端永远不知道"属性组"这个概念。
 
+### D9.1 · 二进制资产（M3-09 参考图）：op 只承载文档，字节另走 `/asset`
+
+`/op` 收的是"一整份 JSON 文档"，图片塞进去要 base64（体积 +33%）还要自己管边界，所以参考图单独三条路由：
+
+```
+POST   /asset?dir=media/ref   (body = 字节, content-type = 图片类型) → { path }
+GET    /asset?path=...        → 字节 + 类型（`?root=` 可选：<img> 发不了请求头）
+DELETE /asset?path=...        → { ok }
+```
+
+落盘 `media/ref/<sha256 前 16 位>.<ext>`：同一张图重复上传不涨文件、`project.json` 里只留相对路径（换机器 / 搬目录仍可读）。**资产不进撤销**——换参考图不是文档编辑；撤销栈只认 `project.json` 那份 `ref` 元数据。
+
+**参考图的 meta 存"换算结果"而不是 draw 的 `bh / cx / hip`**：draw 的世界单位 = 头高，这三个数在那里成立；本工程世界单位是像素（`unit` 全 1、盒就是像素），照抄会得到一两像素大的图。改存 `world = (imagePx - (x0, y0)) * scale`，定标时 `scale = 素材包围盒高 / 身高`，中线贴包围盒中线、脚底贴底边。
+
 ---
 
 ## D10 · 确定性怎么比：两层 hash

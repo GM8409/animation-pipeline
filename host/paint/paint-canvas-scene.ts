@@ -13,6 +13,8 @@ import { drawFig, figPartBoxes } from '../../runtime/interpreters/fig.ts';
 import { expandGroupIdsOf } from '../../runtime/interpreters/layer-groups.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
 import { drawBackdrop } from './backdrop.ts';
+import { drawCalLines, drawRefImage } from './paint-canvas-ref.ts';
+import type { PaintRefView } from './paint-ref-types.ts';
 import { drawEdgePick, drawFacePick, drawPoints } from './paint-overlay.ts';
 import { drawMarquee, drawObjectSelection } from './paint-overlay-sel.ts';
 import { drawSuperPickBone, drawSuperPickBox, drawSuperPickCrosshair, drawSuperPickLabel } from './paint-overlay-pick.ts';
@@ -55,6 +57,8 @@ export interface PaintSceneOptions {
   readonly tree: readonly BoneNode[];
   readonly restPoint: { readonly x: number; readonly y: number } | null;
   readonly superPick: boolean;
+  /** 参考图（M3-09）：底图在实例之前画；定标中再叠三条虚线。 */
+  readonly refView?: PaintRefView | null;
   readonly superHot: SuperHot | null;
   readonly marquee: { readonly a: { readonly x: number; readonly y: number }; readonly b: { readonly x: number; readonly y: number }; readonly moved: boolean } | null;
   readonly createPreview: (ctx: CanvasRenderingContext2D, cam: Viewport) => void;
@@ -68,6 +72,12 @@ export function drawPaintScene(options: PaintSceneOptions): {
   const { ctx, pose, width, height, cam, showBones, createTool, objectMode, edit, part, parts } = options;
   const view = options.previewPart == null ? options.view : { ...options.view, parts: [...options.view.parts, options.previewPart] };
   drawBackdrop(ctx, width, height, cam, { grid: options.showGrid, axes: options.showAxes });
+  const refView = options.refView ?? null;
+  if (refView !== null) {
+    const drawOptions = { ref: refView.ref, img: refView.img, natural: { w: refView.w, h: refView.h }, cam, width, height, show: refView.show, alpha: refView.alpha };
+    drawRefImage(ctx, drawOptions);
+    if (refView.cal !== null) drawCalLines(ctx, { ...drawOptions, cal: refView.cal });
+  }
   const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
   const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;
   const hotIds = hotPart === null ? new Set<string>() : new Set(expandGroupIdsOf(view, [hotPart]));

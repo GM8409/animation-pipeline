@@ -58,6 +58,34 @@ export const DEFAULT_MARKS: readonly Mark[] = (() => {
   return marks;
 })();
 
+/**
+ * 参考图（M3-09，照 draw `project.ref` 的**用途**，不复刻它的字段）：编辑用的底图，不进产物。
+ *
+ * `url` 是工程根相对路径（`media/ref/<hash>.<ext>`），不写绝对路径——工程整体搬走后仍能读。
+ *
+ * 为什么字段比 draw 少：draw 的世界单位是"头高"，它用 `bh`（头顶↔脚底像素）当"角色身高 = 1 单位"
+ * 来做换算，于是只需要 `bh / cx / hip` 三个数。本工程的世界单位是**像素**（素材里的盒就是像素，
+ * `unit` 全是 1），照抄那三个数换出来的图只有一两个像素大。这里把换算结果**直接存下来**：
+ * `world = (imagePx - (x0, y0)) * scale`，两字段都看得懂、也都验得出来。
+ * 定标时 `scale = 素材包围盒高 / bh`，落点让"中线对齐素材中线、脚底对齐素材底边"——这是它在像素
+ * 世界里的同一件事（draw 对齐的是世界原点与地面 y=0）。
+ */
+export const RefSchema = z
+  .object({
+    url: RelPathSchema,
+    name: z.string().optional(),
+    /** 定标过才用 `scale / x0 / y0`；没定标时画布按视口 86% 居中预览（draw `refFitRect`）。 */
+    calibrated: z.boolean(),
+    /** 世界像素 / 图像像素。 */
+    scale: z.number().finite().positive(),
+    /** 图像里映射到世界原点的那一点（图像像素）。 */
+    x0: z.number().finite(),
+    y0: z.number().finite(),
+  })
+  .strict();
+
+export type ProjectRef = z.infer<typeof RefSchema>;
+
 export const ProjectSchema = z
   .object({
     version: z.literal(SCHEMA_VERSION),
@@ -78,6 +106,8 @@ export const ProjectSchema = z
     marks: z.array(MarkSchema).optional(),
     /** 原型登记表：相对路径，顺序 = 面板顺序。磁盘扫描只用来报错，不做自动注册（arch-2 E13 第 4 条）。 */
     prototypes: z.array(RelPathSchema),
+    /** 参考图（只在绘画台当底图，不进产物、不参与导出）。 */
+    ref: RefSchema.optional(),
     compile: z.object({ out: z.string().min(1) }).optional(),
   })
   .strict()

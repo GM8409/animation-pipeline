@@ -41,6 +41,7 @@ export function PaintDocks({
   pose = {}, onResetPose = () => undefined,
   weightDock = null,
   selectionDock = null,
+  refDock = null,
   weightMarks = DEFAULT_WEIGHT_MARKS,  ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
   show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
@@ -74,6 +75,8 @@ export function PaintDocks({
   readonly weightDock?: ReactNode;
   /** 多选时的「选中」坞；非空时不再显示单块「实例属性」。 */
   readonly selectionDock?: ReactNode;
+  /** 参考图（M3-09）：由 `PaintRight` 组装成节点递进来，坞只管摆位置。 */
+  readonly refDock?: ReactNode;
   /** 骨架姿态的缓冲 / 前置轮廓开关；与归点坞共用同一份会话状态。 */
   readonly weightMarks?: PaintWeightMarks;
   readonly ik?: readonly string[] | null;
@@ -240,6 +243,7 @@ export function PaintDocks({
           onBrushFinish={onBrushFinish}
         />
       )}
+      {refDock}
       {edit ? null : <ViewDock show={show} onShow={onShow} />}
     </aside>
   );

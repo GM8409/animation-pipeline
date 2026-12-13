@@ -1,0 +1,172 @@
+{
+  "steps": [
+    {
+      "step": "dock",
+      "fileName": "选择图片…",
+      "note": "定标：依次点头顶、脚底、身体中线，自动换算出角色空间。",
+      "alpha": "45%"
+    },
+    {
+      "step": "uploaded",
+      "ref": {
+        "url": "media/ref/62127fa79e051dbf.png",
+        "name": "ref-fixture.png",
+        "calibrated": false,
+        "scale": 1,
+        "x0": 0,
+        "y0": 0
+      },
+      "note": "定标 1/3：点头顶位置",
+      "files": [
+        "62127fa79e051dbf.png"
+      ]
+    },
+    {
+      "step": "during-cal",
+      "note": "脚底 y=560，再点中线"
+    },
+    {
+      "step": "calibrated",
+      "ref": {
+        "url": "media/ref/62127fa79e051dbf.png",
+        "name": "ref-fixture.png",
+        "calibrated": true,
+        "scale": 0.2174712643678161,
+        "x0": -282.67480443974625,
+        "y0": 99.71069322354515
+      },
+      "note": "定标完成：图身高对齐素材高（0.22×）"
+    },
+    {
+      "step": "pixels",
+      "before": {
+        "(400, 268)": [
+          18,
+          21,
+          27
+        ],
+        "(395, 272)": [
+          18,
+          21,
+          27
+        ],
+        "(408, 270)": [
+          28,
+          31,
+          36
+        ],
+        "(300, 330)": [
+          122,
+          162,
+          255
+        ],
+        "(560, 520)": [
+          122,
+          162,
+          255
+        ]
+      },
+      "after": {
+        "(400, 268)": [
+          27,
+          101,
+          68
+        ],
+        "(395, 272)": [
+          27,
+          101,
+          68
+        ],
+        "(408, 270)": [
+          33,
+          107,
+          73
+        ],
+        "(300, 330)": [
+          122,
+          162,
+          255
+        ],
+        "(560, 520)": [
+          122,
+          162,
+          255
+        ]
+      },
+      "green": [
+        [
+          400,
+          268
+        ],
+        [
+          395,
+          272
+        ],
+        [
+          408,
+          270
+        ]
+      ],
+      "spot": [
+        400,
+        268
+      ]
+    },
+    {
+      "step": "show-alpha",
+      "hidden": [
+        18,
+        21,
+        27
+      ],
+      "back": [
+        27,
+        101,
+        68
+      ],
+      "zero": [
+        18,
+        21,
+        27
+      ],
+      "full": [
+        40,
+        200,
+        120
+      ],
+      "label": "100%"
+    },
+    {
+      "step": "zoom-follows-view",
+      "green_rows": [
+        243,
+        269
+      ]
+    },
+    {
+      "step": "cleared",
+      "has_ref": false,
+      "files": [],
+      "note": "已移除参考图"
+    },
+    {
+      "step": "page-errors",
+      "errors": []
+    }
+  ],
+  "ok": true,
+  "checks": {
+    "uploaded_calibrated_false": true,
+    "uploaded_in_media": true,
+    "calibrated_true": true,
+    "behind_changed": true,
+    "behind_green": true,
+    "hidden_back_to_bg": true,
+    "zero_back_to_bg": true,
+    "full_green": true,
+    "clear_removes_ref": true,
+    "zoom_follows_view": true,
+    "clear_removes_file": true,
+    "no_page_errors": true
+  }
+}

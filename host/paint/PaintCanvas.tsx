@@ -20,6 +20,7 @@ import { pixelOf, usePaintFieldDrag } from './paint-canvas-field.ts';
 import { useCanvasFocus } from './paint-canvas-focus.ts';
 import type { BrushDrag } from './paint-canvas-brush.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
+import { calClickIn } from './paint-ref.ts';
 import { superHitOf } from './paint-super-pick.ts';
 import type { SuperHot } from './paint-super-pick.ts';
 import { usePaintRig } from './usePaintRig.ts';
@@ -37,7 +38,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, pullMode = false, onPullPart = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, pullMode = false, onPullPart = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, refView = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const field = usePaintFieldDrag({
     proto,
@@ -120,8 +121,7 @@ export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [
     // 组缩放 / 组旋转预览压在最上面：都已经是完整的 proto（含骨帧），不再和位移/拖点预览叠加。
     const view = rig.previewRef.current ?? scales.previewRef.current ?? rotate.previewRef.current ?? shapedView;
     const box = measureFig(view, {});
-    const fit = fitOf(box, w, h);
-    fitRef.current = fit;
+    const fit = fitOf(box, w, h); fitRef.current = fit;
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
@@ -130,11 +130,12 @@ export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [
       boneEdit, poseMode, weight, tree, restPoint: weightAtRef.current,
       superPick, superHot: superHotRef.current, marquee: marqueeRef.current,
       previewPart,
+      refView,
       createPreview: (context, viewport) => create.preview(context, viewport),
     });
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
-  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, scaleRef]);
+  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, scaleRef, refView]);
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => eventLocalOf(ref.current, viewRef.current ?? fitRef.current, event);
 
@@ -143,9 +144,9 @@ export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [
     if (event.button === 2) return;
     // 首次按下就把"适配"冻住：拖动 / 缩放时视图不能跟着内容重新 fit。
     if (viewRef.current === null && fitRef.current !== null) viewRef.current = fitRef.current;
-    const point = localOf(event);
-    const fit = fitRef.current;
+    const point = localOf(event); const fit = fitRef.current;
     if (point === null || fit === null) return;
+    if (refView !== null && calClickIn(refView, viewRef.current ?? fit, { width: ref.current?.width ?? width, height: ref.current?.height ?? height }, point)) return;
     if (brushActive) { brushRef.current = brushStart(point, onBrushStroke); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (eraseActive) { eraseRef.current = point; onErase?.(point, false); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (edit && field.begin(fieldPx(event) ?? point)) { event.currentTarget.setPointerCapture(event.pointerId); return; }
@@ -353,8 +354,7 @@ export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [
       return;
     }
     if (dragMove.finish(onBoxes)) return;
-    const drag = dragRef.current;
-    const over = overrideRef.current;
+    const drag = dragRef.current; const over = overrideRef.current;
     const resize = resizeRef.current;
     const poseDrag = poseDragRef.current;
     const pointDrag = pointDragRef.current;

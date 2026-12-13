@@ -5,8 +5,8 @@
 // 这条约束不是风格——尺寸门禁靠它区分"barrel"与"一个文件什么都干"（tools/check-size.mjs）。
 export { BaselineSchema } from './baseline.ts';
 export type { Baseline } from './baseline.ts';
-export { BeatMapSchema, ProjectSchema } from './project.ts';
-export type { Project } from './project.ts';
+export { BeatMapSchema, ProjectSchema, RefSchema } from './project.ts';
+export type { Project, ProjectRef } from './project.ts';
 export { BehaviorSchema } from './behavior.ts';
 export type { Behavior } from './behavior.ts';
 export { CamTrackSchema, ClipSchema, SeamSchema } from './clip.ts';

@@ -49,6 +49,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     step: paint.nudge.step,
     scaleRef: paint.nudge.scaleRef,
     onStep: paint.nudge.setStep,
+    refs: paint.refs,
     fitKey,
     focus,
     finishKey: boneChain.finishKey,

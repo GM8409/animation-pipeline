@@ -6,6 +6,7 @@
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { AssetError, readAsset, removeAsset, saveAsset } from './asset.mjs';
 import { listDir } from './fslist.mjs';
 import { PathError, resolveRootWithin } from './paths.mjs';
 import { ProjectOpError, createProto, exportFilm, initProject } from './projectops.mjs';
@@ -21,9 +22,20 @@ function send(res, status, payload) {
     'content-length': Buffer.byteLength(body),
     'access-control-allow-origin': '*',
     'access-control-allow-headers': 'content-type, x-project-root',
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
   });
   res.end(body);
+}
+
+function sendBytes(res, status, bytes, type) {
+  res.writeHead(status, {
+    'content-type': type,
+    'content-length': bytes.length,
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'content-type, x-project-root',
+    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+  });
+  res.end(bytes);
 }
 
 function sendError(res, error) {
@@ -33,7 +45,7 @@ function sendError(res, error) {
       errors: [{ path: typeof error.rel === 'string' ? error.rel : '(path)', message: error.message }],
     });
   }
-  if (error instanceof ReadError || error instanceof WriteError || error instanceof ProjectOpError) {
+  if (error instanceof ReadError || error instanceof WriteError || error instanceof ProjectOpError || error instanceof AssetError) {
     return send(res, error.status ?? 400, { ok: false, errors: error.issues });
   }
   return send(res, 500, {
@@ -64,6 +76,20 @@ async function readBody(req) {
   }
 }
 
+/** 二进制请求体（参考图上传）：上限比 JSON 宽，9 MB（图片常见 2–8 MB）。 */
+async function readBinary(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 9 * 1024 * 1024) {
+      throw new AssetError('参考图超过 9 MB：先压一下再传');
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * @param {{ root?: string, fsRoot?: string, resolveRoot?: (req: import('node:http').IncomingMessage) => string }} [options]
  *   root 是默认工程根；fsRoot 是允许的边界（默认取 root 的父目录）。
@@ -90,7 +116,7 @@ export function createWriterServer(options = {}) {
         res.writeHead(204, {
           'access-control-allow-origin': '*',
           'access-control-allow-headers': 'content-type, x-project-root',
-          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
         });
         res.end();
         return;
@@ -115,7 +141,32 @@ export function createWriterServer(options = {}) {
       }
 
       // ── 文档层：从这里开始才需要"当前工程根"
-      const root = resolveRootWithin(rootOf(req), fsRoot);
+      // `?root=` 是给 `<img src>` 用的：标签发不出请求头，参考图只能走查询串（头优先）。
+      const root = resolveRootWithin(url.searchParams.get('root') ?? rootOf(req), fsRoot);
+
+      // ── 资产层（M3-09 参考图）：字节流进出工程内 `media/`，不进撤销
+      if (req.method === 'POST' && url.pathname === '/asset') {
+        const bytes = await readBinary(req);
+        const saved = saveAsset(root, {
+          dir: url.searchParams.get('dir') ?? 'media/ref',
+          bytes,
+          type: req.headers['content-type'] ?? '',
+        });
+        send(res, 200, { ok: true, path: saved.path, url: saved.path });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/asset') {
+        const target = url.searchParams.get('path') ?? '';
+        const asset = readAsset(root, target);
+        sendBytes(res, 200, asset.bytes, asset.type);
+        return;
+      }
+
+      if (req.method === 'DELETE' && url.pathname === '/asset') {
+        send(res, 200, { ok: true, ...removeAsset(root, url.searchParams.get('path') ?? '') });
+        return;
+      }
 
       if (req.method === 'GET' && url.pathname === '/scene') {
         const scene = await readProject(root);
@@ -161,7 +212,7 @@ export function createWriterServer(options = {}) {
         errors: [
           {
             path: url.pathname,
-            message: '文档层 /scene /op /undo，工程层 /fs /init /export —— 没有别的路由',
+            message: '文档层 /scene /op /undo，工程层 /fs /init /export，资产 /asset（GET / POST / DELETE）—— 没有别的路由',
           },
         ],
       });
