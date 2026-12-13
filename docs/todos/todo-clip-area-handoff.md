@@ -1,0 +1,130 @@
+# 交接：剪辑区能力（2026-12-14）
+
+> 工程：`E:\github\animation-pipeline`（一个 Vite app 四页：paint / app / cam / play）。
+> 本文件给**接手剪辑区能力的那个对话**。现状依据：`docs/reviews/2026-12-14-clip-area-status.md`；
+> 设计依据：`docs/reviews/2026-12-13-clip-area-design.md` + `2026-12-13-teaching-video-playbook.md`。
+> 原对话（下面叫 B 区）这段时间在拆超长函数，两边**大部分不冲突，但有四个文件要错开**（见 §3）。
+
+---
+
+## 0. 一页速览
+
+| | B 区（原对话，还在跑） | C 区（接手剪辑区） |
+| --- | --- | --- |
+| 在做什么 | `fn-over-80` 里 ≥120 的四个：`BonePanel` 216 / `CanvasArea` 158 / `ProjectModal` 122 / `createWriterServer` 145；之后收口 | 剪辑区内容能力：channel 抽象 → 字幕 → 音频 → 标注 / 开窗 |
+| 可动 | `host/app/**`、`host/paint/**`、`runtime/**`、`writer/**`、`debt.json`、`docs/todos/todo-paint-debt*` | `contract/schema/**`、`runtime/**`、`host/app/**`、`host/cam/**`、`docs/shots/m5/**`、新 review 文档 |
+| 禁动 | `host/cam/**`、`tests/**`（除自己批次的必要改动）、`vitest.config.ts` | 同上，另加：`debt.json` 与 `todo-paint-debt.md` 的额度账本（B 区在记） |
+| 共同 | `npm run check` 绿（基线 132 文件 / 1105 tests）；`git add` 具体路径；`projects/` 与 `docs/shots/**/*.png` 不进提交 | 同左 |
+
+---
+
+## 1. 开工前先做这三件事
+
+```powershell
+cd E:\github\animation-pipeline
+git log --oneline -8          # 看 B 区拆到哪了，§3 那四个文件是否刚落
+git status --short            # 有没有别人没提交的改动
+npm run check                 # 确认 132 文件 / 1105 tests 绿，再动手
+```
+
+红的先按 `todo-paint-debt.md` §8 的纪律处理：**全量红了先单跑失败文件**，单跑绿就重跑全量，别照着报错改代码；
+**跑完 UI 脚本（`tools/shots.mjs`）别立刻开全量**，等 5199 上的 vite 静一会儿。
+
+---
+
+## 2. 现状一句话
+
+剥离结束、能力为零：
+
+- `host/app` 已无三态 / 骨树 / 绑定 / 拖骨 / 权重，命令表只剩 `drag.edge`，`state.ts` 只剩 `sceneStore` + `timelineStore`；
+- `Clip` 契约只有 `{ id, duration, entry, exit, cam, behaviors, groups }`，**cam 是必填专用轨，不是 channel**；
+- 字幕 / 音频 / 标注 / 遮罩 / 开窗 在 `contract` / `runtime` / `host` 三层都没有痕迹；
+- `emphasize` 只有参数字段、没有画面；`hold` / `callout` / `curtain` / enter-exit 五阶段没有设施；
+- 剪辑页**没有 Playwright 脚本**，P3 那条"实机能拖动能播放"目前无法重复验证。
+
+细节与逐条证据见 status 文档 §2–§5，这里不重复。
+
+---
+
+## 3. 与 B 区的冲突点（重要）
+
+B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
+
+| 文件 | 状态 | C 区怎么处理 |
+| --- | --- | --- |
+| `host/app/docks/BonePanel.tsx` | **正在拆**（已生成 `BoneStructureBlock.tsx` / `bone-panel-model.ts` 等） | 完全别碰；而且它本该迁去 `host/paint`，等拆完再谈归属 |
+| `host/app/CanvasArea.tsx` | 待拆（158 行） | 别改结构；如果必须加绘制/命中，等这条提交落地，只加不拆 |
+| `host/app/ProjectModal.tsx` | 待拆（122 行） | 别碰；工程打开相关能力若要在剪辑页加，放到 `modal/` 下新件 |
+| `writer/server.mjs` | 待拆（145 行） | 别碰；`/op`、`/scene`、`/fs` 的语义要改先找 B 区 |
+
+**可安全并行的**：`contract/schema/**`、`runtime/**`（`evaluate.ts` 除外，见下）、`host/cam/**`、
+`host/app/docks/` 下新建的坞、`docs/shots/m5/**`。
+
+**`runtime/evaluate.ts::evaluateAt`（83 行）** 是 channel 求值的必经之路，它现在在"87–102 冻结档"里。
+加 channel 求值会让它长回去——那时按"新代码 80 行上限"重新拆，**不要**把冻结名单当挡箭牌扩进去。
+
+---
+
+## 4. 建议路线与每步验收
+
+### 第 0 步 · 清残留（半天，可与 B 区并行）
+
+1. `BonePanel` / `PartBinds` / `useBoneEdit` 迁到 `host/paint`（**等 B 区把 `BonePanel` 拆完再迁**）；
+2. 删死件：`host/app/session.ts`（唯一引用是 `tests/host/session.test.ts`）、`host/app/docks/BoneTree.tsx`
+   （唯一引用是 `tests/host/bonetree.test.tsx`）、`host/app/commit.ts::commitGroup`（零调用）；
+3. `dropBoneTracks` 跟着 `useBoneDelete` 一起搬，别让剪辑页继续背骨知识；
+4. 守卫改成**扫整个 `host/app/**`**，只留一条 allowlist（`docks/PoseChannels.tsx`），
+   顺带断言"`host/app` 不得 import `host/paint` 的页面件"（现在的方向是反的：`paint → app`）。
+
+验收：`npm run check` 绿；`tests/host/session.test.ts` 的三态断言**迁**到 `host/paint` 的等价覆盖，
+不是直接删（那是绘画台三态唯一覆盖）。
+
+### 第 1 步 · channel 抽象（本批的真正核心）
+
+- 把 `cam` 从"必填专用轨"降成"一种 channel"；
+- 定 channel 的最小形状：`id` + `channel`（`stage` / `cam` / `text` / `audio` / `mark`…）+ 生命周期（`at` / `dur`）
+  + 行为块（复用现有 `behaviors` 的 `bid` 唯一性校验）；
+- **不许**给 `Clip` 加 `subs` / `audio` 平行数组（设计 §13 已拍板）；
+- 迁移：现有工程里的 `cam.keys` 要有一次性 `check-migrate` 脚本，旧文件能读、新文件只写新形状。
+
+验收：契约测试（schema 正反例）+ 旧工程迁移脚本 + `npm run check` 绿；
+一条"cam 与 stage 混合"的 clip 能求值出同一帧。
+
+### 第 2 步 · 字幕（先还"文字被卡压住"那口债）
+
+- 字幕和"文字被卡压住"同源，都走 `runtime/interpreters/text-layout.ts`；
+  先把文本框定位（文本框 vs 字号、被卡片压住）修掉，再做字幕坞；
+- 字幕坞必须有剧本脚本（见 §5）。
+
+### 第 3 步 · 音频
+
+- 照抄 player 已验证口径：**不参与时间求值、只跟播放头、漂移超 0.25s 硬拉回**（`player/web/screen.js`）；
+- 不要重新设计同步策略，重做只会再踩一遍漂移。
+
+### 第 4 步 · 标注 / 开窗
+
+- 本质是笔法：旧 player 的 `spotlight` / `ring` / `ghostValue` 可直接借形；
+- 等 channel 稳定后再数据化；顺带兑现 `emphasize` 的画面表现（现在只有账本值）。
+
+---
+
+## 5. 验收与脚本规范
+
+- 每条能力都要配一份 `docs/shots/m5/clip-*.py`，一条命令跑完，输出 JSON 断言而不是只看截图：
+  `node tools/shots.mjs docs/shots/m5/<脚本>.py [--project projects/_m0check]`，跑完 `git checkout -- docs/shots`。
+- 第一份建议 `m5/clip-basic.py`，六步：打开工程 → 选素材建实例 → 拖动落盘 → 拖行为块改 `dur` →
+  播放 1s 播放头推进 → `Ctrl+Z` 回上一版。
+- 包围盒三例必须单独断言：同一素材**部件隔很远** / **有骨** / **绑了骨**，都只出一个盒（设计 §10.4）。
+- 门禁：`npm run check` = `tsc` ×2 + `check-layers` + `check-size` + `check-migrate` + `check-debt` + `vitest run`。
+
+---
+
+## 6. 红线
+
+1. 不把剪辑页做成第二个绘画台：不加三态、不加骨树 / 绑定 / 权重 / 点线面入口。
+2. 不用 `disabled` 冒充边界：剪辑页**不注册**绘画命令，不是把按钮灰掉。
+3. 不加平行数组：字幕 / 音频 / 标注 / 遮罩都走 channel。
+4. 不放宽断言、不加 `retry`、不开 `isolate:true`（实测 9 倍慢）。
+5. `projects/`、`docs/shots/**/*.png` 不进提交；端口 vite **5199** / writer **5180**。
+6. 用户并行在改的三个文件不许碰：`host/components/canvas/raster2d.ts`、
+   `runtime/interpreters/fig-paint.ts`、`text-layout.ts`（做字幕要改 `text-layout` 时先说一声）。
