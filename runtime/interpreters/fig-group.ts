@@ -16,7 +16,7 @@ interface GroupResult {
   readonly select: readonly string[];
 }
 
-function selectedPartsOf(proto: FigProto, ids: readonly string[]): readonly Part[] {
+function selectedPartsOf(proto: FigProto, ids: readonly string[], checkLock = true): readonly Part[] {
   const unique = [...new Set(ids)];
   if (unique.length === 0) throw new Error('先选择要组合的实例');
   const parts = unique.map((id) => {
@@ -24,6 +24,7 @@ function selectedPartsOf(proto: FigProto, ids: readonly string[]): readonly Part
     if (part === undefined) throw new Error(`原型里没有部件 "${id}"`);
     return part;
   });
+  if (!checkLock) return parts;
   const locked = new Set(layersOf(proto).filter((layer) => layer.locked).map((layer) => layer.id));
   const hit = parts.find((part) => locked.has(layerIdOf(proto, part)));
   if (hit !== undefined) throw new Error(`部件 "${hit.id}" 所在图层已锁定，请先解锁`);
@@ -47,15 +48,20 @@ function freshGroupName(all: readonly LayerGroup[]): string {
 }
 
 export function groupEditOf(proto: FigProto, edit: GroupEdit): GroupResult {
-  const parts = selectedPartsOf(proto, edit.parts);
+  const parts = selectedPartsOf(proto, edit.parts, edit.k !== 'ungroup');
   const base = normalizedLayersOf(proto);
   const id = edit.parts[0]!;
   const first = base.parts.find((part) => part.id === id)!;
   const layerId = layerIdOf(proto, first);
 
   if (edit.k === 'ungroup') {
-    const hit = groupsOf(proto).filter((ref) => ref.group.shapeIds.some((member) => edit.parts.includes(member)));
+    const refs = groupsOf(proto);
+    const hit = refs.filter((ref) => ref.group.shapeIds.some((member) => edit.parts.includes(member)));
     if (hit.length === 0) throw new Error('选中的实例不在任何组合里');
+    // draw 的 `ungroupSelectionView`：部分在组里、部分不在时整批拒，避免“只解一半”。
+    if (hit.reduce((sum, ref) => sum + ref.group.shapeIds.filter((member) => edit.parts.includes(member)).length, 0) !== parts.length) {
+      throw new Error('选中的实例不都在组合里：先只选中同一个组合的成员');
+    }
     const drop = new Set(hit.map((ref) => ref.group.id));
     const layers = base.layers.map((layer) =>
       layer.groups === undefined
@@ -73,7 +79,6 @@ export function groupEditOf(proto: FigProto, edit: GroupEdit): GroupResult {
   if (!sameLayer) throw new Error('组合只支持同一图层内的实例');
 
   const selected = new Set(edit.parts);
-  const allGroups = base.layers.flatMap((layer) => layer.groups ?? []);
   const cleaned = base.layers.map((layer) => {
     if (layer.groups === undefined) return layer;
     const groups = layer.groups
@@ -82,7 +87,9 @@ export function groupEditOf(proto: FigProto, edit: GroupEdit): GroupResult {
     return groups.length === 0 ? { ...layer, groups: undefined } : { ...layer, groups };
   });
   const ordered = base.parts.filter((part) => selected.has(part.id)).map((part) => part.id);
-  const group: LayerGroup = { id: freshGroupId(allGroups), name: freshGroupName(allGroups), shapeIds: ordered };
+  // 名字 / id 从「清理后的组」里取：旧组解散后，「组合 1」可以马上被新组复用（draw 实机同）。
+  const remaining = cleaned.flatMap((layer) => layer.groups ?? []);
+  const group: LayerGroup = { id: freshGroupId(remaining), name: freshGroupName(remaining), shapeIds: ordered };
   const layers = cleaned.map((layer): Layer => layer.id === layerId
     ? { ...layer, groups: [...(layer.groups ?? []), group] }
     : layer);

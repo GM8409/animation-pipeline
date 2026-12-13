@@ -2128,3 +2128,11 @@
 - 测试：`tests/unit/fig-area.test.ts` 12 条；`npm run check` 90 文件 / 854 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
 - 实机 `_area-test`（两个 100×100 未绑定矩形）：合并 8 点 / 2 面、外裁剪 A 变 L 形且仍选 2 件、内裁剪 A 剩 40×40 交集、求并 8 点 / 1 面。截图 `docs/shots/2026-12-13-paint-area-merge.png`、`...-trim.png`、`...-trimIn.png`、`...-union.png`。
 - 已知风险：布尔内核与 draw 一样不保证重合边稳定；只支持几何实例，程序化实例 / path 画法拒绝；合并后的多面实例暂不能再做布尔。
+
+## #140 · 2026-12-13 · 组合 / 解组按钮状态对齐 draw
+
+- 实机 draw `zzgroupstate`：两散件 → 组合可用、解组灰；组合后 / 只点一个成员（选择自动扩成整组）→ 组合灰「已是一个组合」，解组可用；组内成员 + 未成组实例 → 组合可用、解组灰「选中的实例不都在组合里」；点组合 → 新组包住 3 件，旧组解散并复用「组合 1」。
+- UI：`PaintSelectionDock` 把 `sameGroup` 改成「全部成员都在同一组」，修掉混合选择被误判为已在组合；解组原因改 `allGrouped / anyGrouped` 三态，不再只按“任一成员在组里”启用。组合后 hint 只在整组同组时出现。
+- runtime：`fig-group.ts` 的 `ungroup` 补 draw 的“部分在组里、部分不在就整批拒”；解组不再按图层锁拒绝（draw 的 `ungroupSelection` 不检查锁）。组合新组的 id / 名称从清理后的剩余组里取，旧组解散后名字可立即复用。
+- 测试：`tests/unit/fig-group.test.ts` +3 条（组内 + 散件重组的名字复用、混合解组拒绝、两组合并解组选择收敛）；实机 `_groupstate-test` 三件（A+B 成组 + C 散件）复现 draw 的四处按钮状态，截图 `docs/shots/2026-12-13-paint-groupstate-mixed.png`、`...-regroup.png`；draw 对照 `docs/shots/draw/2026-12-13-draw-groupstate-mixed.png`。
+- 未做：`超级选择` 暂停——draw 的超级选择主要是“菜单进拾取 + 悬停预览 + Shift 追加”，我们的对象态点击 / Shift / 骨优先已经覆盖同一语义；没有悬停预览就加一个同名按钮会是假入口。

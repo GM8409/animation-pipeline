@@ -395,3 +395,4 @@ interface PaintPolicy {
 - 合并 / 布尔：`fig-bool-kernel.ts` + `fig-area.ts`；合并世界烘焙、目标继承样式、删 `rot / pivot`；布尔恰好 2 件、同层、单面、无 wire、真有面积相交，结果多块拒绝；绑定件整批拒绝。见 `change.log #139`。
 - UI：`PaintSelectionDock` 四按钮与 `title` 原因；`PaintShell` 成功后用返回选择集换选。实机 `_area-test` 四操作通过，截图 `docs/shots/2026-12-13-paint-area-*.png`。
 - 尚未做：合并后多面实例再做布尔（当前布尔要求单面）；组内成员批量绑定 / 解绑与 draw 按钮状态逐项对齐；程序化实例与 path 画法的布尔（按现口径拒绝）。
+- D 阶段第四段已落（2026-12-13）：组合 / 解组按钮状态对齐 draw；`sameGroup` 要求全部成员同组，混合选择时组合可用、解组灰「不都在组合里」；`ungroup` 部分在组里整批拒，解组不看图层锁，旧组解散后新组复用「组合 N」。截图 `docs/shots/2026-12-13-paint-groupstate-mixed.png`、`...-regroup.png`。`超级选择` 因缺悬停预览暂不做同名假入口。

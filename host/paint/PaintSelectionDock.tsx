@@ -56,7 +56,12 @@ export function PaintSelectionDock({
   };
   const boneLabel = (id: string): string => proto?.bones.find((item) => item.id === id)?.name ?? id;
   const groups = proto?.layers?.flatMap((layer) => layer.groups ?? []) ?? [];
-  const memberGroup = groups.find((group) => group.shapeIds.some((id) => parts.includes(id))) ?? null;
+  const groupOfId = (id: string) => groups.find((group) => group.shapeIds.includes(id)) ?? null;
+  const selectedGroups = new Set(parts.map((id) => groupOfId(id)?.id).filter((id): id is string => id !== undefined));
+  const allGrouped = parts.length > 0 && parts.every((id) => groupOfId(id) !== null);
+  const sameGroup = allGrouped && parts.length > 1 && selectedGroups.size === 1;
+  const anyGrouped = selectedGroups.size > 0;
+  const memberGroup = sameGroup ? groupOfId(parts[0]!) : null;
   const layerIdOf = (id: string): string | undefined =>
     proto?.parts.find((item) => item.id === id)?.layer ?? proto?.layers?.[0]?.id;
   const selectedLayers = new Set(parts.map(layerIdOf));
@@ -65,11 +70,18 @@ export function PaintSelectionDock({
     ? '先选至少 2 个实例'
     : selectedLayers.size > 1
       ? '只能组合同一图层内的实例'
-      : memberGroup !== null
-        ? '选中的实例已在组合里，先解组'
+      : sameGroup
+        ? '已是一个组合：要拆开请用「解组」'
         : locked
           ? '所在图层已锁定'
           : '';
+  const ungroupReason = parts.length === 0
+    ? '先选择组合里的实例'
+    : !anyGrouped
+      ? '选中实例不在任何组合里'
+      : !allGrouped
+        ? '选中的实例不都在组合里：先只选中同一个组合的成员'
+        : '';
   const areaReason = (op: AreaOp): string => {
     if (proto === null) return '只支持 fig 素材';
     if (bones.length > 0) return '先只选实例';
@@ -118,8 +130,8 @@ export function PaintSelectionDock({
           type="button"
           data-testid="paint-selection-ungroup"
           style={{ flex: 1 }}
-          title={memberGroup === null ? '选中实例不在组合里' : '拆开选中的组合'}
-          disabled={memberGroup === null}
+          title={ungroupReason === '' ? '拆开选中的组合' : ungroupReason}
+          disabled={ungroupReason !== ''}
           onClick={onUngroup}
         >
           解组

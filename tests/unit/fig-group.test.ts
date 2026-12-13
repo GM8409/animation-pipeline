@@ -55,6 +55,15 @@ describe('组合（draw 的 `groupSelection`）', () => {
     const out = figEdit(first, { k: 'group', parts: ['b', 'd'] });
     expect(groupOf(out.proto)).toEqual(['b,d']);
     expect(groupOfPart(out.proto, 'a')).toBeNull();
+    expect(out.proto.layers?.[0]?.groups?.[0]?.name).toBe('组合 1');
+  });
+
+  it('组内成员 + 未成组实例：可以重新组合，旧组解散后名字复用「组合 1」', () => {
+    const first = figEdit(base(), { k: 'group', parts: ['a', 'b'] }).proto;
+    const out = figEdit(first, { k: 'group', parts: ['a', 'd'] });
+    expect(groupOf(out.proto)).toEqual(['a,d']);
+    expect(out.proto.layers?.[0]?.groups?.[0]?.name).toBe('组合 1');
+    expect(groupOfPart(out.proto, 'b')).toBeNull();
   });
 
   it('删掉组内一件：组合自动解散，剩下一件不背死组', () => {
@@ -77,6 +86,25 @@ describe('解组（draw 的 `ungroupSelection`）', () => {
 
   it('选中件不在任何组合里：明确拒绝，不静默成功', () => {
     expect(() => figEdit(base(), { k: 'ungroup', parts: ['a'] })).toThrow(/不在任何组合/);
+  });
+
+  it('部分在组里、部分不在：整批拒绝（draw 的「不都在组合里」）', () => {
+    const grouped = figEdit(base(), { k: 'group', parts: ['a', 'b'] }).proto;
+    expect(() => figEdit(grouped, { k: 'ungroup', parts: ['a', 'd'] })).toThrow(/不都在组合里/);
+    expect(groupOf(grouped)).toEqual(['a,b']);
+  });
+
+  it('两组成员全选中：两个组一起解，选择收敛到每组第一成员', () => {
+    const withE = FigProtoShape.parse({
+      ...base(),
+      parts: [...base().parts, { id: 'e', layer: 'l1', box: { x: 80, y: 0, w: 10, h: 10 }, paint: { type: 'shape' } }],
+    });
+    const one = figEdit(withE, { k: 'group', parts: ['a', 'b'] }).proto;
+    const two = figEdit(one, { k: 'group', parts: ['d', 'e'] }).proto;
+    const out = figEdit(two, { k: 'ungroup', parts: ['a', 'd'] });
+    expect(groupOf(out.proto)).toEqual([]);
+    expect(out.select).toEqual(['a', 'd']);
+    expect(out.proto.parts.map((part) => part.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
 
