@@ -9,7 +9,17 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ProjectSchema } from '../../contract/schema/project.ts';
 import { deleteProto, duplicateProto, importDrawProto, nextCopyKind, renameProto } from '../../writer/proto-ops.mjs';
+
+/** 读一份落盘 JSON 的字符串字段：票据版 `as` 会被 tsc 放过、会被运行时打脸，这里直接判。 */
+const fieldOf = (file: string, key: string): string => {
+  const json: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  if (typeof json !== 'object' || json === null) throw new Error(`${file} 不是对象`);
+  const value = Reflect.get(json, key);
+  if (typeof value !== 'string') throw new Error(`${file} 的 ${key} 不是字符串`);
+  return value;
+};
 
 let root = '';
 
@@ -39,8 +49,11 @@ const put = (kind: string): void => {
   writeFileSync(path.join(dir, 'extra.txt'), 'payload');
 };
 
-const registry = (): string[] =>
-  (JSON.parse(readFileSync(path.join(root, 'project.json'), 'utf8')) as { prototypes: string[] }).prototypes;
+const registry = (): string[] => {
+  const parsed = ProjectSchema.safeParse(JSON.parse(readFileSync(path.join(root, 'project.json'), 'utf8')));
+  if (!parsed.success) throw new Error('project.json 过不了 schema');
+  return [...parsed.data.prototypes];
+};
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'anim-proto-'));
@@ -59,11 +72,11 @@ describe('复制素材', () => {
     const result = await duplicateProto(root, { kind: 'arm' });
     expect(result.kind).toBe('arm 副本');
     expect(existsSync(path.join(root, 'prototypes', 'arm 副本', 'extra.txt'))).toBe(true);
-    const copied = JSON.parse(readFileSync(path.join(root, 'prototypes', 'arm 副本', 'proto.json'), 'utf8')) as { kind: string };
-    expect(copied.kind).toBe('arm 副本');
+    const copied = fieldOf(path.join(root, 'prototypes', 'arm 副本', 'proto.json'), 'kind');
+    expect(copied).toBe('arm 副本');
     expect(registry()).toEqual(['prototypes/arm/proto.json', 'prototypes/twoquad/proto.json', 'prototypes/arm 副本/proto.json']);
     // 原件不动
-    expect((JSON.parse(readFileSync(path.join(root, 'prototypes', 'arm', 'proto.json'), 'utf8')) as { kind: string }).kind).toBe('arm');
+    expect(fieldOf(path.join(root, 'prototypes', 'arm', 'proto.json'), 'kind')).toBe('arm');
   });
 
   it('再复制一次叫「arm 副本 2」；没有的素材报 404', async () => {
@@ -85,8 +98,8 @@ describe('重命名素材', () => {
     const result = await renameProto(root, { kind: 'arm', next: 'limb' });
     expect(result.kind).toBe('limb');
     expect(existsSync(path.join(root, 'prototypes', 'arm'))).toBe(false);
-    const moved = JSON.parse(readFileSync(path.join(root, 'prototypes', 'limb', 'proto.json'), 'utf8')) as { kind: string };
-    expect(moved.kind).toBe('limb');
+    const moved = fieldOf(path.join(root, 'prototypes', 'limb', 'proto.json'), 'kind');
+    expect(moved).toBe('limb');
     expect(registry()).toEqual(['prototypes/limb/proto.json', 'prototypes/twoquad/proto.json']);
   });
 

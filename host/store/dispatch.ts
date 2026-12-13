@@ -73,6 +73,31 @@ const headersOf = (target: WriterTarget): Record<string, string> => ({ 'x-projec
 
 const elapsed = (start: number): number => Math.round((performance.now() - start) * 10) / 10;
 
+/**
+ * 一条 JSON 命令：`POST route`，`{ok:true, ...}` 才返回 body，其余一律抛 `SceneError`。
+ *
+ * 收敛的理由：`/op`、`/proto`、`/proto/duplicate|rename|delete` 四类路由的回包形状一致
+ * （`{ok, errors[]}`），以前每处各写一遍"拼头 → fetch → 判 ok → 拼脚"。这里只负责
+ * **一次请求 + 统一错误**，重读 scene 是调用方的事（有的命令不需要）。
+ */
+export async function postJson(
+  target: WriterTarget,
+  route: string,
+  payload: unknown,
+): Promise<Record<string, unknown>> {
+  const response = await fetch(`${target.base}${route}`, {
+    method: 'POST',
+    headers: { ...headersOf(target), 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    ok?: boolean;
+    errors?: { path: string; message: string }[];
+  };
+  if (!response.ok || body.ok !== true) throw new SceneError(`${route} ${response.status}`, body.errors ?? []);
+  return body as unknown as Record<string, unknown>;
+}
+
 export interface Loaded {
   readonly scene: Scene;
   /** 往返耗时（ms）。假设 2 要的就是这个数，顺手带出来。 */
@@ -115,47 +140,11 @@ export async function postDoc(
   base?: string,
 ): Promise<Posted> {
   const start = performance.now();
-  const response = await fetch(`${target.base}/op`, {
-    method: 'POST',
-    headers: { ...headersOf(target), 'content-type': 'application/json' },
-    body: JSON.stringify(base === undefined ? { file, doc } : { file, doc, base }),
-  });
-  const body = (await response.json()) as {
-    ok?: boolean;
-    doc?: unknown;
-    hash?: string;
-    errors?: { path: string; message: string }[];
+  const body = await postJson(target, '/op', base === undefined ? { file, doc } : { file, doc, base });
+  const ms = elapsed(start);
+  return {
+    doc: body.doc ?? doc,
+    ms,
+    hash: typeof body.hash === 'string' ? body.hash : '',
   };
-  if (!response.ok || body.ok !== true) {
-    throw new SceneError(`POST /op ${response.status}`, body.errors ?? []);
-  }
-  return { doc: body.doc ?? doc, ms: elapsed(start), hash: body.hash ?? '' };
-}
-
-/**
- * 建一份空白素材（writer 的 `POST /proto`）。**只建骨架**：0 骨 0 部件，不碰画布。
- *
- * 为什么不是"拼一份 proto 再 postDoc"：登记表（`project.json.prototypes`）与素材文件必须
- * 一起落地，两份文档在客户端拼就是两个 op、两次可能失败中的一次——那是"存在但未登记"。
- * 所以这件事只有 writer 能保证原子性，宿主只发一条命令、再重读 scene。
- */
-export async function createProto(
-  target: WriterTarget,
-  kind?: string,
-): Promise<{ /** 素材名（= `prototypes/` 下的目录名）。 */ readonly kind: string; /** 工程根相对路径。 */ readonly file: string }> {
-  const response = await fetch(`${target.base}/proto`, {
-    method: 'POST',
-    headers: { ...headersOf(target), 'content-type': 'application/json' },
-    body: JSON.stringify(kind === undefined ? {} : { kind }),
-  });
-  const body = (await response.json()) as {
-    ok?: boolean;
-    kind?: string;
-    file?: string;
-    errors?: { path: string; message: string }[];
-  };
-  if (!response.ok || body.ok !== true || body.kind === undefined || body.file === undefined) {
-    throw new SceneError(`POST /proto ${response.status}`, body.errors ?? []);
-  }
-  return { kind: body.kind, file: body.file };
 }

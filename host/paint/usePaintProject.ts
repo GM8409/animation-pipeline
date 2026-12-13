@@ -7,15 +7,11 @@
 // duplicate/delete/rename project 到这里是**素材**的复制/删除/重命名（目录 + 登记表），
 // 不是 `project.json` 那一层。写完一律整份重读 `/scene`：登记表与素材目录必须同源。
 import { sceneStore } from '../app/state.ts';
-import { targetOf } from '../app/openProject.ts';
-import { loadScene } from '../store/dispatch.ts';
+import { sceneCommand } from './paint-command.ts';
 
 interface ProtoMaker {
   readonly create: () => Promise<string | null>;
 }
-
-const lastText = (issues: readonly { readonly message: string }[] | undefined, fallback: string): string =>
-  issues !== undefined && issues.length > 0 ? issues[0]!.message : fallback;
 
 export function usePaintProject(
   protoCreate: ProtoMaker,
@@ -43,23 +39,11 @@ export function usePaintProject(
     setPicker(null);
   };
 
-  /** 一条素材命令 + 整份重读；返回给人看的一句话（失败也返回）。 */
+  /** 一条素材命令 + 整份重读；返回给人看的一句话（失败也返回）。取数在 `sceneCommand`。 */
   const run = async (route: string, body: Record<string, unknown>, what: string): Promise<{ readonly kind: string | null; readonly text: string }> => {
-    const state = sceneStore.get();
-    const target = state.root === null ? null : targetOf(state.root);
-    if (target === null) return { kind: null, text: `${what}失败：没有打开的工程` };
-    const response = await fetch(`${target.base}${route}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-project-root': target.root },
-      body: JSON.stringify(body),
-    });
-    const answer = (await response.json()) as { ok?: boolean; kind?: string; errors?: { message: string }[] };
-    if (!response.ok || answer.ok !== true) {
-      return { kind: null, text: `${what}失败：${lastText(answer.errors, `HTTP ${response.status}`)}` };
-    }
-    const loaded = await loadScene(target);
-    sceneStore.set((prev) => ({ ...prev, scene: loaded.scene, hashes: loaded.hashes }));
-    return { kind: answer.kind ?? null, text: `${what}完成：${answer.kind ?? ''}` };
+    const out = await sceneCommand(route, body);
+    if (!out.ok) return { kind: null, text: `${what}失败：${out.error}` };
+    return { kind: out.kind, text: out.kind === null ? `${what}完成` : `${what}完成：${out.kind}` };
   };
 
   const duplicateProto = (kind: string | null): void => {

@@ -3,15 +3,17 @@
 // 夹具照抄 draw 自己的用例（`apps/paint/tests/node/test_rig.js` 的 `mirror` 定义），
 // 这样"展开后两边一致"有出处，不是我编一份形状自证。
 import { describe, expect, it } from 'vitest';
-import type { Prototype } from '../../contract/schema/prototype.ts';
+import { PrototypeSchema } from '../../contract/schema/prototype.ts';
 import { expandDrawBones, expandDrawSockets, protoFromDrawRig, rigFromDraw } from '../../writer/draw-import.mjs';
 
-/** 断言"校验过了"并收窄成 fig 分支：`Prototype` 是三分支联合，测试只关心 fig。 */
+/** 断言"校验过了"并收窄成 fig 分支：用 schema 再解一遍，不靠 `as` 硬说形状对。 */
 function figOf(result: { readonly ok: boolean; readonly data?: unknown; readonly errors?: readonly { readonly message: string }[] }) {
   expect(result.ok).toBe(true);
-  const proto = result.data as Prototype;
+  const parsed = PrototypeSchema.safeParse(result.data);
+  if (!parsed.success) throw new Error(result.errors?.map((e) => e.message).join('; ') ?? '回包不是 Prototype');
+  const proto = parsed.data;
   expect(proto.engine).toBe('fig');
-  if (proto.engine !== 'fig') throw new Error(result.errors?.map((e) => e.message).join('; ') ?? '不是 fig');
+  if (proto.engine !== 'fig') throw new Error('不是 fig');
   return proto;
 }
 

@@ -1,31 +1,31 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-14",
   "note": "已知债的落数表。每条指向一处真实代码或口径，写清\"现在这样会怎样\"；不写\"以后再说\"类。改一条就删一条，不在这里留历史。",
   "items": [
     {
       "id": "render-exports",
       "where": "runtime/render.ts",
-      "count": 8,
-      "what": "值导出 8 个（buildStage/clipAt/ledgerOf/frameAt/camOf/layoutFor/render/screenBoxOf），正好顶到 check-size 的每文件 8 个上限",
-      "impact": "再加任何值导出就红；不许开豁免，只能先拆",
+      "count": 7,
+      "what": "值导出 7 个（buildStage/clipAt/frameAt/camOf/layoutFor/render/screenBoxOf）——`ledgerOf` 已在 P0 ④ 删掉（`frameAt` 自己 `buildLedger`）",
+      "impact": "还剩 1 格余量；check-size 的上限是 8，再加一个就红，不许开豁免，只能先拆",
       "plan": "B6：把 camOf/layoutFor/screenBoxOf 挪进 framing，或按 build/query 拆两文件"
     },
     {
       "id": "output-reads",
-      "where": "runtime/render.ts:235,269,284 / host/film/main.ts:65,66,98,99 / host/app/CanvasArea.tsx:45,46 / host/cam/CamShell.tsx:84 / host/cam/WorldView.tsx:43",
-      "count": 11,
-      "what": "project.output 被 11 处各读一次（B4 复盘时是 5 处，B5b/B5c 新增 film 入口与画布挂载后变多）",
-      "impact": "改输出尺寸要改 11 处，漏一处就是两套尺寸",
-      "plan": "收敛成 runtime/framing.ts 的 layoutOfStage(project)，host 只读 layout"
+      "where": "runtime/render.ts:240,289,304 / host/film/main.ts:65,66,98,99 / host/paint/paint-scene.ts:21,22 / host/app/CanvasArea.tsx:105,117,118 / host/cam/CamShell.tsx:84 / host/cam/WorldView.tsx:43",
+      "count": 14,
+      "what": "project.output 被 14 处各读一次（B4 复盘时 5 处；B5b/B5c 加 film 入口与画布挂载，M0–M4 的绘画台又加了 paint-scene 2 处）",
+      "impact": "改输出尺寸要改 14 处，漏一处就是两套尺寸",
+      "plan": "收敛成 runtime/framing.ts 的 layoutOfStage(project)，host 只读 layout；见 todo-paint-debt.md §1"
     },
     {
       "id": "keys0-nonframing",
-      "where": "host/cam/patchCam.ts:75 / host/cam/CamShell.tsx:84",
-      "count": 2,
-      "what": "keys[0] 还有 2 处非取景用途（cam.ts 里那 2 处是合法取景）",
+      "where": "host/cam/patchCam.ts:75",
+      "count": 1,
+      "what": "keys[0] 还有 1 处非取景用途（cam.ts 里那 2 处是合法取景）",
       "impact": "多关键帧取景上马时会读到\"第一帧\"而不是\"当前时刻\"",
-      "plan": "B6 换成 camAt(keys, local)；patchCam 改走 appendKey 的同一条路"
+      "plan": "下次动 cam 时换成 camAt(keys, local)；patchCam 改走 appendKey 的同一条路"
     },
     {
       "id": "point-no-paint",
@@ -58,6 +58,14 @@
       "what": "框外压暗只有\"框外是底色\"这一种实测图，没有第二张\"框外有白色卡片\"的对比",
       "impact": "MASK_COLOR 若调错，框外的亮物体可能看起来\"没压暗\"而没人发现",
       "plan": "B6 的 cam 页实测补一张框外有亮物体的截图"
+    },
+    {
+      "id": "dead-exports",
+      "where": "全仓值导出（P0 ④ 后仍有 6 个类型导出 + 2 个未接线函数）",
+      "count": 8,
+      "what": "只出现一次的值/类型导出还剩 8 个：`bones.ts` 的 `tipOf`/`drawAim`（change-log-b5 的\"关节到指针虚线 + 角度读数\"没接线）+ 6 个类型词汇（ClipId/FigSpec/PoseSchema/SeedGroup/PoseParams/Command，有意保留）",
+      "impact": "`drawAim` 那条最要命：删掉等于把\"功能没接\"变成\"功能不存在\"",
+      "plan": "`drawAim` 待定：接回姿态拖拽，或连 change-log-b5 一起删；类型导出不删"
     }
   ]
 }
