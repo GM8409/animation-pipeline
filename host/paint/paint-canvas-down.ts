@@ -13,6 +13,7 @@ import { addHitOf } from './paint-add.ts';
 import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
 import { hitHandle, inBox } from './paint-canvas-geom.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
+import type { Obb } from './paint-canvas-rotate.ts';
 import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
 
 interface Point {
@@ -123,6 +124,11 @@ export interface CanvasDownOptions {
   readonly capture: () => void;
   readonly onBind: (bone: string) => void;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
+  /** 对象态骨树框：当前选中骨的 OBB（有部件选中时不生效，draw 同）。 */
+  readonly rigObb: Obb | null;
+  readonly selBones: readonly string[];
+  /** 起手一次骨树拖动：`mode` 平移 / 缩放 / 旋转，`scope` 是要变换的选中骨（runtime 再展开子树）。 */
+  readonly onStartRig: (mode: 'move' | 'scale' | 'rotate', point: Point, obb: Obb | null, handle: number, scope: readonly string[]) => void;
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onPickPoint?: (point: number | null) => void;
@@ -161,18 +167,34 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
   downBones(options);
 }
 
-/** 对象态点骨：只做选择，之后落回对象路由（部件 / 框选 / 平移）。 */
+/** 对象态点骨：骨树框的柄 → 骨骼 → 没中再落回对象路由（部件 / 框选 / 平移）。 */
 function downObjectBone(options: CanvasDownOptions): boolean {
   const { event, point, cam, sticks } = options;
   if (event.button === 1) return false;
+  const rig = options.rigObb;
+  // 骨树框的柄只在没选部件时可用（draw 的 `rigHandleAt` 先看 `sel.shapes.length`）。
+  if (rig !== null && options.parts.length === 0) {
+    const rotate = obbHandleOf(rig, cam);
+    if (Math.hypot(point.x - rotate.knob.x, point.y - rotate.knob.y) <= rotate.radius) {
+      options.onStartRig('rotate', point, rig, -1, options.selBones);
+      return true;
+    }
+    const scale = hitHandle(obbScaleHandlesOf(rig), point, 12 / cam.scale);
+    if (scale >= 0) {
+      options.onStartRig('scale', point, rig, scale, options.selBones);
+      return true;
+    }
+  }
   const joint = hitBoneJoint(sticks, point, 10 / cam.scale);
-  if (joint !== null) {
-    options.onPick(joint.id, event.shiftKey);
+  const id = joint !== null ? joint.id : hitBone(sticks, point, 7 / cam.scale);
+  if (id === null) return false;
+  if (event.shiftKey) {
+    options.onPick(id, true);
     return true;
   }
-  const seg = hitBone(sticks, point, 7 / cam.scale);
-  if (seg === null) return false;
-  options.onPick(seg, event.shiftKey);
+  const keep = options.selBones.length > 1 && options.selBones.includes(id);
+  if (!keep) options.onPick(id, false);
+  options.onStartRig('move', point, null, -1, keep ? options.selBones : [id]);
   return true;
 }
 

@@ -19,6 +19,30 @@
 
 ---
 
+## #133 · 2026-12-13 · 对象态骨树变换（rig）：整棵子树一次相似变换
+
+**做了什么**
+- 新增 `runtime/interpreters/fig-rig.ts`：`boneScopeOf` 按父先序展开选中骨的整棵子树，`rigTransformOf` 把世界相似变换（平移 / 等比缩放 / 绕心旋转）逐骨换回父局部——平移只改 `x/y`，旋转改根 `ang`，缩放改 `len` 与 `wtR`；子骨相对字段不动，不 `norm360`（保留原负角表示，避免平移时无关骨被改写）。
+- `BoneEdit` 加 `{k:'rig', bones, sim}`；新增 `host/paint/paint-rig.ts`（`rigScopeOf` / `rigObbOf` / `rigPreviewOf`，根骨定朝向、段端点投影取包围、padding 0.03×unit）与 `usePaintRig.ts`（move / scale / rotate 三种会话，锁快照按增量预览整份 `proto`）。
+- `paint-canvas-down` 的对象态先走 `downObjectBone`：骨树旋转柄（7px / `cam.scale`）→ 8 方柄（12px，且要求 `parts.length === 0`）→ 骨关节 / 骨段 → 回落部件；Shift 只加减选不拖。`paint-overlay-sel` 只在“选了骨、没选部件”时画骨树框（draw `rigHandleAt` 同口径）。`PaintCanvas` 预览优先级 `rig.previewRef ?? scales ?? rotate ?? shapedView`，抬手先 `rig.finish` 落盘。
+
+**为什么这么做**
+- 对齐 draw 实测与 `rig/bone.js:319-380` 的 `bakeRigSimilarity`：拖骨树是**整棵子树的相似变换**，不是 FK 单骨旋转；已绑定部件的数据一个数不改，只随骨帧变形（draw 注释“拖动只改骨架，已绑定实例不动”）。
+- 用户口径：骨树变换属于素材装配（对象态），剪辑侧不参与；有部件选中时不出骨树柄，避免与部件组框抢。
+
+**怎么验的**
+- 单测 `tests/unit/fig-rig.test.ts` 5 条：平移根骨只改 `x/y`、平移子骨换算父局部、绕原点转 90° 根 `ang+90`、缩放 2 倍 `len`/相对偏移/`wtR` 同缩且未选支不动、`boneScopeOf` 展开子树并走 `figEdit` 入口。`npm run check`：86 文件 / 813 tests 全绿，`check-size / check-layers / check-migrate` 全绿。
+- 实机 `_rig-test`（bones 副本，writer 5182）：
+  - 点 `upper`（615,460）→ 骨树细条框 + 8 柄 + 旋转柄；拖共享关节 (764,460)→(764,500)：`upper.y 0→15.84`、`fore` 相对字段不变，状态栏「已变换 1 节骨树」；截图 `docs/shots/2026-12-13-rigbox-sel.png`、`...-rigbox-dragging.png`、`...-rigbox-done.png`。
+  - 旋转柄 (743,434)→(770,490)：`upper.ang 129.72`，`x/y` 绕骨树心换位（根点随树心转动），`fore` 不动；截图 `...-rigrotate-dragging.png`、`...-rigrotate-done.png`。
+  - 右中柄 (1012,458)→(1062,458)：`k≈1.1589`，`upper.len 139.07`、`fore.x 139.07`、`fore.len 115.89` 同比；截图 `...-rigscale-dragging.png`、`...-rigscale-done.png`。
+  - Shift 选 `upper+fore` 拖关节上移：状态栏「已变换 2 节骨树」，`upper.y -11.88`、`fore` 相对不动，未重复平移；截图 `...-rigmulti-sel.png`、`...-rigmulti-done.png`。
+
+**下一步**
+- 骨架态多选与 draw 的剩余差口（`todo-paint-state.md` 多选阶段 D 起）；之后把对象态“选中部件+骨（绑定流程）时骨树框是否显示”单独问用户拍板。
+
+---
+
 ## #132 · 2026-12-13 · 对象态多骨链绑定（bones）：draw 原处的两条语义
 
 **做了什么**

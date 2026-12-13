@@ -8,15 +8,21 @@ import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
 import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 import { partHandlesOf } from './paint-geom.ts';
+import { rigObbOf, rigScopeOf } from './paint-rig.ts';
 
-/** 对象态选中观感：多选 = 整组 OBB + 旋转柄；单块 = OBB 虚线框 + 四角把手。 */
+/** 对象态选中观感：多选 = 整组 OBB + 旋转柄；单块 = OBB 虚线框 + 四角把手；骨多选 = 骨树框。 */
 export function drawObjectSelection(
   ctx: CanvasRenderingContext2D,
   view: CanvasProto,
   part: string | null,
   parts: readonly string[],
   cam: Viewport,
+  selBones: readonly string[] = [],
 ): void {
+  if (selBones.length > 0 && parts.length === 0 && part === null) {
+    const obb = rigObbOf(view, rigScopeOf(view, selBones));
+    if (obb !== null) drawGroupSelection(ctx, obb, cam, true);
+  }
   if (parts.length > 1) {
     const obb = groupObbOf(view, parts);
     if (obb !== null) drawGroupSelection(ctx, obb, cam, rotatableOf(view, parts));

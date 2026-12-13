@@ -142,6 +142,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
         : `已把 ${change.parts.length} 块绑到 ${change.bone}（几何没动，${ms} ms）`;
     case 'bones':
       return `已把 ${change.parts.length} 块绑到 ${change.bones.length} 节骨链（${change.bones.join(' → ')}；已有权重保留，${ms} ms）`;
+    case 'rig':
+      return `已变换 ${change.bones.length} 节骨树（平移 / 缩放 / 旋转一次落盘，${ms} ms）`;
     case 'root':
       return `已加根骨 ${bone}（竖直、默认长度，${ms} ms）`;
     case 'chain':

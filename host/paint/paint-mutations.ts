@@ -7,6 +7,7 @@ import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
+import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -55,6 +56,9 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
       if (current === null || parts.length === 0) return;
       if (next !== null && next.length > 1) void bones.edit(current, { k: 'bones', parts, bones: next });
       else void bones.edit(current, { k: 'boneAll', parts, bone: next?.[0] ?? null });
+    },
+    onRigs: (ids: readonly string[], sim: RigSim): void => {
+      if (current !== null) void bones.edit(current, { k: 'rig', bones: ids, sim });
     },
     ...partActions(current, bones),
   };

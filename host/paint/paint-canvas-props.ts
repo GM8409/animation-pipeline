@@ -10,6 +10,7 @@ import type { BoneNode } from '../../runtime/bones.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
+import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
 
 type FigProto = CanvasProto;
 
@@ -24,6 +25,8 @@ export interface PaintCanvasProps {
   /** 对象态多选的整组（含 active）；只用于画每块的细框与整组框。 */
   readonly parts?: readonly string[];
   readonly showBones: boolean;
+  /** 对象态：骨和部件同屏，骨树框 / 部件框都要画（与骨架态共用 `showBones` 的那一支）。 */
+  readonly objectMode?: boolean;
   readonly boneEdit?: boolean;
   /** 归点笔刷会话；只在编辑 · 骨架传，空 = 这一页没有点权重入口。 */
   readonly weight?: PaintWeightHandle | null;
@@ -94,6 +97,8 @@ export interface PaintCanvasProps {
   readonly onRotates?: (edits: readonly RotateEdit[]) => void;
   /** 对象态整组缩放抬手：一次 `scaleAll` 原子提交（与 rotateAll 同一套原子口径）。 */
   readonly onScales?: (edits: readonly ScaleEdit[]) => void;
+  /** 骨树拖动抬手：一次相似变换写到选中骨所在的整棵子树。 */
+  readonly onRigs?: (bones: readonly string[], sim: RigSim) => void;
   /** 创建工具抬手 / 收尾：几何已换算到 `bone` 的局部坐标，盒由点集现算。 */
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
 }
