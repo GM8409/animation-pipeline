@@ -1,0 +1,79 @@
+// 画布指针交互的共享上下文（P1 ⑦）：拖动态、子钩子、光标与坐标换算，装在一个对象里。
+//
+// handlers 之间不互相调用、只读这份 ctx；每个 handler 开头解构一次，函数体因此能各自
+// 落在 80 行以内（check-size 的单函数硬线）。
+import type { Box } from '../../../contract/types.ts';
+import type { Stick } from '../../../runtime/bones.ts';
+import type { Viewport } from '../../app/canvas/view.ts';
+import type { Fit } from './paint-geom.ts';
+import type { SuperHot } from './paint-super-pick.ts';
+import type { BrushDrag } from './paint-canvas-brush.ts';
+import type { usePaintFieldDrag } from './paint-canvas-field.ts';
+import type { usePaintCreate } from './paint-canvas-create.ts';
+import type { usePaintMarquee } from '../hooks/usePaintMarquee.ts';
+import type { usePaintMoveDrag } from '../hooks/usePaintMoveDrag.ts';
+import type { usePaintRotate } from '../hooks/usePaintRotate.ts';
+import type { usePaintScales } from '../hooks/usePaintScales.ts';
+import type { usePaintRig } from '../hooks/usePaintRig.ts';
+import type { PaintCanvasProps } from './paint-canvas-props.ts';
+
+export interface CanvasIo {
+  readonly canvasRef: { current: HTMLCanvasElement | null };
+  readonly viewRef: { current: Viewport | null };
+  readonly fitRef: { current: Fit | null };
+  readonly sticksRef: { current: readonly Stick[] };
+  readonly partsRef: { current: readonly { readonly id: string; readonly box: Box }[] };
+  readonly spaceRef: { current: boolean };
+  readonly repaint: () => void;
+}
+
+/** 一次拖动 / 一次笔画 / 一次框选的"进行中"状态。松手就清，不落盘。 */
+export interface DragRefs {
+  overrideRef: { current: { bone: string; ang: number } | null };
+  superHotRef: { current: SuperHot | null };
+  brushRef: { current: BrushDrag | null };
+  eraseRef: { current: { x: number; y: number } | null };
+  dragRef: { current: { bone: string; joint: { x: number; y: number } } | null };
+  poseDragRef: { current: { bone: string; joint: { x: number; y: number }; a0: number; p0: number; ik: boolean } | null };
+  panRef: { current: { x: number; y: number } | null };
+  weightDragRef: { current: boolean };
+  weightAtRef: { current: { x: number; y: number } | null };
+  resizeRef: { current: { part: string; index: number; box: Box; changed: boolean } | null };
+  pointPreviewRef: { current: { part: string; points: readonly (readonly [number, number])[] } | null };
+  pointDragRef: {
+    current: {
+      part: string;
+      index: number;
+      start: { x: number; y: number };
+      points0: readonly (readonly [number, number])[];
+      changed: boolean;
+    } | null;
+  };
+  angRef: { current: PaintCanvasProps['onAng'] };
+  onPoseRef: { current: PaintCanvasProps['onPose'] };
+  onBindRef: { current: NonNullable<PaintCanvasProps['onBindPart']> };
+  poseRef: { current: NonNullable<PaintCanvasProps['pose']> };
+  ikRef: { current: readonly string[] | null };
+  ikOnRef: { current: NonNullable<PaintCanvasProps['ikOn']> };
+  boxRef: { current: PaintCanvasProps['onBox'] };
+}
+
+export interface EditingHandles {
+  readonly field: ReturnType<typeof usePaintFieldDrag>;
+  readonly marquee: ReturnType<typeof usePaintMarquee>;
+  readonly marqueeRef: { current: { a: { x: number; y: number }; b: { x: number; y: number }; add: boolean; moved: boolean } | null };
+  readonly dragMove: ReturnType<typeof usePaintMoveDrag>;
+  readonly rotate: ReturnType<typeof usePaintRotate>;
+  readonly scales: ReturnType<typeof usePaintScales>;
+  readonly rig: ReturnType<typeof usePaintRig>;
+  readonly create: ReturnType<typeof usePaintCreate>;
+}
+
+export interface PointerCtx {
+  readonly props: PaintCanvasProps;
+  readonly io: CanvasIo;
+  readonly refs: DragRefs;
+  readonly editing: EditingHandles;
+  readonly localOf: (event: { readonly clientX: number; readonly clientY: number }) => { x: number; y: number } | null;
+  readonly setCursor: (cursor: string) => void;
+}

@@ -19,6 +19,7 @@ import { paintFramePart } from './fig-paint.ts';
 import { paintedProto } from './fig-palette.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
+import { addChildOf, setLenOf } from './fig-child.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
 import { splitFacesOf } from './fig-face-split.ts';
 import { rigTransformOf } from './fig-rig.ts';
@@ -130,38 +131,6 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   return proto.parts.map((part) => ({ id: part.id, bone: part.bone ?? null }));
 }
 
-
-
-/** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
-const NEW_BONE_LEN = 60;
-
-/** 找下一个没被占用的 `boneN`：不猜用户想要什么名字，也不复用已删的 id（旧姿态块会跟错骨）。 */
-function freshBoneId(proto: FigProto, taken: ReadonlySet<string>): string {
-  for (let n = proto.bones.length + 1; ; n += 1) {
-    const id = `bone${n}`;
-    if (!taken.has(id)) return id;
-  }
-}
-
-/**
- * 父骨子树在数组里的最后一位。
- *
- * 为什么要算它：`assertFig` 要求**父必须排在子前面**。新骨直接 push 到末尾虽然也合法，
- * 但"树"从此是断的——侧栏按数组顺序缩进，`upper` 的子会排在 `fore` 的孙后面，读起来像另一只。
- */
-function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], start: number): number {
-  const inside = new Set([bones[start]!.id]);
-  let last = start;
-  bones.forEach((bone, index) => {
-    if (index <= start) return;
-    if (bone.parent !== null && inside.has(bone.parent)) {
-      inside.add(bone.id);
-      last = index;
-    }
-  });
-  return last;
-}
-
 /**
  * 改结构：返回**新原型**（不改入参）与被改/新加的骨 id。
  *
@@ -253,43 +222,9 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   }
   if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
   if (edit.k === 'rotate' || edit.k === 'rotateAll' || edit.k === 'scale' || edit.k === 'scaleAll' || edit.k === 'boxAll') return { proto: editPartOf(proto, edit), bone: '' };
-  if (edit.k === 'len') {
-    const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
-    if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);
-    if (!Number.isFinite(edit.len) || edit.len < 0) throw new Error(`骨长必须是有限非负数，收到 ${edit.len}`);
-    const old = proto.bones[index]!;
+  if (edit.k === 'len') return setLenOf(proto, edit.bone, edit.len);
 
-    const bones = proto.bones.map((bone, i) => {
-      if (i === index) return { ...bone, len: edit.len };
-      // 接在**末端**的直接子骨跟着走；挂在骨中间的（位置不等于旧末端）不动——
-      // 它不是"接着长出来"的，跟着动就是把整只臂拽变形。
-      // 局部坐标下"接在末端"就是 x === 旧长度、y === 0（draw 的 `syncConnectedChildren` 同一条判据）。
-      if (bone.parent === old.id && Math.abs(bone.x - old.len) < 1e-6 && Math.abs(bone.y) < 1e-6) {
-        return { ...bone, x: edit.len, y: 0 };
-      }
-      return bone;
-    });
-    return { proto: { ...proto, bones }, bone: edit.bone };
-  }
-
-  const parentIndex = proto.bones.findIndex((bone) => bone.id === edit.parent);
-  if (parentIndex < 0) throw new Error(`原型里没有骨 "${edit.parent}"`);
-  const taken = new Set(proto.bones.map((bone) => bone.id));
-  const id = freshBoneId(proto, taken);
-  const len = edit.len ?? NEW_BONE_LEN;
-  // 子骨的静息位置 = 父的末端。局部坐标下就是 (父骨长, 0)，不用先算世界角——
-  // draw 的 `addChildBone` 也是 `x: parent.len, y: 0, ang: 0`。
-  const born = {
-    id,
-    parent: edit.parent,
-    x: proto.bones[parentIndex]!.len,
-    y: 0,
-    ang: 0,
-    len,
-  };
-  const at = lastOfSubtree(proto.bones, parentIndex) + 1;
-  const bones = [...proto.bones.slice(0, at), born, ...proto.bones.slice(at)];
-  return { proto: { ...proto, bones }, bone: id };
+  return addChildOf(proto, edit.parent, edit.len);
 }
 
 /** 在实例原点 `at` 上画出整只原型。原点只由 position 组决定，与姿态无关（H3 / D6）。 */
