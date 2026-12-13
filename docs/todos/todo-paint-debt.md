@@ -240,8 +240,16 @@
 **同一类红的另一种签名（2026-12-14 晚，拆 `PaintStageCanvas` 后）**：一次全量 12 文件 / 58 条红，日志里带 `connect ECONNREFUSED 127.0.0.1:5180`（UI 测试自起的 writer 没起来）、以及 `expected null not to be null` 这类"渲染出空"；单跑 `bonetree` / `inspector` / `paint-bind` = 32/32 绿，紧接着重跑全量 132/1105 绿。**推断同一根因**：红的那次紧跟在 `tools/shots.mjs` 之后开跑，vite（5199）仍在听、writer 已被收走，`ui-to-file` / `open-flow` 这批要写盘的用例先崩，随后同一 worker 里排队的其它文件跟着空渲染。
 纪律再加一条：**跑完 UI 脚本别立刻开全量**，先等 `5199` 上的 vite 静一会儿，或干脆 `git checkout -- docs/shots` 之后再起 `check`。
 
+**拆函数的分界（2026-12-14 定，用户口径）**：80 行这条线**只当新代码的上限**（棘轮：防新函数再长成 300 行），
+不再拿它催着拆旧账——**不到 100 行的不值得为数字硬拆**，一块 87–102 行的函数正好是一个完整语义（"一块坞 / 一段会话"），
+再切就是往 `xxx-model.ts` 里搬字段，读的时候多跳一次文件，收益为负。
+所以 `SkeletonPoseDock` 102 / `usePaintBrushSession` 101 / `BrushPanel` 101 / `CamBody` 98 / `useDraftWrites` 92 /
+`edgeDockActions` 91 / `figEdit` 89 / `initProject` 89 / `useWeightActions` 87 / `Editor` 84 / `PoseChannels` 83 / `evaluateAt` 83
+**全部冻结**，只在"正好要改那一块"时顺手拆；真正该动的只有 ≥120 的四个：
+`BonePanel` 216 / `CanvasArea` 158 / `createWriterServer` 145 / `ProjectModal` 122。
+
 **下一步建议（按性价比）**：
 
 1. ⑪ 你给个话：这三帧算数就 `npm run baseline:write` 重刷 + 把 baseline 挂进 `check`；不算数就先盯 `body` 段的构图。
-2. `fn-over-80` 剩 20 个：`host/paint` 侧还有 `SkeletonPoseDock` 102 / `usePaintBrushSession` 101 / `BrushPanel` 101 / `useDraftWrites` 92 / `edgeDockActions` 91 / `useWeightActions` 87 / `PaintSide` 84 / `PaintStageCanvas` 81，同一病；`host/app` 侧 `BonePanel` 216 / `CanvasArea` 158 / `ProjectModal` 122 / `SidePanel` 101 / `Editor` 84 / `PoseChannels` 83；`writer` 的 `createWriterServer` 145 / `initProject` 89 与 `runtime` 的 `filletEdges` 185 / `figEdit` 89 / `evaluateAt` 83 放后面单独一批。
+2. `fn-over-80` 还剩 18 条，按上面的分界只剩四个该拆，其余冻着；顺序建议 `BonePanel`（216，最肥）→ `CanvasArea`（158）→ `ProjectModal`（122）→ `createWriterServer`（145，writer 侧单独一批）。
 3. `output-reads` 14 处收敛成 `layoutOfStage(project)`：这是债表里唯一"改一处要动十四处"的真风险。

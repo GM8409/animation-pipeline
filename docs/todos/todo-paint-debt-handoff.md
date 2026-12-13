@@ -3,6 +3,11 @@
 > 工程：`E:\github\animation-pipeline`（draw 绘画台重写版：TS + React 19 + zod）。
 > 目的：把"全量测试偶发串味（cam 一带报警最多）"和"`fn-over-80` 拆函数"两件事**分给两个对话同时做**，
 > 各自动自己的文件，不碰对方的范围。施工日志见 `todo-paint-debt.md` §8。
+>
+> **状态（2026-12-14 晚）：A 区已交付**（`8a905ba` dispatch 墙钟改同进程相对基线 + `track` 补 `root.unmount`；
+> `7df5c13` 把性能门禁整体拆出成 `tools/bench-scene.mjs` / `npm run bench`，测试只验内容一致）。
+> B 区已拆到 `fn-over-80` 18 条，并按新口径**冻结 87–102 一档**（见 §8「拆函数的分界」），
+> `CamBody` 98 行因此也留在原地不用拆。下面 A 段内容是当时的分工记录，留作背景。
 
 ## 0. 一页速览
 
@@ -62,8 +67,9 @@
 
 ### B.1 现状
 
-`fn-over-80`：32 → **22**。已拆的 7 批都各自提交（`4687fbc` `e4933d1` `01c122e` `9d63ca9` `e2285ae` `42c2295` `34f8465`），
-基线 132 文件 / 1105 tests 全绿。`node tools/check-size.mjs --list-fn` 随时重列。
+`fn-over-80`：32 → **18**。已拆的 11 批各自提交（`4687fbc` `e4933d1` `01c122e` `9d63ca9` `e2285ae` `42c2295` `34f8465`
+`ab91182` `83dc2db` `b563143`），基线 132 文件 / 1105 tests 全绿。`node tools/check-size.mjs --list-fn` 随时重列。
+**新口径：80 行只当新代码上限，存量 87–102 一档冻结不拆**，只动 ≥120 的四个。
 
 ### B.2 我接下来会动的文件（接手方别碰）
 
@@ -81,9 +87,9 @@ host/paint/hooks/usePaintWeight.ts::useWeightActions
 ```
 
 `host/app/**`（`BonePanel` 216 / `CanvasArea` 158 / `ProjectModal` 122 / `SidePanel` 101 / `Editor` 84 / `PoseChannels` 83）
-排在绘画台之后。
+排在绘画台之后；按 2026-12-14 的新口径，只有 ≥120 的三个才真拆，`SidePanel` / `Editor` / `PoseChannels` 冻结。
 
-**`host/cam/CamShell.tsx::CamBody`（98 行）划给 A 区**：它就在 cam 一带，谁修串味时顺手拆或先不拆，由 A 决定，我不动。
+**`host/cam/CamShell.tsx::CamBody`（98 行）**：原本划给 A 区顺手处理；A 区已交付且不拆它，按新口径它落在 87–102 冻结档，B 区也不动。
 `runtime/**`（`filletEdges` 185 / `figEdit` 89 / `evaluateAt` 83）与 `writer/**`（`createWriterServer` 145 / `initProject` 89）放最后单独一批。
 
 ### B.3 一批怎么走（已跑通 7 次的套路）
