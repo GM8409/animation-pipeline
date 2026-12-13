@@ -81,7 +81,7 @@
 | 11 | **一个变多个 derive**：1 行变 1 表 + 3 格，数量变化不插值 | `实例` §8.4、`标注层` §8.4 | 旧 player `AN.derive` 有 | 新管线 `derive` 是骨角度派生，**同名不同义** | **是，但必须先改名/分区** |
 | 12 | **时间带 / 跨 clip 连续**：同一实例跨段继续动，不两段各自对齐 | `实例` §8.1、`标注层` §8.1、`视觉重点` 跨幕 | `AN.band` 有；旧 player 的 carry 不完整 | `Clip.entry` 有 carry；缺实例自带时间带 | **是**：跨段连续性 |
 | 13 | **分幕不等于换场**：默认硬切，fade 只做例外 | `视觉重点` 分幕节、`片子结构` transition | `cut/fade` 有；`FADE=0.55` | `Seam` 有 cut/fade | **是**：转场 + 跨幕首尾帧对齐检查 |
-| 14 | **字幕 / 拍点 / 音频同步**：字幕与画面同刻，音频不是第二时钟 | `叙事与注意力` 硬规则 8、`README` 音频节 | `subs` + `audio` 有；拍点靠 `beats` | `Project.beats` 有；没有 `subs` / `audio` 契约 | **是**：clip 字幕轨 + 工程音频 |
+| 14 | **字幕 / 拍点 / 音频同步**：字幕与画面同刻，音频不是第二时钟 | `叙事与注意力` 硬规则 8、`README` 音频节 | `subs` + `audio` 有；拍点靠 `beats` | `Project.beats` 有；字幕/音频可做成 `caption` / `audio` 实例，不必是 `Clip.subs` / `Clip.audio` 数组 | **是**：caption/audio 实例 + 拍点 |
 | 15 | **深度 / 视差 / z 序**：depth 只影响 world→screen，不进世界盒 | `实例` §7 四层坐标、R5 | `depth` / `front` 有 | `InstanceView.depth` 有，`render` 已按实例算 `parallaxCam` | **部分**：数据有，编辑面没有 |
 | 16 | **入场/退场**：逐实例类型 + 时长；入场只动缩放/位移/透明度 | `实例` §2–§5 | `enter` 只有淡入；`exit` 死常量 | `appear` 有 opacity；没有 exit/vanish 求值 | **是**：实例生命周期 |
 | 17 | **屏幕空间 vs 世界空间**：`spotlight`/`veil` 必须在屏幕坐标，`link`/`hi` 在世界坐标 | `标注层` §6、§9 | `camRect` / `box(space)` 有 | `World/Screen` 品牌类型有；缺 overlay 层 | **是**：overlay 坐标系契约 |
@@ -130,8 +130,8 @@
 ### 3.6 叙事时间不只是“clip 时长”
 
 - **beats / hold**：拍点、呼吸段、问句停顿；`Project.beats` 有数据，剪辑页没有编辑面。
-- **subs**：一句字幕与画面同刻；新管线 clip 契约没有字幕轨。
-- **audio**：一条音轨铺全片，跟着 `t` 走；不是第二个时钟。
+- **caption 实例**：一句字幕一个实例，用 `appear / vanish` 管生命周期；不需要 `Clip.subs` 数组。字幕与画面同刻，靠的是同一个时间轴，不是两条数据。
+- **audio 实例**：一条音轨或一个音效一个实例，用 `appear / vanish` 管起止，用 gain 行为管淡入淡出；不参与画面 hash。
 - **transition**：默认硬切；fade 只做例外；跨幕首尾帧要对齐。
 - **one motion / one bright / one sentence**：这不是渲染能力，是检查器/时间轴的告警规则，但属于基线体验。
 
@@ -143,10 +143,10 @@
 
 | 抽象 | 现在 | 要补 |
 | --- | --- | --- |
-| `Clip` | `duration / entry / exit / cam / behaviors / groups` | `subs`、`audio`、`annotation`、`reveal`；`beats` 继续留 project |
-| `Behavior` | `bid / id / action / at / dur / params` | `rotate`、`scale`（或统一 `transform`）、`vanish`；`hold` 不一定要 behavior |
+| `Clip` | `duration / entry / exit / cam / behaviors / groups` | 不再加 `subs` / `audio` / `annotation` 数组；这些由 behaviors 创建的非舞台实例承载 |
+| `Behavior` | `bid / id / action / at / dur / params` | `rotate`、`scale`（或统一 `transform`）、`vanish`、`audio.gain`；`hold` 不一定要 behavior |
 | `CamTrack` | `keys[{at, rect}]` | 编辑面：缩放/平移/保持、fit content、安全区；显式 `s` 或从 rect 推 |
-| `InstanceView` | `at / box / alpha / focus / depth / z / structure / content` | `rotation`、`scale`、`visible/exit`、`timeBand` |
+| `InstanceView` | `at / box / alpha / focus / depth / z / structure / content` | `channel`、`scale/rotation`、`visible/exit`、`timeBand`；非舞台实例不套 `box` |
 | `Seam` | `cut / fade(dur)` | 跨幕对齐检查；更多转场不进基线 |
 | `Project.beats` | `bpm / beats[{at,intent,note}]` | 剪辑页拍点编辑；hold 标记 |
 | `Material` | `draw / measure` | 不把标注/遮罩塞进素材；素材只画自己 |
@@ -155,12 +155,46 @@
 
 | 抽象 | 为什么不能塞进现有 |
 | --- | --- |
-| **Overlay / Annotation** | 圈、线、结论、旧值、提示都挂在实例 id 上，但不改实例状态；塞进 behavior 会把“画面装饰”写成“实例属性”。 |
-| **Mask / Reveal** | 开窗、spotlight、压暗都是屏幕空间或世界空间的遮罩；它们不该由素材自己画，也不该进导出。 |
-| **Subtitle / Audio Track** | 字幕和音频是片子级时间轨，不是某个实例的 behavior；塞进 clip 的 behaviors 会让“谁在说话”变成“哪个实例在动”。 |
+| **Overlay 实例** | 圈、线、结论、旧值、提示、开窗、spotlight 都是挂在实例 id 上的“非舞台实例”；它们不改 stage 实例状态，也不该由素材自己画。 |
+| **Caption / Audio 实例** | 字幕和音频也是实例：有 id、有生命周期、有时间轴 block；只是 channel 不是 `stage`。这样不需要 `Clip.subs` / `Clip.audio` 两套平行数组。 |
 | **Camera Editor** | 相机关键帧不是实例行为；可以共用 canvas，但命令/状态要独立（`cam.*`）。 |
 
-### 4.3 命名冲突：`derive`
+### 4.3 实例不是“舞台素材”，是“时间轴身份”
+
+这一步是把“inst is everything”落到不产生万能字段的形式：
+
+| channel | 有什么 | 没有什么 |
+| --- | --- | --- |
+| `stage` | `at / box / depth / z / structure / content`；可被画、可被点 | 不画字幕、不播音频 |
+| `overlay` | `anchor / rect / text / style / relation`；按实例 id 挂 | 不进世界盒、不改素材、不进导出 |
+| `audio` | `src / gain / fade`；有起止、有音量 | 没有 `box`、没有 `draw`、没有 `hit` |
+
+三者共享的只有：
+
+- `id`：时间轴上的稳定身份；
+- `proto`：它由哪种素材/内置件生出来；
+- **生命周期**：`appear` 到 `vanish`，以及跨 clip 的 `carry`；
+- **行为块**：`at / dur` 仍在 `Behavior` 上，不在实例上再写一份 `dur`。
+
+这张表是“实例”与“素材”分家的关键：**实例是时间轴身份，素材只是 `stage` 实例的一种画法来源。** 字幕实例的“素材”是 `caption` 内置件，音频实例的“素材”是 `audio` 内置件；它们不因为叫实例就长出一个世界包围盒。
+
+一个最小形状，说明不需要 `Clip.subs` / `Clip.audio`：
+
+```text
+cap-01  channel=overlay  proto=caption  spec={ text: "a 也变了" }
+        behaviors: appear @3.0 dur .2 / vanish @6.4
+
+vo-01   channel=audio    proto=audio    spec={ src: "audio.mp3" }
+        behaviors: appear @0 / audio.gain @0..1 / vanish @12
+```
+
+`cap-01` 是一句字幕，`vo-01` 是一条音轨；两者都有 id、生命周期和行为块。时间轴看到的是“实例的生命周期条 + 它的行为块”，不是另一套 `subs` 表。
+
+`channel=audio` 的实例不参与画面 `callHash`，否则加一条音轨会让所有视觉基线漂；但它仍要进 audio ledger，供播放/导出按 `t` 取 cue。`channel=overlay` 的 caption/标注如果出现在画面上，就应进视觉 hash；如果走 DOM，则至少进截图基线，不能两边都不验。
+
+`link` / `point` 仍然按“关系”处理：`point` 是行为写 relation；`link` 可以作为 overlay 实例引用两个 id。相机、seam、beats、groups 不进实例：相机是取景单例，seam 是段与段的关系，beats 是时间标记，groups 是选择集。
+
+### 4.4 命名冲突：`derive`
 
 这是本次调查最需要先拍板的一条：
 
@@ -189,7 +223,7 @@
 | C0-4 | 实例生命周期：appear / vanish / enter / exit | 出现前/入场中/完全可见/退场中/已消失五帧可验 |
 | C0-5 | 时间轴：clip、behavior、播放头、beats | 拖动/缩放/撤销不改素材结构 |
 | C0-6 | 转场：cut / fade；跨幕首尾帧对齐 | 切点前后对象位置差 ≤20px（或明确豁免） |
-| C0-7 | 字幕轨 + 工程音频 | 字幕与画面同刻；音频漂移 ≤0.25s 拉回 |
+| C0-7 | caption / audio 实例：一句字幕一个实例、一条音轨/音效一个实例 | `appear/vanish` 定生命周期；字幕与画面同刻；音频漂移 ≤0.25s 拉回；音频不进画面 hash |
 
 ### P1 · 教学片反复用，缺了就得每片手写
 
@@ -221,12 +255,12 @@
 1. **`derive` 改名**：旧 player 的“1 变多”和新管线的“骨角度派生”不能共用一个名字。先定旧语义叫 `spawn` 还是 `grow`。
 2. **相机页还是剪辑页**：取景洞一定在剪辑画布；相机关键帧是独立页 `host/cam`，还是剪辑页的“相机”页签？状态/命令必须独立，UI 可以合并。
 3. **`emphasize` 是否先上剪辑页**：数据已有、视觉没有。要么先补 veil/spotlight，要么先不暴露，避免“能点但没效果”。
-4. **字幕/音频进不进 `Clip`**：如果剪辑页要直接出教学片，必须有；如果只做“画面编排”，可以先不做，但要在设计里写明不是基线。
-5. **标注/遮罩是 behavior 还是 overlay**：建议 overlay 独立命名空间，按实例 id 挂；不要塞进素材 draw，也不要塞进实例属性。
+4. **caption / audio 实例的 channel 边界**：字幕和音频按实例处理，不再做 `Clip.subs` / `Clip.audio` 平行数组；要拍板的是它们各自的 channel、渲染层（DOM / canvas / 音频引擎）和“不进画面 hash”的规则。
+5. **overlay 实例的坐标与层**：圈、线、结论、旧值、提示、开窗、spotlight 都作为 overlay 实例；要拍板世界坐标还是屏幕坐标、压在字幕之上还是之下。
 6. **开窗 `curtain` 是否升基础设施**：文档反复提，但代码没有；如果只在一部片子用，先做预设；如果多部片子用，做 clip 级 reveal。
 
 ---
 
 ## 7. 一句话总结
 
-**player 已经证明“实例 + 标注 + 相机”是教学片的三根柱子；新管线目前只有“实例 + 行为 + 相机矩形”的半根。** 剪辑区要补的不是更多按钮，而是把相机缩放/保持、注意力、标注、开窗、字幕/拍点、转场这几层从 `code.js` 手写提升成有数据形状、能编辑、能验收的基础设施；`derive` 的同名冲突必须先解决，否则后面每一条“派生”都会理解错。
+**player 已经证明“实例（含舞台 / 标注 / 字幕 / 音频）+ 相机”是教学片的柱子；新管线目前只有“舞台实例 + 行为 + 相机矩形”的半根。** 剪辑区要补的不是更多按钮，而是把相机缩放/保持、注意力、标注、开窗、字幕/拍点、转场这几层从 `code.js` 手写提升成有数据形状、能编辑、能验收的基础设施；`derive` 的同名冲突必须先解决，否则后面每一条“派生”都会理解错。
