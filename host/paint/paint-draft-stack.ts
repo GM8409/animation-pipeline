@@ -26,6 +26,12 @@ export function pushStep(draft: PaintDraft, proto: Prototype): PaintDraft {
   return { ...draft, proto, undo: undo.length > UNDO_MAX ? undo.slice(-UNDO_MAX) : undo, redo: [] };
 }
 
+/** 同一次会话里改一版（draw `filletState` 的 reuse）：替换栈顶那一份，不再压新步。
+ *  拖滑块每帧都算一次，但撤销只要一步——这就是"实时预览 + 一步撤销"的做法。 */
+export function replaceStep(draft: PaintDraft, proto: Prototype): PaintDraft {
+  return { ...draft, proto, redo: [] };
+}
+
 /** 退一步：当前进 `redo`；没得退返回 `null`（调用方据此报"没有可撤销的步骤"）。 */
 export function stepBack(draft: PaintDraft): PaintDraft | null {
   if (draft.undo.length === 0) return null;

@@ -3,7 +3,7 @@
 //
 // 抄 draw `history.js` 的 `d.undo` / `d.redo` 语义（`test_edit_session.py:357-583`）。
 import { describe, expect, it } from 'vitest';
-import { UNDO_MAX, isDirty, newDraft, pushStep, stepBack, stepForward } from '../../host/paint/paint-draft-stack.ts';
+import { UNDO_MAX, isDirty, newDraft, pushStep, replaceStep, stepBack, stepForward } from '../../host/paint/paint-draft-stack.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 
 /** 只为测栈：原型内容拿 `kind` 当标签，别的字段一概不填。 */
@@ -45,6 +45,24 @@ describe('编辑会话栈', () => {
     expect(stepForward(draft)).toBeNull();
   });
 
+  it('同会话替换栈顶：拖滑块十版只算一步，撤销直接回 base', () => {
+    let draft = newDraft(proto('base'));
+    draft = pushStep(draft, proto('f1'));
+    for (let i = 2; i <= 10; i += 1) draft = replaceStep(draft, proto('f' + i));
+    expect(draft.undo.length).toBe(1);
+    expect(tagOf(draft.proto)).toBe('f10');
+    draft = stepBack(draft)!;
+    expect(tagOf(draft.proto)).toBe('base');
+  });
+
+  it('替换栈顶会清掉重做（和落新一步同口径）', () => {
+    let draft = newDraft(proto('base'));
+    draft = pushStep(draft, proto('a'));
+    draft = stepBack(draft)!;
+    draft = replaceStep(draft, proto('a2'));
+    expect(stepForward(draft)).toBeNull();
+  });
+
   it('栈深封顶：超过 UNDO_MAX 只保留最近几步', () => {
     let draft = newDraft(proto('p0'));
     for (let i = 1; i <= UNDO_MAX + 10; i += 1) draft = pushStep(draft, proto(`p${i}`));
@@ -52,3 +70,4 @@ describe('编辑会话栈', () => {
     expect(tagOf(draft.undo[0]!)).toBe('p10');
   });
 });
+
