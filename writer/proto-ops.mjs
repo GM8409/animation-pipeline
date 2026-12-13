@@ -10,6 +10,7 @@ import { cp, mkdir, readdir, rename as renameDir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PrototypeSchema } from '../contract/schema/prototype.ts';
+import { ProtoKindSchema } from '../contract/schema/primitives.ts';
 import { ProjectSchema } from '../contract/schema/project.ts';
 import { validate } from '../contract/validate.ts';
 import { writeDoc } from './write.mjs';
@@ -18,22 +19,15 @@ import { protoFromDrawRig } from './draw-import.mjs';
 import { ProjectOpError } from './projectops.mjs';
 
 /**
- * 素材名 = 一个目录名。**不能用 IdSchema**：它只禁空白，而"arm 副本"里就有空格
- * （draw 的副本标签是 `名字 + ' 副本'`，照抄就得允许空格）；反过来它放行 `a/b`，
- * 那会让 `prototypes/<kind>/` 变成两层目录。所以这里只禁"不是一层目录名"的东西。
+ * 素材名 = 一个目录名，判定在 contract 的 `ProtoKindSchema`（P1 ⑨：以前这里是手写的第二份规则）。
+ * 这里只负责把它翻成 writer 的 400：schema 的话给人的是"哪条规则"，路由要的是状态码。
  */
 const idOk = (kind) => {
-  const ok =
-    typeof kind === 'string' &&
-    kind.length > 0 &&
-    kind.trim() === kind &&
-    kind !== '.' &&
-    kind !== '..' &&
-    !/[\\/\u0000-\u001f]/.test(kind);
-  if (!ok) {
+  const parsed = ProtoKindSchema.safeParse(kind);
+  if (!parsed.success) {
     throw new ProjectOpError('素材名不合法', [{ path: 'kind', message: '素材名必须是非空的一层目录名：不能含 / 或 \\，不能首尾带空格' }], 400);
   }
-  return kind;
+  return parsed.data;
 };
 
 /** 登记表里"这个素材目录"的唯一合法形态：`prototypes/<kind>/proto.json`。 */

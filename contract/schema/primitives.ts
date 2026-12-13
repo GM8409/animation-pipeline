@@ -16,6 +16,19 @@ export const IdSchema = z
 /** 实例 id：层级用 ':' 分隔（'A' | 'A:cell:2' | 'A:head'，arch-1.7 D3）。规则与普通 id 相同。 */
 export const InstanceIdSchema = IdSchema;
 
+/**
+ * 素材名 = `prototypes/` 下的**一层目录名**（M4-01～03 的复制 / 改名都拿它当 key）。
+ *
+ * 不能复用 `IdSchema`：它禁空白，而 draw 的副本标签就是"名字 + ' 副本'"（合法名）；
+ * 反过来它放行 `a/b`，那会让 `prototypes/<kind>/` 悄悄变成两层目录。
+ */
+export const ProtoKindSchema = z
+  .string()
+  .min(1, '素材名不能为空串')
+  .refine((kind) => kind.trim() === kind, '素材名不能首尾带空格')
+  .refine((kind) => kind !== '.' && kind !== '..', "素材名不能是 '.' 或 '..'")
+  .refine((kind) => !/[\\/\u0000-\u001f]/.test(kind), '素材名不能含 / 或 \\，也不能含控制符');
+
 /** 秒：自然时间（arch-2 E11），只认有限、非负的数。 */
 export const SecsSchema = z.number().finite().nonnegative('时间不能为负');
 
