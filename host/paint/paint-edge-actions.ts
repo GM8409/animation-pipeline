@@ -16,6 +16,7 @@ export function edgeDockActions(
   readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
   readonly onFillEdges: () => void;
   readonly onDissolveEdges: () => void;
+  readonly onEdgePointsDelete: () => void;
 } {
   return {
     onHoleCut: () => {
@@ -34,6 +35,11 @@ export function edgeDockActions(
       if (part !== null) actions.onDissolveEdges(part, edges);
       clear();
     },
+    onEdgePointsDelete: () => {
+      if (part !== null) actions.onEdgePointsDelete(part, edges);
+      clear();
+    },
   };
 }
+
 

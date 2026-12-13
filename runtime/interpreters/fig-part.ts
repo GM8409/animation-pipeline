@@ -5,7 +5,8 @@
 // 仍在 `runtime/interpreters/` 下，`check-layers` 认这个前缀；切文件不等于多一层。
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { normalizedLayersOf, orderedPartsOf } from './layers.ts';
+import { orderedPartsOf } from './layers.ts';
+import { addPartOf } from './fig-part-add.ts';
 import type { Pose } from './fig-frames.ts';
 import { rotatePartOf } from './fig-part-rotate.ts';
 import { scalePartOf } from './fig-part-scale.ts';
@@ -14,6 +15,7 @@ import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges, fillFaceByEdges } from './fig-cut.ts';
 import { dissolveEdges } from './fig-dissolve.ts';
+import { deleteEdgesWithPoints } from './fig-edge-points.ts';
 import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { styleOf } from './fig-part-style.ts';
@@ -108,6 +110,8 @@ export type PartEdit =
   | { readonly k: 'faceFill'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 融并边（M1-03）：两侧面沿边合并；边界边按删除。 */
   | { readonly k: 'edgeDissolve'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+  /** 删边 + 两端点（M1-04）：一起硬删、不修环；含被删点的面销毁。 */
+  | { readonly k: 'edgePointsDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删边：面退化为 wire，点保留；洞环边只解除洞标记。 */
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
@@ -144,8 +148,13 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
-  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve') {
-    return topoOf(proto, edit);
+  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve' || edit.k === 'edgePointsDelete') {
+    const next = topoOf(proto, edit);
+    if (edit.k === 'pointDelete' || edit.k === 'edgePointsDelete') {
+      const dropped = edit.k === 'pointDelete' ? [edit.index] : [...new Set(edit.edges.flat())];
+      return trimDroppedWts(next, edit.part, dropped);
+    }
+    return next;
   }
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
@@ -288,6 +297,7 @@ function topoOf(
     | { readonly k: 'edgeSubdivide'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly n: number; readonly from?: ShapePaint }
     | { readonly k: 'faceFill'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
     | { readonly k: 'edgeDissolve'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+    | { readonly k: 'edgePointsDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
     | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
     | { readonly k: 'holeCut'; readonly part: string; readonly edges: readonly (readonly [number, number])[] },
 ): FigProto {
@@ -311,73 +321,30 @@ function topoOf(
                 ? fillFaceByEdges(paint, edit.edges)
                 : edit.k === 'edgeDissolve'
                   ? dissolveEdges(paint, edit.edges).paint
+                  : edit.k === 'edgePointsDelete'
+                    ? deleteEdgesWithPoints(paint, edit.edges).paint
                 : cutByEdges(paint, edit.edges);
   return withShapeOf(proto, index, next);
 }
 
 /** 新建一块矩形：四角 + 一个面，`box` 是它的骨局部包围盒。 */
-function addPartOf(
-  proto: FigProto,
-  edit: {
-    readonly id: string;
-    readonly box: Box;
-    readonly bone: string | null;
-    readonly layer?: string;
-    readonly points?: readonly (readonly [number, number])[];
-    readonly faces?: readonly { readonly loop: readonly number[] }[];
-    readonly wires?: readonly (readonly [number, number])[];
-    readonly name?: string;
-    readonly fill?: string | null;
-    readonly stroke?: string | null;
-    readonly tension?: number;
-  },
-): FigProto {
-  if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
-    throw new Error(`新部件盒必须宽高为正，收到 ${edit.box.w}×${edit.box.h}`);
-  }
-  if (edit.points !== undefined && edit.points.length < 2) {
-    throw new Error(`新部件至少要 2 个点，收到 ${edit.points.length}`);
-  }
-  if (proto.parts.some((part) => part.id === edit.id)) {
-    throw new Error(`部件 id "${edit.id}" 已经存在`);
-  }
-  if (edit.bone !== null && !proto.bones.some((bone) => bone.id === edit.bone)) {
-    throw new Error(`原型里没有骨 "${edit.bone}"`);
-  }
-  const { x, y, w, h } = edit.box;
-  const points: [number, number][] = edit.points === undefined
-    ? [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
-    : edit.points.map(([px, py]) => [px, py]);
-  const faces: { loop: number[] }[] | undefined = edit.faces === undefined
-    ? (edit.wires === undefined ? [{ loop: points.map((_, i) => i) }] : undefined)
-    : edit.faces.map((face) => ({ loop: [...face.loop] }));
-  const wires: [number, number][] | undefined = edit.wires === undefined
-    ? undefined
-    : edit.wires.map(([a, b]) => [a, b]);
-  const seed = normalizedLayersOf(proto);
-  const layerId = edit.layer ?? seed.layers[0]!.id;
-  if (!seed.layers.some((layer) => layer.id === layerId)) {
-    throw new Error(`原型里没有图层 "${layerId}"`);
-  }
-  const part: Part = {
-    id: edit.id,
-    layer: layerId,
-    name: edit.name ?? `矩形 ${proto.parts.length + 1}`,
-    ...(edit.bone === null ? {} : { bone: edit.bone }),
-    box: edit.box,
-    paint: {
-      type: 'shape',
-      points,
-      ...(faces === undefined ? {} : { faces }),
-      ...(wires === undefined ? {} : { wires }),
-      ...(edit.tension === undefined ? {} : { tension: edit.tension }),
-      ...(edit.fill === null ? {} : { fill: edit.fill === undefined ? '#e8e8ef' : edit.fill }),
-      ...(edit.stroke === null ? {} : { stroke: edit.stroke ?? '#1c2431' }),
-      lineWidth: 1,
-    },
-  };
-  return { ...proto, layers: seed.layers, parts: [...seed.parts, part] };
+
+/** 删点时逐点权重表跟着删行（draw `meshDeletePoint` 同口径）；删空了就整项去掉。 */
+function trimDroppedWts(proto: FigProto, partId: string, dropped: readonly number[]): FigProto {
+  const target = proto.parts.find((part) => part.id === partId);
+  if (target?.wts === undefined || dropped.length === 0) return proto;
+  const drop = new Set(dropped);
+  const wts = target.wts.filter((_row, i) => !drop.has(i));
+  const keep = wts.length > 0 && wts.some((row) => row !== null);
+  const parts = proto.parts.map((part) => {
+    if (part.id !== partId) return part;
+    const { wts: _old, ...rest } = part;
+    return keep ? { ...rest, wts } : rest;
+  });
+  return { ...proto, parts };
 }
+
+
 
 
 

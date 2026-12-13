@@ -165,6 +165,9 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     onDissolveEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'edgeDissolve', part, edges });
     },
+    onEdgePointsDelete: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'edgePointsDelete', part, edges });
+    },
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
     },
@@ -179,5 +182,6 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     },
   };
 }
+
 
 

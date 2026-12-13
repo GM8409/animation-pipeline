@@ -174,6 +174,7 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     case 'faceDelete':
     case 'faceFill':
     case 'edgeDissolve':
+    case 'edgePointsDelete':
       return describeShapeEdit(change, ms);
     case 'partAdd':
       return `已加部件 ${change.id} → ${change.box.w}×${change.box.h}（${ms} ms）`;
@@ -240,4 +241,5 @@ function describeLayer(change: BoneEdit, bone: string, ms: number): string {
       return `已提交一次编辑（${ms} ms）`;
   }
 }
+
 
