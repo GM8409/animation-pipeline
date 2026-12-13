@@ -146,3 +146,13 @@
 | 新增 `dead-exports` | — | 13（见 2.1 ④ 的表） |
 
 **同时建议**：`check-debt.mjs` 只自动核"数得清"的三项（`render-exports` 用导出计数、`output-reads` 用 `\.output\b` 计数、`dead-exports` 用"总出现次数 = 1"计数），其余手写条目保持人工更新并在 `updatedAt` 上体现。这样至少三条不会再漂。
+
+---
+
+## 6. P0 施工记录
+
+> 每做完一项记一行，验收跑在最后一次性做。
+
+| 项 | 状态 | 做了什么 / 判定 |
+| --- | --- | --- |
+| ④ 死导出 | ✅ 5 删 2 留 | **删**：`render.ts` 的 `ledgerOf`（`frameAt` 自己 `buildLedger`，这个包装没人用；顺带删掉 `Ledger` 类型导入）、`fig-bool-kernel.ts` 的 `BOOL_EPS`（文件内一直用 `EPS`，导出没人用）、`fig-strokes.ts` 的 `strokePointsOf`、`paint-overlay.ts` 的 `drawPartBox`（对象态已走 `drawHandles`）、`paint-canvas-rotate.ts` 的 `obbCornersOf`。**留**：`bones.ts` 的 `tipOf` / `drawAim`——不是普通闲置，是 **change-log-b5 里写的"关节到指针的虚线 + 角度读数"这个功能没接线**（`drawAim` 全仓零调用）。删掉等于把"功能没接"变成"功能不存在"，所以留着待你定：要么接回姿态拖拽，要么连文档一起删。**留**：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command` 六个类型导出——它们是词汇表，删了对体积无收益、对后来人反而少一个名字。 |

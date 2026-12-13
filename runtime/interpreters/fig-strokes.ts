@@ -72,11 +72,6 @@ export function makeStrokePart(
   };
 }
 
-/** 笔迹点（绝对，相对部件原点）：量盒 / 命中时用。 */
-export function strokePointsOf(paint: PaintPart): readonly (readonly [number, number])[][] {
-  return paint.strokes.map((stroke) => stroke.points);
-}
-
 /** 一笔的折线边（渲染时按 wire 链画，不闭合）。 */
 export function strokeWiresOf(count: number): readonly (readonly [number, number])[] {
   return Array.from({ length: Math.max(count - 1, 0) }, (_, i) => [i, i + 1] as const);

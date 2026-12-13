@@ -88,20 +88,6 @@ export function groupObbOf(proto: CanvasProto, ids: readonly string[]): Obb | nu
   };
 }
 
-export function obbCornersOf(obb: Obb): RotatePoint[] {
-  const { u, v } = axesOf(obb.rot);
-  const signs: [number, number][] = [
-    [1, 1],
-    [-1, 1],
-    [-1, -1],
-    [1, -1],
-  ];
-  return signs.map(([a, b]) => ({
-    x: obb.cx + u.x * obb.hw * a + v.x * obb.hh * b,
-    y: obb.cy + u.y * obb.hw * a + v.y * obb.hh * b,
-  }));
-}
-
 /** 顶边中点：`center - v * hh`（屏幕上方）。 */
 export function obbTopOf(obb: Obb): RotatePoint {
   const { v } = axesOf(obb.rot);

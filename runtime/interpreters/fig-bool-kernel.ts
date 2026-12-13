@@ -223,5 +223,3 @@ export function boolRings(A0: readonly Ring[], B0: readonly Ring[], op: BoolOp):
   }
   return orient(chain(kept, tol));
 }
-
-export const BOOL_EPS = EPS;

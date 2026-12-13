@@ -12,7 +12,6 @@ import type { Project } from '../contract/schema/project.ts';
 import type { Prototype } from '../contract/schema/prototype.ts';
 import { IMPLEMENTED_VERBS } from '../contract/schema/verbs.ts';
 import { buildLedger } from './ledger.ts';
-import type { Ledger } from './ledger.ts';
 import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
@@ -125,13 +124,6 @@ export function clipAt(stage: Stage, t: number): { clip: Clip; local: number } {
   }
   throw new Error('工程里没有任何 clip：没有段就没有画面');
 }
-
-/** 这一刻的账本。每次重建，不许跨帧复用（todo-2 已知坑 2）。 */
-export function ledgerOf(stage: Stage, t: number): Ledger {
-  return buildLedger(clipAt(stage, t).clip);
-}
-
-
 
 /**
  * 量一个实例：先给一个"出生尺寸"作为临时盒子，量出局部盒，再换成世界盒。

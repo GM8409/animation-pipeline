@@ -58,17 +58,6 @@ export function drawRotateHandle(
   ctx.restore();
 }
 
-/** 对象态的选中框：虚线，不挡几何（draw 对象态选中一块形状时的观感）。 */
-export function drawPartBox(ctx: CanvasRenderingContext2D, box: Box | null, cam: Viewport): void {
-  if (box === null) return;
-  ctx.save();
-  ctx.strokeStyle = '#ffd166';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([8, 6]);
-  ctx.strokeRect(box.x * cam.scale + cam.ox, box.y * cam.scale + cam.oy, box.w * cam.scale, box.h * cam.scale);
-  ctx.restore();
-}
-
 /** 对象态选中一块时的四个拖角把手：8px 实心方块，比虚线框显眼（draw 的 shape 把手同形）。 */
 export function drawHandles(ctx: CanvasRenderingContext2D, corners: readonly { readonly x: number; readonly y: number }[], cam: Viewport): void {
   ctx.save();
