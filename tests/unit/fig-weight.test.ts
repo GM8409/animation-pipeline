@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FigProtoShape } from '../../contract/schema/fig.ts';
 import type { FigProto } from '../../contract/schema/fig.ts';
-import { applyWeightRow, brushIndicesAt, hasResettableWeights, multiRangeOf, rangeCountOf, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
+import { applyWeightRow, brushIndicesAt, hasResettableWeights, multiRangeOf, rangeCountOf, rangePatchesOf, weightStatusOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
 import { bindPartOf } from '../../runtime/interpreters/fig-struct.ts';
 import { figEdit } from '../../runtime/interpreters/fig.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
@@ -195,5 +195,32 @@ describe('范围计数与重置权重', () => {
     expect(out.parts[0]!.wts).toEqual(square.map(() => [{ bone: 'root', w: 0.5 }, { bone: 'arm', w: 0.5 }]));
     expect(out.parts[1]!.wts).toBeUndefined();
     expect(hasResettableWeights(out)).toBe(false);
+  });
+});
+
+describe('整件权重状态（draw 的「点状态」）', () => {
+  it('只挂一根骨 = 单骨；挂两根 = 混合；全 null = 无权重', () => {
+    const one = protoOf({ id: 'p', bone: 'root', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: square } });
+    expect(weightStatusOf(one, 'p')).toBe('one');
+    expect(weightStatusOf(mixed(), 'p')).toBe('multi');
+
+    const none = protoOf({ id: 'p', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: square } });
+    expect(weightStatusOf(none, 'p')).toBe('none');
+    expect(weightStatusOf(none, 'missing')).toBe('none');
+  });
+
+  it('每个点各挂不同的一根骨，仍算混合', () => {
+    const split = protoOf({
+      id: 'p',
+      wts: [
+        [{ bone: 'root', w: 1 }],
+        [{ bone: 'root', w: 1 }],
+        [{ bone: 'arm', w: 1 }],
+        [{ bone: 'arm', w: 1 }],
+      ],
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      paint: { type: 'shape', points: square },
+    });
+    expect(weightStatusOf(split, 'p')).toBe('multi');
   });
 });

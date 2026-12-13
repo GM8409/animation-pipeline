@@ -368,3 +368,22 @@ export function hasResettableWeights(proto: FigProto): boolean {
 }
 
 
+
+export type PartWeightState = 'none' | 'one' | 'multi';
+
+/**
+ * 整块实例的权重状态（draw `inspector.js:113-121` 的「点状态」）。
+ *
+ * 口径按"这根部件被几根骨影响"：0 根 = 无权重，1 根 = 单骨，多根 = 混合。
+ * 与逐点状态（`off / one / multi`）不是一回事：一块件可以每个点都只有一个骨，
+ * 但不同点挂的是不同的骨，那就是混合。
+ */
+export function weightStatusOf(proto: FigProto, partId: string): PartWeightState {
+  const part = proto.parts.find((item) => item.id === partId);
+  if (part === undefined) return 'none';
+  const bones = new Set<string>();
+  for (const row of weightRowsOf(part)) {
+    for (const weight of normalizeWeights(row ?? [])) bones.add(weight.bone);
+  }
+  return bones.size === 0 ? 'none' : bones.size === 1 ? 'one' : 'multi';
+}

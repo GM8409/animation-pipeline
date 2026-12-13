@@ -8,6 +8,8 @@ import { Field } from '../components/atoms/Field.tsx';
 import { NumberInput } from '../components/atoms/NumberInput.tsx';
 import { TextInput } from '../components/atoms/TextInput.tsx';
 import { parseColor, toHex6, withAlpha } from './paint-color.ts';
+import { weightStatusOf } from '../../runtime/interpreters/fig-weight.ts';
+import type { PartWeightState } from '../../runtime/interpreters/fig-weight.ts';
 
 export interface PartStyle {
   readonly fill?: string | null;
@@ -17,6 +19,13 @@ export interface PartStyle {
 }
 
 const pct = (value: number): string => `${Math.round(value * 100)}%`;
+
+/** 「点状态」两行：上面是拓扑（点 / 面 / 线），下面是权重（draw 的 单骨 / 混合 / 无权重）。 */
+const WEIGHT_LABEL: Readonly<Record<PartWeightState, string>> = {
+  none: '无权重（不跟姿态）',
+  one: '单骨',
+  multi: '混合',
+};
 
 export function PartBox({
   found,
@@ -162,6 +171,11 @@ export function PartBox({
           <Field label="点状态">
             <span className="muted" data-testid="part-point-status">
               {shape.points?.length ?? 0} 点 · {faceCount} 面 · {shape.wires?.length ?? 0} 线
+            </span>
+          </Field>
+          <Field label="权重">
+            <span className="muted" data-testid="part-weight-status">
+              {WEIGHT_LABEL[weightStatusOf(found.proto, part)]}
             </span>
           </Field>
           <button type="button" data-testid="part-delete" style={{ width: '100%', marginTop: 6 }} disabled={deleteAction?.enabled === false} title={deleteAction?.reason || '删除选中实例'} onClick={() => onDelete(part)}>
