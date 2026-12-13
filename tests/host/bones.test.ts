@@ -15,6 +15,7 @@ const arm = (bones: unknown[], unit?: number): Prototype => {
   const result = PrototypeSchema.safeParse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     ...(unit === undefined ? {} : { unit }),
     bones,
     parts: [

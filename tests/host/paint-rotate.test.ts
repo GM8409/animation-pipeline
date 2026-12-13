@@ -19,6 +19,7 @@ const proto = () =>
   parse({
     kind: 'two',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones: [
       { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
       { id: 'arm', parent: 'root', x: 10, y: 0, ang: 90, len: 40 },
@@ -37,7 +38,7 @@ describe('组旋转 · 控件几何', () => {
     expect(obb.hw).toBeCloseTo(10, 6);
     expect(obb.hh).toBeCloseTo(35, 6);
     expect(obb.rot).toBeCloseTo(90, 6);
-    expect(groupObbOf(parse({ kind: 'empty', engine: 'fig', bones: [], parts: [] }), [])).toBeNull();
+    expect(groupObbOf(parse({ kind: 'empty', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], bones: [], parts: [] }), [])).toBeNull();
   });
 
   it('旋转柄在顶边中点沿高轴外伸 24 屏幕像素，命中半径 7 屏幕像素', () => {
@@ -52,6 +53,7 @@ describe('组旋转 · 控件几何', () => {
     const p = parse({
       kind: 'pathy',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [
         { id: 'a', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', path: 'M0 0 L10 10' } },

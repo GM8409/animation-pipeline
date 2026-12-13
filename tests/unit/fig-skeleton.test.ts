@@ -37,6 +37,7 @@ describe('骨链（test_rig.js · basic）', () => {
     proto({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 10,
       bones: [
         { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 1 },
@@ -73,6 +74,7 @@ describe('骨坐标是父局部偏移（test_rig.js · edit2，2026-12-12 补）
     proto({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 1,
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 90, len: 1 },
@@ -120,6 +122,7 @@ describe('角度限制（test_rig.js · limit）', () => {  const limited = (): 
     proto({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 1, limit: [0, 30] }],
       parts: [{ id: 'p', bone: 'root', box: { x: 0, y: 0, w: 0.2, h: 0.2 }, paint: { type: 'shape', fill: '#fff' } }],
     });
@@ -142,6 +145,7 @@ describe('空骨架（test_skeleton.py · 空 rig 保持空）', () => {
     proto({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 1,
       bones: [],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff' } }],

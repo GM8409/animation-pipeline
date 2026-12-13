@@ -131,7 +131,7 @@ describe('图层 · layer 归属与整层 z', () => {
     expect(paths(dup)).toEqual(['layers[1].id']);
 
     const missing = figWith((d) => {
-      d.layers = [{ id: 'L' }];
+      d.layers = [{ id: 'L' }, { id: 'M' }];
       d.parts[0].layer = 'L';
     });
     expect(paths(missing)).toContain('parts[1].layer');

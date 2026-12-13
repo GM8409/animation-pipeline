@@ -133,15 +133,13 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     case 'delete':
       return `已删骨 ${change.bone}（${ms} ms）`;
     case 'bone':
-      return change.bone === null
-        ? `已把部件 ${change.part} 解绑成无骨（几何没动，${ms} ms）`
-        : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${ms} ms）`;
+      return change.bone === null ? `已把部件 ${change.part} 解绑成无骨（几何没动，${ms} ms）` : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${ms} ms）`;
     case 'boneAll':
-      return change.bone === null
-        ? `已把 ${change.parts.length} 块一起解绑（几何没动，${ms} ms）`
-        : `已把 ${change.parts.length} 块绑到 ${change.bone}（几何没动，${ms} ms）`;
+      return change.bone === null ? `已把 ${change.parts.length} 块一起解绑（几何没动，${ms} ms）` : `已把 ${change.parts.length} 块绑到 ${change.bone}（几何没动，${ms} ms）`;
     case 'bones':
       return `已把 ${change.parts.length} 块绑到 ${change.bones.length} 节骨链（${change.bones.join(' → ')}；已有权重保留，${ms} ms）`;
+    case 'unbind':
+      return describeUnbind(change, ms);
     case 'rig':
       return `已变换 ${change.bones.length} 节骨树（平移 / 缩放 / 旋转一次落盘，${ms} ms）`;
     case 'root':
@@ -201,6 +199,13 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     default:
       return describeLayer(change, bone, ms);
   }
+}
+
+/** 解绑两种口径的落盘提示（有选中骨 / 整件）。 */
+function describeUnbind(change: Extract<BoneEdit, { k: 'unbind' }>, ms: number): string {
+  return change.bones.length === 0
+    ? `已把 ${change.parts.length} 块整件解绑（几何没动，${ms} ms）`
+    : `已断 ${change.parts.length} 块与选中 ${change.bones.length} 根骨的关系（其余绑定没动，${ms} ms）`;
 }
 
 /** 图层与部件那些条目的落盘提示。 */

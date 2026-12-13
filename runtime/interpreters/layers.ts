@@ -1,18 +1,18 @@
 // B8k · 图层的读取：`layers` 数组是整层 z（底→顶），`parts` 数组是层内前后。
 //
-// 旧 `proto.json` 没有 `layers`：这里统一折成单个默认层，渲染/侧栏都能读；
-// 新写入的部件由 `fig-part.ts` 的 `addPartOf` 补 `part.layer` 与 `layers`，不在加载期改磁盘。
+// 2026-12-13 起 `layers` 是 schema 必填（至少一层）：旧 `proto.json` 已迁到新形状，
+// 读侧不再兜"没有 layers 就折单默认层"。`part.layer` 仍可缺，读侧归第一层，新写入必带。
 import type { FigProto, Layer, Part } from '../../contract/schema/fig.ts';
 
 export const DEFAULT_LAYER_ID = 'layer1';
 const DEFAULT_LAYER: Layer = { id: DEFAULT_LAYER_ID, name: '图层 1' };
 
-/** 文件里的层；旧文件没有就返回单默认层。数组顺序就是整层 z（底→顶）。 */
+/** 文件里的层；数组顺序就是整层 z（底→顶）。schema 已保证非空。 */
 export function layersOf(proto: FigProto): readonly Layer[] {
-  return proto.layers !== undefined && proto.layers.length > 0 ? proto.layers : [DEFAULT_LAYER];
+  return proto.layers;
 }
 
-/** 部件属于哪一层；旧文件没有 `part.layer` 时归默认层。 */
+/** 部件属于哪一层；旧部件没有 `part.layer` 时归第一层。 */
 export function layerIdOf(proto: FigProto, part: Part): string {
   return part.layer ?? layersOf(proto)[0]?.id ?? DEFAULT_LAYER_ID;
 }
@@ -31,11 +31,11 @@ export function orderedPartsOf(proto: FigProto): readonly Part[] {
 }
 
 /**
- * 写盘前的归一：旧 proto 没有 layers（或旧部件没有 part.layer）先补到默认层。
- * 只在新写入 / 层操作时调用，不在加载期改磁盘——读仍走 `layersOf` 的兜底。
+ * 写盘前的归一：只给旧部件补 `part.layer`（`layers` 已是 schema 必填，不再兜默认层）。
+ * 只在新写入 / 层操作时调用，不在加载期改磁盘。
  */
 export function normalizedLayersOf(proto: FigProto): { readonly layers: Layer[]; readonly parts: readonly Part[] } {
-  const layers = proto.layers !== undefined && proto.layers.length > 0 ? proto.layers : [DEFAULT_LAYER];
+  const layers = [...proto.layers];
   const first = layers[0]!.id;
   return {
     layers,

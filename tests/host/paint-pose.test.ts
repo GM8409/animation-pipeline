@@ -22,7 +22,7 @@ describe('姿态：FK 增量与 IK 解算', () => {
 
   it('两节 IK 把链末端拉到目标点', () => {
     const proto = PrototypeSchema.parse({
-      kind: 'arm', engine: 'fig', unit: 1,
+      kind: 'arm', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], unit: 1,
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 1 },
         { id: 'fore', parent: 'root', x: 1, y: 0, ang: 0, len: 1 },

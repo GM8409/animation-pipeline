@@ -7,6 +7,7 @@ import { nextNameOf, nextPartIdOf, partOfPending, rebuildPending, withPendingPar
 const proto = PrototypeSchema.parse({
   kind: 'card',
   engine: 'fig',
+  layers: [{ id: 'layer1', name: '图层 1' }],
   bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
   parts: [{ id: 'body', box: { x: 0, y: 0, w: 100, h: 100 }, paint: { type: 'shape', fill: '#fff' } }],
 });

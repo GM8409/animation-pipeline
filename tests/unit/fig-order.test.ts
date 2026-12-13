@@ -78,7 +78,7 @@ describe('复制 / 镜像复制（draw 的 `duplicateSelection`）', () => {
 
   it('镜像复制翻点、重算盒，源件不动', () => {
     const base = FigProtoShape.parse({
-      kind: 'tri', engine: 'fig',
+      kind: 'tri', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 'a', box: { x: 0, y: 0, w: 10, h: 5 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 5]] } }],
     });
@@ -90,7 +90,7 @@ describe('复制 / 镜像复制（draw 的 `duplicateSelection`）', () => {
 
   it('绑定件镜像拒绝：不在翻点后保留错的 binds / wts', () => {
     const base = FigProtoShape.parse({
-      kind: 'arm', engine: 'fig',
+      kind: 'arm', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'bone1', parent: null, x: 0, y: 0, ang: 0, len: 10 }],
       parts: [{ id: 'a', bone: 'bone1', box: { x: 0, y: 0, w: 10, h: 5 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 5]] } }],
     });
@@ -99,7 +99,7 @@ describe('复制 / 镜像复制（draw 的 `duplicateSelection`）', () => {
 
   it('非几何实例镜像拒绝；普通复制仍可', () => {
     const base = FigProtoShape.parse({
-      kind: 't', engine: 'fig',
+      kind: 't', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 't', box: { x: 0, y: 0, w: 10, h: 5 }, paint: { type: 'text', text: 'hi', fontSize: 12 } }],
     });

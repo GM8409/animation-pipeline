@@ -18,6 +18,7 @@ const rig = (): FigProto =>
   proto({
     kind: 'rig3',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 1,
     bones: [
       { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 100, wtR: 5 },

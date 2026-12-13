@@ -14,6 +14,7 @@ const arm = (bones: unknown[]): Prototype => {
   const result = PrototypeSchema.safeParse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones,
     parts: [{ id: 'hand', bone: tip, box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
   });
@@ -221,6 +222,7 @@ describe('editBoneOf · 删骨', () => {
     const result = PrototypeSchema.safeParse({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
         { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
@@ -263,6 +265,7 @@ describe('editBoneOf · 删骨', () => {
     const result = PrototypeSchema.safeParse({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
         { id: 'upper', parent: 'root', x: 0, y: 0, ang: 0, len: 120 },
@@ -284,6 +287,7 @@ describe('editBoneOf · 删骨', () => {
     const result = PrototypeSchema.safeParse({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'hand', bone: 'root', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape', fill: '#fff' } }],
     });
@@ -325,7 +329,7 @@ describe('parentChoicesOf · 父骨下拉候选', () => {
 });
 
 describe('图层编辑走 figEdit', () => {
-  it('layerAdd 返回新层 id；老 proto 的部件补默认层；过 schema', () => {
+  it('layerAdd 返回新层 id；旧部件补第一层；过 schema', () => {
     const out = editBoneOf(three(), { k: 'layerAdd', name: '顶层' });
     expect(out?.bone).toBe('layer2');
     const after = asFig(out!.proto);

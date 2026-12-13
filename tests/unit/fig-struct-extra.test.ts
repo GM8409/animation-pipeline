@@ -13,6 +13,7 @@ const proto = (bones: unknown[]): FigProto => {
   const result = FigProtoShape.safeParse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones,
     parts: [{ id: 'hand', box: { x: 0, y: -5, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } }],
   });
@@ -144,6 +145,7 @@ describe('对象态删除选择集（draw 的 `selection.delete`）', () => {
     const result = FigProtoShape.safeParse({
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
         { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },

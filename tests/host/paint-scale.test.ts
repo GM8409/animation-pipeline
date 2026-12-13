@@ -20,6 +20,7 @@ const proto = () =>
   parse({
     kind: 'two',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones: [],
     parts: [
       { id: 'a', box: { x: 0, y: 0, w: 20, h: 10 }, paint: { type: 'shape', fill: '#fff' } },

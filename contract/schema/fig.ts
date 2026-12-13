@@ -293,9 +293,12 @@ export const FigProtoShape = z
     parts: z.array(PartShape),
     /**
      * 图层容器，**数组顺序 = 整层 z（底→顶）**；每层的成员是 `parts` 里 `layer` 指向它的部件。
-     * 旧原型可以没有这个字段：加载时按单个默认层处理，下一次写入新部件时补成真实层。
+     *
+     * 2026-12-13 起**必须有**（至少一层）：旧原型在磁盘上已经迁到新形状，读侧不再为缺 `layers`
+     * 兜单默认层——缺了就是坏文件，schema 直接拒。`part.layer` 仍可缺，读侧归第一层，
+     * 新写入的部件一定带层。
      */
-    layers: z.array(LayerShape).optional(),
+    layers: z.array(LayerShape).min(1),
     sockets: z.array(SocketShape).optional(),
   })
   .strict();

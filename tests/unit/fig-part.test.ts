@@ -21,6 +21,7 @@ const rigged = (ang = 0, bone = 'upper') =>
   parse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones: [
       { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
       { id: 'upper', parent: 'root', x: 0, y: 0, ang, len: 120 },
@@ -79,6 +80,7 @@ describe('editPartOf · 改圆角', () => {
     const pathy = parse({
       kind: 'star',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         { id: 'star', bone: 'root', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', path: 'M0 0 L10 10 Z' } },
@@ -94,6 +96,7 @@ describe('editPartOf · 画法四项', () => {
     parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {
@@ -128,6 +131,7 @@ describe('editPartOf · 画法四项', () => {
     const texty = parse({
       kind: 'label',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'label', bone: 'root', box: { x: 0, y: 0, w: 20, h: 10 }, paint: { type: 'text', text: 'hi', fontSize: 12 } }],
     });
@@ -140,6 +144,7 @@ describe('editPartOf · 拖点', () => {
     parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {
@@ -238,6 +243,7 @@ describe('editPartOf · 刚性自转', () => {
     const before = parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [
         {
@@ -264,6 +270,7 @@ describe('editPartOf · 刚性自转', () => {
     const before = parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [
         {
@@ -295,6 +302,7 @@ describe('editPartOf · 刚性自转', () => {
     const pathy = parse({
       kind: 'star',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 'star', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', path: 'M0 0 L10 10' } }],
     });
@@ -305,6 +313,7 @@ describe('editPartOf · 刚性自转', () => {
     const before = parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] } }],
     });
@@ -342,6 +351,7 @@ describe('editPartOf · 等比缩放', () => {
     const before = parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]] } }],
     });
@@ -368,6 +378,7 @@ describe('editPartOf · 等比缩放', () => {
     const pathy = parse({
       kind: 'star',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [],
       parts: [{ id: 'star', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', path: 'M0 0 L10 10' } }],
     });

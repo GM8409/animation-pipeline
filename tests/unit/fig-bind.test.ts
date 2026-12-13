@@ -12,6 +12,7 @@ import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schem
 import { AppearParamsSchema } from '../../contract/schema/verbs';
 import type { Prototype } from '../../contract/schema/prototype';
 import { measureFig } from '../../runtime/interpreters/fig';
+import { unbindBonesOf } from '../../runtime/interpreters/fig-bind';
 import { buildStage, frameAt } from '../../runtime/render';
 
 /** a(0,0,len 1) → b(parent a, x 1, len 1)，unit 10：两根 10px 的直臂。 */
@@ -28,6 +29,7 @@ const chain = (): FigProto =>
   proto({
     kind: 'chain',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 10,
     bones: [
       { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 1 },
@@ -59,6 +61,48 @@ describe('绑定是素材事实：挂在哪根骨就跟着哪根骨的姿态', (
     const onlyB = proto({ ...p, parts: p.parts.filter((part) => part.id === 'pb') });
     // a 转 90° 后整条链竖起来：盒子高度变成 20px 量级
     expect(measureFig(onlyB, { a: 90 }).h).toBeGreaterThan(measureFig(onlyB, {}).h + 5);
+  });
+});
+
+describe('解绑：有选中骨只断这些骨，没选骨才整件解绑', () => {
+  const multi = (): FigProto => {
+    const p = chain();
+    return proto({
+      ...p,
+      parts: p.parts.map((part) => (part.id !== 'pa' ? part : {
+        ...part,
+        binds: ['a', 'b'],
+        paint: { type: 'shape', points: [[0, -0.1], [1, -0.1], [1, 0.1], [0, 0.1]], faces: [{ loop: [0, 1, 2, 3] }] },
+        wts: [
+          [{ bone: 'a', w: 0.75 }, { bone: 'b', w: 0.25 }],
+          [{ bone: 'a', w: 0.75 }, { bone: 'b', w: 0.25 }],
+          [{ bone: 'a', w: 0.75 }, { bone: 'b', w: 0.25 }],
+          [{ bone: 'a', w: 0.75 }, { bone: 'b', w: 0.25 }],
+        ],
+      })),
+    });
+  };
+
+  it('只断选中的 b：binds 留 a，权重归一，基准骨不动', () => {
+    const out = unbindBonesOf(multi(), ['pa'], ['b']).proto;
+    const part = out.parts.find((item) => item.id === 'pa')!;
+    expect(part.bone).toBe('a');
+    expect(part.binds).toEqual(['a']);
+    expect(part.wts).toEqual([
+      [{ bone: 'a', w: 1 }], [{ bone: 'a', w: 1 }], [{ bone: 'a', w: 1 }], [{ bone: 'a', w: 1 }],
+    ]);
+  });
+
+  it('没选骨：整件解绑，binds / wts 都不留，基准骨也摘掉', () => {
+    const out = unbindBonesOf(multi(), ['pa'], []).proto;
+    const part = out.parts.find((item) => item.id === 'pa')!;
+    expect(part.bone).toBeUndefined();
+    expect(part.binds).toBeUndefined();
+    expect(part.wts).toBeUndefined();
+  });
+
+  it('骨和实例没有关系时整批拒绝，不写半份', () => {
+    expect(() => unbindBonesOf(chain(), ['pa'], ['b'])).toThrow('没有可解绑的');
   });
 });
 

@@ -19,6 +19,7 @@ const proto = (bones: unknown[]): Prototype => {
   const result = PrototypeSchema.safeParse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones,
     parts: [{ id: 'hand', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } }],
   });

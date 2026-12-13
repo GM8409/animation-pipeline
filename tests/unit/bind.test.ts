@@ -31,6 +31,7 @@ const arm = (): FigProto =>
   proto({
     kind: 'arm2',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 1,
     bones: [
       { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 0 },
@@ -141,6 +142,7 @@ describe('bindChainOf：多骨只走同一条骨链（draw 的 bindRelation 收�
     proto({
       kind: 'tree',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 1,
       bones: [
         { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 100 },
@@ -230,6 +232,7 @@ describe('素材侧的绑定事实（宿主只看到 id 与骨名）', () => {
     const bare = proto({
       kind: 'bare',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'box', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } }],
     });

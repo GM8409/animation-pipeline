@@ -14,7 +14,7 @@ import { contextRaster } from '../components/canvas/raster2d.ts';
 import { drawBackdrop } from './backdrop.ts';
 import { drawEdgePick, drawFacePick, drawPoints } from './paint-overlay.ts';
 import { drawMarquee, drawObjectSelection } from './paint-overlay-sel.ts';
-import { drawSuperPickBone, drawSuperPickBox } from './paint-overlay-pick.ts';
+import { drawSuperPickBone, drawSuperPickBox, drawSuperPickCrosshair, drawSuperPickLabel } from './paint-overlay-pick.ts';
 import { drawBonesMode } from './paint-canvas-draw.ts';
 import { hiddenPart, lockedPart } from './paint-canvas-down.ts';
 import { partHandlesOf } from './paint-geom.ts';
@@ -101,8 +101,22 @@ export function drawPaintScene(options: PaintSceneOptions): {
     return { sticks, boxes };
   }
   drawObjectSelection(ctx, view, part, parts, cam, objectMode ? options.selBones : []);
-  if (hotPart !== null) drawSuperPickBox(ctx, groupObbOf(view, expandGroupIdsOf(view, [hotPart])), cam);
-  if (hotBone !== null) drawSuperPickBone(ctx, sticks.find((item) => item.id === hotBone) ?? null, cam);
+  if (hotPart !== null) {
+    const groupIds = expandGroupIdsOf(view, [hotPart]);
+    drawSuperPickBox(ctx, groupObbOf(view, groupIds), cam);
+    if (options.superHot !== null) {
+      const hit = view.parts.find((item) => item.id === hotPart);
+      const label = groupIds.length > 1 ? `组合 · ${groupIds.length} 个` : (hit?.name ?? hotPart);
+      drawSuperPickLabel(ctx, label, options.superHot, cam, width);
+    }
+  }
+  if (hotBone !== null) {
+    drawSuperPickBone(ctx, sticks.find((item) => item.id === hotBone) ?? null, cam);
+    if (options.superHot !== null) drawSuperPickLabel(ctx, `骨 · ${hotBone}`, options.superHot, cam, width);
+  }
+  if (hotPart === null && hotBone === null && options.superHot !== null) {
+    drawSuperPickCrosshair(ctx, options.superHot, cam);
+  }
   if (options.marquee !== null && options.marquee.moved) drawMarquee(ctx, options.marquee.a, options.marquee.b, cam);
   options.createPreview(ctx, cam);
   return { sticks, boxes };

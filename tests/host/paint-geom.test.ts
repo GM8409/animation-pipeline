@@ -18,6 +18,7 @@ const rig = (ang = 0, extra: Record<string, unknown> = {}) =>
   parse({
     kind: 'arm',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     bones: [
       { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
       { id: 'upper', parent: 'root', x: 0, y: 0, ang, len: 120 },
@@ -30,6 +31,7 @@ describe('partHandlesOf · 把手', () => {
     const proto = parse({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff' } }],
     });

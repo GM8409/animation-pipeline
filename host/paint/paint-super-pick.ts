@@ -13,6 +13,9 @@ import { hiddenPart, lockedPart } from './paint-canvas-down.ts';
 export interface SuperHot {
   readonly part: string | null;
   readonly bone: string | null;
+  /** 指针在素材世界坐标里的位置：空处十字丝与名称标签都用它。 */
+  readonly x: number;
+  readonly y: number;
 }
 
 export function superHitOf(
@@ -24,7 +27,7 @@ export function superHitOf(
 ): SuperHot {
   const joint = hitBoneJoint(sticks, point, 10 / scale);
   const bone = joint !== null ? joint.id : hitBone(sticks, point, 7 / scale);
-  if (bone !== null) return { part: null, bone };
+  if (bone !== null) return { part: null, bone, x: point.x, y: point.y };
   const hit = boxes.find((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box));
-  return { part: hit?.id ?? null, bone: null };
+  return { part: hit?.id ?? null, bone: null, x: point.x, y: point.y };
 }

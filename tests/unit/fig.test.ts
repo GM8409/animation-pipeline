@@ -30,6 +30,7 @@ const text = (): FigProto => readProto('prototypes/text/proto.json');
 const armProto = (): FigProto => ({
   kind: 'arm',
   engine: 'fig',
+  layers: [{ id: 'layer1', name: '图层 1' }],
   bones: [
     { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
     { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
@@ -171,6 +172,7 @@ describe('几何 ↔ 绘制 · 画出去的范围必须等于 measure 的盒子'
     const proto: FigProto = {
       kind: 'plate',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 1,
       bones: [],
       parts: [{ id: 'p', box: { x: 0, y: -10, w: 100, h: 20 }, rot: 90, paint: { type: 'shape', fill: '#fff' } }],
@@ -200,6 +202,7 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
     const proto: FigProto = {
       kind: 'unit',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 48,
       bones: [{ id: 'root', parent: null, x: 1, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'p', bone: 'root', box: { x: 0, y: 0, w: 1, h: 1 }, paint: { type: 'shape' } }],
@@ -209,7 +212,7 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
 
   it('空白素材（0 骨 0 部件）：schema 收，量出 0×0，不抛', () => {
     // B8j：新建素材的起点就是空白，所以"没有部件"从 schema 的错变成合法的空盒子。
-    const blank: FigProto = { kind: 'blank', engine: 'fig', unit: 1, bones: [], parts: [] };
+    const blank: FigProto = { kind: 'blank', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], unit: 1, bones: [], parts: [] };
     expect(validate(PrototypeSchema, blank, 'proto.json').ok).toBe(true);
     expect(measureFig(blank, undefined)).toEqual({ x: 0, y: 0, w: 0, h: 0 });
   });
@@ -218,6 +221,7 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
     const proto: FigProto = {
       kind: 'alias',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 1,
       bones: [],
       parts: [{ id: 'p1', name: '矩形 1', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape' } }],
@@ -331,6 +335,7 @@ describe('画布拾取 · 按部件给透明度', () => {
   const two = (): FigProto => ({
     kind: 'two',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 1,
     bones: [],
     parts: [
@@ -373,6 +378,7 @@ describe('加载期 · 画不出来的东西不许进', () => {
     const proto: FigProto = {
       kind: 'poster',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {

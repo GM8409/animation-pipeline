@@ -16,8 +16,8 @@ function part(id: string, layer?: string): Part {
   };
 }
 
-function proto(parts: Part[], layers?: FigProto['layers']): FigProto {
-  return { kind: 'test', engine: 'fig', bones: [], parts, ...(layers === undefined ? {} : { layers }) };
+function proto(parts: Part[], layers: FigProto['layers'] = [{ id: 'layer1', name: '图层 1' }]): FigProto {
+  return { kind: 'test', engine: 'fig', layers, bones: [], parts };
 }
 
 describe('layer order', () => {
@@ -44,7 +44,7 @@ describe('layer order', () => {
     expect(partsOfLayer(doc, 'layer1').map((item) => item.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('旧 proto 没有 layers：折成单默认层，所有部件都在这一层', () => {
+  it('没有 part.layer 的旧部件归第一层，顺序不变', () => {
     const doc = proto([part('a'), part('b')]);
     expect(layersOf(doc).map((layer) => layer.id)).toEqual(['layer1']);
     expect(layerIdOf(doc, doc.parts[0]!)).toBe('layer1');
@@ -53,7 +53,7 @@ describe('layer order', () => {
 });
 
 describe('layer edits', () => {
-  it('旧 proto 加层：老部件先归默认层，新层在顶层', () => {
+  it('加层：旧部件先归第一层，新层在顶层', () => {
     const doc = proto([part('a'), part('b')]);
     const out = layerEditOf(doc, { k: 'layerAdd' });
     expect(out.layer).toBe('layer2');

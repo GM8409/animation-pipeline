@@ -23,6 +23,7 @@ function protoOf(part: FigProto['parts'][number]): FigProto {
   return FigProtoShape.parse({
     kind: 'weight-test',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 1,
     bones,
     parts: [part],

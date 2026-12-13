@@ -144,3 +144,11 @@
 - 命中：`paint-super-pick.ts` 骨优先，部件按 `figPartBoxes` 的底层→顶层顺序 `find` 第一个命中；锁定 / 隐藏件不参与。命中组合任一成员时整组预览、整组选中。
 - 渲染：`drawFig` 增加可选 `alphaOf`，只有透明度 ≠ 1 才发 `raster.alpha`，产物默认零改动。`paint-canvas-scene.ts` 把画布一帧（底色 / 实例 / 骨 / 编辑叠加 / 选择 / 超级选择预览）从 `PaintCanvas` 抽出，画布仍守 400 行。
 - 实机 `_superpick-test`（A 底 / B 中 / C 顶三块重叠）：普通点中心选 C；超级选择点中心选 A；Shift 在已有 C 时加选 A，选中 2 项并保持拾取；Esc / 右键退出。`_groupstate-test` 悬停组合成员整组恢复原色并整组选中 3 项。截图 `docs/shots/2026-12-13-paint-super-*.png`。
+
+## 10. 旧 proto 收口 / 解绑 / 超级选择标签（2026-12-13）
+
+- `layers` 从 optional 改必填（至少一层）：`layersOf` 不再把缺字段折成默认层；`assertLayers` 只在**多图层**时要求 `part.layer`，单层仍允许旧部件缺归属，读侧归第一层，新写入必带。tracked 的 `demo` 原型补 `layers` 与每个部件的 `layer`，测试内联原型同步补；`layers.test.ts` 的“缺 layers 折默认层”改成“旧部件归第一层”。
+- 解绑对齐 draw `binding.js:184` 的 `unbindSelection`：新增 `unbindBonesOf`，`BoneEdit` 加 `unbind`；有选中骨只摘这些骨的 `binds / wts`，某点摘空写 `null`，整件摘空删字段，不动基准 `part.bone` 与几何；没选骨才走 `bindPartOf(part, null)` 整件解绑。UI 的「解绑选中」不再无条件整件解绑。
+- 超级选择补 draw `render.js:1007-1089` 的两处反馈：悬停时按鼠标位置画名称标签（骨 `骨 · <id>`、实例 `name || id`、组合 `组合 · N 个`，深色底 + `#8fe3a2` 字），空白处画 8px 十字丝；`SuperHot` 携带指针世界坐标，`paint-canvas-scene.ts` 统一画。
+- 实机 `_superpick-test`：超级选择悬停底层件显示「底层A」标签，移到空白显示绿色十字丝。截图 `docs/shots/2026-12-13-paint-super-label.png`、`...-super-cross.png`。
+- 门禁：`npm run check` 91 文件 / 867 tests 全绿；`check-layers / check-size / check-migrate` 全绿。

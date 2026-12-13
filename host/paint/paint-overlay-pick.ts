@@ -40,3 +40,46 @@ export function drawSuperPickBone(ctx: CanvasRenderingContext2D, stick: Stick | 
   }
   ctx.restore();
 }
+
+/** 悬停名称标签：位置 / 字号 / 深色底与 draw `drawPickLabel` 一致。 */
+export function drawSuperPickLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  at: { readonly x: number; readonly y: number },
+  cam: Viewport,
+  width: number,
+): void {
+  if (text === '') return;
+  const x = at.x * cam.scale + cam.ox;
+  const y = at.y * cam.scale + cam.oy;
+  ctx.save();
+  ctx.font = '11px ui-monospace, Consolas, monospace';
+  const tw = ctx.measureText(text).width;
+  const lx = Math.min(width - tw - 20, x + 13);
+  const ly = Math.max(18, y - 12);
+  ctx.fillStyle = 'rgba(18,21,27,.9)';
+  ctx.fillRect(lx - 5, ly - 13, tw + 10, 19);
+  ctx.fillStyle = GREEN;
+  ctx.fillText(text, lx, ly);
+  ctx.restore();
+}
+
+/** 空白处十字丝：draw 的 `drawExtraPick` 在没有候选件时画。 */
+export function drawSuperPickCrosshair(
+  ctx: CanvasRenderingContext2D,
+  at: { readonly x: number; readonly y: number },
+  cam: Viewport,
+): void {
+  const x = at.x * cam.scale + cam.ox;
+  const y = at.y * cam.scale + cam.oy;
+  ctx.save();
+  ctx.strokeStyle = GREEN;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x - 8, y);
+  ctx.lineTo(x + 8, y);
+  ctx.moveTo(x, y - 8);
+  ctx.lineTo(x, y + 8);
+  ctx.stroke();
+  ctx.restore();
+}

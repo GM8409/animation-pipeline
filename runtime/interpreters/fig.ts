@@ -17,7 +17,7 @@ import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
 import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
-import { bindChainOf } from './fig-bind.ts';
+import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
 import { rigTransformOf } from './fig-rig.ts';
 import { orderEditOf } from './fig-order.ts';
@@ -189,6 +189,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     return { proto: next, bone: edit.bone ?? '' };
   }
   if (edit.k === 'bones') return bindChainOf(proto, edit.parts, edit.bones);
+  if (edit.k === 'unbind') return unbindBonesOf(proto, edit.parts, edit.bones);
   if (edit.k === 'rig') return { proto: rigTransformOf(proto, edit.bones, edit.sim), bone: edit.bones[0] ?? '' };
   if (edit.k === 'selectionDelete') return { proto: deleteSelectionOf(proto, edit), bone: '' };
   if (edit.k === 'root') return addRootOf(proto);

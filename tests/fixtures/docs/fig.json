@@ -1,6 +1,7 @@
 {
   "kind": "figure",
   "engine": "fig",
+  "layers": [{ "id": "layer1", "name": "图层 1" }],
   "unit": 48,
   "bones": [
     { "id": "root", "parent": null, "x": 0, "y": 0, "ang": 0, "len": 1 },

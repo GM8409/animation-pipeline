@@ -41,7 +41,7 @@ export interface LayerIssueCtx {
   addIssue(issue: { code: 'custom'; path: (string | number)[]; message: string }): void;
 }
 
-/** 层 id 唯一；有真实层时每个部件必须选一层，且引用必须存在。 */
+/** 层 id 唯一；多图层时每个部件必须选一层，引用必须存在；单层允许旧部件缺 `part.layer`。 */
 export function assertLayers(proto: LayerDoc, ctx: LayerIssueCtx): void {
   const layers = proto.layers ?? [];
   const ids = new Set<string>();
@@ -52,8 +52,8 @@ export function assertLayers(proto: LayerDoc, ctx: LayerIssueCtx): void {
     ids.add(layer.id);
   }
   proto.parts.forEach((part, i) => {
-    if (layers.length > 0 && part.layer === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['parts', i, 'layer'], message: '有 layers 时每个部件都必须有 layer 归属' });
+    if (layers.length > 1 && part.layer === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['parts', i, 'layer'], message: '有多个图层时每个部件都必须有 layer 归属' });
     } else if (part.layer !== undefined && !ids.has(part.layer)) {
       ctx.addIssue({ code: 'custom', path: ['parts', i, 'layer'], message: `部件所属图层 "${part.layer}" 不存在` });
     }

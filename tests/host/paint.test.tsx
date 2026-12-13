@@ -133,6 +133,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {
@@ -174,6 +175,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'box',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {
@@ -250,6 +252,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'body', name: '卡片身体', bone: 'root', box: { x: 0, y: 0, w: 320, h: 200 }, paint: { type: 'shape', fill: '#fff', radius: 12 } }],
     });
@@ -293,6 +296,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [
         {
@@ -339,6 +343,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 100, h: 100 }, paint: { type: 'shape', fill: '#fff' } }],
     });
@@ -377,6 +382,7 @@ describe('绘画台', () => {
     const proto = PrototypeSchema.parse({
       kind: 'card',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
       parts: [{ id: 'body', box: { x: 0, y: 0, w: 100, h: 100 }, paint: { type: 'shape', fill: '#fff' } }],
     });
@@ -410,7 +416,7 @@ describe('绘画台', () => {
   });
 
   it('空骨架的骨架结构坞能点「添加根骨」，走 root 编辑', () => {
-    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], bones: [], parts: [] });
     const calls: [string, unknown][] = [];
     let entered = 0;
     mount(
@@ -466,7 +472,7 @@ describe('绘画台', () => {
   });
 
   it('姿态坞的 IK 链：显示链、可设 / 清 / 开关，缺链时置灰', () => {
-    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], bones: [], parts: [] });
     const tree = [
       { id: 'a', parent: null, depth: 0, len: 60, ang: 90, name: null },
       { id: 'b', parent: 'a', depth: 1, len: 60, ang: 0, name: null },
@@ -506,7 +512,7 @@ describe('绘画台', () => {
   });
 
   it('骨架姿态只给缓冲 / 前置轮廓开关，半径与应用留在归点坞', () => {
-    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', bones: [], parts: [] });
+    const proto = PrototypeSchema.parse({ kind: 'card', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], bones: [], parts: [] });
     const tree = [
       { id: 'a', parent: null, depth: 0, len: 60, ang: 90, name: null },
       { id: 'b', parent: 'a', depth: 1, len: 60, ang: 0, name: null },

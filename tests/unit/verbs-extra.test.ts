@@ -35,6 +35,7 @@ const armProto = (): Prototype => {
     {
       kind: 'arm',
       engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
       bones: [
         { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
         { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },

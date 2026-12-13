@@ -21,6 +21,7 @@ function protoOf(part: Part, bonesIn: FigProto['bones'] = bones): FigProto {
   return FigProtoShape.parse({
     kind: 'mesh-test',
     engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
     unit: 1,
     bones: bonesIn,
     parts: [part],
@@ -209,7 +210,7 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
 
 describe('schema · 几何口径不许含糊', () => {
   const reject = (paint: Part['paint'], box: Part['box'] = { x: 0, y: 0, w: 10, h: 10 }): string => {
-    const result = PrototypeSchema.safeParse({ kind: 'bad', engine: 'fig', unit: 1, bones, parts: [{ id: 'p', box, paint }] });
+    const result = PrototypeSchema.safeParse({ kind: 'bad', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], unit: 1, bones, parts: [{ id: 'p', box, paint }] });
     if (result.success) throw new Error('本该失败，却过了校验');
     return result.error.issues.map((issue) => issue.message).join(' | ');
   };

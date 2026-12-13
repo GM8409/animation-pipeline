@@ -58,6 +58,11 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
       if (next !== null && next.length > 1) void bones.edit(current, { k: 'bones', parts, bones: next });
       else void bones.edit(current, { k: 'boneAll', parts, bone: next?.[0] ?? null });
     },
+    /** 解绑按钮：有选中骨只断这些骨；没选骨才整件解绑（draw `unbindSelection`）。 */
+    onUnbind: (parts: readonly string[], selectedBones: readonly string[]): void => {
+      if (current === null || parts.length === 0) return;
+      void bones.edit(current, { k: 'unbind', parts, bones: selectedBones });
+    },
     onRigs: (ids: readonly string[], sim: RigSim): void => {
       if (current !== null) void bones.edit(current, { k: 'rig', bones: ids, sim });
     },

@@ -49,6 +49,11 @@ export type BoneEdit =
    * 基准骨不换（已绑的骨在链里就沿用），已有 `wts` 一个数不动、只追加 `binds`（draw 的 `bindShape`）。
    */
   | { readonly k: 'bones'; readonly parts: readonly string[]; readonly bones: readonly string[] }
+  /**
+   * 解绑（draw `unbindSelection`）：`bones` 非空时只断这些骨；空数组才整件解绑。
+   * 只摘关系（`binds` / `wts`），不动基准骨与几何；没有选中骨时走 `boneAll(null)` 的整件解绑。
+   */
+  | { readonly k: 'unbind'; readonly parts: readonly string[]; readonly bones: readonly string[] }
   /** 对象态骨树变换：`bones` 是选中骨（runtime 会展开子树），`sim` 是绕点的一次相似变换。 */
   | { readonly k: 'rig'; readonly bones: readonly string[]; readonly sim: RigSim }
   /**

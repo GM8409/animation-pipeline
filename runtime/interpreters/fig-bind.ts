@@ -11,6 +11,7 @@
 // 这是 draw 的落盘结果，不是漏写；`docs/reviews/2026-12-13-draw-weight-brush-render.md` 有出处。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { bindPartOf } from './fig-struct.ts';
+import { normalizeWeights } from './fig-skin.ts';
 
 /** `ancestor` 是不是 `id` 的（严格）祖先；沿 `parent` 往上走，环由 schema 守着。 */
 function isAncestorOf(proto: FigProto, ancestor: string, id: string): boolean {
@@ -83,4 +84,64 @@ function rigidBaselineOf(part: Part, binds: readonly string[]): Part['wts'] {
   if (part.paint.type !== 'shape' || part.paint.points === undefined || binds.length === 0) return undefined;
   const w = Math.round((1 / binds.length) * 1e6) / 1e6;
   return part.paint.points.map(() => binds.map((bone) => ({ bone, w })));
+}
+
+/**
+ * 解绑（draw `binding.js` 的 `unbindSelection`，2026-12-13 用户拍板）：
+ * **有选中的骨只断这些骨**，没选骨才整件解绑。
+ *
+ * 只摘 `binds` / `wts`，不动基准 `part.bone` 的坐标系与几何（draw `rig/weights.js`
+ * 的 `unbindShape` 同样只摘关系）。某个点摘空后按 draw 写 `null`；整件 `binds` 摘空就删字段。
+ */
+export function unbindBonesOf(
+  proto: FigProto,
+  partIds: readonly string[],
+  boneIds: readonly string[],
+): { proto: FigProto; bone: string } {
+  if (partIds.length === 0) throw new Error('没有选中的实例：解绑至少要一块');
+  for (const id of boneIds) {
+    if (!proto.bones.some((bone) => bone.id === id)) throw new Error(`原型里没有骨 "${id}"`);
+  }
+  let out = proto;
+  let changed = 0;
+  for (const id of partIds) {
+    const part = out.parts.find((item) => item.id === id);
+    if (part === undefined) throw new Error(`原型里没有部件 "${id}"`);
+    if (boneIds.length === 0) {
+      if (part.bone !== undefined || part.binds !== undefined) changed += 1;
+      out = bindPartOf(out, id, null).proto;
+      continue;
+    }
+    const next = unbindFromPart(part, boneIds);
+    if (next === part) continue;
+    changed += 1;
+    out = { ...out, parts: out.parts.map((item) => (item.id === id ? next : item)) };
+  }
+  if (changed === 0) throw new Error('选中的骨与这些实例没有绑定关系：没有可解绑的');
+  return { proto: out, bone: boneIds[0] ?? '' };
+}
+
+/** 从一块部件的 `binds` / `wts` 里摘掉选中的骨；没变化就返回原对象。 */
+function unbindFromPart(part: Part, boneIds: readonly string[]): Part {
+  const binds = part.binds;
+  const wts = part.wts;
+  if (binds === undefined && wts === undefined) return part;
+  const drop = new Set(boneIds);
+  const nextBinds = binds?.filter((bone) => !drop.has(bone));
+  const nextWts = wts?.map((row) => {
+    if (row === null || row === undefined) return row ?? null;
+    const kept = normalizeWeights(row.filter((weight) => !drop.has(weight.bone)));
+    return kept.length === 0 ? null : kept;
+  });
+  const bindsChanged = nextBinds !== undefined && nextBinds.length !== (binds?.length ?? 0);
+  const wtsChanged = nextWts?.some((row, index) => row !== (wts?.[index] ?? null)) ?? false;
+  if (!bindsChanged && !wtsChanged) return part;
+  const rest: Part = { ...part };
+  delete rest.binds;
+  delete rest.wts;
+  return {
+    ...rest,
+    ...(nextBinds === undefined || nextBinds.length === 0 ? {} : { binds: nextBinds }),
+    ...(nextWts === undefined || nextWts.every((row) => row === null) ? {} : { wts: nextWts }),
+  };
 }

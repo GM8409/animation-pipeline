@@ -1,11 +1,15 @@
 {
   "kind": "text",
   "engine": "fig",
+  "layers": [
+    { "id": "layer1", "name": "图层 1" }
+  ],
   "unit": 1,
   "bones": [{ "id": "root", "parent": null, "x": 0, "y": 0, "ang": 0, "len": 0 }],
   "parts": [
     {
       "id": "body",
+      "layer": "layer1",
       "bone": "root",
       "box": { "x": 0, "y": 0, "w": 480, "h": 64 },
       "paint": {
