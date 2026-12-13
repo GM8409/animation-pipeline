@@ -20,6 +20,7 @@ import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAll
 import { bindChainOf } from './fig-bind.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
 import { rigTransformOf } from './fig-rig.ts';
+import { orderEditOf } from './fig-order.ts';
 import type { BoneEdit } from './fig-edit.ts';
 export type { BoneEdit };
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
@@ -163,10 +164,14 @@ function lastOfSubtree(bones: readonly { id: string; parent: string | null }[], 
  * 只返回 `Prototype` 公共类型给调用方：host 拿不到 `bones` 的字段，也就没法在坞里"顺手"改别的。
  * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
  */
-export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string } {
+export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string; select?: readonly string[] } {
   if (isLayerEdit(edit)) {
     const out = layerEditOf(proto, edit);
     return { proto: out.proto, bone: out.layer ?? '' };
+  }
+  if (edit.k === 'reorder' || edit.k === 'duplicate') {
+    const out = orderEditOf(proto, edit);
+    return { proto: out.proto, bone: '', select: out.created };
   }
   if (edit.k === 'bone') return bindPartOf(proto, edit.part, edit.bone);
   if (edit.k === 'boneAll') {

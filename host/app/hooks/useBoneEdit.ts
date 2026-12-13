@@ -15,8 +15,8 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 export interface BoneEditHandle {
   /** 改一根骨的结构。原型不是 fig 或找不到文件时返回 false，理由写进 `status`。 */
   readonly edit: (kind: string, change: BoneEdit) => Promise<boolean>;
-  /** 同 `edit`，但把落盘后被选中的骨 id 一起交回（建链要知道首骨）。 */
-  readonly editResult: (kind: string, change: BoneEdit) => Promise<{ ok: boolean; bone: string | null }>;
+  /** 同 `edit`，但把落盘后被选中的骨 id / 新复制实例 id 一起交回（建链、复制要知道选中谁）。 */
+  readonly editResult: (kind: string, change: BoneEdit) => Promise<{ ok: boolean; bone: string | null; select?: readonly string[] }>;
   /** 一次提交整份原型（绘画台的编辑事务「完成」）；写回后端校验过的那份。 */
   readonly write: (kind: string, proto: Prototype) => Promise<boolean>;
   readonly status: string | undefined;
@@ -27,7 +27,7 @@ export function useBoneEdit(): BoneEditHandle {
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
-  const editResult = useCallback(async (kind: string, change: BoneEdit): Promise<{ ok: boolean; bone: string | null }> => {
+  const editResult = useCallback(async (kind: string, change: BoneEdit): Promise<{ ok: boolean; bone: string | null; select?: readonly string[] }> => {
     const state = sceneStore.get();
     if (state.scene === null || state.root === null) return { ok: false, bone: null };
     const target = targetOf(state.root);
@@ -60,7 +60,7 @@ export function useBoneEdit(): BoneEditHandle {
         };
       });
       setStatus(describe(change, out.bone, result.ms));
-      return { ok: true, bone: out.bone };
+      return { ok: true, bone: out.bone, select: out.select };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       setStatus(text.startsWith('绑定失败') ? text : `没写进去：${text}`);
@@ -194,6 +194,10 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已加骨 ${bone}（挂在 ${change.parent} 下，${ms} ms）`;
     case 'weightsReset':
       return `已重置权重：半径归零，逐点表回全刚体（${ms} ms）`;
+    case 'reorder':
+      return `已把 ${change.parts.length} 块移到层内${change.where === 'top' ? '顶层' : '底层'}（${ms} ms）`;
+    case 'duplicate':
+      return `已${change.mirror === true ? '镜像复制' : '复制'} ${change.parts.length} 个实例（${ms} ms）`;
     default:
       return describeLayer(change, bone, ms);
   }

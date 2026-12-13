@@ -2099,3 +2099,12 @@
 - 调查文档：`docs/reviews/2026-12-13-draw-dphase.md`；截图 `docs/shots/draw/2026-12-13-draw-dphase-*.png`。
 - 数据事故：draw 自动保存把测试组合与两份副本写进 `data/projects/chair-1.json`，已按实测前状态还原为 9 件、无 groups；现场另存 `%TEMP%/chair-1-after-dphase.json`。后续实机先备份工程，不在 `chair-1` 上点会改数据的按钮。
 - 未写实现：等绑定件策略 / 骨树复制 / 组合同层三条拍板后，按“重排 + 复制镜像 → 组合 / 解组 → 合并 / 布尔”顺序做。
+
+## #137 · 2026-12-13 · 对象态层内重排 / 复制 / 镜像复制
+
+- 口径：复制只复制几何实例，不复制骨树；镜像碰到 `bone / binds / wts` 直接拒；合并 / 布尔遇到绑定件同样整批拒（本轮未实现合并/布尔）。
+- 运行时：`runtime/interpreters/fig-order.ts`（新）`reorder` / `duplicate`；`figEdit` 增加可选 `select`，复制成功把副本 id 交回宿主；`useBoneEdit.editResult` 透传。
+- UI：`host/paint/PaintOpsMenu.tsx`（新）对象态右键菜单（置顶 / 置底 / 复制 / 镜像 / 删除）；`PaintStage` 只在对象态有选中件时打开；右键不再触发画布清空选择；`index.html` 补菜单样式。
+- 测试：`tests/unit/fig-order.test.ts` 8 条；`npm run check` 87 文件 / 828 tests 全绿。
+- 实机 `_dphase-test`：无绑定散件复制得「散件2」、镜像得「散件3」，镜像点序 `[40,-80],[0,-80],[0,-60],[40,-60]`；置顶 / 置底顺序正确；已绑定 `upperArm` 镜像被拒且未写盘。截图 `docs/shots/2026-12-13-paint-dphase-menu.png`、`...-dup.png`、`...-mirror.png`、`...-bound-reject.png`。
+- 下一步：`Layer.groups` + 组合 / 解组；布尔内核移植 + 合并 / 布尔。

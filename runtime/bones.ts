@@ -86,7 +86,7 @@ export function boundKindsOf(prototypes: readonly Prototype[]): ReadonlySet<stri
 export function editBoneOf(
   proto: Prototype,
   edit: BoneEdit,
-): { readonly proto: Prototype; readonly bone: string } | null {
+): { readonly proto: Prototype; readonly bone: string; readonly select?: readonly string[] } | null {
   return proto.engine === 'fig' ? figEdit(proto, edit) : null;
 }
 

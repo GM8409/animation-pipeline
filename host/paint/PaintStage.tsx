@@ -4,7 +4,9 @@
 // fig 素材才建 `PaintCanvas`（它的 `key` 是 kind——换素材 = 重建，不沿用上一份的视图）。
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import { useEffect, useState } from 'react';
 import { PaintCanvas } from './PaintCanvas.tsx';
+import { PaintOpsMenu } from './PaintOpsMenu.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
@@ -65,6 +67,9 @@ export function PaintStage({
   onInsertPoint,
   onPickEdge,
   onPickFace,
+  onReorder = () => Promise.resolve(false),
+  onDuplicate = () => Promise.resolve([]),
+  onDeleteSelected = () => undefined,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly width: number;
@@ -116,7 +121,15 @@ export function PaintStage({
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null) => void;
+  readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
+  readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
+  readonly onDeleteSelected?: () => void;
 }) {
+  const [ops, setOps] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const objectMode = !skeleton && !edit;
+  useEffect(() => {
+    if (!objectMode || parts.length === 0) setOps(null);
+  }, [objectMode, parts.length]);
   if (found === null) {
     return (
       <main className="stage" data-testid="paint-stage">
@@ -135,7 +148,21 @@ export function PaintStage({
   }
   const blank = found.proto.parts.length === 0;
   return (
-    <main className="stage" data-testid="paint-stage" data-blank={blank ? '1' : undefined} style={blank ? { position: 'relative' } : undefined}>
+    <main
+      className="stage"
+      data-testid="paint-stage"
+      data-blank={blank ? '1' : undefined}
+      style={{ position: 'relative' }}
+      onContextMenu={(event) => {
+        if (!objectMode || parts.length === 0) return;
+        event.preventDefault();
+        const rect = event.currentTarget.getBoundingClientRect();
+        setOps({
+          x: Math.max(4, Math.min(event.clientX - rect.left, width - 180)),
+          y: Math.max(4, Math.min(event.clientY - rect.top, height - 190)),
+        });
+      }}
+    >
       {blank ? (
         <p className="empty" style={{ position: 'absolute', left: 12, top: 12, pointerEvents: 'none' }}>
           「{found.proto.kind}」是空白素材：对象态在右坞「创建几何」里选矩形，在画布上拖一个框；骨在骨架姿态「进入骨架编辑」里加。
@@ -196,6 +223,40 @@ export function PaintStage({
         onPickEdge={onPickEdge}
         onPickFace={onPickFace}
       />
+      {ops !== null && objectMode && parts.length > 0 ? (
+        <PaintOpsMenu
+          x={ops.x}
+          y={ops.y}
+          count={parts.length}
+          onClose={() => setOps(null)}
+          onTop={() => {
+            void onReorder(parts, 'top').then((ok) => {
+              if (ok) setOps(null);
+            });
+          }}
+          onBottom={() => {
+            void onReorder(parts, 'bottom').then((ok) => {
+              if (ok) setOps(null);
+            });
+          }}
+          onDuplicate={() => {
+            void onDuplicate(parts, false).then((ids) => {
+              if (ids.length > 0) onPickParts?.(ids, false);
+              setOps(null);
+            });
+          }}
+          onMirror={() => {
+            void onDuplicate(parts, true).then((ids) => {
+              if (ids.length > 0) onPickParts?.(ids, false);
+              setOps(null);
+            });
+          }}
+          onDelete={() => {
+            onDeleteSelected();
+            setOps(null);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

@@ -60,6 +60,17 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onRigs: (ids: readonly string[], sim: RigSim): void => {
       if (current !== null) void bones.edit(current, { k: 'rig', bones: ids, sim });
     },
+    /** 层内置顶 / 置底：一次编辑，返回是否落盘。 */
+    onReorder: (parts: readonly string[], where: 'top' | 'bottom'): Promise<boolean> => {
+      if (current === null || parts.length === 0) return Promise.resolve(false);
+      return bones.edit(current, { k: 'reorder', parts, where });
+    },
+    /** 复制 / 镜像复制；成功时返回副本 id，调用方据此换选中。 */
+    onDuplicate: async (parts: readonly string[], mirror: boolean): Promise<readonly string[]> => {
+      if (current === null || parts.length === 0) return [];
+      const out = await bones.editResult(current, { k: 'duplicate', parts, mirror });
+      return out.ok ? (out.select ?? []) : [];
+    },
     ...partActions(current, bones),
   };
 }

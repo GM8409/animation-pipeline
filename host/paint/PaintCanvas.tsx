@@ -160,6 +160,8 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     return el === null || cam === null ? null : canvasLocalOf(el, event, cam);
   };
   const down = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    // 右键只开对象菜单，不参与选择 / 拖动；否则按下即清空选择，菜单拿不到选中集。
+    if (event.button === 2) return;
     // 首次按下就把"适配"冻住：拖动 / 缩放时视图不能跟着内容重新 fit。
     if (viewRef.current === null && fitRef.current !== null) viewRef.current = fitRef.current;
     const point = localOf(event);

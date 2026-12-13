@@ -212,7 +212,7 @@ function PaintBody() {
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, selParts, selBones, pickParts, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain, bindPick, weight } = paint;
+  const { bone, part, selParts, selBones, pickParts, clearSelection, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain, bindPick, weight } = paint;
   const { pose, setPose, skeletonTab, ik, ikOn } = paint;
   const { found, width, height } = scene;
   return (
@@ -269,6 +269,13 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       onInsertPoint={(part, a, b, point) => {
         actions.onInsertPoint(part, a, b, point);
         setPoint(a + 1);
+      }}
+      onReorder={actions.onReorder}
+      onDuplicate={actions.onDuplicate}
+      onDeleteSelected={() => {
+        void actions.onDeleteSelection(selParts, selBones).then((ok) => {
+          if (ok) clearSelection();
+        });
       }}
     />
   );

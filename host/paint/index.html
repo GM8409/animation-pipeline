@@ -57,6 +57,10 @@
       .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
       .paint-filter { width: 100%; margin: 4px 0 6px; padding: 3px 6px; background: #14141a; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; font: inherit; }
       .paint-list .row { justify-content: space-between; }
+      /* 对象态右键菜单（draw 的 #popOps 同位置）：按钮只有悬停高亮，不抢画布颜色。 */
+      .paint-ops-item { background: transparent; border: 0; color: #d8d8e2; padding: 5px 8px; border-radius: 4px; cursor: pointer; font: inherit; }
+      .paint-ops-item:hover { background: #26262f; }
+      .paint-ops-item:disabled { opacity: 0.45; cursor: default; }
       .paint-tree summary { list-style: none; cursor: pointer; }
       .paint-tree summary::-webkit-details-marker { display: none; }
       .paint-tree summary::marker { content: ''; }
