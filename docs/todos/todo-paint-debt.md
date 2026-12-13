@@ -209,6 +209,7 @@
 | `PaintStage` 337 → 约 40 | ✅ 提交 `457829d` | props 类型 → `canvas/paint-stage-model.ts`；画布本体 → `canvas/PaintStageCanvas.tsx`（`flagsOf()` 算 showBones/boneEdit/poseMode/objectMode，`refViewOf()` 收 refs）；右键菜单 → `canvas/StageOpsMenu.tsx`；坐标与开关 → `canvas/useStageOps.ts`（`open`/`close` 走 `useCallback` 稳身份，四条 effect 管"离开对象态关 / 绑定拾取关 / superPick 时 Esc 只关拾取"）。**顺带修真 bug**：真键盘 Esc 关不掉右键菜单——`PaintOpsMenu` 的监听依赖 `onClose` 身份、每次渲染重挂，而 Esc 又触发转态重渲染，浏览器在派发中快照监听器、被摘掉的就不再调用（合成事件能关，所以此前没人发现）。改 `closeRef` + 监听只挂一次，新增 `docs/shots/p2/ops-menu.py` 四条断言。新拆出的 `PaintStageCanvas` 81 行顶线，故名单项换成它，count 不动。 |
 | `PartBox` 243 → 约 70 | ✅ 提交 `62a75b8`，**count 32 → 31** | 类型与推导 → `canvas/part-box-model.ts`（`PartBoxProps` / `PartStyle` / `PartPaint` / `paintOf()`，`PartPaint` 里放收窄后的 `proto: FigProto` 免得各处判 engine）；字段块拆 `PartFillFields` / `PartStrokeFields` / `PartPointFields` / `PartAlphaField`。testid 与行为一字不动，`m3-part-alpha.py` 原输出通过。 |
 | `PaintDocks` 219 → 约 40 | ✅ 提交（本次），**count 31 → 30** | 入参 96 行类型 → `docks/paint-docks-model.ts`（`PaintDocksProps`，**不含**任何 `= 默认值`，默认值留在分发处，避免"两处默认"）；对象态 → `docks/ObjectDocks.tsx`（实例属性 + `CreateDock`）；编辑态 → `docks/EditDocks.tsx`（点边面坞 + 手绘坞，**两块可同时出现**，不能二选一 return）；骨架/结构 → `docks/SkeletonPanels.tsx`（页签、树、姿态、`RigDock`、归点坞，按 `skeleton`/`editSub==='bone'` 各自出）。`PaintChrome.tsx` 只剩"按态挑坞 + 摆公共块（`selectionDock`/参考图/日志/视图）"。 |
+| `PaintWeightDock` 125 → 约 55 | ✅ 提交（本次），**count 23 → 22** | 入参 → `docks/weight-dock-model.ts`；手动笔刷字段（添加/移除、正常/0 权、笔刷大小）、范围字段（影响半径 / 半径内 / 应用 / 重置）、两个预览开关 → `docks/WeightFields.tsx`。壳里只剩方式行 + 统计 + 消息 + 分支。`vitest -t weight` 8 条绿。 |
 | `PaintOpsMenu` 139 → 约 50 | ✅ 提交（本次），**count 24 → 23** | 入参类型 + `menuItem()` + `useEscClose()` → `docks/ops-menu-model.tsx`（**注意扩展名**：`menuItem` 返回 JSX，写成 `.ts` 直接报一堆 `TS1005`）；步长行 → `docks/OpsMenuStep.tsx`。`useEscClose` 那条"Esc 监听只挂一次"的注释原样带走——它是此前真 bug 的取证记录，别在搬动时丢掉。`ops-menu.py` 四条原输出通过。 |
 | `PaintToolbar` 142 → 约 55 | ✅ 提交（本次），**count 25 → 24** | 入参 → `docks/paint-toolbar-model.ts`；模式组（对象/编辑/骨架）、编辑子态组（点/线/面/骨架 + 完成/取消）、绑定按钮 → `docks/ToolbarGroups.tsx`；分隔条收成 `ToolbarSep`。**同时清了真债**：`PaintRailBar.tsx` 还留着"三个坞搬去 `PaintChrome` 之前"的 20 多条 import（`DockFrame`、四个 Skeleton 坞、`PartBox`、`EditPointDock`…），tsc 不报但读这个文件的人会被误导，一并删掉。 |
 | `PaintSelectionDock` 170 → 约 55 | ✅ 提交（本次），**count 26 → 25** | 读数与"能不能点"的判定（`partLabel` 的 `图·层` 读法、组归属、组合/解组/布尔四种原因）→ `docks/selection-model.ts` 的 `selectionInfoOf()`，组件里不再判任何 disabled；列表 / 组合解组 / 布尔四格 → `docks/SelectionParts.tsx`。testid 与 title 原样。 |
@@ -221,6 +222,8 @@
 1. **`undefined !== null`**：旧签名 `selectionDock = null`，新类型是 `selectionDock?: ReactNode`；`ObjectDocks` 里照着写 `props.selectionDock !== null`，等于"没传也算有"，`实例属性` 整块消失——`paint.test`/`paint-bind` 4 条红。改成 `!= null`（同时吃 `undefined`/`null`）才对。**判"外部没给"一律用 `!= null`，别用 `!== null`。**
 2. **JSX 顺序是行为**：原函数里 `selectionDock` 在"点边面坞"之后、"实例属性"之前，骨架坞还在更后面。重排成"骨架/编辑/对象三组并列"会把多选坞挤到骨架坞下面，视觉顺序变了但 tsc 不报。现在是 `EditDocks → selectionDock → ObjectDocks → SkeletonPanels → refDock → logDock → ViewDock`，与旧 DOM 顺序逐段对齐。
 
+
+**全量 `vitest run` 的偶发串味（2026-12-14 记，未修）**：今天 8 次全量里 2 次报 39 / 55 条红，集中在 `cam-drag`（"世界视图没挂上"）、`track`、`bonetree`、`paint-bind`、`store`；**同一批文件单跑 24/24 全绿**，重跑全量也绿。判为 `isolate:false` 下跨文件共享模块状态 + 并发 worker 的次序问题（⑬ 已量过 `isolate:true` 要 411 s，9 倍）。纪律：**全量红了先单跑失败文件**，单跑绿就重跑全量，别照着报错去改代码。
 
 **下一步建议（按性价比）**：
 

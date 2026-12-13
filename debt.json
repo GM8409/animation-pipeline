@@ -69,8 +69,8 @@
     },
     {
       "id": "fn-over-80",
-      "where": "23 个函数（见 list，`check-size --list-fn` 可随时重列）",
-      "count": 23,
+      "where": "22 个函数（见 list，`check-size --list-fn` 可随时重列）",
+      "count": 22,
       "list": [
         "runtime/evaluate.ts::evaluateAt",
         "runtime/interpreters/fig-fillet.ts::filletEdges",
@@ -89,7 +89,6 @@
         "host/paint/docks/CreateDock.tsx::BrushPanel",
         "host/paint/docks/paint-edge-actions.ts::edgeDockActions",
         "host/paint/docks/PaintSide.tsx::PaintSide",
-        "host/paint/docks/PaintWeightDock.tsx::PaintWeightDock",
         "host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock",
         "host/paint/hooks/paint-brush-session.ts::usePaintBrushSession",
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites",
