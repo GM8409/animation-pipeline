@@ -163,3 +163,39 @@
 | ⑤ 测试类型收口 | ✅ 两处 `as` 清零 | `tests/unit/draw-import.test.ts` 的 `figOf` 不再 `result.data as Prototype`，改成 `PrototypeSchema.safeParse` 再收窄——顺带把"回包真的是 Prototype"从口头断言变成校验（schema 挂了会先在这里响）。`tests/integration/proto-ops.test.ts` 的 3 处 `JSON.parse(...) as { kind: string }` 收成一个 `fieldOf(file, key)`（`Reflect.get` 取、判字符串），`registry()` 改 `ProjectSchema.safeParse` 取 `prototypes`。两个文件里已无 ` as `。 |
 | ⑥ 验收 | ✅ | `npm run check` 全绿（**127 文件 / 1088 tests**，比基线 126/1085 多 3 条：`paint-command` 3 条；`draw-import`/`proto-ops` 两个原有文件只改写法没加条数）；`docs/shots/m4/m4-proto.py` 8 项全 `true`（`logged` 里三条命令的话术已是新口径）；`docs/shots/m3/m3-ref.py` 9 项全 `true`；`render.ts` 值导出 7。 |
 
+---
+
+## 7. P1 施工记录
+
+> 实际顺序是 ⑥ → ⑨ → ⑩ → ⑧ → ⑦：先搬目录（⑥ 虽大但机械、有脚本兜），再让新位置稳定下来，然后才动文件内部。⑦ 原在 §4 表里被排在 P2，实际跟着 ⑥ 一起做了——分完目录后再拆文件，新文件能直接落进对的子目录，省一次二次搬移。
+
+| 项 | 状态 | 做了什么 / 判定 |
+| --- | --- | --- |
+| ⑥ 分四层 | ✅ 提交 `d1d934f` | 脚本搬 104 文件：`canvas/` 39、`hooks/` 32、`docks/` 14（含 `PaintBoneBatch.tsx`）、`ops/` 15，根留 4（`index.html`、`main.tsx`、`PaintShell.tsx`、`PaintChrome.tsx`）。改 292 文件 1394 条 import + docs 10 文件 35 处路径。**两次踩坑**：①先搬文件再按旧路径写回内容 → 旧路径"复活"出重复文件（`git checkout` 还原）；②只改"目标搬过的 import"，漏了"搬过的文件里指向未搬目标的相对路径要多一层 `../`"，且无扩展名 import（`'.../backdrop'`）要按 `moveTo + '.ts'/'tsx'` 探测。修好后两套 tsc + `check-layers`/`check-size` + 1088 tests 全绿（**零测试改动**），`m4-proto.py` 8 项全 `true`。 |
+| ⑨ `ProtoKindSchema` | ✅ 提交 `e01feb3` | 落 `contract/schema/primitives.ts`：禁空、禁首尾空格、禁 `.`/`..`、禁 `/\` 与控制符；**允许内部空格**（"arm 副本"合法）。`writer/proto-ops.mjs` 的 `idOk` 改 `safeParse`，400 话术原样保留。新增 `tests/unit/proto-kind.test.ts` 4 条（空 / 首尾空格 / 斜杠 / 带空格的中文名）。 |
+| ⑩ `parseArgs` 复用 | ✅ 提交 `7c64ca4` | `tools/project.mjs` 导出 `parseArgs(argv, withValue = [])`，补 `@returns {{flags: Record<string, unknown>, positionals: string[]}}`——**不写 JSDoc 会红**：`tsconfig.json` 的 checkJs 推出 `flags: {}`，`import-draw.mjs` 取 `flags.kind` 报 `Property 'kind' does not exist on type '{}'`。`import-draw.mjs` 删自写 `argsOf`，改 `parseArgs(process.argv, ['--kind'])` + `positionals.find(/\.json$/)`。新增 `tests/unit/parse-args.test.ts` 3 条 + `tests/integration/import-draw-cli.test.ts`（真进程跑 CLI，`--kind "arm 副本"` 带空格）。 |
+| ⑧ writer 收口 | ✅ 提交 `4dcb541` | `ProjectOpError` 落 `writer/op-error.mjs`（`projectops.mjs` 继续 re-export，调用方不动）；新增 `writer/proto-registry.mjs`（`fileOf`/`idOk`/`kindsOf`/`withRegistry`/`appendProto`/`checkProject`/`checkProto` + `protoError.{missing,taken,outOfSync}`，8 导出）与 `writer/proto-write.mjs`（`assertDirFree`/`commitProto`，2 导出）。`proto-ops.mjs` 184 → **125 行**，五处 op 全复用。**中途超线**：初版 `proto-registry` 12 导出（硬线 8）→ 按"判据 / 落盘"拆两文件后过；`projectops` 删变死的 `rm` 导入。`check` 130 文件 / 1096 tests 绿。 |
+| ⑦ 拆 400 行 | ✅ 本轮 | `PaintCanvas.tsx` 400 → **66 行**：`canvas-pointer-ctx.ts`（79，`CanvasIo`/`DragRefs`/`EditingHandles`/`PointerCtx`）、`canvas-pointer-handlers.ts`（267，`canvasDown`/`MoveA`/`MoveB`/`Move`/`Up`，每个 handler 开头先解构 ctx 以压住 80 行）、`useCanvasPointer.ts`（104，`useDragRefs` + 子钩子 + ctx 装配）、`usePaintScene.ts`（92，每帧画面 effect，`PaintSceneIo` 用 `Pick<PaintCanvasProps,…>`）。`fig.ts` 400 → **335 行**：`fig-child.ts` 接走 `setLenOf` / `addChildOf` + `NEW_BONE_LEN` / `freshBoneId` / `lastOfSubtree`，`figEdit` 只剩分发。`check` 130 文件 / 1096 tests 绿；m0 UI 脚本原输出通过。 |
+
+**⑦ 里值得记的三个坑**：
+
+1. `canvasDown` 一度写成 `return void ((event) => …)`——返回的是函数、没执行，画布点下去没反应且 tsc 不报（返回类型是 void）。这类"表达式位置写错"只能靠 UI 实测发现。
+2. `CanvasIo` 漏了 `onFieldPoints`、`spaceRef`、`ikRef`（最后一个还有 `readonly string[] | null | undefined` 与 `canvasPointerDown` 窄类型不兼容，改 `props.ik ?? null`）——拆 ctx 时"哪些 props 被谁读"必须逐个 grep，不能凭记忆列。
+3. **`check-size` 一直是假绿**：函数体从签名里第一个 `{` 起算，`PaintCanvas(props: {…})` 这种带对象解构的签名会让它认为函数只有几行。改成 `(props: PaintCanvasProps)` 后才暴露 `canvasDown` 真实 100+ 行，这才真正拆开。`figEdit`（返回 `{ proto; bone; select? }`）**现在仍是假绿**，待下一步修 `check-size` 的起算逻辑（见 §8）。
+
+---
+
+## 8. P2 待办（更新后的清单）
+
+- **⑪ `check:baseline` 并进 `check`**：未做，等批准。
+- **⑫ `tools/shots.mjs`**：未做；脚本仍假设 5180/5199 有人起。
+- **⑬ `vitest` `isolate:false`**：未做；`tests/integration/open-flow.test.tsx` 已实锤偶发（`isolate:false` 状态残留，单跑必过），债表原有记录。
+- **⑭ 4 个 Python 脚本进 CI**：未做，建议排在 ⑫ 后。
+- **新加：修 `check-size` 的函数体起算**——从"第一个 `{`"改成"参数列表结束后的 `{`"，或至少把"签名里含对象类型"标黄。否则 `figEdit` 这类函数永远假绿，80 行线形同虚设。
+- **新加：`tools/check-debt.mjs`**：只自动核三项（`render-exports` 数导出、`output-reads` 数 `\.output\b`、`dead-exports` 数"总出现 = 1"），其余手写在 `updatedAt` 体现。现状 `debt.json` 仍是"没人读的数"。
+
+**P1 自评（哪里还可以更好）**：
+
+- ⑥ 的搬移脚本第一版就直接写磁盘，靠 `git checkout` 兜——应该先 `--dry` 打全量清单再执行（脚本后来加了这个开关，但第一次没用）。
+- ⑧ 初版把 12 个导出塞进一个文件，明知硬线 8 还抱着"先写完再拆"的侥幸；应该一开始就按"判据 / 落盘"分两文件。
+- ⑦ 拆 `PaintCanvas` 时按"函数边界"切，切完才发现 ctx 字段漏了三个——更稳的做法是先 `console.log(Object.keys(ctx))` 把 prop 依赖打全，再切。
