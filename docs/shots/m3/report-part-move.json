@@ -1,0 +1,114 @@
+[
+  {
+    "start": "start",
+    "parts": [
+      "board",
+      "part1",
+      "part2"
+    ],
+    "by_layer": {
+      "layer1": [
+        "board",
+        "part1"
+      ],
+      "layer2": [
+        "part2"
+      ]
+    },
+    "groups": {
+      "layer1": [],
+      "layer2": []
+    }
+  },
+  {
+    "cross-layer": "cross-layer",
+    "dt_types": [
+      "application/x-paint-part"
+    ],
+    "parts": [
+      "board",
+      "part1",
+      "part2"
+    ],
+    "by_layer": {
+      "layer1": [
+        "board",
+        "part1",
+        "part2"
+      ]
+    },
+    "groups": {
+      "layer1": [],
+      "layer2": []
+    },
+    "status": "已提交一次编辑（89.2 ms）"
+  },
+  {
+    "undo-cross": "undo-cross",
+    "parts": [
+      "board",
+      "part1",
+      "part2"
+    ],
+    "by_layer": {
+      "layer1": [
+        "board",
+        "part1"
+      ],
+      "layer2": [
+        "part2"
+      ]
+    },
+    "groups": {
+      "layer1": [],
+      "layer2": []
+    }
+  },
+  {
+    "same-layer-below": "same-layer-below",
+    "status": "已撤销上一版（54 ms）",
+    "parts": [
+      "part1",
+      "part2",
+      "board"
+    ],
+    "by_layer": {
+      "layer1": [
+        "part1",
+        "board"
+      ],
+      "layer2": [
+        "part2"
+      ]
+    },
+    "groups": {
+      "layer1": [],
+      "layer2": []
+    }
+  },
+  {
+    "same-layer-above": "same-layer-above",
+    "parts": [
+      "part2",
+      "board",
+      "part1"
+    ],
+    "by_layer": {
+      "layer2": [
+        "part2"
+      ],
+      "layer1": [
+        "board",
+        "part1"
+      ]
+    },
+    "groups": {
+      "layer1": [],
+      "layer2": []
+    }
+  },
+  {
+    "locked": "locked",
+    "part2_draggable": "false"
+  }
+]

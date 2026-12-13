@@ -76,11 +76,8 @@ export function paintActions(current: string | null, bones: ActionBones) {
     onLayerLiveEnd: (): void => {
       bones.endLive?.();
     },
-    /** 迁入实例（M3-04）：把命中的件（组合按整组）搬进目标层，一次编辑一步撤销。 */
-    onPartPull: (part: string, layer: string): Promise<boolean> => {
-      if (current === null) return Promise.resolve(false);
-      return bones.edit(current, { k: 'partPull', part, layer });
-    },
+    /** 组件里"选中坞 / 图层栏"这类实例级动作，见 `instanceActions`。 */
+    ...instanceActions(current, bones),
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
     },
@@ -127,6 +124,22 @@ export function paintActions(current: string | null, bones: ActionBones) {
       return out.ok ? (out.select ?? []) : [];
     },
     ...partActions(current, bones),
+  };
+}
+
+/** 实例进出图层（M3-04 迁入 / M3-05 行拖动）：与"部件几何"分开，只搬归属不改形状。 */
+function instanceActions(current: string | null, bones: ActionBones) {
+  return {
+    /** 迁入实例：命中的件（组合按整组）搬进目标层。 */
+    onPartPull: (part: string, layer: string): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'partPull', part, layer });
+    },
+    /** 实例行拖动：`at` 是目标层去掉自己之后的 z 序下标（0 = 最底）。 */
+    onPartMove: (part: string, layer: string, at: number): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'partMove', part, layer, at });
+    },
   };
 }
 

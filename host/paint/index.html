@@ -75,6 +75,9 @@
       .paint-tree > li[data-on="1"] > details > summary { background: #26364c; border-color: #4a7ab5; }
       .paint-tree li.drop-above > details > summary { border-top: 2px solid #4a7ab5; }
       .paint-tree li.drop-below > details > summary { border-bottom: 2px solid #4a7ab5; }
+      /* 实例行拖动（M3-05）：插到这一行的上 / 下，拖到图层标题 = 搬到该层顶 */
+      .paint-list li.drop-above { box-shadow: inset 0 2px 0 #4a7ab5; }
+      .paint-list li.drop-below { box-shadow: inset 0 -2px 0 #4a7ab5; }
       .layer-tools { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid #2c2c36; margin-top: 6px; }
       .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: 11px; white-space: nowrap; }
       .paint-tree ul { padding-left: 14px; margin-top: 3px; }

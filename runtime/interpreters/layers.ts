@@ -60,6 +60,8 @@ export type LayerEdit =
   | { readonly k: 'partLayer'; readonly part: string; readonly layer: string }
   /** 迁入实例（M3-04，抄 draw `pullShapeToLayer`）：命中件在组合里就整组搬，组合记录跟着走。 */
   | { readonly k: 'partPull'; readonly part: string; readonly layer: string }
+  /** 实例行拖动（M3-05，抄 draw `moveShapeToLayer`）：`at` 是**去掉自己之后**目标层 z 序的下标（0 = 最底）。 */
+  | { readonly k: 'partMove'; readonly part: string; readonly layer: string; readonly at: number }
   | { readonly k: 'partVisible'; readonly part: string; readonly visible: boolean };
 
 interface LayerEditResult {
@@ -83,6 +85,7 @@ export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
     case 'layerRename':
     case 'partLayer':
     case 'partPull':
+    case 'partMove':
     case 'partVisible':
       return true;
     default:
@@ -185,6 +188,53 @@ function pullPartOf(
   };
 }
 
+/** 实例行拖动（M3-05，draw `moveShapeToLayer` 同口径）：同层换序 / 跨层搬件（搬走即解组）；
+ *  `at` 是**去掉自己之后**目标层 z 序下标（0 = 最底），越界夹取。部件的全局槽位按目标层顺序重排。 */
+function movePartOf(
+  proto: FigProto,
+  base: ReturnType<typeof normalizedLayersOf>,
+  layers: Layer[],
+  partId: string,
+  dstId: string,
+  atIndex: number,
+): LayerEditResult {
+  const hit = base.parts.find((part) => part.id === partId);
+  if (hit === undefined) throw new Error(`没有部件 "${partId}"`);
+  const first = layers[0]!.id;
+  const srcId = hit.layer ?? first;
+  const src = layers.find((layer) => layer.id === srcId);
+  const dst = layers.find((layer) => layer.id === dstId);
+  if (src === undefined || dst === undefined) throw new Error(`没有图层 "${dstId}"`);
+  if (src.locked === true) throw new Error(`源图层「${src.name ?? src.id}」已锁定：先解锁再拖`);
+  if (dst.locked === true) throw new Error(`目标图层「${dst.name ?? dst.id}」已锁定：先解锁再拖`);
+  const order = base.parts.filter((part) => (part.layer ?? first) === dstId).map((part) => part.id).filter((id) => id !== partId);
+  const at = Math.min(order.length, Math.max(0, Math.trunc(atIndex)));
+  order.splice(at, 0, partId);
+  const same = srcId === dstId;
+  const nextLayers = same ? layers : layers.map((layer) => {
+    if (layer.id !== srcId) return layer;
+    const groups = (layer.groups ?? [])
+      .map((group) => ({ ...group, shapeIds: group.shapeIds.filter((id) => id !== partId) }))
+      .filter((group) => group.shapeIds.length >= 2);
+    return { ...layer, groups };
+  });
+  // 目标层原有的槽位逐个换成新顺序里的下一件（跨层搬时原记录直接删掉）；
+  // 目标层原来没有件 / 落到末尾时，剩下的件接在 `parts` 尾部。
+  const byId = new Map(base.parts.map((part) => [part.id, part] as const));
+  const anchors = base.parts.filter((part) => (part.layer ?? first) === dstId && part.id !== partId).map((part) => part.id);
+  const queue = [...order];
+  const parts = [];
+  for (const part of base.parts) {
+    if (anchors.includes(part.id)) {
+      parts.push({ ...byId.get(queue.shift()!)!, layer: dstId });
+      continue;
+    }
+    if (part.id !== partId) parts.push(part);
+  }
+  for (const id of queue) parts.push({ ...byId.get(id)!, layer: dstId });
+  return { proto: { ...proto, layers: nextLayers, parts }, layer: dstId };
+}
+
 /** 图层编辑的纯函数入口；不做 schema 校验（`commitProto` 会对整份文档再跑）。 */
 export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   const base = normalizedLayersOf(proto);
@@ -231,6 +281,8 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   }
 
   if (edit.k === 'partPull') return pullPartOf(proto, base, layers, edit.part, edit.layer);
+
+  if (edit.k === 'partMove') return movePartOf(proto, base, layers, edit.part, edit.layer, edit.at);
 
   if (edit.k === 'partVisible') {
     const part = base.parts.find((item) => item.id === edit.part);

@@ -73,6 +73,12 @@ export function PaintLayers({
     if (at < 0) return;
     onLayerEdit({ k: 'layerMove', layer: source, to: at + (above ? 1 : 0) });
   };
+  const movePart = (partId: string, dstLayer: string, targetId: string, above: boolean): void => {
+    if (proto === null) return;
+    const ids = partsOfLayer(proto, dstLayer).map((item) => item.id).filter((id) => id !== partId);
+    const j = ids.indexOf(targetId);
+    onLayerEdit({ k: 'partMove', part: partId, layer: dstLayer, at: j < 0 ? ids.length : j + (above ? 1 : 0) });
+  };
   const activeLayer = layers.find((item) => item.id === active) ?? null;
   const pullReason = mode !== 'object'
     ? '迁入实例只在对象模式可用（先回对象）'
@@ -97,6 +103,7 @@ export function PaintLayers({
             onPickLayer={onPickLayer}
             onLayerEdit={onLayerEdit}
             onFocusLayer={onFocusLayer}
+            onMovePart={movePart}
             onDropLayer={moveLayer}
           />
         ))}
@@ -201,6 +208,7 @@ function LayerRow({
   onPickLayer,
   onLayerEdit,
   onFocusLayer,
+  onMovePart,
   onDropLayer,
 }: {
   readonly layer: Layer;
@@ -213,10 +221,13 @@ function LayerRow({
   readonly onPickLayer: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
   readonly onFocusLayer: (layer: string) => void;
+  /** M3-05：实例行拖动（同层换序 / 跨层换层）；`above` 是相对目标行的上 / 下。 */
+  readonly onMovePart: (part: string, dstLayer: string, target: string, above: boolean) => void;
   readonly onDropLayer: (source: string, target: string, above: boolean) => void;
 }) {
   const [open, setOpen] = useState(true);
   const [drop, setDrop] = useState<'above' | 'below' | null>(null);
+  const [partDrop, setPartDrop] = useState<{ readonly id: string; readonly mode: 'above' | 'below' } | null>(null);
   const [rename, setRename] = useState<string | null>(null);
   const locked = layer.locked === true;
   const hidden = layer.visible === false;
@@ -243,7 +254,7 @@ function LayerRow({
         event.dataTransfer.effectAllowed = 'move';
       }}
       onDragOver={(event) => {
-        if (event.dataTransfer.types.includes('text/plain')) event.preventDefault();
+        if (event.dataTransfer.types.includes('text/plain') || event.dataTransfer.types.includes('application/x-paint-part')) event.preventDefault();
         const rect = event.currentTarget.getBoundingClientRect();
         setDrop(event.clientY - rect.top < rect.height / 2 ? 'above' : 'below');
       }}
@@ -252,6 +263,13 @@ function LayerRow({
       }}
       onDrop={(event) => {
         event.preventDefault();
+        const part = event.dataTransfer.getData('application/x-paint-part');
+        if (part !== '') {
+          setDrop(null);
+          setPartDrop(null);
+          onMovePart(part, layer.id, '', false);
+          return;
+        }
         const source = event.dataTransfer.getData('text/plain');
         const above = drop === 'above';
         setDrop(null);
@@ -297,11 +315,47 @@ function LayerRow({
         </summary>
         {showParts ? <ul className="paint-list">
           {members.slice().reverse().map((item) => (
-            <li key={item.id} className="row" data-testid={`paint-part-${item.id}`} data-bone={binds.get(item.id) ?? ''} data-on={item.id === part ? '1' : '0'} data-visible={item.visible === false ? '0' : '1'}>
+            <li
+              key={item.id}
+              className={partDrop === null || partDrop.id !== item.id ? 'row' : `row drop-${partDrop.mode}`}
+              data-testid={`paint-part-${item.id}`}
+              data-bone={binds.get(item.id) ?? ''}
+              data-on={item.id === part ? '1' : '0'}
+              data-visible={item.visible === false ? '0' : '1'}
+              draggable={!locked}
+              onDragStart={(event) => {
+                if ((event.target as HTMLElement).closest('button, input') !== null) {
+                  event.preventDefault();
+                  return;
+                }
+                event.dataTransfer.setData('application/x-paint-part', item.id);
+                event.dataTransfer.effectAllowed = 'move';
+                event.stopPropagation();
+              }}
+              onDragOver={(event) => {
+                if (!event.dataTransfer.types.includes('application/x-paint-part')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const rect = event.currentTarget.getBoundingClientRect();
+                setPartDrop({ id: item.id, mode: event.clientY - rect.top < rect.height / 2 ? 'above' : 'below' });
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPartDrop(null);
+              }}
+              onDrop={(event) => {
+                const source = event.dataTransfer.getData('application/x-paint-part');
+                if (source === '') return;
+                event.preventDefault();
+                event.stopPropagation();
+                const above = partDrop !== null && partDrop.id === item.id ? partDrop.mode === 'above' : true;
+                setPartDrop(null);
+                onMovePart(source, layer.id, item.id, above);
+              }}
+            >
               <button type="button" className="paint-part-eye" data-testid={`paint-part-eye-${item.id}`} disabled={locked} title={item.visible === false ? '显示实例' : '隐藏实例'} onClick={(event) => { stop(event); onLayerEdit({ k: 'partVisible', part: item.id, visible: item.visible === false }); }}>
                 {item.visible === false ? '隐' : '显'}
               </button>
-              <button type="button" className="paint-part-row" disabled={locked} onClick={() => onPickPart(item.id)} title={locked ? '图层已锁定' : '选中这块部件'}>
+              <button type="button" className="paint-part-row" disabled={locked} onClick={() => onPickPart(item.id)} title={locked ? '图层已锁定' : '选中这块部件（可上下拖改层内顺序，拖到别层 = 换层）'}>
                 <span>{item.name ?? item.id}</span>
                 <span className="muted">{binds.get(item.id) ?? '未绑骨'}</span>
               </button>
