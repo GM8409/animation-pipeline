@@ -103,8 +103,8 @@
 
 | ID | 能力 | 现状 | 要做什么 | 验收 |
 | --- | --- | --- | --- | --- |
-| M2-01 | L1–L6 手绘实例 | `paintSession` 0 命中；无 `kind:'paint'` | schema 加 `paint` 实例 + `strokes[]`；笔刷/橡皮/颜色/粗细/浓度/完成/清空；会话先攒内存，完成才写 | 画一批 → 完成生成实例；取消/清空不落盘；外框按笔迹包围盒；截图 |
-| M2-02 | L7 几何附加笔迹 | 无 `strokes` | `ShapePart` 加可选 `strokes`；编辑态选手绘/几何后继续追加；手绘实例禁用点/线/面工具 | 同一实例续画；工具坞按实例类型禁用；测试 |
+| M2-01 | L1–L6 手绘实例 | ✅ 2026-12-13 | schema `StrokeShape`/`StrokePaintShape` + `fig-strokes`（包围盒含半线宽）+ `strokeCreate`；对象态画笔坞（颜色/粗细/浓度/完成/清空），完成才写盘 | `docs/shots/m2/m2-brush.py`：两笔预览 → 完成生成 `手绘 1`（`part1`，2 笔）；清空不落盘。注：**改 schema 后 writer 必须重启**，否则 `/op` 用旧 schema 回 400（"Invalid discriminator value"） |
+| M2-02 | L7 几何附加笔迹 | ✅ 2026-12-13 | `ShapePaintShape.strokes` + `appendStrokes` + `strokeAdd`；编辑态选中手绘/几何后画笔坞出现在编辑坞（`DockFrame id="edit-brush"`），完成进本轮草稿、工具条「完成」才写盘；手绘实例的点/线/面按钮禁用（`isPaintPart`） | `docs/shots/m2/m2-brush-append.py`：`part1` 2→3→4 笔；`board`（shape）追加 2 笔；`paint-sub-point` 在手绘实例上 `disabled`；无新建多余部件 |
 | M2-03 | L2/L3 橡皮两档 | 无 | 整笔删除 / 精细按半径切开笔迹；一次完成/一次擦除各记一步撤销 | 两档行为分开；撤销恢复整笔/切口 |
 | M2-04 | C11 引力场 | `applyField/fieldR` 0 命中 | `PaintTool` 加 `field`；半径 2–40%；`t=1-dist/Rr`、`w=t²(3-2t)`；只对当前几何点；带 rot 先旋回局部；松手一次写盘 | 点/线/面工具栏可见，骨架/手绘不可见；半径内位移按权重；不碰权重/骨/绑定；抄 `applyField` |
 | M2-05 | 手绘选择 / 变换 | 无 | 手绘实例可整体移动/缩放/旋转；外框按 strokes 包围盒；不进入点线面编辑 | 对象态 8 柄 / 旋转可用；编辑态点线面禁用 |
