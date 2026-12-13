@@ -1,47 +1,28 @@
-// M4-01～03 · 素材（原型）的复制 / 删除 / 重命名 —— draw 的"工程"就是这里的**素材**
+// M4-01～03 · 素材的复制 / 删除 / 重命名 —— draw 的"工程"就是这里的**素材**
 //
-// draw 一个工程 = 一个角色（`src/project.js` 的 duplicateProject / deleteProject、
-// `src/ui/titlebar.js` 的 renameProject），那三件事搬到本工程对应的是 `prototypes/<kind>/`，
-// 不是 `project.json` 那一层（那层装着多份素材、clip、输出，是"片子"）。
-//
-// 三条命令都按 createProto 的纪律办：**先校验 → 再动磁盘 → 最后写登记表**，失败就回滚到
-// "要么都成、要么什么都没发生"，不留"存在但未登记"的目录。
-import { cp, mkdir, readdir, rename as renameDir, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+// draw 一个工程 = 一个角色（duplicateProject / deleteProject / renameProject），搬到本工程是
+// `prototypes/<kind>/` 的目录 + 登记表，不是 `project.json` 那一层（那是"片子"）。
+// 判据与"写 proto.json → 写 project.json"这段在 `proto-registry.mjs`（P1 ⑧ 前抄了五遍）；
+// 回滚策略留在各自函数里，因为它跟目录是新建 / cp / rename 来的绑在一起。
+import { cp, rename as renameDir, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { PrototypeSchema } from '../contract/schema/prototype.ts';
-import { ProtoKindSchema } from '../contract/schema/primitives.ts';
-import { ProjectSchema } from '../contract/schema/project.ts';
-import { validate } from '../contract/validate.ts';
-import { writeDoc } from './write.mjs';
+import { ProjectOpError } from './op-error.mjs';
 import { readProject } from './read.mjs';
+import { writeDoc } from './write.mjs';
 import { protoFromDrawRig } from './draw-import.mjs';
-import { ProjectOpError } from './projectops.mjs';
+import {
+  appendProto,
+  checkProject,
+  checkProto,
+  fileOf,
+  idOk,
+  kindsOf,
+  protoError,
+  withRegistry,
+} from './proto-registry.mjs';
+import { assertDirFree, commitProto } from './proto-write.mjs';
 
-/**
- * 素材名 = 一个目录名，判定在 contract 的 `ProtoKindSchema`（P1 ⑨：以前这里是手写的第二份规则）。
- * 这里只负责把它翻成 writer 的 400：schema 的话给人的是"哪条规则"，路由要的是状态码。
- */
-const idOk = (kind) => {
-  const parsed = ProtoKindSchema.safeParse(kind);
-  if (!parsed.success) {
-    throw new ProjectOpError('素材名不合法', [{ path: 'kind', message: '素材名必须是非空的一层目录名：不能含 / 或 \\，不能首尾带空格' }], 400);
-  }
-  return parsed.data;
-};
-
-/** 登记表里"这个素材目录"的唯一合法形态：`prototypes/<kind>/proto.json`。 */
-const fileOf = (kind) => `prototypes/${kind}/proto.json`;
-
-const kindsOf = (project) => project.prototypes.map((file) => path.basename(path.dirname(file)));
-
-const withRegistry = (project, prototypes) => ({ ...project, prototypes });
-
-function checkProject(project) {
-  const checked = validate(ProjectSchema, project, 'project.json');
-  if (!checked.ok) throw new ProjectOpError('登记表过不了 schema', checked.errors, 400);
-  return checked.data;
-}
+const dirOf = (root, kind) => path.join(root, 'prototypes', kind);
 
 /** 一个新名字：`名字 副本`，占了就 `名字 副本 2`、`… 3`。 */
 export function nextCopyKind(kind, taken) {
@@ -60,30 +41,17 @@ export async function duplicateProto(rootDir, { kind }) {
   const scene = await readProject(root);
   const taken = new Set(kindsOf(scene.project));
   idOk(kind);
-  if (!taken.has(kind)) {
-    throw new ProjectOpError(`没有素材 "${kind}"`, [{ path: 'project.json', message: '登记表里没有这个名字' }], 404);
-  }
+  if (!taken.has(kind)) protoError.missing(kind);
   const next = nextCopyKind(kind, taken);
-  const from = path.join(root, 'prototypes', kind);
-  const to = path.join(root, 'prototypes', next);
-  if (existsSync(to) && (await readdir(to)).length > 0) {
-    throw new ProjectOpError('目标目录不是空的', [{ path: to, message: '同名目录已有内容：不覆盖别人的东西' }], 409);
-  }
+  const to = dirOf(root, next);
+  await assertDirFree(to);
 
-  await cp(from, to, { recursive: true });
-  try {
-    // 目录里的 proto.json 自己还写着旧 kind：复制品必须改成新名，否则"目录名 ≠ kind"。
-    const proto = scene.prototypes.find((item) => item.proto.kind === kind)?.proto;
-    if (proto === undefined) throw new ProjectOpError('登记表与目录不同步', [{ path: fileOf(kind), message: '收录了目录却没有读进原型' }], 500);
-    const copied = validate(PrototypeSchema, { ...proto, kind: next }, fileOf(next));
-    if (!copied.ok) throw new ProjectOpError('副本过不了 schema', copied.errors, 400);
-    await writeDoc(root, fileOf(next), copied.data);
-    const project = checkProject(withRegistry(scene.project, [...scene.project.prototypes, fileOf(next)]));
-    await writeDoc(root, 'project.json', project);
-  } catch (error) {
-    await rm(to, { recursive: true, force: true });
-    throw error;
-  }
+  await cp(dirOf(root, kind), to, { recursive: true });
+  const proto = scene.prototypes.find((item) => item.proto.kind === kind)?.proto;
+  if (proto === undefined) throw protoError.outOfSync(kind);
+  // 目录里的 proto.json 自己还写着旧 kind：复制品必须改成新名，否则"目录名 ≠ kind"。
+  const copied = checkProto({ ...proto, kind: next }, fileOf(next), '副本过不了 schema');
+  await commitProto(root, { kind: next, doc: copied, project: appendProto(scene.project, next), dir: to });
   return { ok: true, kind: next, file: fileOf(next) };
 }
 
@@ -94,23 +62,18 @@ export async function renameProto(rootDir, { kind, next }) {
   const taken = new Set(kindsOf(scene.project));
   idOk(kind);
   idOk(next);
-  if (!taken.has(kind)) {
-    throw new ProjectOpError(`没有素材 "${kind}"`, [{ path: 'project.json', message: '登记表里没有这个名字' }], 404);
-  }
-  if (taken.has(next)) {
-    throw new ProjectOpError(`素材 "${next}" 已经有了`, [{ path: 'project.json', message: '同一个工程里素材名不能重复' }], 409);
-  }
-  const from = path.join(root, 'prototypes', kind);
-  const to = path.join(root, 'prototypes', next);
+  if (!taken.has(kind)) protoError.missing(kind);
+  if (taken.has(next)) protoError.taken(next);
+  const from = dirOf(root, kind);
+  const to = dirOf(root, next);
   const proto = scene.prototypes.find((item) => item.proto.kind === kind)?.proto;
-  if (proto === undefined) throw new ProjectOpError('登记表与目录不同步', [{ path: fileOf(kind), message: '收录了目录却没有读进原型' }], 500);
+  if (proto === undefined) throw protoError.outOfSync(kind);
 
   await renameDir(from, to);
   try {
-    const moved = validate(PrototypeSchema, { ...proto, kind: next }, fileOf(next));
-    if (!moved.ok) throw new ProjectOpError('改名后的原型过不了 schema', moved.errors, 400);
-    await writeDoc(root, fileOf(next), moved.data);
+    const moved = checkProto({ ...proto, kind: next }, fileOf(next), '改名后的原型过不了 schema');
     const prototypes = scene.project.prototypes.map((file) => (file === fileOf(kind) ? fileOf(next) : file));
+    await writeDoc(root, fileOf(next), moved);
     await writeDoc(root, 'project.json', checkProject(withRegistry(scene.project, prototypes)));
   } catch (error) {
     await renameDir(to, from).catch(() => undefined);
@@ -125,17 +88,14 @@ export async function deleteProto(rootDir, { kind }) {
   const scene = await readProject(root);
   const taken = new Set(kindsOf(scene.project));
   idOk(kind);
-  if (!taken.has(kind)) {
-    throw new ProjectOpError(`没有素材 "${kind}"`, [{ path: 'project.json', message: '登记表里没有这个名字' }], 404);
-  }
+  if (!taken.has(kind)) protoError.missing(kind);
   if (scene.project.prototypes.length <= 1) {
     throw new ProjectOpError('删不了最后一份素材', [{ path: 'project.json', message: '工程至少留一份素材；要清空请新建工程' }], 409);
   }
-  const dir = path.join(root, 'prototypes', kind);
   const stripped = checkProject(withRegistry(scene.project, scene.project.prototypes.filter((file) => file !== fileOf(kind))));
   await writeDoc(root, 'project.json', stripped);
   try {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dirOf(root, kind), { recursive: true, force: true });
   } catch (error) {
     await writeDoc(root, 'project.json', scene.project).catch(() => undefined);
     throw error;
@@ -155,24 +115,11 @@ export async function importDrawProto(rootDir, { kind, draw }) {
   const scene = await readProject(root);
   const taken = new Set(kindsOf(scene.project));
   const target = idOk((kind ?? draw?.kind ?? '').trim());
-  if (taken.has(target)) {
-    throw new ProjectOpError(`素材 "${target}" 已经有了`, [{ path: 'project.json', message: '同一个工程里素材名不能重复' }], 409);
-  }
+  if (taken.has(target)) protoError.taken(target);
   const checked = protoFromDrawRig({ ...draw, kind: target });
   if (!checked.ok) throw new ProjectOpError('draw 原型过不了 schema', checked.errors, 400);
-  const file = fileOf(target);
-  const dir = path.join(root, 'prototypes', target);
-  if (existsSync(dir) && (await readdir(dir)).length > 0) {
-    throw new ProjectOpError('目标目录不是空的', [{ path: dir, message: '这个素材目录已有内容：不覆盖别人的东西' }], 409);
-  }
-  await mkdir(dir, { recursive: true });
-  try {
-    await writeDoc(root, file, checked.data);
-    const project = checkProject(withRegistry(scene.project, [...scene.project.prototypes, file]));
-    await writeDoc(root, 'project.json', project);
-  } catch (error) {
-    await rm(dir, { recursive: true, force: true });
-    throw error;
-  }
-  return { ok: true, kind: target, file, bones: checked.data.bones.length };
+  const dir = dirOf(root, target);
+  await assertDirFree(dir);
+  await commitProto(root, { kind: target, doc: checked.data, project: appendProto(scene.project, target), dir });
+  return { ok: true, kind: target, file: fileOf(target), bones: checked.data.bones.length };
 }

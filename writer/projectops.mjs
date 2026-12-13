@@ -8,7 +8,7 @@
 // 但 **`project.json` 有旧版**（登记表），所以那一份必须走 writeDoc（原子写 + .bak）。
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
@@ -17,16 +17,12 @@ import { SCHEMA_VERSION } from '../contract/version.ts';
 import { isInside, resolveWithin } from './paths.mjs';
 import { readProject } from './read.mjs';
 import { writeDoc } from './write.mjs';
+import { ProjectOpError } from './op-error.mjs';
+import { appendProto, checkProto, fileOf, idOk, kindsOf, protoError } from './proto-registry.mjs';
+import { assertDirFree, commitProto } from './proto-write.mjs';
 
-export class ProjectOpError extends Error {
-  constructor(message, issues, status = 400) {
-    super(message);
-    this.name = 'ProjectOpError';
-    this.code = 'EPROJOP';
-    this.issues = issues;
-    this.status = status;
-  }
-}
+/** 旧入口继续可用：错误类型住在 `op-error.mjs`（P1 ⑧，让 `proto-registry` 不必反向 import）。 */
+export { ProjectOpError };
 
 const writeJson = (abs, doc) => writeFile(abs, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
 
@@ -145,43 +141,16 @@ export async function initProject(targetDir, options = {}) {
 export async function createProto(rootDir, options = {}) {
   const root = path.resolve(rootDir);
   const scene = await readProject(root);
-  const taken = new Set(scene.project.prototypes.map((file) => path.basename(path.dirname(file))));
-  const kind = (options.kind ?? nextProtoKind(taken)).trim();
-  if (taken.has(kind)) {
-    throw new ProjectOpError(`素材 "${kind}" 已经有了`, [
-      { path: 'project.json', message: '同一个工程里素材名（= 目录名）不能重复；换一个或留空走自动编号' },
-    ], 409);
-  }
+  const taken = new Set(kindsOf(scene.project));
+  const kind = idOk((options.kind ?? nextProtoKind(taken)).trim());
+  if (taken.has(kind)) protoError.taken(kind);
 
-  const file = `prototypes/${kind}/proto.json`;
   const blank = { kind, engine: 'fig', unit: 1, bones: [], parts: [], layers: [{ id: 'layer1', name: '图层 1' }] };
-  const project = { ...scene.project, prototypes: [...scene.project.prototypes, file] };
-  for (const [schema, doc, at] of [
-    [PrototypeSchema, blank, file],
-    [ProjectSchema, project, 'project.json'],
-  ]) {
-    const checked = validate(schema, doc, at);
-    if (!checked.ok) {
-      throw new ProjectOpError('素材名过不了 schema', checked.errors, 400);
-    }
-  }
-
+  const doc = checkProto(blank, fileOf(kind), '素材名过不了 schema');
   const dir = path.join(root, 'prototypes', kind);
-  if (existsSync(dir) && (await readdir(dir)).length > 0) {
-    throw new ProjectOpError('目标目录不是空的', [
-      { path: dir, message: '这个素材目录已有内容：不覆盖别人的东西，换一个名字' },
-    ], 409);
-  }
-
-  await writeDoc(root, file, blank);
-  try {
-    await writeDoc(root, 'project.json', project);
-  } catch (error) {
-    // 登记失败就把刚建的素材撤掉：宁可什么都没有，也不留一个"存在但未登记"的目录
-    await rm(dir, { recursive: true, force: true });
-    throw error;
-  }
-  return { ok: true, kind, file, prototypes: scene.project.prototypes.length + 1 };
+  await assertDirFree(dir);
+  await commitProto(root, { kind, doc, project: appendProto(scene.project, kind), dir });
+  return { ok: true, kind, file: fileOf(kind), prototypes: scene.project.prototypes.length + 1 };
 }
 
 /** 下一个没被占用的 `protoN`（从 1 起找最小空号，名字尽量短）。 */

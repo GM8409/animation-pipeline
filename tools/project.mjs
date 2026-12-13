@@ -17,6 +17,7 @@ const FLAG_WITH_VALUE = new Set(['--project', '--out', '--fs-root', '--fsRoot'])
  *
  *  `withValue`：本模块不认识的"后面跟一个值"的 flag（例如 import-draw 的 `--kind`，
  *  它的值可能带空格）。不传就是原来的行为。
+ *  @returns {{ flags: Record<string, unknown>, positionals: string[] }}
  */
 export function parseArgs(argv, withValue = []) {
   const valued = withValue.length === 0 ? FLAG_WITH_VALUE : new Set([...FLAG_WITH_VALUE, ...withValue]);
