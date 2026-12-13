@@ -212,6 +212,12 @@ function brushActions(current: string | null, bones: ActionBones) {
       if (!out.ok) return [];
       return out.select ?? (input.part === null ? [] : [input.part]);
     },
+    /** 橡皮落盘（M2-03）：整表替换笔迹；擦空的手绘实例由解释器删块。 */
+    onEraseStrokes: async (part: string, strokes: readonly Stroke[]): Promise<boolean> => {
+      if (current === null) return false;
+      const out = await bones.editResult(current, { k: 'strokeErase', part, strokes });
+      return out.ok;
+    },
   };
 }
 

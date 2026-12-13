@@ -1,0 +1,31 @@
+[
+  {
+    "two": "two",
+    "note": "2 笔待处理 · 完成后生成手绘实例"
+  },
+  {
+    "eraser-on": "eraser-on",
+    "note": "按住左键在笔迹上擦：整笔删除（半径 = 粗细 4）。",
+    "brush_on": "0"
+  },
+  {
+    "whole": "whole",
+    "note": "1 笔待处理 · 完成后生成手绘实例"
+  },
+  {
+    "fine": "fine",
+    "note": "2 笔待处理 · 完成后生成手绘实例"
+  },
+  {
+    "done": "done",
+    "status": "已提交一次编辑（124.8 ms）",
+    "ink_parts": 2,
+    "last_strokes": 2
+  },
+  {
+    "edit-erase": "edit-erase",
+    "before": 4,
+    "after": 3,
+    "status": "已提交「twoquad」这一轮编辑（32.4 ms）"
+  }
+]

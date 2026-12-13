@@ -97,6 +97,9 @@ export interface PaintCanvasProps {
   /** 手绘会话中（M2-01）：按下开始一笔，抬笔结束；点用原型局部坐标。 */
   readonly brushActive?: boolean;
   readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
+  /** 橡皮两档（M2-03）：按下开始擦，拖动连续擦，抬手 `done=true` 落一步。 */
+  readonly eraseActive?: boolean;
+  readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => void;
   /** 手绘预览块（未完成的本批笔迹）：只参与绘制，不参与命中 / 量盒。 */
   readonly previewPart?: Part | null;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */

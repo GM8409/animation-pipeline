@@ -35,13 +35,13 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
   const superHotRef = useRef<SuperHot | null>(null);
-  /** 手绘一笔进行中（原型局部）。 */
-  const brushRef = useRef<BrushDrag | null>(null);
+  const brushRef = useRef<BrushDrag | null>(null); // 手绘一笔进行中（原型局部）
+  const eraseRef = useRef<{ x: number; y: number } | null>(null); // 橡皮拖动：最后一个点，抬手收尾
   const dragRef = useRef<{ bone: string; joint: { x: number; y: number } } | null>(null);
   /** 姿态拖拽：起点角与起始增量；只改临时 pose，抬手不写盘。 */
   const poseDragRef = useRef<{ bone: string; joint: { x: number; y: number }; a0: number; p0: number; ik: boolean } | null>(null);
@@ -49,13 +49,10 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   /** 归点笔刷：按下后锁在这一笔，拖动只改临时权重表，抬手一次提交。 */
   const weightDragRef = useRef(false);
   const weightAtRef = useRef<{ x: number; y: number } | null>(null);
-  /** 拖角预览：`box` 是这一块的局部盒，抬 pointer 才落盘。 */
-  const resizeRef = useRef<{ part: string; index: number; box: Box; changed: boolean } | null>(null);
-  /** 拖点预览：点集是这一块的骨局部快照，抬 pointer 才落盘。 */
-  const pointPreviewRef = useRef<{ part: string; points: readonly (readonly [number, number])[] } | null>(null);
+  const resizeRef = useRef<{ part: string; index: number; box: Box; changed: boolean } | null>(null); // 拖角预览，抬 pointer 才落盘
+  const pointPreviewRef = useRef<{ part: string; points: readonly (readonly [number, number])[] } | null>(null); // 拖点预览
   const pointDragRef = useRef<{ part: string; index: number; start: { x: number; y: number }; points0: readonly (readonly [number, number])[]; changed: boolean } | null>(null);
-  /** `null` = 用"适配素材"那一份；一旦缩放/平移过就换成自己的值。 */
-  const viewRef = useRef<Viewport | null>(null);
+  const viewRef = useRef<Viewport | null>(null); // null = 用「适配素材」那份；缩放/平移过就换自己的
   const fitRef = useRef<Fit | null>(null);
   const sticksRef = useRef<readonly Stick[]>([]);
   const partsRef = useRef<readonly { readonly id: string; readonly box: Box }[]>([]);
@@ -139,6 +136,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     const fit = fitRef.current;
     if (point === null || fit === null) return;
     if (brushActive) { brushRef.current = brushStart(point, onBrushStroke); event.currentTarget.setPointerCapture(event.pointerId); return; }
+    if (eraseActive) { eraseRef.current = point; onErase?.(point, false); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (superPick) {
       // 超级选择只做拾取：骨优先；部件按底层→顶层找第一个命中的，点透上层。
       const hot = superHitOf(point, proto, sticksRef.current, partsRef.current, (viewRef.current ?? fit).scale);
@@ -202,6 +200,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   };
   const move = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     if (brushRef.current !== null) { const point = localOf(event); if (point !== null) brushRef.current = brushExtend(brushRef.current, point, onBrushStroke); return; }
+    if (eraseRef.current !== null) { const point = localOf(event); if (point !== null) { eraseRef.current = point; onErase?.(point, false); } return; }
     if (createTool !== null) {
       const point = localOf(event);
       const cam = viewRef.current ?? fitRef.current;
@@ -302,6 +301,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   };
   const up = (): void => {
     if (brushRef.current !== null) { brushRef.current = brushFinish(brushRef.current, onBrushStroke); return; }
+    if (eraseRef.current !== null) { const last = eraseRef.current; eraseRef.current = null; onErase?.(last, true); return; }
     panRef.current = null;
     if (weightDragRef.current) {
       weightDragRef.current = false;

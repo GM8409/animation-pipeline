@@ -91,7 +91,11 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
       return;
     }
     case 'paint': {
+      // 笔迹存在盒局部坐标（`makeStrokePart` 已减过盒原点）：这里先把原点补回来再画。
+      raster.save();
+      raster.translate(box.x, box.y);
       for (const stroke of paint.strokes) paintStroke(raster, stroke);
+      raster.restore();
       return;
     }
     default:

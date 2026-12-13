@@ -165,11 +165,13 @@ export type PartEdit =
    * 盒按笔迹包围盒算；插在层末（`layer` 空 = 默认层）。
    */
   | { readonly k: 'strokeCreate'; readonly id: string; readonly strokes: readonly Stroke[]; readonly bone: string | null; readonly layer?: string; readonly name?: string }
+  /** 橡皮落盘（M2-03）：整表替换剩余笔迹；擦空的手绘实例删块、几何实例丢 `strokes`。 */
+  | { readonly k: 'strokeErase'; readonly part: string; readonly strokes: readonly Stroke[] }
   /** 删整块部件（素材内的一个实例）；模型里点集 / 面 / 线随部件一起消失。 */
   | { readonly k: 'partDelete'; readonly part: string };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
-  if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd') return strokeEditOf(proto, edit);
+  if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd' || edit.k === 'strokeErase') return strokeEditOf(proto, edit);
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'rename') return renameOf(proto, edit);
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
@@ -244,7 +246,6 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
 }
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
-
 /** 改别名：只动 `name`，不碰 id（`part.bone`、撤销、测试都按 id 引用）。 */
 function renameOf(proto: FigProto, edit: Extract<PartEdit, { k: 'rename' }>): FigProto {
   const index = proto.parts.findIndex((part) => part.id === edit.part);

@@ -215,6 +215,12 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'strokeCreate') {
     return { proto: editPartOf(proto, edit), bone: edit.bone ?? '', select: [edit.id] };
   }
+  if (edit.k === 'strokeErase') {
+    // 擦空的手绘实例会被删块：选择集跟着落空，别把部件 id 留在选中里。
+    const out = editPartOf(proto, edit);
+    const alive = out.parts.some((part) => part.id === edit.part);
+    return { proto: out, bone: '', select: alive ? [edit.part] : [] };
+  }
   if (
     edit.k === 'strokeAdd' ||
     edit.k === 'box' ||

@@ -112,12 +112,14 @@ function Options({
 
 export interface BrushDock {
   readonly on: boolean;
+  readonly eraser: import('./usePaintBrush.ts').EraseMode;
   readonly color: string;
   readonly width: number;
   readonly alpha: number;
   readonly count: number;
   readonly target: string | null;
   readonly toggle: () => void;
+  readonly setEraser: (next: import('./usePaintBrush.ts').EraseMode) => void;
   readonly setColor: (next: string) => void;
   readonly setWidth: (next: number) => void;
   readonly setAlpha: (next: number) => void;
@@ -220,45 +222,76 @@ export function BrushPanel({ brush, onFinish }: { readonly brush: BrushDock; rea
       >
         {brush.on ? '收笔（关画笔）' : '画笔'}
       </button>
+      <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
+        <button
+          type="button"
+          data-testid="paint-eraser-whole"
+          data-on={brush.eraser === 'whole' ? '1' : '0'}
+          title="橡皮 · 整笔：擦到哪一笔就整笔删掉"
+          style={{ flex: 1 }}
+          onClick={() => brush.setEraser(brush.eraser === 'whole' ? 'off' : 'whole')}
+        >
+          橡皮 · 整笔
+        </button>
+        <button
+          type="button"
+          data-testid="paint-eraser-fine"
+          data-on={brush.eraser === 'fine' ? '1' : '0'}
+          title="橡皮 · 精细：按半径把笔迹切开，断口宽度 = 粗细值"
+          style={{ flex: 1 }}
+          onClick={() => brush.setEraser(brush.eraser === 'fine' ? 'off' : 'fine')}
+        >
+          橡皮 · 精细
+        </button>
+      </div>
+      {brush.eraser === 'off' ? null : (
+        <p className="muted" data-testid="paint-eraser-note" style={{ margin: '4px 0 0' }}>
+          按住左键在笔迹上擦：{brush.eraser === 'fine' ? '按半径切开' : '整笔删除'}（半径 = 粗细 {brush.width}）。
+        </p>
+      )}
       {brush.on ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          <span style={{ width: 40, color: '#8a8a96' }}>颜色</span>
+          <input
+            type="color"
+            data-testid="paint-brush-color"
+            aria-label="画笔颜色"
+            value={brush.color}
+            onChange={(event) => brush.setColor(event.target.value)}
+            style={{ width: 40, height: 24, padding: 0 }}
+          />
+          <span style={{ width: 40, color: '#8a8a96' }}>粗细</span>
+          <input
+            type="range"
+            data-testid="paint-brush-width"
+            aria-label="画笔粗细"
+            min={1}
+            max={40}
+            value={brush.width}
+            onChange={(event) => brush.setWidth(Number(event.target.value))}
+            style={{ flex: 1 }}
+          />
+          <span className="muted" style={{ width: 28, textAlign: 'right' }}>{brush.width}</span>
+        </div>
+      ) : null}
+      {brush.on || brush.eraser !== 'off' ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+          <span style={{ width: 40, color: '#8a8a96' }}>{brush.on ? '浓度' : '半径'}</span>
+          <input
+            type="range"
+            data-testid={brush.on ? 'paint-brush-alpha' : 'paint-eraser-radius'}
+            aria-label={brush.on ? '画笔浓度' : '橡皮半径'}
+            min={5}
+            max={100}
+            value={brush.on ? Math.round(brush.alpha * 100) : brush.width}
+            onChange={(event) => (brush.on ? brush.setAlpha(Number(event.target.value) / 100) : brush.setWidth(Number(event.target.value)))}
+            style={{ flex: 1 }}
+          />
+          <span className="muted" style={{ width: 28, textAlign: 'right' }}>{brush.on ? `${Math.round(brush.alpha * 100)}%` : brush.width}</span>
+        </div>
+      ) : null}
+      {brush.on || brush.eraser !== 'off' || brush.count > 0 ? (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-            <span style={{ width: 40, color: '#8a8a96' }}>颜色</span>
-            <input
-              type="color"
-              data-testid="paint-brush-color"
-              aria-label="画笔颜色"
-              value={brush.color}
-              onChange={(event) => brush.setColor(event.target.value)}
-              style={{ width: 40, height: 24, padding: 0 }}
-            />
-            <span style={{ width: 40, color: '#8a8a96' }}>粗细</span>
-            <input
-              type="range"
-              data-testid="paint-brush-width"
-              aria-label="画笔粗细"
-              min={1}
-              max={40}
-              value={brush.width}
-              onChange={(event) => brush.setWidth(Number(event.target.value))}
-              style={{ flex: 1 }}
-            />
-            <span className="muted" style={{ width: 28, textAlign: 'right' }}>{brush.width}</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <span style={{ width: 40, color: '#8a8a96' }}>浓度</span>
-            <input
-              type="range"
-              data-testid="paint-brush-alpha"
-              aria-label="画笔浓度"
-              min={5}
-              max={100}
-              value={Math.round(brush.alpha * 100)}
-              onChange={(event) => brush.setAlpha(Number(event.target.value) / 100)}
-              style={{ flex: 1 }}
-            />
-            <span className="muted" style={{ width: 28, textAlign: 'right' }}>{Math.round(brush.alpha * 100)}%</span>
-          </div>
           <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
             <button type="button" data-testid="paint-brush-done" style={{ flex: 1 }} disabled={brush.count === 0} onClick={onFinish}>
               完成
