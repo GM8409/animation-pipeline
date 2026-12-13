@@ -4,7 +4,7 @@
 // 这一组用 happy-dom（只有这一组），全局仍是 node（todo-3 风险 3：别把全局改掉）。
 // 断言按"语义"写：块的数量与位置、命令的内容；不按 CSS 细节写——样式全留 B3。
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorTrack } from '../../host/components/widgets/BehaviorTrack';
 import type { TrackBehavior } from '../../host/components/widgets/BehaviorTrack';
@@ -12,6 +12,7 @@ import { Scale, ticksOf } from '../../host/components/widgets/Scale';
 import type { DragEdgeCommand } from '../../host/commands';
 
 let host: HTMLDivElement | null = null;
+let root: Root | null = null;
 
 // React 19 的 act 需要这个标记，否则每条用例都刷一行 "not configured to support act(...)"。
 // 警告不是失败，但"每次运行都刷一屏警告"会让真警告被忽略。
@@ -20,8 +21,8 @@ let host: HTMLDivElement | null = null;
 const mount = (node: React.ReactNode) => {
   host = document.createElement('div');
   document.body.append(host);
-  const root = createRoot(host);
-  act(() => root.render(node));
+  root = createRoot(host);
+  act(() => root!.render(node));
   return { root, container: host };
 };
 
@@ -37,7 +38,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  // 只清 DOM 不 unmount 会把 React root 留在内存里：全量跑时同一个 worker 复用模块，
+  // 残留 root 的调度会串到下一个测试文件的 act 队列（cam 一带"世界视图没挂上"的可疑源）。
+  if (root !== null) act(() => root!.unmount());
+  root = null;
+  host?.remove();
   host = null;
   vi.unstubAllGlobals();
 });

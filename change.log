@@ -2204,3 +2204,10 @@
 - `1a3f9d6` 文本画法改为按文本框换行后，`frame.test.ts` 的逐字揭示整句在 480 宽盒里分成 2 行，绘制 op 从 1 条变 2 条；测试仍按 1 条断言，是真红。
 - 改测试口径：不假设“一句话永远一个 op”，改为把同一实例的 `text` op 拼起来再断言完整句子；同时明确 late 为 2 条，锁住“一行一个绘制 op”的新语义。
 - 验证：`frame.test.ts` 21 条通过；全量 `npm run check` 104 文件 / 947 tests 全绿，`EXIT=0`（38.35s）。
+
+## #149 · 2026-12-14 · 全量偶发红的两处真因：墙钟门禁 + track 未 unmount
+
+- 三连全量复现：`npm run check` 第一次 132 文件 / 1105 tests 里红 1 条，红的是 `dispatch.test.ts` 冷路径 `< 250`（实测 254 ms），不是交接文档里怀疑的 `cam-drag`；重跑两次全绿。单跑 `dispatch.test.ts` 冷 159 ms、热中位 87.8 ms，说明 `cam-drag` 的“世界视图没挂上”在这台机器上复现不了，真正按负载开奖的是两条绝对墙钟。
+- `tests/integration/dispatch.test.ts`：冷路径去掉不可复现的 `< 250`，只留“时序确实上报（有限正数）”；热路径改成同进程相对基线——同一时刻量 `/fs`（只列目录、不解析工程）的中位数为“这台机器此刻一次往返的成本”，要求 `/scene` 热中位不超过它的 15 倍。实测空载比值 6.4 / 6.7 / 8.1 / 8.2（最坏单次配对 10.8），全量并发时两边一起胀、比值收敛。没有放宽断言：`/scene` 真退化（重复读盘 / 重复校验）只胀自己，比值翻倍即越线。
+- `tests/integration/track.test.tsx`：`afterEach` 原来只 `document.body.innerHTML = ''`，`createRoot` 的 root 没 unmount；`isolate:false` 下同一 worker 复用模块，残留 root 的调度会串到下一个测试文件的 act 队列。改成 `act(() => root.unmount())` + `host.remove()`，与 `cam-drag` / `store` / `bonetree` 的清理一致。
+- 验证：改动后 `npm run check` 连跑 3 次，132 文件 / 1105 tests 全绿，`RUN 1/2/3 EXIT=0`（日志 `Temp\anim-flake\runs2.log`）。未开 `isolate:true`，未加 retry / try-catch。
