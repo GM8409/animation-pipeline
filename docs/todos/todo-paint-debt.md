@@ -222,6 +222,8 @@
 
 | `PaintStageCanvas` 81 → 约 13 | ✅ 提交（本次），**count 20 → 19** | 摊字段的活搬 `canvas/paint-stage-canvas-props.ts`：`flagsOf` / `refViewOf` 一并带走，再按"取景 / 骨 / 拾取 / 编辑点面 / 手绘与引力场 / 创建 / 落盘回调"七组各写一个构造器，`canvasViewOf()` 返回 `Omit<PaintCanvasProps,'proto'>`——**必填键少一个 tsc 就报**；可选键用一条编译期兜底（`Uncovered extends never ? true : Uncovered`）挡住"少写一个开关但 tsc 不报"的静默退化。`PaintStageCanvas` 只剩"挡非 fig + 按 `kind` 换代 key + 一次展开"。UI：`m0-check`（对象/编辑/骨架三态、绑定、姿态、两步撤销）、`m3-part-move`（跨层/同层/锁定）、`m2-field`（引力场开关与拖点落盘）原输出全通过。 |
 
+| `PaintSide` 84 → 约 11 | ✅ 提交（本次），**count 19 → 18** | 入参形状 + 两路分派 → `docks/paint-side-model.ts`：`PaintSideProps = PaintLayersProps & 8 项`（侧栏字段本来就是"图层管理器那组 + 素材/工程视图自己的几项"，不再各写一份同名字段），`assetsOf` / `layersOf` 两个构造器显式列字段；素材面板（选择素材 + 所属工程 + 复制/重命名/删除）整件搬 `docks/PaintAssets.tsx`。`PaintSide` 只剩 `section` + 一个三元。UI：`m4-proto`（复制/重命名/删除/回退）、`m3-layer-opacity`（拖 30% 不写盘 → 松手 0.3 → 撤销回 100）原输出通过。 |
+
 **这次拆出来的两个坑（都是"默认值从解构签名搬到 props 类型"带来的）**：
 
 1. **`undefined !== null`**：旧签名 `selectionDock = null`，新类型是 `selectionDock?: ReactNode`；`ObjectDocks` 里照着写 `props.selectionDock !== null`，等于"没传也算有"，`实例属性` 整块消失——`paint.test`/`paint-bind` 4 条红。改成 `!= null`（同时吃 `undefined`/`null`）才对。**判"外部没给"一律用 `!= null`，别用 `!== null`。**
