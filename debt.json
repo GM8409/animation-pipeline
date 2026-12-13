@@ -69,8 +69,8 @@
     },
     {
       "id": "fn-over-80",
-      "where": "32 个函数（见 list，`check-size --list-fn` 可随时重列）",
-      "count": 31,
+      "where": "30 个函数（见 list，`check-size --list-fn` 可随时重列）",
+      "count": 30,
       "list": [
         "runtime/evaluate.ts::evaluateAt",
         "runtime/interpreters/fig-fillet.ts::filletEdges",
@@ -101,12 +101,11 @@
         "host/paint/hooks/paint-brush-session.ts::usePaintBrushSession",
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites",
         "host/paint/hooks/usePaintWeight.ts::useWeightActions",
-        "host/paint/PaintChrome.tsx::PaintDocks",
         "host/paint/PaintShell.tsx::PaintRight"
       ],
-      "what": "2026-12-14 修 check-size 的函数体定位后，才第一次量准：32 个函数真身超 80 行（此前签名里带对象解构/返回类型对象的函数全被算成 1–2 行，是假绿）。最大的三个：`PaintStage` 337、`PartBox` 243、`PaintDocks` 219",
+      "what": "2026-12-14 修 check-size 的函数体定位后，才第一次量准：32 个函数真身超 80 行（此前签名里带对象解构/返回类型对象的函数全被算成 1–2 行，是假绿）。已拆：`PaintStage` 337→40、`PartBox` 243→70、`PaintDocks` 219→约 40（类型搬 `docks/paint-docks-model.ts`，三态各一个文件）",
       "impact": "80 行线现在**真生效**了：名单里的不算新债（不许再加长），名单外的超了就红；拆好一个必须同步删名单项+count 减 1，否则门禁报\"已修好但没下调\"",
-      "plan": "按\"一次动一个页面顺手拆\"推进：先 UI 壳（PaintStage/PartBox/PaintDocks/PaintToolbar），再 rewriter 侧（createWriterServer/initProject），核心运行时（evaluateAt/filletEdges）最后"
+      "plan": "按\"一次动一个页面顺手拆\"推进：先 UI 壳（PaintToolbar/EditPointDock/PaintLayers/PaintSelectionDock/BonePanel），再 rewriter 侧（createWriterServer/initProject），核心运行时（evaluateAt/filletEdges）最后"
     }
   ]
 }

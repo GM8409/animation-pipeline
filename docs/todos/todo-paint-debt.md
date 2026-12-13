@@ -202,8 +202,22 @@
 | **⑬ `isolate:false`** | ↩️ 试了，不改 | `isolate:true` 实测 **411 s**（现在 44 s，9 倍），且全量跑时 `lock-to-file` 的"重读之后再写就通了"报 `/op 500`——单跑该文件 6/6 过，判为 run 级不稳定（不是 isolate 本身带来的信息）。9 倍换一个仍会偶发的门禁不划算，**保持 `isolate:false`**，纪律写死：凡是 `setActive` 的用例必须在 `finally` 里 unmount（`paint-bind` / `inspector` / `bonetree` 已是这么写的）。 |
 | **⑭ Python 脚本进 CI** | ⛔ 无 CI 可进 | 仓库里没有 `.github/`、没有 CI 配置，`check:baseline` / `verify` 都是本机脚本。这一项先落空，等真有 CI 再说；在那之前 `tools/shots.mjs` 就是"人肉 CI"的入口。 |
 
+**拆函数批次（`fn-over-80` 名单逐项兑现，32 → 30）**：
+
+| 项 | 状态 | 做法 |
+| --- | --- | --- |
+| `PaintStage` 337 → 约 40 | ✅ 提交 `457829d` | props 类型 → `canvas/paint-stage-model.ts`；画布本体 → `canvas/PaintStageCanvas.tsx`（`flagsOf()` 算 showBones/boneEdit/poseMode/objectMode，`refViewOf()` 收 refs）；右键菜单 → `canvas/StageOpsMenu.tsx`；坐标与开关 → `canvas/useStageOps.ts`（`open`/`close` 走 `useCallback` 稳身份，四条 effect 管"离开对象态关 / 绑定拾取关 / superPick 时 Esc 只关拾取"）。**顺带修真 bug**：真键盘 Esc 关不掉右键菜单——`PaintOpsMenu` 的监听依赖 `onClose` 身份、每次渲染重挂，而 Esc 又触发转态重渲染，浏览器在派发中快照监听器、被摘掉的就不再调用（合成事件能关，所以此前没人发现）。改 `closeRef` + 监听只挂一次，新增 `docs/shots/p2/ops-menu.py` 四条断言。新拆出的 `PaintStageCanvas` 81 行顶线，故名单项换成它，count 不动。 |
+| `PartBox` 243 → 约 70 | ✅ 提交 `62a75b8`，**count 32 → 31** | 类型与推导 → `canvas/part-box-model.ts`（`PartBoxProps` / `PartStyle` / `PartPaint` / `paintOf()`，`PartPaint` 里放收窄后的 `proto: FigProto` 免得各处判 engine）；字段块拆 `PartFillFields` / `PartStrokeFields` / `PartPointFields` / `PartAlphaField`。testid 与行为一字不动，`m3-part-alpha.py` 原输出通过。 |
+| `PaintDocks` 219 → 约 40 | ✅ 提交（本次），**count 31 → 30** | 入参 96 行类型 → `docks/paint-docks-model.ts`（`PaintDocksProps`，**不含**任何 `= 默认值`，默认值留在分发处，避免"两处默认"）；对象态 → `docks/ObjectDocks.tsx`（实例属性 + `CreateDock`）；编辑态 → `docks/EditDocks.tsx`（点边面坞 + 手绘坞，**两块可同时出现**，不能二选一 return）；骨架/结构 → `docks/SkeletonPanels.tsx`（页签、树、姿态、`RigDock`、归点坞，按 `skeleton`/`editSub==='bone'` 各自出）。`PaintChrome.tsx` 只剩"按态挑坞 + 摆公共块（`selectionDock`/参考图/日志/视图）"。 |
+
+**这次拆出来的两个坑（都是"默认值从解构签名搬到 props 类型"带来的）**：
+
+1. **`undefined !== null`**：旧签名 `selectionDock = null`，新类型是 `selectionDock?: ReactNode`；`ObjectDocks` 里照着写 `props.selectionDock !== null`，等于"没传也算有"，`实例属性` 整块消失——`paint.test`/`paint-bind` 4 条红。改成 `!= null`（同时吃 `undefined`/`null`）才对。**判"外部没给"一律用 `!= null`，别用 `!== null`。**
+2. **JSX 顺序是行为**：原函数里 `selectionDock` 在"点边面坞"之后、"实例属性"之前，骨架坞还在更后面。重排成"骨架/编辑/对象三组并列"会把多选坞挤到骨架坞下面，视觉顺序变了但 tsc 不报。现在是 `EditDocks → selectionDock → ObjectDocks → SkeletonPanels → refDock → logDock → ViewDock`，与旧 DOM 顺序逐段对齐。
+
+
 **下一步建议（按性价比）**：
 
 1. ⑪ 你给个话：这三帧算数就 `npm run baseline:write` 重刷 + 把 baseline 挂进 `check`；不算数就先盯 `body` 段的构图。
-2. `fn-over-80` 的 32 个函数：先从 UI 壳下手（`PaintStage` 337 / `PartBox` 243 / `PaintDocks` 219 / `PaintToolbar` 142），它们都是"一个组件里塞了三四段互不相干的 JSX"，拆完顺手把名单项删掉、count 减。
+2. `fn-over-80` 剩 30 个：UI 壳里还有 `EditPointDock` 201 / `PaintLayers::LayerRow` 170 / `PaintSelectionDock` 170 / `PaintToolbar` 142 / `PaintLayers` 135 / `PaintRight` 130 / `BonePanel` 216，仍是"一个组件塞三四段 JSX"的同一病，可按本次三件套的套路继续；`createWriterServer` 145 / `initProject` 89 与 `evaluateAt` 83 / `filletEdges` 185 放后面单独一批。
 3. `output-reads` 14 处收敛成 `layoutOfStage(project)`：这是债表里唯一"改一处要动十四处"的真风险。
