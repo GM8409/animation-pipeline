@@ -272,6 +272,83 @@ export function rangeCountOf(proto: FigProto, bone: string): number {
   return count;
 }
 
+/** 多骨半径内的点数：按 `part:index` 去重（draw 的 `rangeCountOfMany` 同一条）。 */
+function rangeCountOfMany(proto: FigProto, bones: readonly string[]): number {
+  const rest = framesOf(proto, undefined);
+  const unit = proto.unit ?? 1;
+  const seen = new Set<string>();
+  for (const bone of bones) {
+    if ((proto.bones.find((item) => item.id === bone)?.wtR ?? 0) <= 0) continue;
+    for (const part of proto.parts) {
+      if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
+      const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+      if (points === undefined) continue;
+      const world = restPointsOf(part, rest, unit);
+      if (world.length !== points.length) continue;
+      for (let i = 0; i < world.length; i += 1) {
+        if (seen.has(`${part.id}:${i}`)) continue;
+        if (rangeWeightAt(proto, bone, world[i]!) > 0) seen.add(`${part.id}:${i}`);
+      }
+    }
+  }
+  return seen.size;
+}
+
+/** 该骨有没有可归点目标（可见、含该骨、有显式点集）：范围半径 / 应用只在有目标时开放。 */
+function weightTargetCountOf(proto: FigProto, bones: readonly string[]): number {
+  return bones.filter((bone) => proto.parts.some((part) => {
+    if (!usesBone(part, bone) || !visiblePart(proto, part)) return false;
+    return part.paint.type === 'shape' && part.paint.points !== undefined;
+  })).length;
+}
+
+/** 把一份补丁先套进原型（只换 `wts / binds`），供下一根骨在最新权重上继续算范围。 */
+function withPatch(proto: FigProto, patch: WeightPatch): FigProto {
+  return {
+    ...proto,
+    parts: proto.parts.map((part) => {
+      if (part.id !== patch.part) return part;
+      const next: Part = { ...part, wts: patch.wts.map((row) => (row === null ? null : row.map((weight) => ({ ...weight })))) };
+      if (patch.binds !== undefined) next.binds = [...patch.binds];
+      return next;
+    }),
+  };
+}
+
+/**
+ * 多骨范围归点：逐骨在「已套上一根骨补丁」的原型上算，最后一并交一次 `weightsAll`。
+ * 顺序与 draw 的 `ids.forEach(applyRangeWeights)` 一致；同一部件被多根骨碰到时以最后一笔为准。
+ */
+function rangePatchesAllOf(proto: FigProto, bones: readonly string[]): readonly WeightPatch[] {
+  let work = proto;
+  const merged = new Map<string, WeightPatch>();
+  for (const bone of bones) {
+    const patches = rangePatchesOf(work, bone);
+    for (const patch of patches) {
+      merged.set(patch.part, patch);
+      work = withPatch(work, patch);
+    }
+  }
+  return [...merged.values()];
+}
+
+/** 骨架多选的一屏数：有目标的骨数、半径内点数（按点去重）、一次交 `weightsAll` 的补丁。 */
+export interface MultiRange {
+  readonly targets: number;
+  readonly count: number;
+  readonly patches: readonly WeightPatch[];
+}
+
+/** 多骨共同能力的唯一入口：目标骨、半径内点数与补丁一次算齐，宿主不用自己拼三个函数。 */
+export function multiRangeOf(proto: FigProto, bones: readonly string[]): MultiRange {
+  const ranged = bones.filter((id) => (proto.bones.find((item) => item.id === id)?.wtR ?? 0) > 0);
+  return {
+    targets: weightTargetCountOf(proto, bones),
+    count: rangeCountOfMany(proto, ranged),
+    patches: rangePatchesAllOf(proto, ranged),
+  };
+}
+
 /** 权重是否就是 binds 上的等权基线（draw 的 `weightsAreRigid`）。 */
 function isRigidWeights(part: Part): boolean {
   const ids = part.binds ?? [];

@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { FigProtoShape } from '../../contract/schema/fig.ts';
 import type { FigProto } from '../../contract/schema/fig.ts';
-import { applyWeightRow, brushIndicesAt, hasResettableWeights, rangeCountOf, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
+import { applyWeightRow, brushIndicesAt, hasResettableWeights, multiRangeOf, rangeCountOf, rangePatchesOf, weightViewOf } from '../../runtime/interpreters/fig-weight.ts';
 import { bindPartOf } from '../../runtime/interpreters/fig-struct.ts';
+import { figEdit } from '../../runtime/interpreters/fig.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
 
 const square = [
@@ -125,6 +126,39 @@ describe('范围计数与重置权重', () => {
     const proto = mixed();
     expect(rangeCountOf(proto, 'root')).toBe(2);
     expect(rangeCountOf(proto, 'arm')).toBe(1);
+  });
+
+  it('从没刷过权重的部件：范围补丁也能铺出第一笔（不是只改已有 wts）', () => {
+    const base = protoOf({
+      id: 'p',
+      bone: 'root',
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      paint: { type: 'shape', fill: '#fff', points: square },
+    });
+    const patches = rangePatchesOf(base, 'root');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.wts[0]?.some((weight) => weight.bone === 'root')).toBe(true);
+    expect(patches[0]!.binds).toEqual(['root']);
+  });
+
+  it('多骨半径计数按点去重：root 与 arm 重叠的那一点只算一次', () => {
+    const proto = mixed();
+    expect(multiRangeOf(proto, ['root', 'arm']).count).toBe(2);
+    expect(multiRangeOf(proto, ['root', 'arm', 'missing']).targets).toBe(2);
+  });
+
+  it('多骨范围补丁逐骨递推：重叠点两根骨同时有权重，仍交一次 weightsAll', () => {
+    const patches = multiRangeOf(mixed(), ['root', 'arm']).patches;
+    expect(patches).toHaveLength(1);
+    const overlap = patches[0]!.wts[1]!;
+    expect(overlap.map((weight) => weight.bone).sort()).toEqual(['arm', 'root']);
+    const next = editPartOf(mixed(), { k: 'weightsAll', edits: patches });
+    expect(next.parts[0]!.wts?.[1]?.map((weight) => weight.bone).sort()).toEqual(['arm', 'root']);
+  });
+
+  it('批量写半径：每根骨的 wtR 一次落盘', () => {
+    const out = figEdit(mixed(), { k: 'wtRAll', bones: ['root', 'arm'], wtR: 0.4 }).proto;
+    expect(out.bones.map((bone) => bone.wtR)).toEqual([0.4, 0.4]);
   });
 
   it('等权基线不算可重置，混合权重才算', () => {

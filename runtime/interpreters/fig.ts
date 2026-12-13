@@ -179,6 +179,8 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
   /** 范围归点半径（draw 的 `bone.wtR`）：0 = 不参与范围归点。 */
   | { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }
+  /** 一批骨统一写范围半径（draw 的「骨架共同能力」·影响半径，多值一次落盘）。 */
+  | { readonly k: 'wtRAll'; readonly bones: readonly string[]; readonly wtR: number }
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
   | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
   /** 图层增删 / 排序 / 显隐 / 锁定 / 改名，以及把部件移入另一层。 */
@@ -245,6 +247,10 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
   if (edit.k === 'name') return setAttrsOf(proto, edit.bone, { name: edit.name });
   if (edit.k === 'wtR') return setAttrsOf(proto, edit.bone, { wtR: edit.wtR });
+  if (edit.k === 'wtRAll') {
+    const next = edit.bones.reduce((out, bone) => setAttrsOf(out, bone, { wtR: edit.wtR }).proto, proto);
+    return { proto: next, bone: '' };
+  }
   if (edit.k === 'parentAll') return reparentAllOf(proto, edit.bones, edit.parent);
   if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);

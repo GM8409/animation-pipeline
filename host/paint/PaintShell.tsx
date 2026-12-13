@@ -36,10 +36,12 @@ import { useEditDelete } from './usePaintEditDelete.ts';
 import { usePaintWeightFor } from './usePaintWeightFor.ts';
 import { PaintWeightDock } from './PaintWeightDock.tsx';
 import { PaintSelectionDock } from './PaintSelectionDock.tsx';
+import { PaintBoneBatch } from './PaintBoneBatch.tsx';
 import { poseWeightMarks } from './paint-weight-marks.ts';
 import type { PaintShow } from './ViewDock.tsx';
 import { usePaintDisplay } from './paint-display.ts';
 import { usePaintSelection } from './usePaintSelection.ts';
+import { layerOfPart, paintScene } from './paint-scene.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -69,34 +71,10 @@ function PaintEarly() {
   );
 }
 
-/** 取数：当前素材、它的骨树、选中的骨、画布尺寸。`PaintBody` 只管把这几样交给四个块。 */
-function paintScene(state: SceneState, kind: string | null, bone: string | null) {
-  const scene = state.scene;
-  const first = scene?.prototypes.find((proto) => proto.engine === 'fig')?.kind ?? scene?.prototypes[0]?.kind ?? null;
-  const current = kind ?? first;
-  const found = scene === null || current === null ? null : findProto(scene, current);
-  const tree = found === null ? [] : boneTreeOf(found.proto);
-  return {
-    current,
-    found,
-    tree,
-    node: tree.find((item) => item.id === bone) ?? null,
-    total: scene?.prototypes.length ?? 0,
-    width: scene?.project.output.w ?? 1280,
-    height: scene?.project.output.h ?? 720,
-  };
-}
-
 /**
  * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
  * 写盘手柄、由状态算出的素材与骨树。`PaintBody` 只负责把这包东西交给五个块。
  */
-function layerOfPart(scene: ReturnType<typeof paintScene>, id: string | null): string | null {
-  if (id === null || scene.found?.proto.engine !== 'fig') return null;
-  const proto = scene.found.proto;
-  return proto.parts.find((item) => item.id === id)?.layer ?? proto.layers?.[0]?.id ?? null;
-}
-
 function usePaintState() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   const [kind, setKind] = useState<string | null>(null);
@@ -300,7 +278,16 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
   const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, layer, setLayer, point, point2, setPoint2, editSub, edges, setEdges, face, addMode, setAddMode, setEditSub, skeleton, edit, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, policy, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
   const { found, tree, node } = scene;
-  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onDeleteSelected={() => { void actions.onDeleteParts(selParts).then((ok) => { if (ok) clearSelection(); }); }} onUnbind={() => { void actions.onBindParts(selParts, null); }} unbindReason={policy.actions.unbind.reason} onClear={clearSelection} /> : null;
+  const boneBatch = edit && editSub === 'bone' && selBones.length > 0 && found?.proto.engine === 'fig'
+    ? <PaintBoneBatch
+        proto={found.proto}
+        bones={selBones}
+        onEdit={(change) => { if (scene.current !== null) void actions.onBone(scene.current, change); }}
+        showBuffer={weight.showBuffer}
+        onShowBuffer={weight.setShowBuffer}
+      />
+    : null;
+  const selectionDock = selParts.length + selBones.length > 1 ? <PaintSelectionDock found={found} parts={selParts} bones={selBones} onRemovePart={removePart} onRemoveBone={removeBone} onDeleteSelected={() => { void actions.onDeleteParts(selParts).then((ok) => { if (ok) clearSelection(); }); }} onUnbind={() => { void actions.onBindParts(selParts, null); }} unbindReason={policy.actions.unbind.reason} onClear={clearSelection} boneBatch={boneBatch} /> : null;
   return (
     <>
       <PaintDocks

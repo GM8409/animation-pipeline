@@ -78,6 +78,7 @@ export function drawBonesMode(
       unit: options.view.unit ?? 1,
       restPoint: options.restPoint,
       restStick,
+      bones,
     });
     ctx.restore();
     return;
@@ -94,6 +95,8 @@ export function drawBonesMode(
       showBuffer: weight.showBuffer,
       showPreOutline: weight.showPreOutline,
       restStick,
+      bones,
+      sticks: options.sticks,
     });
   }
 }
@@ -110,6 +113,7 @@ export function drawWeightLayer(
     readonly unit: number;
     readonly restPoint: { readonly x: number; readonly y: number } | null;
     readonly restStick: Stick | null;
+    readonly bones?: readonly string[];
   },
 ): void {
   drawWeightOverlay(ctx, sticks, {
@@ -126,5 +130,6 @@ export function drawWeightLayer(
     showBuffer: options.weight.showBuffer,
     showPreOutline: options.weight.showPreOutline,
     restStick: options.restStick,
+    bones: options.bones,
   });
 }

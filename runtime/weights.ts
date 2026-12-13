@@ -7,13 +7,14 @@ import {
   applyWeightRow,
   brushIndicesAt,
   hasResettableWeights as figResettable,
+  multiRangeOf as figMultiRangeOf,
   rangeCountOf as figRangeCountOf,
   rangePatchesOf,
   weightViewOf as figWeightViewOf,
 } from './interpreters/fig-weight.ts';
-import type { WeightOp, WeightPatch, WeightPointState, WeightPointView, WeightRow, WeightRows, WeightView } from './interpreters/fig-weight.ts';
+import type { MultiRange, WeightOp, WeightPatch, WeightPointState, WeightPointView, WeightRow, WeightRows, WeightView } from './interpreters/fig-weight.ts';
 
-export type { WeightOp, WeightPatch, WeightPointState, WeightPointView, WeightRow, WeightRows, WeightView };
+export type { MultiRange, WeightOp, WeightPatch, WeightPointState, WeightPointView, WeightRow, WeightRows, WeightView };
 
 const EMPTY: WeightView = { parts: [], total: 0, one: 0, multi: 0, off: 0 };
 
@@ -29,6 +30,11 @@ export function weightViewOf(
 /** 范围归点：按 `bone.wtR` 生成权重补丁；非 fig 原样返回空。 */
 export function rangeWeightPatchesOf(proto: Prototype, bone: string): readonly WeightPatch[] {
   return proto.engine === 'fig' ? rangePatchesOf(proto, bone) : [];
+}
+
+/** 多骨共同能力：目标骨数 / 半径内点数 / 一次 `weightsAll` 的补丁；非 fig 全空。 */
+export function multiRangeOf(proto: Prototype, bones: readonly string[]): MultiRange {
+  return proto.engine === 'fig' ? figMultiRangeOf(proto, bones) : { targets: 0, count: 0, patches: [] };
 }
 
 /** 该骨半径内的点数（范围坞的「半径内 N 点」）。 */

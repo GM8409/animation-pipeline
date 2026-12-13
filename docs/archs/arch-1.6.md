@@ -155,6 +155,8 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 **权重：已进 schema（2026-12-13 更新）。** 旧的"不进 schema、导入期拒 multi"口径作废：`Part.binds` / `Part.wts` 已落 `contract/schema/fig.ts`，`assertFig` 校验 `wts` 与 `points` 同长、权重骨 ∈ `binds`、每点权重和为 1；多骨点由 `fig-skin.ts` 逐点混合（draw 的 `softDeformer` 同一条），不再是导入期拒收项。
 
+**骨架多选的共同能力（2026-12-13）。** 编辑 · 骨架里选中多根骨时，选中坞给 draw 的 `selBoneTools`：影响半径多值输入（一次 `wtRAll` 写全部选中骨）、半径内点数（`rangeCountOfMany` 按 `part:index` 去重）、应用（`rangePatchesAllOf` 逐骨在已套上一笔补丁的原型上算，最终仍是一次 `weightsAll` / 一次撤销）、显示缓冲区（按选中骨各画一圈）。只改 `wts / binds`，点集与盒不动；只有显式点集且有绑定目标的骨才开放半径。与 draw 的差别只在草稿制：这批写入落在编辑草稿里，点「完成」才写盘。
+
 ### H2.2 四条校验（不是约定，是 superRefine）
 
 以下四条在 B0 只是注释或没写，B1 落进 schema。理由统一：这些数据一旦合法，B4 的骨链变换与 B5 的编译会拿到无法解释的输入。

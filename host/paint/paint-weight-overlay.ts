@@ -121,6 +121,10 @@ export interface WeightOverlayOptions {
   readonly showPreOutline: boolean;
   /** 静息骨架段，只有当前骨那一段用于缓冲区。 */
   readonly restStick: Stick | null;
+  /** 骨多选：缓冲区按这一组骨各画一圈（draw 的「骨架共同能力」）。 */
+  readonly bones?: readonly string[];
+  /** 当前姿态下的骨段（多骨缓冲用）；缺省退回 `restStick`。 */
+  readonly sticks?: readonly Stick[];
 }
 
 /** 点位 / 预览 / hover / 刷圈；骨架与缓冲区由调用方按开关先画。 */
@@ -195,18 +199,24 @@ export function drawWeightMarks(ctx: CanvasRenderingContext2D, options: {
   readonly showBuffer: boolean;
   readonly showPreOutline: boolean;
   readonly restStick: Stick | null;
+  readonly bones?: readonly string[];
+  readonly sticks?: readonly Stick[];
 }): void {
   const { view, cam, tree, bone, unit, showBuffer, showPreOutline } = options;
-  if (bone !== null && showBuffer) {
-    const node = tree.find((item) => item.id === bone) ?? null;
-    drawBoneBuffer(ctx, options.restStick, node?.wtR ?? 0, unit, cam);
+  if (showBuffer) {
+    const ids = options.bones !== undefined && options.bones.length > 0 ? options.bones : (bone === null ? [] : [bone]);
+    for (const id of ids) {
+      const node = tree.find((item) => item.id === id) ?? null;
+      const stick = options.sticks?.find((item) => item.id === id) ?? (id === bone ? options.restStick : null);
+      drawBoneBuffer(ctx, stick, node?.wtR ?? 0, unit, cam);
+    }
   }
   if (showPreOutline) drawPreOutlines(ctx, view, cam);
 }
 
 /** 完整叠加层：缓冲区 / 前置轮廓 / 骨架压暗 / 点。 */
 export function drawWeightOverlay(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], options: WeightOverlayOptions): void {
-  drawWeightMarks(ctx, options);
+  drawWeightMarks(ctx, { ...options, sticks });
   drawWeightSticks(ctx, sticks, options.cam, options.bone);
   drawWeightPoints(ctx, options);
 }

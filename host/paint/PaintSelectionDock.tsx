@@ -1,6 +1,7 @@
 // 选中坞：选择集 >1 时代替「实例属性」，逐项列实例 / 骨、可单删、可清空（draw 的 `选中` 面板）。
 //
 // 批量操作（绑定 / 组合 / 删除选中对象…）是下一阶段，这里不放灰按钮占位。
+import type { ReactNode } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 
@@ -16,6 +17,7 @@ export function PaintSelectionDock({
   onUnbind,
   unbindReason,
   onClear,
+  boneBatch = null,
 }: {
   readonly found: Found;
   readonly parts: readonly string[];
@@ -28,6 +30,8 @@ export function PaintSelectionDock({
   readonly onUnbind: () => void;
   readonly unbindReason: string;
   readonly onClear: () => void;
+  /** 编辑 · 骨架的「骨架共同能力」：影响半径 / 应用 / 缓冲区。 */
+  readonly boneBatch?: ReactNode;
 }) {
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
   const layerName = (id: string): string | null => {
@@ -64,6 +68,7 @@ export function PaintSelectionDock({
           </li>
         ))}
       </ul>
+      {boneBatch}
       <button type="button" data-testid="paint-selection-clear" style={{ marginTop: 8, width: '100%' }} onClick={onClear}>
         清空选择
       </button>

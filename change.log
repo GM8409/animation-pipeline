@@ -19,6 +19,48 @@
 
 ---
 
+## #134 · 2026-12-13 · 骨架多选共同能力（影响半径 / 应用 / 缓冲区）
+
+**做了什么**
+- 选中坞新增「骨架共同能力」（`host/paint/PaintBoneBatch.tsx`），只在编辑 · 骨架且选中骨时出现：作用对象「共同作用于 N 根骨」、影响半径（多值显示「多值」）、半径内 N 点、应用、显示缓冲区。
+- 半径一次写全部选中骨：`setWtRAllOf` + `BoneEdit {k:'wtRAll', bones, wtR}`；值不同时输入框留空并显示「多值」，与 draw 的 `boneBatchView` 同口径。
+- 应用按 draw 的逐骨顺序：新增 `rangePatchesAllOf`（每根骨在“已套上一根骨补丁”的原型上算范围，再合成一份 `weightsAll`），仍是一次编辑 / 一次撤销；`rangeCountOfMany` 按 `part:index` 去重，`weightTargetCountOf` 只把“可见、含该骨、有显式点集”的骨当目标。
+- 缓冲区改多骨：`drawWeightMarks` 收 `bones + sticks`，按选中骨各画一圈；单选仍退回当前骨 + 静息段。
+
+**为什么这么做**
+- draw 实机（`chair-1`，编辑 · 骨架，选中 `b2+b3`）里 `selBoneTools` 只在编辑骨架出现：`作用对象 共同作用于 2 根骨`、影响半径 `0`、半径内 `—`、应用禁用（半径 0）、显示缓冲区；姿态态同一选择集不显示这块。策略在 `interaction.js:172-224`（半径 / 应用 / 缓冲区），应用循环在 `skeletonPanel.js:56-92`，`applyRangeWeights` 在 `rig/weights.js:276-301`。
+- 用户口径：这些是素材装配的批量操作，属于绘画台；剪辑侧不参与。半径应用只改 `wts / binds`，几何不动。
+
+**怎么验的**
+- 单测 `tests/unit/fig-weight.test.ts` 新增 4 条：无 `wts` 的部件范围补丁也能铺第一笔；`rangeCountOfMany` 重叠点去重（root+arm = 2）；`rangePatchesAllOf` 重叠点两根骨同时有权重且仍交一次 `weightsAll`；`setWtRAllOf` 两根骨一次写半径。`npm run check`：87 文件 / 817 tests 全绿，`check-size / check-layers / check-migrate` 全绿。
+- 实机 `_rig-test`（给 `upperArm` 造 `binds=[upper,fore]`、逐点 0.5/0.5 基线）：编辑 · 骨架点 `upper` + Shift `fore` → 选中坞 2 项 + 「共同作用于 2 根骨」；半径填 40 → 「半径内 64 点」、应用可点；应用 → 完成 → 落盘 `upper/fore.wtR=40`，`upperArm.wts[16] = upper .403 / fore .597`，`wts[0] = upper 1`；截图 `docs/shots/2026-12-13-skbatch-sel.png`、`...-skbatch-applied.png`；draw 对照 `docs/shots/draw/2026-12-13-draw-sk-multibone.png`。
+- 发现一个真事实：部件只绑一根骨时，半径应用是“有效无变化”（单骨权重归一后仍是 1），`rangePatchesOf` 会返回 0 条补丁——这是 draw `setWeightsAt` 同样归一的结果，不是漏写；要多骨基线才看得到混合值。
+
+**下一步**
+- 骨架多选剩余：批量删骨（draw 整棵子树 vs 我们单骨有子骨即拒，口径未拍板）、选中坞单选骨也出现（draw 同）、D 阶段组合 / 合并 / 布尔 / 层级重排 / 复制镜像。
+
+**做了什么**
+- 新增 `runtime/interpreters/fig-rig.ts`：`boneScopeOf` 按父先序展开选中骨的整棵子树，`rigTransformOf` 把世界相似变换（平移 / 等比缩放 / 绕心旋转）逐骨换回父局部——平移只改 `x/y`，旋转改根 `ang`，缩放改 `len` 与 `wtR`；子骨相对字段不动，不 `norm360`（保留原负角表示，避免平移时无关骨被改写）。
+- `BoneEdit` 加 `{k:'rig', bones, sim}`；新增 `host/paint/paint-rig.ts`（`rigScopeOf` / `rigObbOf` / `rigPreviewOf`，根骨定朝向、段端点投影取包围、padding 0.03×unit）与 `usePaintRig.ts`（move / scale / rotate 三种会话，锁快照按增量预览整份 `proto`）。
+- `paint-canvas-down` 的对象态先走 `downObjectBone`：骨树旋转柄（7px / `cam.scale`）→ 8 方柄（12px，且要求 `parts.length === 0`）→ 骨关节 / 骨段 → 回落部件；Shift 只加减选不拖。`paint-overlay-sel` 只在“选了骨、没选部件”时画骨树框（draw `rigHandleAt` 同口径）。`PaintCanvas` 预览优先级 `rig.previewRef ?? scales ?? rotate ?? shapedView`，抬手先 `rig.finish` 落盘。
+
+**为什么这么做**
+- 对齐 draw 实测与 `rig/bone.js:319-380` 的 `bakeRigSimilarity`：拖骨树是**整棵子树的相似变换**，不是 FK 单骨旋转；已绑定部件的数据一个数不改，只随骨帧变形（draw 注释“拖动只改骨架，已绑定实例不动”）。
+- 用户口径：骨树变换属于素材装配（对象态），剪辑侧不参与；有部件选中时不出骨树柄，避免与部件组框抢。
+
+**怎么验的**
+- 单测 `tests/unit/fig-rig.test.ts` 5 条：平移根骨只改 `x/y`、平移子骨换算父局部、绕原点转 90° 根 `ang+90`、缩放 2 倍 `len`/相对偏移/`wtR` 同缩且未选支不动、`boneScopeOf` 展开子树并走 `figEdit` 入口。`npm run check`：86 文件 / 813 tests 全绿，`check-size / check-layers / check-migrate` 全绿。
+- 实机 `_rig-test`（bones 副本，writer 5182）：
+  - 点 `upper`（615,460）→ 骨树细条框 + 8 柄 + 旋转柄；拖共享关节 (764,460)→(764,500)：`upper.y 0→15.84`、`fore` 相对字段不变，状态栏「已变换 1 节骨树」；截图 `docs/shots/2026-12-13-rigbox-sel.png`、`...-rigbox-dragging.png`、`...-rigbox-done.png`。
+  - 旋转柄 (743,434)→(770,490)：`upper.ang 129.72`，`x/y` 绕骨树心换位（根点随树心转动），`fore` 不动；截图 `...-rigrotate-dragging.png`、`...-rigrotate-done.png`。
+  - 右中柄 (1012,458)→(1062,458)：`k≈1.1589`，`upper.len 139.07`、`fore.x 139.07`、`fore.len 115.89` 同比；截图 `...-rigscale-dragging.png`、`...-rigscale-done.png`。
+  - Shift 选 `upper+fore` 拖关节上移：状态栏「已变换 2 节骨树」，`upper.y -11.88`、`fore` 相对不动，未重复平移；截图 `...-rigmulti-sel.png`、`...-rigmulti-done.png`。
+
+**下一步**
+- 骨架态多选与 draw 的剩余差口（`todo-paint-state.md` 多选阶段 D 起）；之后把对象态“选中部件+骨（绑定流程）时骨树框是否显示”单独问用户拍板。
+
+---
+
 ## #133 · 2026-12-13 · 对象态骨树变换（rig）：整棵子树一次相似变换
 
 **做了什么**
