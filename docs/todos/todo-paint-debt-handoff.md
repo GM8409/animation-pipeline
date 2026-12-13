@@ -1,93 +1,109 @@
-# 交接：把 `fn-over-80` 剩下的 22 个函数拆完（2026-12-14）
+# 交接：两个对话的分工（2026-12-14）
 
-> 这份是**接手文档**，给另一个对话的人看。上面这份 `todo-paint-debt.md` §8 是施工日志（做过什么、踩过什么），
-> 这里只写"现在到哪了、下一批怎么干、哪些坑别再踩一遍"。
+> 工程：`E:\github\animation-pipeline`（draw 绘画台重写版：TS + React 19 + zod）。
+> 目的：把"全量测试偶发串味（cam 一带报警最多）"和"`fn-over-80` 拆函数"两件事**分给两个对话同时做**，
+> 各自动自己的文件，不碰对方的范围。施工日志见 `todo-paint-debt.md` §8。
 
-## 1. 一句话现状
+## 0. 一页速览
 
-工程 `E:\github\animation-pipeline`（draw 绘画台重写版：TS + React 19 + zod）。
-`npm run check` 里那条 `check-size` 的 **80 行函数硬线**是这一批的主线：原 32 个真身超线的函数已拆到 **22 个**，
-每一批都按"拆一个 → 下调 `debt.json` → `npm run check` + UI 脚本 → 单独提交"走过，基线 **132 文件 / 1105 tests 全绿**。
-
-## 2. 剩哪 22 个（`node tools/check-size.mjs --list-fn` 随时重列）
-
-| 行数 | 函数 | 备注 |
+| | A（接手的对话） | B（原对话，继续） |
 | --- | --- | --- |
-| 216 | `host/app/docks/BonePanel.tsx::BonePanel` | 最大的一块，还没动 |
-| 185 | `runtime/interpreters/fig-fillet.ts::filletEdges` | 纯几何，属"运行时"批，最后做 |
-| 169 | `host/paint/canvas/paint-canvas-create.ts::usePaintCreate` | 创建会话的钩子，状态多 |
-| 158 | `host/app/CanvasArea.tsx::CanvasArea` | 剪辑页画布 |
-| 145 | `writer/server.mjs::createWriterServer` | Node 侧，`tsconfig.host.json` 那套 tsc 管 |
-| 130 | `host/paint/PaintShell.tsx::PaintRight` | 右坞取数组装 |
-| 122 | `host/app/ProjectModal.tsx::ProjectModal` | 打开 / 新建面板 |
-| 101 | `host/app/SidePanel.tsx::SidePanel` | |
-| 102 | `host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock` | |
-| 101 | `host/paint/docks/CreateDock.tsx::BrushPanel` | |
-| 101 | `host/paint/hooks/paint-brush-session.ts::usePaintBrushSession` | |
-| 98 | `host/cam/CamShell.tsx::CamBody` | |
-| 92 | `host/paint/hooks/usePaintDraft.ts::useDraftWrites` | |
-| 91 | `host/paint/docks/paint-edge-actions.ts::edgeDockActions` | 纯函数，好拆 |
-| 89 | `runtime/interpreters/fig.ts::figEdit` | 分发器，拆时别动语义 |
-| 89 | `writer/projectops.mjs::initProject` | |
-| 87 | `host/paint/hooks/usePaintWeight.ts::useWeightActions` | |
-| 84 | `host/app/Editor.tsx::Editor` | |
-| 84 | `host/paint/docks/PaintSide.tsx::PaintSide` | |
-| 83 | `host/app/docks/PoseChannels.tsx::PoseChannels` | |
-| 83 | `runtime/evaluate.ts::evaluateAt` | 运行时核心，最后做 |
-| 81 | `host/paint/canvas/PaintStageCanvas.tsx::PaintStageCanvas` | 上一批新拆出来的，刚好顶线 |
+| 任务 | 查清并修掉**全量跑时的跨文件串味**，重点是 `cam-drag` 一带 | 把 `fn-over-80` 剩下的 22 个函数继续拆小 |
+| 可动范围 | `host/cam/**`、`tests/integration/{cam-drag,track,store,bonetree}.test.tsx`、`tests/host/paint-bind.test.tsx`、`vitest.config.ts` | `host/paint/**`、`host/app/**`、`runtime/**`、`writer/**`、`debt.json` |
+| 硬约束 | 不许开 `isolate:true`、不许改断言降到"能过" | 不许碰 `host/cam/**`、不许动测试文件 |
+| 共同 | `npm run check` 必须 132 文件 / 1105 tests 全绿；提交按具体路径 `git add`；跑完脚本 `git checkout -- docs/shots` | 同左 |
 
-## 3. 一批怎么走（照抄就行）
+**判据**：两边都改完后，`npm run check` 连跑 3 次不许再出现"单跑绿、全量红"。
 
-1. **读全文，先分"取数 / 排版 / 判定"三段**，别按行数切。已经验证有效的切法：
-   - 入参类型搬 `xxx-model.ts`（**不要带 `= 默认值`**，默认值留在分发处，否则会出现"两处默认"）；
-   - "能不能点 / 该说什么话"这类判定搬成纯函数（`selectionInfoOf`、`pullReasonOf`、`editHintOf`）；
-   - JSX 按语义块拆成小组件（一排按钮 / 一行 / 一个字段区）；
-   - 拖拽、键盘这类 handler 收到 `xxx-drop.ts`、`useEscClose()` 里。
-2. **改完立刻** `npm run check:types`（单跑 tsc 约 40 s），再 `node tools/check-size.mjs`。
-3. **下调债表**：`debt.json` 的 `fn-over-80` 删掉对应 `file::name` 项、`count` 减 1、`where` 里的"N 个函数"同步改。
-   不减会报"已修好但没下调"；这是故意的，别绕过。
-4. **UI 回归**（涉及画面的都跑）：`node tools/shots.mjs docs/shots/<批次>/<脚本>.py`，跑完 `git checkout -- docs/shots`，
-   未跟踪的 `docs/shots/**/*.png` 要删掉（脚本会重写字节）。
-5. **整条门禁** `npm run check`（后台跑 + 轮询，别前台干等）。
-6. **提交**：`git add` 按具体路径，禁 `git add -A`；一次编辑一次提交。
+---
 
-## 4. 四个已经踩过的坑（别再踩）
+## A · 接手方的范围：cam 一带的串味
 
-1. **`undefined !== null`**：把 `selectionDock = null` 这类解构默认值搬进 props 类型后，判空必须是 `!= null`，
-   写 `!== null` 等于"没传也算有"，整块 UI 会消失且 tsc 不报。
-2. **JSX 顺序是行为**：`PaintDocks` 里 `selectionDock` 夹在"点边面坞"和"实例属性"之间，重排成三组并列会把多选坞挤到骨架坞下面。
-   拆之前先把旧 DOM 顺序抄下来，拆完逐段对齐。
-3. **返回 JSX 的模块必须是 `.tsx`**：`ops-menu-model.ts` 里放了 `menuItem()`（返回 `<button>`），报一屏 `TS1005`，改扩展名即可。
-4. **`check-size` 的名单是集合判据**：名单里已修好的会报"该下调"、名单外超线会红、改了名字（比如拆出 `PaintStageCanvas`）要把旧名换成新名。
+### A.1 现象（实测数据，不是猜）
 
-## 5. 门禁偶发串味（**不要照着报错改代码**）
+- 今天 8 次全量 `npm run check` 里 **2 次红**：一次 39 条、一次 55 条；
+- 失败集中在：`tests/integration/cam-drag.test.tsx`（5 条全红，报 `世界视图没挂上`）、
+  `tests/integration/track.test.tsx`（9–12 条）、`tests/host/bonetree.test.tsx`（3 条）、
+  `tests/host/paint-bind.test.tsx`（4 条）、`tests/integration/store.test.tsx`（3 条）、`tests/integration/open-flow`、`project-modal`；
+- **同一批文件单跑 24/24 全绿**（`npx vitest run tests/host/bonetree.test.tsx tests/host/paint-bind.test.tsx tests/integration/cam-drag.test.tsx tests/integration/track.test.tsx`），
+  重跑全量也绿；
+- 两次红都发生在"同一台机器上还有 vite(5199) / writer(5180) 在跑、刚跑完 UI 脚本"之后。
 
-今天 8 次全量 `npm run check` 里 2 次报 39 / 55 条红，集中在 `cam-drag`（"世界视图没挂上"）、`track`、`bonetree`、
-`paint-bind`、`store`；**同一批文件单跑 24/24 全绿，重跑全量也绿**。判为 `isolate:false` 下跨文件共享模块状态 + 并发 worker 次序
-（`isolate:true` 实测要 411 s，9 倍，已否决）。纪律：
+### A.2 已经排除的方向
 
-- 全量红了 → 先单跑失败文件（`npx vitest run tests/<路径>`）；
-- 单跑绿 → 直接重跑全量，不要动代码；
-- 只有单跑也红，才是真错。
+- **不是某次拆函数改坏的**：红过的那几个文件当天代码没变（`cam-drag` 整批没动过）；单跑永远绿。
+- **`isolate:true` 已量过不能用**：全量 411 s（现在 32–48 s，9 倍），且全量跑时 `lock-to-file` 的"重读之后再写就通了"报 `/op 500`，单跑 6/6 过。**保持 `isolate:false`**。
 
-## 6. 明确**不在**这批范围里的
+### A.3 具体要看的地方（按可疑度排）
 
-- `debt.json` 的 `output-reads` 14 处收敛成 `layoutOfStage(project)`（债表里唯一的真风险，单独一批）。
-- 视觉基线（`check:baseline`）：`body` 段三帧对不上是已知的图元换代；用户已定"文字被卡压住"留到做剪辑区时一起处理，**基线暂不挂进 `check`**。
-- `dead-exports` 那 6 个纯类型词汇表：不处理，是口径。
-- 用户并行在改、**不许碰**的文件：`host/components/canvas/raster2d.ts`、`runtime/interpreters/fig-paint.ts`、`text-layout.ts`。
+1. `tests/integration/cam-drag.test.tsx:47-70` —— `beforeEach` 新建 `div` + `createRoot`，`mount()` 断言 `host.querySelector('[data-testid="world"]')`。
+   `WorldView`（`host/cam/WorldView.tsx:55` 那个 `data-testid="world"`）在什么条件下**不渲染外层节点**？
+   先查它的早退分支、`useLayoutEffect` 里量尺寸 / `ResizeObserver` / `clientWidth===0` 的门槛——happy-dom 下若某次全量跑时尺寸读成 0，就会整块不挂。
+2. **`projects/demo` 是磁盘夹具**：这一族测试都 `readFileSync(process.cwd()/'projects/demo/...')`（`cam-drag.test.tsx:24-40`）。
+   `tools/shots.mjs` 跑 UI 脚本时会**重启 writer**（`projects/_m0check`），确认它 / 任何脚本有没有顺手写 `projects/demo`。
+   若夹具被写过，`validate` 会失败（会报 schema 错，不会报"没挂上"），但值得先排除。
+3. **模块级可变状态**：`isolate:false` 下同 worker 内多个测试文件共享模块实例。找 `host/app/state.ts` 一带的单例 store、
+   `host/store/dispatch.ts` 的 `setActive`、`host/app/lookup.ts` 之类的模块级缓存——谁没在 `finally` 里清，后面读到的就是别人的。
+   已知纪律：凡是 `setActive` 的用例必须 `finally` unmount（`paint-bind` / `inspector` / `bonetree` 已是这么写的）。
+4. **`IS_REACT_ACT_ENVIRONMENT` 全局旗标**：`cam-drag.test.tsx:21` 在模块顶层置真。多个文件都这么干，谁改成 `false`/没置，`act` 行为会变。
+5. **并发/端口**：全量红的两次都伴随 vite/writer 在跑。先做个对照实验：**关掉 5199/5180 再跑全量 3 次**，若不再红，
+   就是环境侧（文件句柄 / 端口 / 监听器）而不是测试逻辑——这也要写清结论，因为"人肉 CI"就是在这台机器上跑。
 
-## 7. 常用命令
+### A.4 修法边界
 
-```powershell
-cd E:\github\animation-pipeline
-npm run check:types                       # 两套 tsc（前端 + host/writer）
-node tools/check-size.mjs                 # 只看行数硬线
-node tools/check-size.mjs --list-fn       # 重列超线函数（带行数）
-node tools/check-debt.mjs --show          # 三项债与 debt.json 比对
-npm run check                             # 全量门禁（后台跑）
-npx vitest run tests/host/paint.test.tsx  # 单文件复跑
-node tools/shots.mjs docs/shots/m0/m0-check.py   # 起 vite(5199)+writer(5180) 跑 UI 脚本
+- 只许改：`host/cam/**`、上面列的 5 个测试文件、`vitest.config.ts`（可以调 `pool` / `maxWorkers` / `sequence`，**不许开 `isolate:true`**）。
+- 不许：把断言放宽、加 `try/catch` 吞错、`retry` 掩盖（真需要 `retry` 必须先解释为什么这是可接受的）。
+- 改完要交：**根因一句话** + **复现方式**（跑几次能复现）+ **连跑 3 次全量的结果**。
+- 若最后证实是"环境侧"（vite/writer 在跑才红），也要落一条纪律到 `todo-paint-debt.md` §8，别只留在对话里。
+
+---
+
+## B · 原对话这边的范围：继续拆函数
+
+### B.1 现状
+
+`fn-over-80`：32 → **22**。已拆的 7 批都各自提交（`4687fbc` `e4933d1` `01c122e` `9d63ca9` `e2285ae` `42c2295` `34f8465`），
+基线 132 文件 / 1105 tests 全绿。`node tools/check-size.mjs --list-fn` 随时重列。
+
+### B.2 我接下来会动的文件（接手方别碰）
+
+```text
+host/paint/PaintShell.tsx::PaintRight
+host/paint/canvas/paint-canvas-create.ts::usePaintCreate
+host/paint/canvas/PaintStageCanvas.tsx::PaintStageCanvas
+host/paint/docks/CreateDock.tsx::BrushPanel
+host/paint/docks/PaintSide.tsx::PaintSide
+host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock
+host/paint/docks/paint-edge-actions.ts::edgeDockActions
+host/paint/hooks/paint-brush-session.ts::usePaintBrushSession
+host/paint/hooks/usePaintDraft.ts::useDraftWrites
+host/paint/hooks/usePaintWeight.ts::useWeightActions
 ```
 
-夹具工程 `projects/_m0check`（`arm` 3 骨 2 部件 / `twoquad`）；`projects/` 与截图不进提交。
+`host/app/**`（`BonePanel` 216 / `CanvasArea` 158 / `ProjectModal` 122 / `SidePanel` 101 / `Editor` 84 / `PoseChannels` 83）
+排在绘画台之后。
+
+**`host/cam/CamShell.tsx::CamBody`（98 行）划给 A 区**：它就在 cam 一带，谁修串味时顺手拆或先不拆，由 A 决定，我不动。
+`runtime/**`（`filletEdges` 185 / `figEdit` 89 / `evaluateAt` 83）与 `writer/**`（`createWriterServer` 145 / `initProject` 89）放最后单独一批。
+
+### B.3 一批怎么走（已跑通 7 次的套路）
+
+1. 先分"取数 / 排版 / 判定"三段，别按行数切：入参类型搬 `xxx-model.ts`（**不带 `= 默认值`**）、
+   判定搬纯函数（`selectionInfoOf` / `pullReasonOf` / `editHintOf` 这类）、JSX 按语义块拆、handler 收进 `xxx-drop.ts` / `useEscClose()`。
+2. `npm run check:types` → `node tools/check-size.mjs` → 下调 `debt.json`（删 `file::name`、`count` 减 1、`where` 的"N 个函数"同步）。
+3. 涉画面的跑 `node tools/shots.mjs docs/shots/<批次>/<脚本>.py`，跑完 `git checkout -- docs/shots` 并删掉未跟踪的 png。
+4. `npm run check`（后台跑 + 轮询）→ 单文件复跑 → `git add` 具体路径 → 一次编辑一次提交。
+
+### B.4 四个坑（已写进 §8，接手方也不用管）
+
+`undefined !== null`（判"外部没给"用 `!= null`）、JSX 顺序即行为、返回 JSX 的文件必须 `.tsx`、
+`check-size` 的名单是集合判据（改名要换名）。
+
+---
+
+## 共同红线
+
+- 不许碰用户并行在改的三个文件：`host/components/canvas/raster2d.ts`、`runtime/interpreters/fig-paint.ts`、`text-layout.ts`。
+- `projects/`、`docs/shots/**/*.png` 不进提交。
+- 端口：vite **5199**（`http://localhost:5199/host/paint/index.html`）、writer **5180**；`node tools/shots.mjs` 一条命令起服务并跑脚本。
+- 视觉基线（`check:baseline`）**暂不挂进 `check`**，"文字被卡压住"等做剪辑区时一起处理——不是 A 的任务，也不是 B 的。
