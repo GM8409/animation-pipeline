@@ -5,6 +5,7 @@
 import type { Raster } from '../../contract/types.ts';
 import type { Part } from '../../contract/schema/fig.ts';
 import { shapeMeshOf } from './fig-shape.ts';
+import { strokeWiresOf } from './fig-strokes.ts';
 import { layoutText } from './text-layout.ts';
 
 const isWide = (ch: string): boolean => {
@@ -53,6 +54,14 @@ function paintText(part: Part, raster: Raster, text: string): void {
   }
 }
 
+/** 一笔：折线走 wire 链，浓度逐笔设、用完立刻还原（draw 的 `paintStroke`）。 */
+function paintStroke(raster: Raster, stroke: { readonly points: readonly (readonly [number, number])[]; readonly color: string; readonly width: number; readonly alpha?: number }): void {
+  raster.save();
+  if (stroke.alpha !== undefined && stroke.alpha !== 1) raster.alpha(stroke.alpha);
+  raster.mesh(stroke.points, [], strokeWiresOf(stroke.points.length), { stroke: stroke.color, lineWidth: stroke.width });
+  raster.restore();
+}
+
 /** 画一个已经处在骨帧里的部件。 */
 export function paintFramePart(part: Part, raster: Raster, label: string | undefined): void {
   const paint = part.paint;
@@ -62,20 +71,27 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
     case 'shape':
       if (paint.path === undefined) {
         const mesh = shapeMeshOf(part);
-        if (mesh === null) return;
-        raster.mesh(mesh.points, mesh.faces, mesh.wires, {
-          fill: paint.fill ?? '#000000',
-          stroke: paint.stroke,
-          lineWidth: paint.lineWidth,
-        });
-        return;
+        if (mesh !== null) {
+          raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+            fill: paint.fill ?? '#000000',
+            stroke: paint.stroke,
+            lineWidth: paint.lineWidth,
+          });
+        }
+      } else {
+        raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidth: paint.lineWidth });
       }
-      raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidth: paint.lineWidth });
+      // 几何实例上的附加笔迹（M2-02）：压在几何之上画，不参与拓扑。
+      for (const stroke of paint.strokes ?? []) paintStroke(raster, stroke);
       return;
     case 'text': {
       // 实例级文案（`type` 写的 content）优先；没写就用原型自己的（静态文案）。
       // `undefined` 与 `''` 是两件事：前者"没覆盖"，后者"明确画空"。
       paintText(part, raster, label ?? paint.text);
+      return;
+    }
+    case 'paint': {
+      for (const stroke of paint.strokes) paintStroke(raster, stroke);
       return;
     }
     default:

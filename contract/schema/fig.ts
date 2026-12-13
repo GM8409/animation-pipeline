@@ -70,6 +70,23 @@ const WeightShape = z
   })
   .strict();
 
+/**
+ * 手绘笔迹（draw 的 `stroke`）：颜色 / 笔宽 / 浓度 + 折线点，全部在同一套局部坐标里。
+ *
+ * 手绘实例不是"另一种图层"，只是**不可逐点编辑的实例**：`points` / `faces` / `wires`
+ * 那些几何工具对它一律不适用（各处 `!== 'shape'` 的守卫天然把它挡在外面）。
+ */
+const StrokeShape = z
+  .object({
+    color: z.string().min(1),
+    width: Num.positive('笔宽要大于 0'),
+    /** 浓度 0–1；缺省 1（draw 的 `stroke.alpha`）。 */
+    alpha: Num.min(0).max(1).optional(),
+    /** 折线点（部件 box 局部坐标，至少两点才算一笔）。 */
+    points: z.array(Vec2).min(2, '一笔至少 2 个点'),
+  })
+  .strict();
+
 const ShapePaintShape = z
   .object({
     type: z.literal('shape'),
@@ -94,6 +111,11 @@ const ShapePaintShape = z
     fill: z.string().min(1).optional(),
     stroke: z.string().min(1).optional(),
     lineWidth: Num.nonnegative().optional(),
+    /**
+     * 附在几何实例上的手绘笔迹（draw 的 `shape.strokes`）：只加画，不参与点 / 面拓扑。
+     * 手绘实例走 `type:'paint'`，两种画法共用同一份 `StrokeShape`。
+     */
+    strokes: z.array(StrokeShape).min(1).optional(),
   })
   .strict()
   .superRefine((paint, ctx) => {
@@ -183,10 +205,22 @@ const MediaPaintShape = z
   })
   .strict();
 
+/**
+ * 手绘画法（draw 的 `kind:'paint'`）：一批笔迹就是一个实例。
+ * 外框不由作者写，按笔迹包围盒算（`fig-strokes.strokeBoxOf`）。
+ */
+const StrokePaintShape = z
+  .object({
+    type: z.literal('paint'),
+    strokes: z.array(StrokeShape).min(1, '手绘实例至少要有一笔'),
+  })
+  .strict();
+
 const PaintShape = z.discriminatedUnion('type', [
   ShapePaintShape,
   TextPaintShape,
   MediaPaintShape,
+  StrokePaintShape,
 ]);
 
 const PartShape = z
