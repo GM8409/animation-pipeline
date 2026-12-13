@@ -4,6 +4,7 @@
 // 删部件 / 删骨 / 换素材后把失效 id 剔掉（draw 的 `reconcileSelection`）。
 import { useEffect, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import { expandGroupIdsOf } from '../../runtime/interpreters/layer-groups.ts';
 
 type Found = { readonly proto: Prototype } | null;
 
@@ -15,6 +16,8 @@ export interface PaintSelection {
   readonly setPart: (next: string | null, additive?: boolean) => void;
   readonly setBone: (next: string | null, additive?: boolean) => void;
   readonly pickParts: (ids: readonly string[], additive: boolean) => void;
+  /** 同 `pickParts`，但不按组合展开：给"解组后选择收敛"这种服务端已给出目标集的场景。 */
+  readonly pickPartsRaw: (ids: readonly string[], additive: boolean) => void;
   /** 选中坞里逐项移除：删 active 时把 active 退到剩下的最后一项。 */
   readonly removePart: (id: string) => void;
   readonly removeBone: (id: string) => void;
@@ -76,7 +79,14 @@ function partSetters(s: SelState) {
     }
     s.setPartRaw(ids[ids.length - 1] ?? list[0] ?? null);
   };
-  return { setPart, pickParts };
+  /** Shift 点组内成员：整组都在选择集里就整组摘掉，否则整组加进来。 */
+  const toggleParts = (ids: readonly string[]): void => {
+    const all = ids.every((id) => s.selParts.includes(id));
+    const list = all ? s.selParts.filter((id) => !ids.includes(id)) : [...new Set([...s.selParts, ...ids])];
+    s.setSelParts(list);
+    s.setPartRaw(all ? (list[0] ?? null) : (ids[ids.length - 1] ?? null));
+  };
+  return { setPart, pickParts, toggleParts };
 }
 
 function boneSetter(s: SelState): (next: string | null, additive?: boolean) => void {
@@ -106,7 +116,7 @@ function useSelectionSet() {
   const [selParts, setSelParts] = useState<readonly string[]>([]);
   const [selBones, setSelBones] = useState<readonly string[]>([]);
   const state: SelState = { part, bone, selParts, selBones, setPartRaw, setBoneRaw, setSelParts, setSelBones };
-  const { setPart, pickParts } = partSetters(state);
+  const { setPart, pickParts, toggleParts } = partSetters(state);
   const setBone = boneSetter(state);
   const removePart = (id: string): void => {
     const list = selParts.filter((item) => item !== id);
@@ -135,7 +145,7 @@ function useSelectionSet() {
     if (bone !== null && !keep.includes(bone)) setBoneRaw(keep[0] ?? null);
   };
 
-  return { part, bone, selParts, selBones, setPart, pickParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones };
+  return { part, bone, selParts, selBones, setPart, pickParts, toggleParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones };
 }
 
 export function usePaintSelection(
@@ -144,18 +154,33 @@ export function usePaintSelection(
   layerOf: (id: string | null) => string | null,
   setLayer: (layer: string | null) => void,
 ): PaintSelection {
-  const { part, bone, selParts, selBones, setPart, pickParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones } = useSelectionSet();
+  const { part, bone, selParts, selBones, setPart, pickParts, toggleParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones } = useSelectionSet();
+
+  /** 组合成员：点任一成员就整组参与选择（draw 的 `group` 展开）。 */
+  const expand = (ids: readonly string[]): readonly string[] =>
+    found?.proto.engine === 'fig' ? expandGroupIdsOf(found.proto, ids) : ids;
 
   // 选中一块 = 清掉编辑子态的散装选择（点 / 边 / 面），并把层挂到它身上。
   const selectPart = (next: string | null, additive = false): void => {
+    if (next !== null) {
+      const ids = expand([next]);
+      if (ids.length > 1) {
+        if (additive) toggleParts(ids);
+        else pickParts(ids, false);
+        clearEditSelection();
+        setLayer(layerOf(ids[ids.length - 1] ?? null));
+        return;
+      }
+    }
     setPart(next, additive);
     clearEditSelection();
     if (next !== null) setLayer(layerOf(next));
   };
   const selectParts = (ids: readonly string[], additive: boolean): void => {
-    pickParts(ids, additive);
+    const all = expand(ids);
+    pickParts(all, additive);
     clearEditSelection();
-    setLayer(layerOf(ids[ids.length - 1] ?? null));
+    setLayer(layerOf(all[all.length - 1] ?? null));
   };
 
   useEffect(() => {
@@ -168,5 +193,5 @@ export function usePaintSelection(
     if (keepBones.length !== selBones.length) pruneBones(keepBones);
   }, [found, selParts, selBones]);
 
-  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, setBone, removePart, removeBone, clearSelection };
+  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection };
 }

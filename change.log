@@ -2108,3 +2108,13 @@
 - 测试：`tests/unit/fig-order.test.ts` 8 条；`npm run check` 87 文件 / 828 tests 全绿。
 - 实机 `_dphase-test`：无绑定散件复制得「散件2」、镜像得「散件3」，镜像点序 `[40,-80],[0,-80],[0,-60],[40,-60]`；置顶 / 置底顺序正确；已绑定 `upperArm` 镜像被拒且未写盘。截图 `docs/shots/2026-12-13-paint-dphase-menu.png`、`...-dup.png`、`...-mirror.png`、`...-bound-reject.png`。
 - 下一步：`Layer.groups` + 组合 / 解组；布尔内核移植 + 合并 / 布尔。
+
+## #138 · 2026-12-13 · 对象态组合 / 解组
+
+- schema：`Layer.groups` + `LayerGroupShape`；`assertLayers` 守组 id 唯一、成员存在、成员同层、一个部件只属于一个组。
+- runtime：`layer-groups.ts`（新，纯查询 / prune）+ `fig-group.ts`（新，group / ungroup）；group 同层至少 2 件、旧组摘出 / 不足 2 人解散、成员按层内 parts 顺序；ungroup 只删组、选择收敛到每组第一成员；删件 prune，组合件拒换层，`layerDup` 重映射组 id 与成员 id。
+- 选择：点组内成员扩成整组，Shift 点已全选组整组摘掉；解组用 `pickPartsRaw` 落第一成员，不会被旧场景重新扩回整组。
+- UI：`PaintSelectionDock` 的组合 / 解组与组提示；组合在少于 2 件、跨层、已在组里、层锁定时禁用并给原因。
+- 测试：`tests/unit/fig-group.test.ts` 10 条；`npm run check` 88 文件 / 838 tests 全绿。
+- 实机 `_dphase-test`：组合落 `group1 / 组合 1`，点成员扩选 2 件；解组后 1 件且 `groups` 清掉。截图 `docs/shots/2026-12-13-paint-grouped.png`、`...-group-expand.png`、`...-ungrouped.png`。
+- 下一步：合并 / 布尔（布尔内核移植 + 合并 / 外裁剪 / 内裁剪 / 求并入口）。

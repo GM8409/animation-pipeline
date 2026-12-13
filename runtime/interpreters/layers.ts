@@ -99,6 +99,43 @@ function layerAt(layers: readonly Layer[], id: string): Layer | null {
   return layers.find((layer) => layer.id === id) ?? null;
 }
 
+/** 复制一层：部件换新 id、组 id 重映射、组名带副本后缀；源层不动。 */
+function duplicateLayerOf(
+  proto: FigProto,
+  base: ReturnType<typeof normalizedLayersOf>,
+  layers: Layer[],
+  sourceId: string,
+): LayerEditResult {
+  const at = layers.findIndex((layer) => layer.id === sourceId);
+  if (at < 0) throw new Error(`没有图层 "${sourceId}"`);
+  const source = layers[at]!;
+  const id = freshLayerId(layers);
+  const usedGroups = new Set(layers.flatMap((item) => item.groups ?? []).map((group) => group.id));
+  const members = base.parts.filter((part) => (part.layer ?? layers[0]!.id) === source.id);
+  const taken = [...base.parts];
+  const idMap = new Map<string, string>();
+  const copied = members.map((part) => {
+    const nextId = freshPartId(taken);
+    idMap.set(part.id, nextId);
+    const next = { ...part, id: nextId, layer: id, box: { ...part.box }, paint: { ...part.paint } };
+    taken.push(next);
+    return next;
+  });
+  const groups = (source.groups ?? [])
+    .map((group) => {
+      let n = 1;
+      while (usedGroups.has(`group${n}`)) n += 1;
+      const groupId = `group${n}`;
+      usedGroups.add(groupId);
+      const shapeIds = group.shapeIds.map((member) => idMap.get(member) ?? '').filter((member) => member !== '');
+      return { ...group, id: groupId, name: `${group.name.slice(0, 21)} 副本`, shapeIds };
+    })
+    .filter((group) => group.shapeIds.length >= 2);
+  const copy: Layer = { ...source, id, name: `${source.name ?? source.id} 副本`, ...(groups.length === 0 ? { groups: undefined } : { groups }) };
+  layers.splice(at + 1, 0, copy);
+  return { proto: { ...proto, layers, parts: [...base.parts, ...copied] }, layer: id };
+}
+
 /** 图层编辑的纯函数入口；不做 schema 校验（`commitProto` 会对整份文档再跑）。 */
 export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   const base = normalizedLayersOf(proto);
@@ -110,22 +147,7 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
     return { proto: { ...proto, layers: [...layers, layer], parts: [...base.parts] }, layer: id };
   }
 
-  if (edit.k === 'layerDup') {
-    const at = layers.findIndex((layer) => layer.id === edit.layer);
-    if (at < 0) throw new Error(`没有图层 "${edit.layer}"`);
-    const source = layers[at]!;
-    const id = freshLayerId(layers);
-    const copy: Layer = { ...source, id, name: `${source.name ?? source.id} 副本` };
-    const members = base.parts.filter((part) => (part.layer ?? layers[0]!.id) === source.id);
-    const taken = [...base.parts];
-    const copied = members.map((part) => {
-      const next = { ...part, id: freshPartId(taken), layer: id, box: { ...part.box }, paint: { ...part.paint } };
-      taken.push(next);
-      return next;
-    });
-    layers.splice(at + 1, 0, copy);
-    return { proto: { ...proto, layers, parts: [...base.parts, ...copied] }, layer: id };
-  }
+  if (edit.k === 'layerDup') return duplicateLayerOf(proto, base, layers, edit.layer);
 
   if (edit.k === 'layerDelete') {
     if (layers.length <= 1) throw new Error('至少保留一层：删掉最后一层就等于删掉整份素材的绘制空间');
@@ -150,6 +172,9 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   if (edit.k === 'partLayer') {
     if (layerAt(layers, edit.layer) === null) throw new Error(`没有图层 "${edit.layer}"`);
     if (!base.parts.some((part) => part.id === edit.part)) throw new Error(`没有部件 "${edit.part}"`);
+    if (layers.some((layer) => (layer.groups ?? []).some((group) => group.shapeIds.includes(edit.part)))) {
+      throw new Error(`部件 "${edit.part}" 在组合里：先解组再换层`);
+    }
     const moved = base.parts.find((part) => part.id === edit.part)!;
     const parts = base.parts.filter((part) => part.id !== edit.part);
     parts.push({ ...moved, layer: edit.layer });

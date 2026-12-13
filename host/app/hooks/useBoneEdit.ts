@@ -224,6 +224,10 @@ function describeLayer(change: BoneEdit, bone: string, ms: number): string {
       return `已把部件 ${change.part} 移入图层 ${change.layer}（${ms} ms）`;
     case 'partVisible':
       return `已${change.visible ? '显示' : '隐藏'}部件 ${change.part}（${ms} ms）`;
+    case 'group':
+      return `已把 ${change.parts.length} 个实例组合（${ms} ms）`;
+    case 'ungroup':
+      return `已解组 ${change.parts.length} 个选中实例所在的组合（${ms} ms）`;
     default:
       return `已提交一次编辑（${ms} ms）`;
   }

@@ -71,6 +71,17 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
       const out = await bones.editResult(current, { k: 'duplicate', parts, mirror });
       return out.ok ? (out.select ?? []) : [];
     },
+    /** 组合选中实例：成功返回 true；成员选择集不变。 */
+    onGroup: (parts: readonly string[]): Promise<boolean> => {
+      if (current === null || parts.length < 2) return Promise.resolve(false);
+      return bones.edit(current, { k: 'group', parts });
+    },
+    /** 解组选中实例所在的组合；成功返回各组第一个成员，供选择集收敛。 */
+    onUngroup: async (parts: readonly string[]): Promise<readonly string[]> => {
+      if (current === null || parts.length === 0) return [];
+      const out = await bones.editResult(current, { k: 'ungroup', parts });
+      return out.ok ? (out.select ?? []) : [];
+    },
     ...partActions(current, bones),
   };
 }

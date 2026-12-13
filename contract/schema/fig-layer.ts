@@ -5,6 +5,18 @@
 import { z } from 'zod';
 import { IdSchema } from './primitives.ts';
 
+export const LayerGroupShape = z
+  .object({
+    id: IdSchema,
+    /** 给人看的组名，默认「组合 N」；成员顺序按层内 `parts` 顺序。 */
+    name: z.string().min(1).max(24),
+    /** 同层成员 id；少于 2 个的组合没有意义，schema 直接拒。 */
+    shapeIds: z.array(IdSchema).min(2, '组合至少 2 个实例'),
+  })
+  .strict();
+
+export type LayerGroup = z.infer<typeof LayerGroupShape>;
+
 export const LayerShape = z
   .object({
     id: IdSchema,
@@ -12,6 +24,8 @@ export const LayerShape = z
     name: z.string().min(1).max(24).optional(),
     visible: z.boolean().optional(),
     locked: z.boolean().optional(),
+    /** 对象态组合：同层成员的集合；选择任一成员时由界面扩成整组。 */
+    groups: z.array(LayerGroupShape).optional(),
   })
   .strict();
 
@@ -43,5 +57,31 @@ export function assertLayers(proto: LayerDoc, ctx: LayerIssueCtx): void {
     } else if (part.layer !== undefined && !ids.has(part.layer)) {
       ctx.addIssue({ code: 'custom', path: ['parts', i, 'layer'], message: `部件所属图层 "${part.layer}" 不存在` });
     }
+  });
+
+  const layerOfPart = new Map(proto.parts.map((part) => [part.id, part.layer]));
+  const groupIds = new Set<string>();
+  const grouped = new Map<string, string>();
+  layers.forEach((layer, li) => {
+    (layer.groups ?? []).forEach((group, gi) => {
+      const path = ['layers', li, 'groups', gi];
+      if (groupIds.has(group.id)) {
+        ctx.addIssue({ code: 'custom', path: [...path, 'id'], message: `组合 id "${group.id}" 重复` });
+      }
+      groupIds.add(group.id);
+      group.shapeIds.forEach((id, si) => {
+        if (!layerOfPart.has(id)) {
+          ctx.addIssue({ code: 'custom', path: [...path, 'shapeIds', si], message: `组合成员 "${id}" 不存在` });
+        } else if (layerOfPart.get(id) !== layer.id) {
+          ctx.addIssue({ code: 'custom', path: [...path, 'shapeIds', si], message: `组合成员 "${id}" 不在本图层` });
+        }
+        const owner = grouped.get(id);
+        if (owner !== undefined) {
+          ctx.addIssue({ code: 'custom', path: [...path, 'shapeIds', si], message: `部件 "${id}" 同时属于组合 "${owner}" 与 "${group.id}"` });
+        } else {
+          grouped.set(id, group.id);
+        }
+      });
+    });
   });
 }

@@ -97,6 +97,20 @@
 
 ## 5. 后续实施顺序
 
-1. **组合 / 解组**：`Layer.groups` 进 schema；选中成员扩成整组；删除 / 解绑 / 删层时 prune；解组收敛到第一个成员。组合本身不改渲染与几何。
+1. ~~**组合 / 解组**~~：已落，见第 6 节。
 2. **合并 / 布尔**：先移植布尔内核（纯函数 + 单测），再接 `merge / trim / trimIn / union` 编辑与选中坞按钮；绑定件按已拍板口径整批拒绝。
 3. 每步验收：runtime 单测 + `npm run check` + `_dphase-test` 临时工程实机截图；不直接在 `chair-1` 上改，实机前备份工程文件。
+
+## 6. 第二段实现：组合 / 解组（2026-12-13）
+
+- schema：`contract/schema/fig-layer.ts` 加 `LayerGroupShape`（`id / name / shapeIds`，成员至少 2 个）与 `Layer.groups?`；`assertLayers` 补四项守卫：组 id 全层唯一、成员必须存在、成员必须在本层、一个部件只能属于一个组。`fig.ts` 只导出类型。
+- runtime：`runtime/interpreters/layer-groups.ts`（新）只做纯查询与清理：`groupsOf / groupOfPart / expandGroupIdsOf / pruneGroupsOf`；`runtime/interpreters/fig-group.ts`（新）实现 `group / ungroup`：
+  - `group`：选中至少 2 件、同层、层未锁定；先把自己从所有旧组摘掉，旧组不足 2 人自动解散；新组 id `groupN`、名「组合 N」、成员按层内 `parts` 顺序；返回选中件本身。
+  - `ungroup`：只删包含选中件的组，不删成员；返回每组第一个成员，供选择集收敛。
+- 写盘清理：`fig-part.ts` 的 `deletePartOf` 走 `pruneGroupsOf`；`layers.ts` 的 `partLayer` 拒绝组合件（先解组）、`layerDup` 把组 id / 成员 id 一起重映射到副本。`assertFig` 仍是最后一道：组合脏数据在写盘时被拒，不在加载期宽容。
+- 选择：`usePaintSelection` 点组内任一成员扩成整组，Shift 点已全选组整组摘掉，框选也扩组；解组后用 `pickPartsRaw` 直接落服务端返回的第一成员，避免旧场景还带组时被重新扩回整组。
+- UI：`PaintSelectionDock` 加「组合 / 解组」与“属于「组合 N」”提示；组合在少于 2 件、跨层、已在组里、层锁定时禁用并给原因；`PaintShell` 接 `onGroup / onUngroup`。
+- 测试：`tests/unit/fig-group.test.ts` 10 条（同层成组与成员顺序、跨层 / 锁定拒绝、旧组摘出、删件解散、解组选择收敛、未成组解组拒绝、选择展开、schema 四项守卫、组合件拒换层）。
+- 实机 `_dphase-test`：选「散件 + upperArm」→ 组合，`arm` 层落 `groups:[{id:"group1",name:"组合 1",shapeIds:[...]}]`；点任一成员自动选中 2 件；解组后选择收敛到 1 件、`groups` 键被清掉。截图 `docs/shots/2026-12-13-paint-grouped.png`、`...-group-expand.png`、`...-ungrouped.png`。
+- 门禁：`npm run check` 88 文件 / 838 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
+- 未做：合并 / 布尔；组内成员的批量绑定 / 解绑目前仍按普通多选件处理，draw 的组合成员按钮状态还未逐项对齐（下一段随合并 / 布尔一起收）。

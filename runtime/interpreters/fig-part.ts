@@ -15,6 +15,7 @@ import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges } from './fig-cut.ts';
 import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
+import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
@@ -249,7 +250,7 @@ function renameOf(proto: FigProto, edit: Extract<PartEdit, { k: 'rename' }>): Fi
 /** 删整块部件；允许删到最后一块（空素材是合法起点，画布会提示怎么建第一块）。 */
 function deletePartOf(proto: FigProto, partId: string): FigProto {
   if (!proto.parts.some((part) => part.id === partId)) throw new Error(`原型里没有部件 "${partId}"`);
-  return { ...proto, parts: proto.parts.filter((part) => part.id !== partId) };
+  return pruneGroupsOf({ ...proto, parts: proto.parts.filter((part) => part.id !== partId) });
 }
 
 interface EditableShape {

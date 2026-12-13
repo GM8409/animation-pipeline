@@ -303,7 +303,7 @@ export const FigProtoShape = z
 export type FigProto = z.infer<typeof FigProtoShape>;
 export type Bone = FigProto['bones'][number];
 export type Part = FigProto['parts'][number];
-export type { Layer } from './fig-layer.ts';
+export type { Layer, LayerGroup } from './fig-layer.ts';
 export type Socket = NonNullable<FigProto['sockets']>[number];
 export type Paint = Part['paint'];
 

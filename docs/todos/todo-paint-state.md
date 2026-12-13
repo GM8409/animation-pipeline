@@ -41,7 +41,8 @@
 - 对象态删除选择集已落（2026-12-13）：`selectionDelete` 一次删部件 + 骨树（整棵子树、逆序走 `deleteBoneOf` 避开子骨），绑定 / 权重同步摘掉、几何保留；选中坞按钮与对象态 `Delete` / `Backspace` 同源；对象态单选骨也出现选中坞。实机 `_rig-test` 对象态点 `upper` → Delete → 磁盘只余 `root`、两块部件解绑；截图 `docs/shots/2026-12-13-selection-delete-bone.png`。
 - 骨架多选仍缺：~~批量删骨~~ **已由 `selectionDelete` 覆盖（对象态）**；编辑 · 骨架里的单骨删除仍走 `deleteBoneOf`（有子骨拒，draw 同）。
 - D 阶段（组合 / 合并 / 布尔 / 层级重排 / 复制镜像）**调查已落（2026-12-13）**：draw 实机 + 源码口径、我们的 schema 差距、实施顺序与已拍板口径见 `docs/reviews/2026-12-13-draw-dphase.md`。
-- D 阶段第一段已落（2026-12-13）：`fig-order.ts` 的层内重排 / 复制 / 镜像复制，对象态右键菜单接 `PaintOpsMenu`；复制只复制几何实例、不复制骨树，镜像拒绝绑定件。8 条单测，实机 `_dphase-test` 验证副本落点、镜像点序、置顶置底与绑定拒绝；截图 `docs/shots/2026-12-13-paint-dphase-*.png`。**组合 / 解组、合并 / 布尔仍未做。**
+- D 阶段第一段已落（2026-12-13）：`fig-order.ts` 的层内重排 / 复制 / 镜像复制，对象态右键菜单接 `PaintOpsMenu`；复制只复制几何实例、不复制骨树，镜像拒绝绑定件。8 条单测，实机 `_dphase-test` 验证副本落点、镜像点序、置顶置底与绑定拒绝；截图 `docs/shots/2026-12-13-paint-dphase-*.png`。
+- D 阶段第二段已落（2026-12-13）：`Layer.groups` + `fig-group.ts` 的组合 / 解组；同层、至少 2 件、层未锁定，旧组自动摘出 / 解散，解组收敛到第一成员；删件 prune、组合件拒换层、`layerDup` 重映射组 id。10 条单测，实机 `_dphase-test` 验证组合提示 / 成员扩选 / 解组收敛；截图 `docs/shots/2026-12-13-paint-grouped.png`、`...-group-expand.png`、`...-ungrouped.png`。**合并 / 布尔仍未做。**
 - 多选未做（2026-12-13 调查）：draw 的选择集是 `{shapes[], bones[], active}`（`objsel.js`），带 Shift 加减选、空白框选、整组外框、选中坞与批量操作；差距、入口与分阶段计划见 `docs/reviews/2026-12-13-draw-multiselect.md`。
 - 绑定口径（2026-12-13 更新，替换“一个实例只绑一根骨”）：**基准骨 `part.bone` 只决定坐标系，不限制影响集合**；`part.binds` 是能受哪些骨影响，`part.wts` 是逐点结果。多骨组合**只允许同一条骨链**（互为祖先/后代）；分属两支的兄弟子骨混进整批拒绝（`chainOrderOf` 抛「不在同一条骨链上」）。已绑的骨在链里就沿用基准帧；链外则拒绝并提示先解绑。权重保留 draw 语义：首绑铺 1/N 基线，已有 `wts` 一个数不动；一次绑 N 节骨只给锚骨 1.0，其余等笔刷写入。旧口径（“已绑 A 再点 B 直接失败”）只对**跨分支**成立。
 - 归点范围收口（2026-12-13）：范围态补「半径内 N 点」（`rangeCountOf`，与 draw 的 `rangeCountOf` 同口径：只数 `rangeWeightAt > 0` 的点）与「重置权重」（`weightsReset`：骨 `wtR` 归零、有 binds 的部件按 binds 铺 1/N、无 binds 删 `wts`，draw 的 `resetWeightsRigid`）；两个查询落 `fig-weight.ts`，整表写入 / 重置落新文件 `fig-weight-edit.ts`。姿态坞只剩「显示缓冲区 / 前置轮廓」两个开关。

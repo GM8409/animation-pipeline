@@ -16,6 +16,8 @@ export function PaintSelectionDock({
   onDeleteSelected,
   onUnbind,
   unbindReason,
+  onGroup,
+  onUngroup,
   onClear,
   boneBatch = null,
 }: {
@@ -29,6 +31,9 @@ export function PaintSelectionDock({
   /** 解绑选中实例（一次 `boneAll` 原子提交）。 */
   readonly onUnbind: () => void;
   readonly unbindReason: string;
+  /** 组合 / 解组：组是同层成员集合，不碰几何。 */
+  readonly onGroup: () => void;
+  readonly onUngroup: () => void;
   readonly onClear: () => void;
   /** 编辑 · 骨架的「骨架共同能力」：影响半径 / 应用 / 缓冲区。 */
   readonly boneBatch?: ReactNode;
@@ -45,6 +50,21 @@ export function PaintSelectionDock({
     return `${def?.name ?? id}${layer === null ? '' : `·${layer}`}`;
   };
   const boneLabel = (id: string): string => proto?.bones.find((item) => item.id === id)?.name ?? id;
+  const groups = proto?.layers?.flatMap((layer) => layer.groups ?? []) ?? [];
+  const memberGroup = groups.find((group) => group.shapeIds.some((id) => parts.includes(id))) ?? null;
+  const layerIdOf = (id: string): string | undefined =>
+    proto?.parts.find((item) => item.id === id)?.layer ?? proto?.layers?.[0]?.id;
+  const selectedLayers = new Set(parts.map(layerIdOf));
+  const locked = proto?.layers?.some((layer) => layer.locked === true && selectedLayers.has(layer.id)) ?? false;
+  const groupReason = parts.length < 2
+    ? '先选至少 2 个实例'
+    : selectedLayers.size > 1
+      ? '只能组合同一图层内的实例'
+      : memberGroup !== null
+        ? '选中的实例已在组合里，先解组'
+        : locked
+          ? '所在图层已锁定'
+          : '';
   return (
     <DockFrame id="selection" title="选中">
       <p className="muted" data-testid="paint-selection-count" style={{ margin: '0 0 6px' }}>
@@ -68,6 +88,33 @@ export function PaintSelectionDock({
           </li>
         ))}
       </ul>
+      {memberGroup === null ? null : (
+        <p className="muted" style={{ margin: '6px 0 0' }} data-testid="paint-selection-group-hint">
+          属于「{memberGroup.name}」：选中任一成员即整组选中；用「解组」拆开。
+        </p>
+      )}
+      <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+        <button
+          type="button"
+          data-testid="paint-selection-group"
+          style={{ flex: 1 }}
+          title={groupReason === '' ? '把选中实例组合' : groupReason}
+          disabled={groupReason !== ''}
+          onClick={onGroup}
+        >
+          组合
+        </button>
+        <button
+          type="button"
+          data-testid="paint-selection-ungroup"
+          style={{ flex: 1 }}
+          title={memberGroup === null ? '选中实例不在组合里' : '拆开选中的组合'}
+          disabled={memberGroup === null}
+          onClick={onUngroup}
+        >
+          解组
+        </button>
+      </div>
       {boneBatch}
       <button type="button" data-testid="paint-selection-clear" style={{ marginTop: 8, width: '100%' }} onClick={onClear}>
         清空选择
