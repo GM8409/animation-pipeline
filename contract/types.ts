@@ -4,6 +4,7 @@
 // 这里只放不能从 JSON 推断的东西：brand 坐标、每帧中间产物、调试快照。
 
 import type { ZodType } from 'zod';
+import type { InspectorTemplate } from './inspector.ts';
 
 /** 世界坐标（像素无关）。与 Screen 不同型：anim 里 camRect 手算、屏幕与实例盒子混用，是同一类 bug 的温床。 */
 export type World = Readonly<{ x: number; y: number }> & { readonly __world: unique symbol };
@@ -178,6 +179,11 @@ export interface Material {
   readonly actions: readonly ActionSpec[];
   draw(raster: Raster, view: InstanceView): void;
   measure?(view: InstanceView): Box;
+  /**
+   * 检查器自述：素材只说“我有哪些字段”，不返回 React/DOM。
+   * 没有实现时，宿主只显示 channel 的公共模板（身份 / 变换 / 生命周期）。
+   */
+  inspect?(view: InstanceView): InspectorTemplate;
 }
 
 /** `frameAt(t)` 的返回：基线网只存 callHash，失败时靠 calls 与 instances 能 diff 出"哪一条多了"。 */
