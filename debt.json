@@ -66,6 +66,48 @@
       "what": "只出现一次的类型导出 6 个：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）",
       "impact": "无行为影响；删了对体积无收益，反而让后来人少一个名字",
       "plan": "不处理。保留它们是口径：类型词汇表不算死代码"
+    },
+    {
+      "id": "fn-over-80",
+      "where": "32 个函数（见 list，`check-size --list-fn` 可随时重列）",
+      "count": 32,
+      "list": [
+        "runtime/evaluate.ts::evaluateAt",
+        "runtime/interpreters/fig-fillet.ts::filletEdges",
+        "runtime/interpreters/fig.ts::figEdit",
+        "writer/projectops.mjs::initProject",
+        "writer/server.mjs::createWriterServer",
+        "host/app/CanvasArea.tsx::CanvasArea",
+        "host/app/docks/BonePanel.tsx::BonePanel",
+        "host/app/docks/PoseChannels.tsx::PoseChannels",
+        "host/app/Editor.tsx::Editor",
+        "host/app/ProjectModal.tsx::ProjectModal",
+        "host/app/SidePanel.tsx::SidePanel",
+        "host/cam/CamShell.tsx::CamBody",
+        "host/paint/canvas/paint-canvas-create.ts::usePaintCreate",
+        "host/paint/canvas/PaintStage.tsx::PaintStage",
+        "host/paint/canvas/PartBox.tsx::PartBox",
+        "host/paint/docks/CreateDock.tsx::BrushPanel",
+        "host/paint/docks/EditPointDock.tsx::EditPointDock",
+        "host/paint/docks/EditPointDock.tsx::FilletControls",
+        "host/paint/docks/paint-edge-actions.ts::edgeDockActions",
+        "host/paint/docks/PaintLayers.tsx::PaintLayers",
+        "host/paint/docks/PaintLayers.tsx::LayerRow",
+        "host/paint/docks/PaintOpsMenu.tsx::PaintOpsMenu",
+        "host/paint/docks/PaintRailBar.tsx::PaintToolbar",
+        "host/paint/docks/PaintSelectionDock.tsx::PaintSelectionDock",
+        "host/paint/docks/PaintSide.tsx::PaintSide",
+        "host/paint/docks/PaintWeightDock.tsx::PaintWeightDock",
+        "host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock",
+        "host/paint/hooks/paint-brush-session.ts::usePaintBrushSession",
+        "host/paint/hooks/usePaintDraft.ts::useDraftWrites",
+        "host/paint/hooks/usePaintWeight.ts::useWeightActions",
+        "host/paint/PaintChrome.tsx::PaintDocks",
+        "host/paint/PaintShell.tsx::PaintRight"
+      ],
+      "what": "2026-12-14 修 check-size 的函数体定位后，才第一次量准：32 个函数真身超 80 行（此前签名里带对象解构/返回类型对象的函数全被算成 1–2 行，是假绿）。最大的三个：`PaintStage` 337、`PartBox` 243、`PaintDocks` 219",
+      "impact": "80 行线现在**真生效**了：名单里的不算新债（不许再加长），名单外的超了就红；拆好一个必须同步删名单项+count 减 1，否则门禁报\"已修好但没下调\"",
+      "plan": "按\"一次动一个页面顺手拆\"推进：先 UI 壳（PaintStage/PartBox/PaintDocks/PaintToolbar），再 rewriter 侧（createWriterServer/initProject），核心运行时（evaluateAt/filletEdges）最后"
     }
   ]
 }

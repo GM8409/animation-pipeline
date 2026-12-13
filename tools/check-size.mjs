@@ -108,13 +108,74 @@ function bracePairs(masked) {
 }
 
 const FUNCTION_START =
-  /\bfunction\b\s*\*?\s*[A-Za-z_$][\w$]*\s*\(|\bfunction\b\s*\*?\s*\(|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g;
+  /\bfunction\b\s*\*?\s*[A-Za-z_$][\w$]*\s*(?:<[^>()]*>)?\s*\(|\bfunction\b\s*\*?\s*\(|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g;
+
+/** 返回类型里还能继续写下去的字符：`{a} | {b}`、`Array<{a}>`、`({a}) => void` 之类。 */
+const TYPE_CONTINUES = new Set(['|', '&', ',', '[', '(', '.', '<', ':']);
+
+/**
+ * 找**函数体**的左花括号。
+ *
+ * 旧的写法是 `masked.indexOf('{', match.index)`，会跳进参数解构或返回类型对象里：
+ * `function figEdit(proto, edit): { proto: FigProto; bone: string } {` 的第一个 `{` 是返回类型，
+ * 配对的 `}` 就在同一行，于是这个函数被算成 1 行——**假绿**（2026-12-14 拆 PaintCanvas 时才发现）。
+ *
+ * 现在按语法走：箭头函数在 `=>` 之后找；具名函数先配对参数括号，再跳过返回类型（可以是对象、
+ * 泛型、联合），落在真正跟"语句块"位置的那个 `{`。返回 -1 表示"没找到带花括号的函数体"
+ * （纯表达式体的箭头函数、只有声明没有实现的 overload），不参与行数统计。
+ */
+function bodyOpenOf(masked, pairs, match) {
+  const skipSpace = (from) => {
+    let i = from;
+    while (i < masked.length && /\s/.test(masked[i])) i += 1;
+    return i;
+  };
+
+  if (match[0].trimEnd().endsWith('=>')) {
+    const at = skipSpace(match.index + match[0].length);
+    return masked[at] === '{' ? at : -1;
+  }
+
+  const paren = masked.indexOf('(', match.index);
+  if (paren === -1) return -1;
+  let depth = 0;
+  let close = -1;
+  for (let i = paren; i < masked.length; i += 1) {
+    if (masked[i] === '(') depth += 1;
+    else if (masked[i] === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1) return -1;
+
+  let at = skipSpace(close + 1);
+  for (let guard = 0; guard < 16; guard += 1) {
+    const candidate = masked.indexOf('{', at);
+    if (candidate === -1) return -1;
+    const end = pairs.get(candidate);
+    if (end === undefined) return -1;
+    const next = skipSpace(end + 1);
+    // 候选 `{...}` 后面跟 `{`：前者是返回类型，后者才是体（`): { a: string } {`）。
+    if (masked[next] === '{') return next;
+    // 后面跟 `|` / `&` / `<` 等：它还是类型的一部分，继续往后找。
+    if (TYPE_CONTINUES.has(masked[next])) {
+      at = next;
+      continue;
+    }
+    return candidate;
+  }
+  return -1;
+}
 
 function functionBlocks(masked) {
   const pairs = bracePairs(masked);
   const blocks = [];
   for (const match of masked.matchAll(FUNCTION_START)) {
-    const bodyOpen = masked.indexOf('{', match.index);
+    const bodyOpen = bodyOpenOf(masked, pairs, match);
     if (bodyOpen === -1) continue;
     const close = pairs.get(bodyOpen);
     if (close === undefined) continue;
@@ -145,8 +206,13 @@ function isBarrel(file, masked) {
   return !/export\s+(?:async\s+)?(?:function|class|const|let|var|enum|default)\b/.test(masked);
 }
 
-export function checkSize(rootDir = ROOT) {
+/**
+ * @param {string} [rootDir]
+ * @param {Set<string> | null} [quota] 债表认账的"file::函数名"名单；null = 硬线，一个都不许超
+ */
+export function checkSize(rootDir = ROOT, quota = null) {
   const violations = [];
+  const seen = new Set();
   for (const dir of DIRS) {
     for (const file of walk(path.join(rootDir, dir))) {
       const rel = path.relative(rootDir, file).split(path.sep).join('/');
@@ -177,18 +243,61 @@ export function checkSize(rootDir = ROOT) {
 
       for (const block of functionBlocks(masked)) {
         const length = block.endLine - block.line + 1;
-        if (length > LIMITS.functionLines) {
-          violations.push({
-            file: rel,
-            line: block.line,
-            message: `函数 ${block.name} 共 ${length} 行，超硬线 ${LIMITS.functionLines} 行`,
-            fix: '拆成"取数"与"落结果"两段：中间用显式变量交接，外层只剩调用；拆不动说明它同时在管两件事',
-          });
-        }
+        if (length <= LIMITS.functionLines) continue;
+        const key = `${rel}::${block.name}`;
+        seen.add(key);
+        if (quota !== null && quota.has(key)) continue;
+        violations.push({
+          file: rel,
+          line: block.line,
+          message: `函数 ${block.name} 共 ${length} 行，超硬线 ${LIMITS.functionLines} 行`,
+          fix: '拆成"取数"与"落结果"两段：中间用显式变量交接，外层只剩调用；拆不动说明它同时在管两件事',
+        });
       }
     }
   }
+  if (quota !== null) {
+    for (const key of quota) {
+      if (seen.has(key)) continue;
+      const [file, name] = key.split('::');
+      violations.push({
+        file,
+        line: 1,
+        message: `「${name}」已不再超 80 行，但 debt.json 的 fn-over-80 名单里还有它`,
+        fix: '把 debt.json 的 fn-over-80 名单删掉这一条、count 减 1——额度只能靠"H 下调"来兑现，不然门禁就成了摆设',
+      });
+    }
+  }
   return violations;
+}
+
+/** 超 80 行的函数清单（`file::name`），给 debt.json 落数用。 */
+export function overlongFunctions(rootDir = ROOT) {
+  const out = [];
+  for (const dir of DIRS) {
+    for (const file of walk(path.join(rootDir, dir))) {
+      const rel = path.relative(rootDir, file).split(path.sep).join('/');
+      const masked = mask(readFileSync(file, 'utf8'));
+      for (const block of functionBlocks(masked)) {
+        const length = block.endLine - block.line + 1;
+        if (length > LIMITS.functionLines) out.push({ key: `${rel}::${block.name}`, length });
+      }
+    }
+  }
+  return out;
+}
+
+/** 从 debt.json 里取某项的名单（`list` 字段）；没有该项就返回 null（= 硬线，不许超）。 */
+export function quotaOf(rootDir, id) {
+  let raw;
+  try {
+    raw = readFileSync(path.join(rootDir, 'debt.json'), 'utf8');
+  } catch {
+    return null;
+  }
+  const item = (JSON.parse(raw).items ?? []).find((entry) => entry.id === id);
+  if (item === undefined || !Array.isArray(item.list)) return null;
+  return new Set(item.list);
 }
 
 function selfTest() {
@@ -202,15 +311,24 @@ function selfTest() {
     );
     const body = Array.from({ length: 81 }, (_, i) => `  const x${i} = ${i};`).join('\n');
     writeFileSync(path.join(tmp, 'contract', 'long.ts'), `export function huge() {\n${body}\n}\n`);
+    // 假绿回归：返回类型是对象时，旧的"第一个 `{`"会算成 1 行。
+    writeFileSync(
+      path.join(tmp, 'contract', 'typed.ts'),
+      `export function typed(): { a: string; b: number } {\n${body}\n}\n`,
+    );
+    // 不该被误判：返回类型对象、体只有 2 行。
+    writeFileSync(path.join(tmp, 'contract', 'short.ts'), 'export function brief(): { a: string } {\n  return { a: "x" };\n}\n');
 
     const found = checkSize(tmp);
     const kinds = {
       file: found.some((v) => v.file.endsWith('big.ts')),
       exports: found.some((v) => v.file.endsWith('many.ts')),
       fn: found.some((v) => v.file.endsWith('long.ts')),
+      typed: found.some((v) => v.file.endsWith('typed.ts')),
+      shortQuiet: !found.some((v) => v.file.endsWith('short.ts')),
     };
-    if (kinds.file && kinds.exports && kinds.fn) {
-      console.log('[check-size] self-test ok：401 行 / 9 导出 / 81 行函数，三条都被抓到');
+    if (kinds.file && kinds.exports && kinds.fn && kinds.typed && kinds.shortQuiet) {
+      console.log('[check-size] self-test ok：401 行 / 9 导出 / 81 行函数 / 返回类型带对象的 81 行函数都被抓到；短函数不误报');
       return;
     }
     console.error('[check-size] self-test 失败：门禁没抓到已知违规', kinds);
@@ -224,8 +342,11 @@ const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileUR
 if (isMain) {
   if (process.argv.includes('--self-test')) {
     selfTest();
+  } else if (process.argv.includes('--list-fn')) {
+    for (const item of overlongFunctions()) console.log(`${item.length}\t${item.key}`);
   } else {
-    const violations = checkSize();
+    const quota = quotaOf(ROOT, 'fn-over-80');
+    const violations = checkSize(ROOT, quota);
     for (const v of violations) {
       console.error(`${v.file}:${v.line}  ${v.message}`);
       console.error(`  修法：${v.fix}`);
@@ -233,8 +354,10 @@ if (isMain) {
     if (violations.length > 0) {
       console.error(`[check-size] ${violations.length} 条超线`);
       process.exitCode = 1;
-    } else {
+    } else if (quota === null) {
       console.log('[check-size] ok：文件 ≤400 行 / 函数 ≤80 行 / 导出 ≤8 个');
+    } else {
+      console.log(`[check-size] ok：文件 ≤400 行 / 导出 ≤8 个；函数 ≤80 行（顶格 ${quota.size} 个，债表 fn-over-80 已认账）`);
     }
   }
 }
