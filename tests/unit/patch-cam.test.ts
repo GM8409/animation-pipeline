@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Clip } from '../../contract/schema/clip';
 import { ClipSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
+import { camBlocksOf } from '../../runtime/channels';
 import { addCamKey, delCamKey, keyAtOf, patchCamKey } from '../../host/cam/patchCam';
 
 const demo = (): Clip => {
@@ -23,8 +24,8 @@ const twoKeys = (): Clip => addCamKey(demo(), 1, { x: -480, y: -270, w: 960, h: 
 describe('patchCamKey · 改矩形不动 at', () => {
   it('改 at=0 的 rect，其它 key 原样', () => {
     const next = patchCamKey(twoKeys(), 0, { x: -100, y: -50, w: 200, h: 100 });
-    expect(next.cam.keys[0]).toEqual({ at: 0, rect: { x: -100, y: -50, w: 200, h: 100 } });
-    expect(next.cam.keys[1]).toEqual({ at: 1, rect: { x: -480, y: -270, w: 960, h: 540 } });
+    expect(camBlocksOf(next)[0]?.rect).toEqual({ x: -100, y: -50, w: 200, h: 100 });
+    expect(camBlocksOf(next)[1]?.rect).toEqual({ x: -480, y: -270, w: 960, h: 540 });
   });
 
   it('at 不存在：抛，指出是哪个时刻', () => {
@@ -43,7 +44,7 @@ describe('patchCamKey · 改矩形不动 at', () => {
   it('不动原对象：返回的是新 clip（调用方可以拿旧值做 undo）', () => {
     const before = twoKeys();
     const next = patchCamKey(before, 0, { x: 1, y: 2, w: 3, h: 4 });
-    expect(before.cam.keys[0]?.rect).toEqual({ x: -960, y: -540, w: 1920, h: 1080 });
+    expect(camBlocksOf(before)[0]?.rect).toEqual({ x: -960, y: -540, w: 1920, h: 1080 });
     expect(next).not.toBe(before);
   });
 });
@@ -51,7 +52,7 @@ describe('patchCamKey · 改矩形不动 at', () => {
 describe('addCamKey / delCamKey', () => {
   it('插在第一个更晚的 key 之前（保持文件递增，不重排）', () => {
     const withMid = addCamKey(twoKeys(), 0.5, { x: 0, y: 0, w: 100, h: 100 });
-    expect(withMid.cam.keys.map((key) => key.at)).toEqual([0, 0.5, 1]);
+    expect(camBlocksOf(withMid).map((key) => key.at)).toEqual([0, 0.5, 1]);
   });
 
   it('同 at：抛，不让两个 key 挤在同一刻', () => {
@@ -61,7 +62,7 @@ describe('addCamKey / delCamKey', () => {
   it('删中间那个，剩下两个都还在', () => {
     const withMid = addCamKey(twoKeys(), 0.5, { x: 0, y: 0, w: 100, h: 100 });
     const next = delCamKey(withMid, 0.5);
-    expect(next.cam.keys.map((key) => key.at)).toEqual([0, 1]);
+    expect(camBlocksOf(next).map((key) => key.at)).toEqual([0, 1]);
   });
 
   it('只剩一个时删：抛，没有关键帧就没有画面', () => {
@@ -81,3 +82,4 @@ describe('keyAtOf · 这一刻在编辑哪个 key', () => {
     expect(keyAtOf(shifted, 0)).toBe(0.5);
   });
 });
+

@@ -3,6 +3,7 @@
 // 为什么不在壳里写：`AppShell` 的硬线是 80 行（check-size），"算位置 + 清选中 + 发命令"
 // 三段一进来就超。搬出来还有第二个好处——位置怎么算这件事只有一处，改的时候找得到。
 import { clipAt } from '../../../runtime/render.ts';
+import { camBlocksOf } from '../../../runtime/channels.ts';
 import type { Stage } from '../../../runtime/render.ts';
 import type { NewInstance } from '../patch.ts';
 import type { Scene } from '../../store/dispatch.ts';
@@ -20,7 +21,7 @@ function placementOf(stage: Stage, scene: Scene | null, t: number, proto: string
   const { clip, local } = clipAt(stage, t);
   const found = scene?.prototypes.find((item) => item.kind === proto);
   const center = found === undefined ? ZERO : protoCenter(found);
-  const rect = clip.cam.keys[0]?.rect ?? DEFAULT_RECT;
+  const rect = camBlocksOf(clip)[0]?.rect ?? DEFAULT_RECT;
   const spec: Omit<NewInstance, 'id'> = {
     proto,
     x: rect.x + rect.w / 2 - center.x,
@@ -59,3 +60,4 @@ export function useInstanceOps(stage: Stage | null, scene: Scene | null, t: numb
 
   return { create, remove, group, status: edit.status, busy: edit.busy };
 }
+

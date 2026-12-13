@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { initProject } from '../../writer/projectops.mjs';
 import { readProject } from '../../writer/read.mjs';
 import { startWriterServer } from '../../writer/server.mjs';
+import { camBlocksOf } from '../../runtime/channels';
 
 const base = mkdtempSync(path.join(tmpdir(), 'anim-init-'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
@@ -25,7 +26,7 @@ describe('init · 骨架', () => {
     const scene = await readProject(target);
     expect(scene.project.id).toBe('first-film');
     expect(scene.project.clips).toEqual([{ clip: 'intro', file: 'clips/intro.json' }]);
-    expect(scene.clips[0]?.cam.keys).toHaveLength(1);
+    expect(camBlocksOf(scene.clips[0]!)).toHaveLength(1);
     // 新建工程 = 建一份素材：登记表与磁盘各有一份，且能读回一颗能开工的 fig
     expect(scene.project.prototypes).toEqual(['prototypes/first-film/proto.json']);
     expect(scene.prototypes.map((item) => item.proto.kind)).toEqual(['first-film']);

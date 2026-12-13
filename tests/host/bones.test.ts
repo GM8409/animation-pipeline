@@ -127,7 +127,7 @@ describe('hitBone：点骨线选骨（容差内取最近，走同一条 view）'
       duration: 2,
       entry: [],
       exit: { kind: 'cut' },
-      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
       behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } }],
     });
     return await buildStage(project, [clip], [proto]);
@@ -172,7 +172,7 @@ describe('focusOf + focus：选中谁就只画谁的骨、只点得中它的骨�
       duration: 2,
       entry: [],
       exit: { kind: 'cut' },
-      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
       behaviors: [
         { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } },
         { bid: 'b2', id: 'B', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 200 } },
@@ -236,7 +236,7 @@ describe('drawBones：骨压在实例上，选中的骨换色加粗', () => {
       duration: 2,
       entry: [],
       exit: { kind: 'cut' },
-      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
       behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'arm', x: 0, y: 0 } }],
     });
     return await buildStage(project, [clip], [proto]);

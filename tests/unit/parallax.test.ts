@@ -14,6 +14,7 @@ import { AppearParamsSchema } from '../../contract/schema/verbs';
 import { validate } from '../../contract/validate';
 import type { Box, Raster } from '../../contract/types';
 import { buildStage, camOf, frameAt, layoutFor, render, screenBoxOf } from '../../runtime/render';
+import { withCamBlocks } from '../../runtime/channels';
 import { parallaxCam, toScreen } from '../../runtime/framing';
 
 const demo = <T>(relative: string, schema: Parameters<typeof validate<T>>[0], file: string): T => {
@@ -54,7 +55,7 @@ const wide: Box = { x: -960, y: -540, w: 1920, h: 1080 };
 const offCentre: Box = { x: 0, y: 0, w: 960, h: 540 };
 
 const withCam = (clip: Clip, keys: { at: number; rect: Box }[]): Clip =>
-  clipped({ ...clip, cam: { keys } });
+  clipped(withCamBlocks(clip, keys.map((key, i) => ({ bid: `k${i}`, at: key.at, rect: key.rect }))));
 
 function recorder(): { raster: Raster; ops: string[] } {
   const ops: string[] = [];

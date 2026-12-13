@@ -3,6 +3,12 @@
   "duration": 3,
   "entry": [],
   "exit": { "kind": "wipe" },
-  "cam": { "keys": [{ "at": 0, "rect": { "x": 0, "y": 0, "w": 1920, "h": 1080 } }] },
+  "channels": [
+    {
+      "id": "cam",
+      "channel": "cam",
+      "blocks": [{ "bid": "k0", "at": 0, "rect": { "x": 0, "y": 0, "w": 1920, "h": 1080 } }]
+    }
+  ],
   "behaviors": []
 }

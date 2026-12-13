@@ -35,7 +35,7 @@ const clipOf = (behaviors: unknown[]): Clip => ({
   duration: 3,
   entry: [],
   exit: { kind: 'fade', dur: 0.3 },
-  cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+  channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
   behaviors,
 }) as unknown as Clip;
 

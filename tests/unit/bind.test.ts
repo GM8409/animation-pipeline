@@ -49,7 +49,7 @@ const clipOf = (actions: readonly { readonly action: string; readonly params: un
     duration: 2,
     entry: [],
     exit: { kind: 'cut' },
-    cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+    channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
     behaviors: actions.map((item, i) => ({ bid: `b${i + 1}`, id: 'A', action: item.action, at: i * 0.1, dur: 0.1, params: item.params })),
   });
 

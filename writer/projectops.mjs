@@ -97,9 +97,13 @@ export async function initProject(targetDir, options = {}) {
     duration: 3,
     entry: [],
     exit: { kind: 'cut' },
-    cam: {
-      keys: [{ at: 0, rect: { x: -output.w / 2, y: -output.h / 2, w: output.w, h: output.h } }],
-    },
+    channels: [
+      {
+        id: 'cam',
+        channel: 'cam',
+        blocks: [{ bid: 'k0', at: 0, rect: { x: -output.w / 2, y: -output.h / 2, w: output.w, h: output.h } }],
+      },
+    ],
     behaviors: [],
   };
 

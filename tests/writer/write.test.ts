@@ -48,7 +48,8 @@ describe('write · op 往返', () => {
       writeDoc(proj.root, CLIP, { ...clip, duration: -1 }),
     ).rejects.toMatchObject({
       name: 'WriteError',
-      issues: [expect.objectContaining({ path: `${CLIP} → duration` })],
+      // 段长非法会连带报“取景块超出段长”：这里只要求 duration 那条在（顺序与条数不是契约）。
+      issues: expect.arrayContaining([expect.objectContaining({ path: `${CLIP} → duration` })]),
     });
     expect(readClipText()).toBe(before);
   });

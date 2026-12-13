@@ -17,7 +17,14 @@ const clipWith = (keys: unknown[]) => ({
   duration: 5,
   entry: [],
   exit: { kind: 'cut' },
-  cam: { keys },
+  // 2026-12-14：cam 变成 channel 的一条，块多一个 bid（轨道上要能单独选中）。
+  channels: [
+    {
+      id: 'cam',
+      channel: 'cam',
+      blocks: (keys as CamKey[]).map((item, i) => ({ bid: `k${i}`, at: item.at, rect: item.rect })),
+    },
+  ],
   behaviors: [],
 });
 
@@ -70,7 +77,7 @@ describe('顺序 · 由 schema 管，不在 camAt 里静默排序', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(JSON.stringify(result.errors)).toContain('严格递增');
-    expect(JSON.stringify(result.errors)).toContain('keys[0]=2');
+    expect(JSON.stringify(result.errors)).toContain('blocks[0]=2');
   });
 
   it('两个 key 同 at 也被拒（插值会除零）', () => {

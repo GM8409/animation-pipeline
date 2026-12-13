@@ -2218,3 +2218,14 @@
 - 新增 `tools/bench-scene.mjs`（`npm run bench`）：起真 writer、走真 `loadScene`，同进程先量 `/fs`（只列目录、不读工程）中位数当基线，再量 7 次 `/scene` 取中位，比值 ≥ 15 退出码 1；冷路径只报数不判。参数 `--runs`、`--max-ratio`。
 - 依据：同一台机器上 `/scene` 热中位实测 87.8 / 104.9 / 172.5 / 233.2 ms，`/fs` 15.9–31.0 ms，比值稳定在 6.4–8.2（全量并发时单样本会蹿到 738 ms，比值仍 7.5）——绝对毫秒不可跨负载比较，比值可以。
 - 验证：`npm run bench` 比值 7.5 通过；`dispatch.test.ts` 5 条通过；`tsc -p tsconfig.json` 通过；`npm run check` 连跑 3 次前两次 132 文件 / 1105 tests 全绿（第三次红在 `check-size`，是另一侧正在拆 `paint-canvas-create.ts` 的 `debt.json` 名单滞后，与本改动无关）。
+
+## #151 · 2026-12-14 · 剪辑区 channel 抽象：cam 从专用轨降成 channels 的一条
+
+- `contract/schema/channel.ts`（新）：`Channel` 是按 `channel` 字段判别的 union，现在只有 `cam` 一支；一块 = `{ bid, at, rect }`。块带 `bid`（与 behaviors 同一条纪律）：轨道上要能单独选中 / 拖动 / 撤销，`at` 在拖时间时会变，不能当键。
+- `Clip.cam` 删除，换成 `channels: Channel[]`。三条校验：`bid` 同轨唯一、块 `at` 严格递增（不静默排序）、块不越出 `clip.duration`；另加“恰好一条 cam”——两条就是同一帧两个取景答案。
+- **channel 自己不存 at/dur**：它与 clip 同生共死，再存一份必然与 `clip.duration` 漂；生命周期落在块上。这一条与交接文档“id + channel + 生命周期 + 行为块”的字面写法有出入，按“一份事实一处定义”处理。
+- `runtime/channels.ts`（新）：`camChannelOf` / `camBlocksOf` / `withCamBlocks` 三个读口。`render.ts` 四处、`CamShell` / `CamDock` / `patchCam` / `useInstanceOps` 不再直接摸 `clip.channels`。
+- `tools/migrate/cam-to-channels.mjs`（新，一次性）：只改 JSON 里 cam 那一块，其余字节原样保留；幂等（已有 channels 跳过），写前 `JSON.parse` 自检。已迁 `projects/{demo,bones,_dphase-test,_m0check,_rig-test}/clips/*.json` 与 `tests/fixtures/bad/clip-*.json`。
+- 测试：新增 `tests/schema/channel.test.ts` 9 条（正例 2 + 负例 7）；`cam.test` / `patch-cam.test` / `cam-to-file.test` 等 20 个夹具改走 `camBlocksOf`；`write.test` 的“段长非法”改成 `arrayContaining`（多出“取景块超出段长”一条是预期连带）。
+- 验证：`npm run check` 133 文件 / 1114 tests 全绿；`check-size` / `check-migrate` / `check-debt` 均 ok。
+- 未做：字幕 / 音频 / 标注 / 遮罩的 channel 分支（按交接路线下一步做字幕，先还“文字被卡压住”）；`host/app` 残留清理（`session.ts` / `BoneTree` 等）等 B 区拆完再动。

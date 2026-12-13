@@ -6,6 +6,7 @@ import type { Clip } from '../../contract/schema/clip.ts';
 import type { Box } from '../../contract/types.ts';
 import { Empty } from '../components/atoms/Empty.tsx';
 import { NumberInput } from '../components/atoms/NumberInput.tsx';
+import { camBlocksOf } from '../../runtime/channels.ts';
 
 export interface CamDockProps {
   readonly clip: Clip;
@@ -26,13 +27,14 @@ const FIELDS = [
 ] as const;
 
 export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, busy }: CamDockProps) {
-  const key = keyAt === null ? undefined : clip.cam.keys.find((item) => item.at === keyAt);
+  const blocks = camBlocksOf(clip);
+  const key = keyAt === null ? undefined : blocks.find((item) => item.at === keyAt);
 
   return (
     <section className="cam-dock" data-testid="cam-dock">
       <h2>取景关键帧</h2>
       <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px' }}>
-        {clip.cam.keys.map((item) => (
+        {blocks.map((item) => (
           <li key={item.at}>
             <button
               type="button"
@@ -84,7 +86,7 @@ export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, 
         <button type="button" data-testid="cam-add" onClick={onAdd} disabled={busy}>
           在当前时刻加一个
         </button>
-        <button type="button" data-testid="cam-del" onClick={onDel} disabled={busy || clip.cam.keys.length <= 1}>
+        <button type="button" data-testid="cam-del" onClick={onDel} disabled={busy || blocks.length <= 1}>
           删掉这个
         </button>
       </div>
@@ -96,3 +98,4 @@ export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, 
     </section>
   );
 }
+

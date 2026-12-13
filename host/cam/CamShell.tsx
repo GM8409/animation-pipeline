@@ -27,6 +27,7 @@ import { camStore as camStoreT } from './state.ts';
 import { dispatchCam } from './commands.ts';
 import { useEditCam } from './hooks/useEditCam.ts';
 import { keyAtOf } from './patchCam.ts';
+import { camBlocksOf } from '../../runtime/channels.ts';
 import { worldOf } from './world.ts';
 
 export function CamShell() {
@@ -74,14 +75,15 @@ function CamBody({ stage }: { stage: Stage }) {
 
   const { clip, local } = clipAt(stage, t);
   const total = stage.clips.reduce((sum, item) => sum + item.duration, 0);
+  const camBlocks = camBlocksOf(clip);
   // 换段后旧选中可能不在这一段：回落到"当前时刻对应的 key"，不静默给 null。
-  const keyAt = selected !== null && clip.cam.keys.some((key) => key.at === selected) ? selected : keyAtOf(clip, local);
-  const keyRect = clip.cam.keys.find((key) => key.at === keyAt)?.rect ?? camAt(clip.cam.keys, local);
-  const viewport: Box = drag ?? (playing ? camAt(clip.cam.keys, local) : keyRect);
+  const keyAt = selected !== null && camBlocks.some((block) => block.at === selected) ? selected : keyAtOf(clip, local);
+  const keyRect = camBlocks.find((block) => block.at === keyAt)?.rect ?? camAt(camBlocks, local);
+  const viewport: Box = drag ?? (playing ? camAt(camBlocks, local) : keyRect);
 
   // 只在 stage 换时算：拖动中重算会让画面"边拖边缩放"。
   const overview = useMemo(() => {
-    const first = clipAt(stage, 0).clip.cam.keys[0]?.rect ?? { x: 0, y: 0, w: stage.project.output.w, h: stage.project.output.h };
+    const first = camBlocksOf(clipAt(stage, 0).clip)[0]?.rect ?? { x: 0, y: 0, w: stage.project.output.w, h: stage.project.output.h };
     return worldOf(frameAt(stage, 0).instances.map((view) => view.box), first);
   }, [stage]);
 
@@ -153,7 +155,7 @@ function CamBody({ stage }: { stage: Stage }) {
       <footer className="cam-track">
         <KeyTrack
           duration={clip.duration}
-          keys={clip.cam.keys}
+          keys={camBlocks}
           selected={keyAt}
           onSelect={(at) => dispatchCam({ k: 'key', at })}
           t={playing ? undefined : local}

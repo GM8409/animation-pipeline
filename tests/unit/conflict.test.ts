@@ -19,7 +19,7 @@ const clipOf = (behaviors: unknown[]): Clip => {
     duration: 5,
     entry: [],
     exit: { kind: 'cut' },
-    cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+    channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
     behaviors,
   };
   const result = validate(ClipSchema, raw, 'clips/c1.json');

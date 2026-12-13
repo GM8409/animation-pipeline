@@ -18,7 +18,7 @@ const clipOf = (ids: readonly string[]): Clip =>
     duration: 2,
     entry: [],
     exit: { kind: 'cut' },
-    cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+    channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
     behaviors: ids.map((id, i) => ({
       bid: `b${i + 1}`,
       id,
@@ -124,7 +124,7 @@ describe('schema 挡住文件里不该有的组', () => {
       duration: 2,
       entry: [],
       exit: { kind: 'cut' },
-      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
       behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'card' } }],
       groups,
     });

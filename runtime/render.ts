@@ -16,6 +16,7 @@ import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
+import { camBlocksOf } from './channels.ts';
 import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
@@ -178,7 +179,7 @@ export function frameAt(
 ): FrameInfo {
   const { clip, local } = clipAt(stage, t);
   // `cam` 是**编辑态覆盖**（拖视口时的预览）：不写盘、不进 clip，只换这一帧从哪看。
-  const camRect = opts.cam ?? camAt(clip.cam.keys, local);
+  const camRect = opts.cam ?? camAt(camBlocksOf(clip), local);
   const ledger = buildLedger(clip);
   const states = evaluateAt(ledger, local, { ...opts, marks: marksOf(stage.project) });
 
@@ -224,7 +225,7 @@ export function frameAt(
 export function camOf(stage: Stage, t: number, override?: Box): Box {
   if (override !== undefined) return override;
   const { clip, local } = clipAt(stage, t);
-  return camAt(clip.cam.keys, local);
+  return camAt(camBlocksOf(clip), local);
 }
 
 /** 一帧的取景：`camOf` 的矩形 + letterbox。多 key 由 `camAt` 插值，这一层只管输出比例。 */
@@ -260,7 +261,7 @@ export function render(
   const layout = layoutFor(stage, t, opts.cam);
   const camRect = camOf(stage, t, opts.cam);
   // 视差的基准取景 = 这一段**起始**那个 key 的矩形（数据事实，不受编辑覆盖影响）。
-  const base = camAt(clipAt(stage, t).clip.cam.keys, 0);
+  const base = camAt(camBlocksOf(clipAt(stage, t).clip), 0);
 
   // 先铺底色：视口越出世界时露出的必须是**工程底色**，不是浏览器白（todo-5 验收 5）。
   // 这一笔在 translate 之前、屏幕坐标上画，所以它永远是"整块输出"。
@@ -292,7 +293,7 @@ export function render(
 
 /** 把一个世界盒换算到画布像素：命中测试与选中框用（B3）。取景走 `camOf`，与画面同一个数。 */
 export function screenBoxOf(stage: Stage, t: number, box: Box, cam?: Box, depth = 1): Box {
-  const rect = parallaxCam(camAt(clipAt(stage, t).clip.cam.keys, 0), camOf(stage, t, cam), depth);
+  const rect = parallaxCam(camAt(camBlocksOf(clipAt(stage, t).clip), 0), camOf(stage, t, cam), depth);
   const shot = toScreen(box, rect, layoutOf(rect, stage.project.output));
   return { x: round4(shot.x), y: round4(shot.y), w: round4(shot.w), h: round4(shot.h) };
 }

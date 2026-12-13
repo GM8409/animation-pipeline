@@ -173,7 +173,7 @@ describe('空骨架（test_skeleton.py · 空 rig 保持空）', () => {
       duration: 2,
       entry: [],
       exit: { kind: 'cut' },
-      cam: { keys: [{ at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] },
+      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
       behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'card', x: 0, y: 0 } }],
     });
     const stage = await buildStage(project, [clip], [bare()]);

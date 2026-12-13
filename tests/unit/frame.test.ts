@@ -13,6 +13,7 @@ import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schem
 import { validate } from '../../contract/validate';
 import type { Raster } from '../../contract/types';
 import { buildStage, frameAt, layoutFor, render, screenBoxOf } from '../../runtime/render';
+import { withCamBlocks } from '../../runtime/channels';
 import { callHashOf, canonical, hash64 } from '../../runtime/hash';
 import { layoutOf, toScreen } from '../../runtime/framing';
 
@@ -183,7 +184,8 @@ describe('多关键帧 · 世界不动、输出会变（todo-5 验收 1+2）', (
   const tight = { x: -480, y: -270, w: 960, h: 540 };
 
   const withCam = (base: Clip, keys: { at: number; rect: typeof wide }[]): Clip => {
-    const result = validate(ClipSchema, { ...base, cam: { keys } }, 'clips/c1.json');
+    const blocks = keys.map((key, i) => ({ bid: `k${i}`, at: key.at, rect: key.rect }));
+    const result = validate(ClipSchema, withCamBlocks(base, blocks), 'clips/c1.json');
     if (!result.ok) throw new Error(JSON.stringify(result.errors));
     return result.data;
   };

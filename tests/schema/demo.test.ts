@@ -15,6 +15,7 @@ import { checkPrototypeRegistry } from '../../contract/registry';
 import { world } from '../../contract/types';
 import { createMaterial } from '../../runtime/interpreters/registry';
 import { validate } from '../../contract/validate';
+import { camBlocksOf } from '../../runtime/channels';
 
 const demoUrl = (relative: string): URL => new URL(`../../projects/demo/${relative}`, import.meta.url);
 
@@ -49,11 +50,11 @@ describe('正例 · projects/demo', () => {
     ]);
   });
 
-  it('clips/intro.json 过 Clip：exit / cam 都在，bid 唯一', () => {
+  it('clips/intro.json 过 Clip：exit / cam channel 都在，bid 唯一', () => {
     const clip = ok(ClipSchema, readJson('clips/intro.json'), 'clips/intro.json');
     expect(clip.duration).toBe(3);
     expect(clip.exit).toEqual({ kind: 'fade', dur: 0.3 });
-    expect(clip.cam.keys).toHaveLength(1);
+    expect(camBlocksOf(clip)).toHaveLength(1);
     expect(clip.behaviors).toHaveLength(5);
     expect(new Set(clip.behaviors.map((behavior) => behavior.bid)).size).toBe(clip.behaviors.length);
   });

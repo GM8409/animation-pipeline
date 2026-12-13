@@ -1,41 +1,18 @@
 // B0a · Clip（arch-2 E13 / arch-1.7 D3）
 //
-// exit 与 cam 都是必填：缺省会让 B4 补一次迁移（todo-1 数据结构形状表）。
+// exit 必填：缺省会让 B4 补一次迁移（todo-1 数据结构形状表）。
+// cam 从 2026-12-14 起不再是 Clip 上的专用轨，而是 `channels` 里的一条（见 channel.ts）。
 // bid 的唯一性在这里校验——存盘时不查，两条行为同 bid 会让撤销与拖块全部错位（todo-1 已知坑 3）。
 import { z } from 'zod';
 import { BehaviorSchema } from './behavior.ts';
-import { BoxSchema, DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives.ts';
+import { ChannelSchema } from './channel.ts';
+import { DurationSchema, IdSchema, InstanceIdSchema } from './primitives.ts';
 
 /** 出口缝（arch-0 A3：缝是关系，不是段的属性；落到数据上归出边，见 arch-2 E13 第 2 条）。 */
 export const SeamSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cut') }),
   z.object({ kind: z.literal('fade'), dur: DurationSchema }),
 ]);
-
-/**
- * 取景轨：一个 key 就是硬切，多个就是推拉摇（arch-3 F4）。
- *
- * **`at` 必须严格递增**：插值只扫一遍区间，遇到乱序会静默取到"看起来还行"的一帧。
- * 静默排序更糟——文件里的书写顺序与求值顺序不一致，改一个数就跳帧（B4 前置结论 4）。
- */
-export const CamTrackSchema = z.object({
-  keys: z
-    .array(z.object({ at: SecsSchema, rect: BoxSchema }))
-    .min(1, 'cam.keys 至少要有一个关键帧：没有取景就没有画面')
-    .superRefine((keys, ctx) => {
-      keys.forEach((key, i) => {
-        const prev = keys[i - 1];
-        if (prev === undefined) return;
-        if (!(key.at > prev.at)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [i, 'at'],
-            message: `取景关键帧的 at 必须严格递增：keys[${i - 1}]=${prev.at} → keys[${i}]=${key.at}`,
-          });
-        }
-      });
-    }),
-});
 
 /**
  * 组：draw 的 `layer.groups`（`objects.js:241`）。**语义是"成员集合 + 对象态选择展开"**，
@@ -65,13 +42,46 @@ export const ClipSchema = z
     /** 从上一段接过来的实例（carry）。第一段为空数组，不是缺省。 */
     entry: z.array(InstanceIdSchema),
     exit: SeamSchema,
-    cam: CamTrackSchema,
+    /**
+     * 非舞台轨：cam / 字幕 / 音频 / 标注。**至少一条**，且必须恰好有一条 cam：
+     * 没有取景就没有画面，而“两条 cam”会让同一帧有两个取景答案。
+     */
+    channels: z.array(ChannelSchema).min(1, 'channels 至少要有一条取景 channel'),
     behaviors: z.array(BehaviorSchema),
     /** 组（draw 的 layer.groups）：缺省 = 没有组。成员必须是本段里存在的实例。 */
     groups: z.array(GroupSchema).optional(),
   })
   .strict()
   .superRefine((clip, ctx) => {
+    // channel：id 唯一、cam 恰好一条、取景块不越出段尾。
+    // “恰好一条 cam”不是洁癖：两条就是同一帧两个取景答案，camAt 只能随便挑一条。
+    const channelIds = new Set<string>();
+    let camCount = 0;
+    clip.channels.forEach((channel, i) => {
+      if (channelIds.has(channel.id)) {
+        ctx.addIssue({ code: 'custom', path: ['channels', i, 'id'], message: `channel id "${channel.id}" 重复` });
+      }
+      channelIds.add(channel.id);
+      if (channel.channel !== 'cam') return;
+      camCount += 1;
+      channel.blocks.forEach((block, j) => {
+        if (block.at > clip.duration) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['channels', i, 'blocks', j, 'at'],
+            message: `取景块 at=${block.at} 超出段长 ${clip.duration}s：段外的时间不会被求值`,
+          });
+        }
+      });
+    });
+    if (camCount !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['channels'],
+        message: `必须恰好有一条 cam channel，现在有 ${camCount} 条（没有取景就没有画面）`,
+      });
+    }
+
     const firstSeen = new Map<string, number>();
     clip.behaviors.forEach((behavior, i) => {
       const first = firstSeen.get(behavior.bid);

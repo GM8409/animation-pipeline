@@ -15,6 +15,7 @@ import { loadScene } from '../../host/store/dispatch';
 import type { Scene, WriterTarget } from '../../host/store/dispatch';
 import type { MaterialDeps } from '../../runtime/interpreters/registry';
 import { buildStage, frameAt } from '../../runtime/render';
+import { camBlocksOf } from '../../runtime/channels';
 import { camFileOf, commitCam } from '../../host/cam/commit';
 
 const demoRoot = new URL('../../projects/demo/', import.meta.url);
@@ -54,14 +55,14 @@ describe('改取景：世界不动、输出会变', () => {
   it('at=0 的 rect 从 1920×1080 收到 960×540：文件里是 960，重读也认同', async () => {
     const { clip, file } = camFileOf(await sceneNow(), 'intro');
     const before = frameAt(await stageNow(), 0);
-    expect(clip.cam.keys[0]?.rect.w).toBe(1920);
+    expect(camBlocksOf(clip)[0]?.rect.w).toBe(1920);
 
     const result = await commitCam(target, file, clip, {
       kind: 'rect',
       at: 0,
       rect: { x: -480, y: -270, w: 960, h: 540 },
     });
-    expect(result.clip.cam.keys[0]?.rect.w).toBe(960);
+    expect(camBlocksOf(result.clip)[0]?.rect.w).toBe(960);
     expect(result.ms).toBeGreaterThan(0);
     expect(fileText()).toContain('"w": 960');
 
@@ -79,14 +80,16 @@ describe('改取景：世界不动、输出会变', () => {
       at: 1.5,
       rect: { x: -960, y: -540, w: 1920, h: 1080 },
     });
-    const keys = JSON.parse(fileText()).cam.keys as { at: number }[];
+    const keys = (JSON.parse(fileText()).channels as { channel: string; blocks: { at: number }[] }[]).find(
+      (channel) => channel.channel === 'cam',
+    )!.blocks;
     expect(keys.map((key) => key.at)).toEqual([0, 1.5]);
   });
 
   it('删掉 1.5s 那个：回到一个 key', async () => {
     const { clip, file } = camFileOf(await sceneNow(), 'intro');
     const result = await commitCam(target, file, clip, { kind: 'del', at: 1.5 });
-    expect(result.clip.cam.keys.map((key) => key.at)).toEqual([0]);
+    expect(camBlocksOf(result.clip).map((key) => key.at)).toEqual([0]);
   });
 });
 
