@@ -135,3 +135,12 @@
 - 修正 `PaintSelectionDock`：`sameGroup` 必须“全部成员都在同一组”，不是“任一组 id 出现”；解组用 `allGrouped / anyGrouped` 三态，混合时禁用并给 draw 同款原因。
 - 修正 `fig-group.ts`：`ungroup` 遇到“部分在组里、部分不在”整批拒；解组不看图层锁；新组 id / 名称从清理后的组里取，旧组解散后名字可复用。
 - 未做 `超级选择`：draw 的入口价值是悬停预览 + 十字丝拾取；我们对象态已有点击 / Shift / 骨优先，没补悬停就不放同名按钮，避免假入口。
+
+## 9. 对象态超级选择（2026-12-13）
+
+- draw 实机（`zzsuperpick` 三块重叠矩形）：右键菜单在没有选择时也出「超级选择」；进入后所有实例压暗 `dim=0.2`，悬停件回到 1；十字丝、绿色虚线框、Shift 加选、Esc / 右键退出。**但 draw 源码 `shapeAt` 是按 `hitCandidates` 倒序取最上层**，实机点重叠中心选中的也是最后画的 C，不是底层 A。
+- 本轮按用户定义：超级选择要“透明 + 穿透”，重叠时**优先最底层**。这是有意偏离 draw 的一处语义，不把 draw 的顶层优先照搬。
+- 状态：`superPick` 放在 `PaintShell` 的会话态；右键菜单在对象态常驻，无选择时只「超级选择」可用；进入时若绑定拾取开着先关掉。Esc 用 capture 阶段先收超级选择，不让全局 Esc 顺手清骨；右键同样退出。
+- 命中：`paint-super-pick.ts` 骨优先，部件按 `figPartBoxes` 的底层→顶层顺序 `find` 第一个命中；锁定 / 隐藏件不参与。命中组合任一成员时整组预览、整组选中。
+- 渲染：`drawFig` 增加可选 `alphaOf`，只有透明度 ≠ 1 才发 `raster.alpha`，产物默认零改动。`paint-canvas-scene.ts` 把画布一帧（底色 / 实例 / 骨 / 编辑叠加 / 选择 / 超级选择预览）从 `PaintCanvas` 抽出，画布仍守 400 行。
+- 实机 `_superpick-test`（A 底 / B 中 / C 顶三块重叠）：普通点中心选 C；超级选择点中心选 A；Shift 在已有 C 时加选 A，选中 2 项并保持拾取；Esc / 右键退出。`_groupstate-test` 悬停组合成员整组恢复原色并整组选中 3 项。截图 `docs/shots/2026-12-13-paint-super-*.png`。

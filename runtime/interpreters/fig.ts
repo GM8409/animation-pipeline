@@ -272,6 +272,7 @@ export function drawFig(
   raster: Raster,
   at: World,
   label?: string,
+  opts?: { readonly alphaOf?: (part: Part) => number },
 ): void {
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
@@ -281,6 +282,9 @@ export function drawFig(
   raster.translate(at.x, at.y);
 
   for (const part of orderedPartsOf(proto)) {
+    // 画布上的拾取预览按部件压暗；产物不传 opts，仍逐件 1.0，像素与原有输出一致。
+    const alpha = opts?.alphaOf?.(part) ?? 1;
+    if (alpha <= 0) continue;
     // 只有出现逐点权重 / 多骨绑定才走蒙皮：单骨、无权重仍按旧的单帧变换画，
     // 栅格调用顺序与已有产物不变。
     const skinned = part.wts !== undefined || (part.binds?.length ?? 0) > 1;
@@ -288,17 +292,21 @@ export function drawFig(
       const mesh = skinMeshOf(part, skin, unit);
       if (mesh === null) continue;
       const paint = part.paint;
+      raster.save();
+      if (alpha !== 1) raster.alpha(alpha);
       raster.mesh(mesh.points, mesh.faces, mesh.wires, {
         fill: paint.fill ?? '#000000',
         stroke: paint.stroke,
         // 原来在 `scale(unit)` 下画，线宽也是原型单位；点已经乘过 unit，这里跟着乘。
         lineWidth: (paint.lineWidth ?? 1) * unit,
       });
+      raster.restore();
       continue;
     }
     const frame = frameOfPart(frames, part);
 
     raster.save();
+    if (alpha !== 1) raster.alpha(alpha);
     raster.translate(frame.x, frame.y);
     raster.rotate(frame.ang * DEG);
     raster.scale(unit);

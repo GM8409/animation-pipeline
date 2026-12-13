@@ -35,6 +35,8 @@ export function PaintStage({
   ik = null,
   ikOn = true,
   bindPick = false,
+  superPick = false,
+  onSuperPick = () => undefined,
   addMode = null,
   point = null,
   point2 = null,
@@ -88,6 +90,8 @@ export function PaintStage({
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
   readonly bindPick?: boolean;
+  readonly superPick?: boolean;
+  readonly onSuperPick?: (on: boolean) => void;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
@@ -128,8 +132,25 @@ export function PaintStage({
   const [ops, setOps] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const objectMode = !skeleton && !edit;
   useEffect(() => {
-    if (!objectMode || parts.length === 0) setOps(null);
-  }, [objectMode, parts.length]);
+    if (!objectMode) setOps(null);
+  }, [objectMode]);
+  useEffect(() => {
+    if (!objectMode) onSuperPick(false);
+  }, [objectMode, onSuperPick]);
+  useEffect(() => {
+    if (bindPick) onSuperPick(false);
+  }, [bindPick, onSuperPick]);
+  useEffect(() => {
+    if (!superPick) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onSuperPick(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [superPick, onSuperPick]);
   if (found === null) {
     return (
       <main className="stage" data-testid="paint-stage">
@@ -154,12 +175,16 @@ export function PaintStage({
       data-blank={blank ? '1' : undefined}
       style={{ position: 'relative' }}
       onContextMenu={(event) => {
-        if (!objectMode || parts.length === 0) return;
+        if (!objectMode) return;
         event.preventDefault();
+        if (superPick) {
+          onSuperPick(false);
+          return;
+        }
         const rect = event.currentTarget.getBoundingClientRect();
         setOps({
           x: Math.max(4, Math.min(event.clientX - rect.left, width - 180)),
-          y: Math.max(4, Math.min(event.clientY - rect.top, height - 190)),
+          y: Math.max(4, Math.min(event.clientY - rect.top, height - 230)),
         });
       }}
     >
@@ -186,6 +211,8 @@ export function PaintStage({
         ik={ik}
         ikOn={ikOn}
         bindPick={bindPick}
+        superPick={superPick}
+        onSuperPick={onSuperPick}
         onBindPart={onBindPart}
         edit={edit}
         editSub={editSub}
@@ -223,12 +250,16 @@ export function PaintStage({
         onPickEdge={onPickEdge}
         onPickFace={onPickFace}
       />
-      {ops !== null && objectMode && parts.length > 0 ? (
+      {ops !== null && objectMode ? (
         <PaintOpsMenu
           x={ops.x}
           y={ops.y}
           count={parts.length}
           onClose={() => setOps(null)}
+          onSuperPick={() => {
+            setOps(null);
+            onSuperPick(true);
+          }}
           onTop={() => {
             void onReorder(parts, 'top').then((ok) => {
               if (ok) setOps(null);

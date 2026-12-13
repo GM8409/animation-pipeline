@@ -9,6 +9,7 @@ export function PaintOpsMenu({
   x,
   y,
   count,
+  onSuperPick,
   onTop,
   onBottom,
   onDuplicate,
@@ -19,6 +20,7 @@ export function PaintOpsMenu({
   readonly x: number;
   readonly y: number;
   readonly count: number;
+  readonly onSuperPick: () => void;
   readonly onTop: () => void;
   readonly onBottom: () => void;
   readonly onDuplicate: () => void;
@@ -82,13 +84,14 @@ export function PaintOpsMenu({
         }}
       >
         <p className="muted" style={{ margin: '2px 6px 4px' }}>
-          已选 {count} 项
+          {count > 0 ? `已选 ${count} 项` : '未选中'}
         </p>
-        {item('置于顶层', onTop)}
-        {item('置于底层', onBottom)}
-        {item('复制实例', onDuplicate)}
-        {item('镜像复制', onMirror)}
-        {item('删除实例', onDelete)}
+        {item('超级选择', onSuperPick)}
+        {item('置于顶层', onTop, count === 0)}
+        {item('置于底层', onBottom, count === 0)}
+        {item('复制实例', onDuplicate, count === 0)}
+        {item('镜像复制', onMirror, count === 0)}
+        {item('删除实例', onDelete, count === 0)}
       </div>
     </>
   );

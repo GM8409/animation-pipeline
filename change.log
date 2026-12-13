@@ -2136,3 +2136,11 @@
 - runtime：`fig-group.ts` 的 `ungroup` 补 draw 的“部分在组里、部分不在就整批拒”；解组不再按图层锁拒绝（draw 的 `ungroupSelection` 不检查锁）。组合新组的 id / 名称从清理后的剩余组里取，旧组解散后名字可立即复用。
 - 测试：`tests/unit/fig-group.test.ts` +3 条（组内 + 散件重组的名字复用、混合解组拒绝、两组合并解组选择收敛）；实机 `_groupstate-test` 三件（A+B 成组 + C 散件）复现 draw 的四处按钮状态，截图 `docs/shots/2026-12-13-paint-groupstate-mixed.png`、`...-regroup.png`；draw 对照 `docs/shots/draw/2026-12-13-draw-groupstate-mixed.png`。
 - 未做：`超级选择` 暂停——draw 的超级选择主要是“菜单进拾取 + 悬停预览 + Shift 追加”，我们的对象态点击 / Shift / 骨优先已经覆盖同一语义；没有悬停预览就加一个同名按钮会是假入口。
+
+## #141 · 2026-12-13 · 对象态超级选择（透明 / 穿透 / 取底层）
+
+- 右键菜单在对象态常驻（无选择也开），第一项「超级选择」；进入后实例压暗 0.2，悬停件（组合整组）恢复原色并画绿色虚线框；骨优先。
+- 命中按 `figPartBoxes` 的底层→顶层取第一个：重叠时选最底层，和普通对象选择的顶层优先刻意相反。锁定 / 隐藏件不参与。
+- Shift 加减选；非 Shift 点中后退出；Esc / 右键退出；绑定拾取与超级选择互斥。
+- `drawFig` 增加可选 `alphaOf`（只在 ≠1 时发 alpha，产物默认零改动）；画布一帧抽到 `paint-canvas-scene.ts`，`PaintCanvas` 仍守 400 行。
+- 单测：`tests/host/paint-super-pick.test.ts` 5 条（底层优先 / 实际覆盖 / 锁定层 / 空白 / 骨优先）；`fig.test.ts` 2 条透明度。实机 `_superpick-test` 三块重叠验证普通点选 C、超级选择选 A；`_groupstate-test` 组合整组 3 件。

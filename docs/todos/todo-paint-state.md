@@ -396,3 +396,4 @@ interface PaintPolicy {
 - UI：`PaintSelectionDock` 四按钮与 `title` 原因；`PaintShell` 成功后用返回选择集换选。实机 `_area-test` 四操作通过，截图 `docs/shots/2026-12-13-paint-area-*.png`。
 - 尚未做：合并后多面实例再做布尔（当前布尔要求单面）；组内成员批量绑定 / 解绑与 draw 按钮状态逐项对齐；程序化实例与 path 画法的布尔（按现口径拒绝）。
 - D 阶段第四段已落（2026-12-13）：组合 / 解组按钮状态对齐 draw；`sameGroup` 要求全部成员同组，混合选择时组合可用、解组灰「不都在组合里」；`ungroup` 部分在组里整批拒，解组不看图层锁，旧组解散后新组复用「组合 N」。截图 `docs/shots/2026-12-13-paint-groupstate-mixed.png`、`...-regroup.png`。`超级选择` 因缺悬停预览暂不做同名假入口。
+- D 阶段第五段已落（2026-12-13）：对象态「超级选择」。右键菜单无选择时也可进；实例压暗 0.2、悬停件恢复 1；骨优先，部件重叠时按底层→顶层取最底层（有意偏离 draw 的顶层优先）；Shift 加减、Esc / 右键退出、组合整组预览。实机截图 `docs/shots/2026-12-13-paint-super-menu.png`、`...-super-hover.png`、`...-super-picked.png`、`...-super-shift.png`、`...-super-group-hover.png`。

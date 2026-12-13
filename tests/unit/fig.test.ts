@@ -11,7 +11,7 @@ import { world } from '../../contract/types';
 import type { FigProto } from '../../contract/schema/fig';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
-import { createFig, measureFig } from '../../runtime/interpreters/fig';
+import { createFig, drawFig, measureFig } from '../../runtime/interpreters/fig';
 
 const readProto = (relative: string): FigProto => {
   const raw = JSON.parse(
@@ -324,6 +324,31 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
     material.draw(raster, view({ x: 0, y: 0 }));
     material.draw(raster, view({ x: 5, y: 5 }, { root: 12 }));
     expect(proto).toEqual(before);
+  });
+});
+
+describe('画布拾取 · 按部件给透明度', () => {
+  const two = (): FigProto => ({
+    kind: 'two',
+    engine: 'fig',
+    unit: 1,
+    bones: [],
+    parts: [
+      { id: 'a', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 10], [0, 10]], faces: [{ loop: [0, 1, 2, 3] }] } },
+      { id: 'b', box: { x: 5, y: 5, w: 10, h: 10 }, paint: { type: 'shape', points: [[5, 5], [15, 5], [15, 15], [5, 15]], faces: [{ loop: [0, 1, 2, 3] }] } },
+    ],
+  });
+
+  it('alphaOf 只给需要压暗的件发 alpha，悬停件保持原样', () => {
+    const { raster, ops } = recorder();
+    drawFig(two(), undefined, raster, world(0, 0), undefined, { alphaOf: (part) => (part.id === 'a' ? 1 : 0.2) });
+    expect(ops.filter((op) => op.startsWith('alpha '))).toEqual(['alpha 0.2']);
+  });
+
+  it('不传 opts 时不发 alpha：产物不受拾取预览影响', () => {
+    const { raster, ops } = recorder();
+    drawFig(two(), undefined, raster, world(0, 0));
+    expect(ops.filter((op) => op.startsWith('alpha '))).toEqual([]);
   });
 });
 
