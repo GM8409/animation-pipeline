@@ -11,7 +11,7 @@ export function edgeDockActions(
   part: string | null,
   edges: readonly Edge[],
   clear: () => void,
-  face: number | null = null,
+  faces: readonly number[] = [],
   clearFace: () => void = () => undefined,
 ): {
   readonly onHoleCut: () => void;
@@ -27,6 +27,10 @@ export function edgeDockActions(
   readonly onDeleteFace: () => void;
   /** 「删面清边」：面 + 只属于它的边一起清。 */
   readonly onDeleteFaceClean: () => void;
+  /** 「消融面」：删面清边 + 收走只剩它用的点（点索引会变，线选择一起清）。 */
+  readonly onMeltFace: () => void;
+  /** 「融并面」：选中面之间的公共边化掉，合成一个面。 */
+  readonly onDissolveFace: () => void;
 } {
   return {
     onHoleCut: () => {
@@ -64,11 +68,20 @@ export function edgeDockActions(
     },
     onFilletEnd: () => actions.onFilletEnd(),
     onDeleteFace: () => {
-      if (part !== null && face !== null) actions.onDeleteFace(part, [face]);
+      if (part !== null && faces.length > 0) actions.onDeleteFace(part, faces);
       clearFace();
     },
     onDeleteFaceClean: () => {
-      if (part !== null && face !== null) actions.onDeleteFaceClean(part, [face]);
+      if (part !== null && faces.length > 0) actions.onDeleteFaceClean(part, faces);
+      clearFace();
+    },
+    onMeltFace: () => {
+      if (part !== null && faces.length > 0) actions.onMeltFace(part, faces);
+      clearFace();
+      clear();
+    },
+    onDissolveFace: () => {
+      if (part !== null && faces.length > 0) actions.onDissolveFace(part, faces);
       clearFace();
     },
   };

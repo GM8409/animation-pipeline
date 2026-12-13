@@ -43,7 +43,7 @@ export interface PaintSceneOptions {
   readonly point: number | null;
   readonly point2: number | null;
   readonly edges: readonly (readonly [number, number])[] | null;
-  readonly face: number | null;
+  readonly faces: readonly number[];
   readonly bone: string | null;
   readonly selBones: readonly string[];
   readonly boneEdit: boolean;
@@ -94,8 +94,11 @@ export function drawPaintScene(options: PaintSceneOptions): {
       if (options.editSub === 'edge' && options.edges !== null) {
         for (const item of options.edges) drawEdgePick(ctx, handles.points, item, cam);
       }
-      if (options.editSub === 'face' && options.face !== null && handles.faces?.[options.face] !== undefined) {
-        drawFacePick(ctx, handles.points, handles.faces[options.face]!, cam);
+      if (options.editSub === 'face') {
+        for (const index of options.faces) {
+          const face = handles.faces?.[index];
+          if (face !== undefined) drawFacePick(ctx, handles.points, face, cam);
+        }
       }
     }
     return { sticks, boxes };

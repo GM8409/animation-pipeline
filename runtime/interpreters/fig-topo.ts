@@ -271,3 +271,49 @@ export function deleteEdges(paint: ShapePaint, edges: readonly (readonly [number
   for (const [a, b] of candidates) addWire(a, b);
   return { ...paint, faces: kept, ...(wires.length ? { wires } : {}) };
 }
+
+/**
+ * 按掩码收点（draw `remap.js` 的 `compactPoints`）：删掉 `drop` 为真的点，
+ * 其余点、面环、洞环、wire 全部按新索引重排。
+ *
+ * 保留的环 / 线只要还引用着被删的点就整体拒绝——那是"还在用的点"，删了画面会缺角。
+ * 消融面（M1-08）就是先清边、再用这张掩码收走只剩自己用的点。
+ */
+export function compactPoints(paint: ShapePaint, drop: readonly boolean[]): { paint: ShapePaint; removed: number } {
+  const points = paint.points;
+  if (points === undefined) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
+  if (drop.length !== points.length) throw new Error(`收点掩码长度 ${drop.length} 与点表 ${points.length} 不一致`);
+  const remap: number[] = [];
+  let next = 0;
+  for (let i = 0; i < points.length; i++) {
+    remap.push(drop[i] ? -1 : next);
+    if (!drop[i]) next += 1;
+  }
+  const mapRing = (ring: readonly number[]): number[] => {
+    const out = ring.map((i) => remap[i] ?? -1);
+    if (out.some((i) => i < 0)) throw new Error('还有面环引用被收掉的点：先把那条环拆掉');
+    if (out.length < 3) throw new Error('收点后保留下来的面环不足 3 个点');
+    return out;
+  };
+  const faces = (paint.faces ?? []).map((face) => {
+    const loop = mapRing(face.loop);
+    const holes = (face.holes ?? []).map(mapRing);
+    return { loop, ...(holes.length > 0 ? { holes } : {}) };
+  });
+  const wires: Edge[] = (paint.wires ?? []).map(([a, b]) => {
+    const ra = remap[a] ?? -1;
+    const rb = remap[b] ?? -1;
+    if (ra < 0 || rb < 0) throw new Error('还有独立线引用被收掉的点：先删那条线');
+    return [ra, rb] as Edge;
+  });
+  const { wires: _wires, ...rest } = paint;
+  return {
+    paint: {
+      ...rest,
+      points: points.filter((_, i) => !drop[i]).map((p) => [round4(p[0]), round4(p[1])] as [number, number]),
+      faces,
+      ...(wires.length > 0 ? { wires } : {}),
+    },
+    removed: points.length - next,
+  };
+}

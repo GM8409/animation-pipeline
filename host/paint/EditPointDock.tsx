@@ -16,7 +16,7 @@ export function EditPointDock({
   point2 = null,
   editSub,
   edges = [],
-  face = null,
+  faces = [],
   addMode,
   onAddMode,
   onConnect,
@@ -30,6 +30,8 @@ export function EditPointDock({
   onFilletEnd,
   onDeleteFace,
   onDeleteFaceClean,
+  onMeltFace,
+  onDissolveFace,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
@@ -37,7 +39,7 @@ export function EditPointDock({
   readonly point2?: number | null;
   readonly editSub: PaintEditSub;
   readonly edges?: readonly (readonly [number, number])[];
-  readonly face?: number | null;
+  readonly faces?: readonly number[];
   readonly addMode: PaintAddMode | null;
   readonly onAddMode: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
@@ -61,11 +63,15 @@ export function EditPointDock({
   readonly onDeleteFace?: () => void;
   /** 删面清边（draw「删面清边」）：面 + 专属边一起清，公共边与已有 wire 保留。 */
   readonly onDeleteFaceClean?: () => void;
+  /** 消融面（draw「消融面」）：删面清边 + 收走只剩它用的点。 */
+  readonly onMeltFace?: () => void;
+  /** 融并面（draw「融并面」）：选中面之间的公共边化掉，合成一个面。 */
+  readonly onDissolveFace?: () => void;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
   const count = shape?.points?.length ?? 0;
-  const faces = shape?.faces?.length ?? 0;
+  const faceTotal = shape?.faces?.length ?? 0;
   const turned = target !== undefined && (target.rot ?? 0) !== 0;
   const add = (mode: PaintAddMode): void => onAddMode(addMode === mode ? null : mode);
   const title = editSub === 'point' ? '点属性' : editSub === 'edge' ? '线属性' : '面属性';
@@ -73,8 +79,8 @@ export function EditPointDock({
   const edgeTotal = shape === undefined ? 0 : shapeEdges(shape).length;
   const picked = editSub === 'point' ? (point === null ? 0 : 1) + (point2 === null ? 0 : 1)
     : editSub === 'edge' ? edges.length
-      : face === null ? 0 : 1;
-  const total = editSub === 'point' ? count : editSub === 'edge' ? edgeTotal : faces;
+      : faces.length;
+  const total = editSub === 'point' ? count : editSub === 'edge' ? edgeTotal : faceTotal;
   const unit = editSub === 'point' ? '点' : editSub === 'edge' ? '边' : '面';
   return (
     <DockFrame id={`edit-${editSub}`} title={title}>
@@ -90,11 +96,11 @@ export function EditPointDock({
             已选 {picked} / {total} {unit}
           </p>
           <p className="muted" style={{ margin: '0 0 6px' }}>
-            {target.name ?? target.id}：{count} 个点 · {faces} 个面
+            {target.name ?? target.id}：{count} 个点 · {faceTotal} 个面
             {editSub === 'point' && point !== null ? `，第 ${point + 1} 个点` : ''}
             {editSub === 'point' && point2 !== null ? ` + 第 ${point2 + 1} 个点（Shift）` : ''}
             {editSub === 'edge' && edges.length > 0 ? `（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
-            {editSub === 'face' && face !== null ? `，第 ${face + 1} 个面` : ''}
+            {editSub === 'face' && faces.length > 0 ? `，第 ${faces.map((i) => i + 1).join(' / ')} 个面` : ''}
           </p>
           <div className="row" style={{ marginBottom: 6 }}>
             {editSub === 'point' ? (
@@ -139,18 +145,24 @@ export function EditPointDock({
               </>
             ) : (
               <>
-                <button type="button" data-testid="paint-face-delete" disabled={face === null} title="只删面：专属边保留成独立线（draw「删除整面」）" onClick={() => onDeleteFace?.()}>
+                <button type="button" data-testid="paint-face-delete" disabled={faces.length === 0} title="只删面：专属边保留成独立线（draw「删除整面」）" onClick={() => onDeleteFace?.()}>
                   删除整面
                 </button>
-                <button type="button" data-testid="paint-face-delete-clean" disabled={face === null} title="删面并把只属于它的边一起清掉；公共边与已有独立线保留（draw「删面清边」）" onClick={() => onDeleteFaceClean?.()}>
+                <button type="button" data-testid="paint-face-delete-clean" disabled={faces.length === 0} title="删面并把只属于它的边一起清掉；公共边与已有独立线保留（draw「删面清边」）" onClick={() => onDeleteFaceClean?.()}>
                   删面清边
+                </button>
+                <button type="button" data-testid="paint-face-melt" disabled={faces.length === 0} title="删面清边，并把只剩这几个面在用的点也收走；全部面都选中时拒绝（要整件删请删部件）" onClick={() => onMeltFace?.()}>
+                  消融面
+                </button>
+                <button type="button" data-testid="paint-face-dissolve" disabled={faces.length < 2} title="化掉选中面之间的公共边，把它们合成一个面（Shift 加选相邻面）" onClick={() => onDissolveFace?.()}>
+                  融并面
                 </button>
                 {shape === undefined ? null : (
                   <FilletControls
                     shape={shape}
-                    faces={face === null ? [] : [face]}
-                    disabled={face === null}
-                    onRun={(pct, segs, from, used) => onFilletFaces?.(used?.faces ?? (face === null ? [] : [face]), pct, segs, from)}
+                    faces={faces}
+                    disabled={faces.length === 0}
+                    onRun={(pct, segs, from, used) => onFilletFaces?.(used?.faces ?? faces, pct, segs, from)}
                     onApply={onFilletEnd}
                   />
                 )}

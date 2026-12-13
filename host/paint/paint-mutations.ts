@@ -36,6 +36,13 @@ export function nextEdges(
   return prev.filter((_, i) => i !== hit);
 }
 
+/** 面多选：普通点选替换，Shift 加减；空白清空（draw 的 `pickFaces(additive)` 同口径）。 */
+export function nextFaces(prev: readonly number[], face: number | null, additive: boolean): readonly number[] {
+  if (face === null) return additive ? prev : [];
+  if (!additive) return [face];
+  return prev.includes(face) ? prev.filter((f) => f !== face) : [...prev, face];
+}
+
 /** 写盘动作要的那几项：`useBoneEdit` 之外的 `editLive` / `endLive` 只在编辑态由草稿提供。 */
 type ActionBones = BoneEditHandle & {
   readonly editLive?: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
@@ -199,6 +206,12 @@ function deleteActions(current: string | null, bones: ActionBones) {
     /** 删面清边（M1-07）：面连同只属于它的边一起清，公共边与已有 wire 保留。 */
     onDeleteFaceClean: (part: string, faces: readonly number[]): void => {
       if (current !== null) void bones.edit(current, { k: 'faceDeleteClean', part, faces });
+    },
+    onMeltFace: (part: string, faces: readonly number[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceMelt', part, faces });
+    },
+    onDissolveFace: (part: string, faces: readonly number[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceDissolve', part, faces });
     },
   };
 }

@@ -1,0 +1,39 @@
+[
+  {
+    "pick-first": "pick-first",
+    "frac": 0.3,
+    "count": "已选 1 / 2 面",
+    "dock": "▾ 面属性  已选 1 / 2 面  board：6 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。"
+  },
+  {
+    "pick-second": "pick-second",
+    "frac": 0.5,
+    "count": "已选 2 / 2 面",
+    "dock": "▾ 面属性  已选 2 / 2 面  board：6 个点 · 2 个面，第 1 / 2 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。"
+  },
+  {
+    "dissolve": "dissolve",
+    "count": "已选 0 / 1 面",
+    "dock": "▾ 面属性  已选 0 / 1 面  board：6 个点 · 1 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。",
+    "status": "编辑中 · 未保存（点「完成」才写盘）"
+  },
+  {
+    "undo-dissolve": "undo-dissolve",
+    "dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。",
+    "status": "已撤销一步（编辑会话）"
+  },
+  {
+    "repick": "repick",
+    "count": "已选 1 / 2 面"
+  },
+  {
+    "melt": "melt",
+    "dock": "▾ 面属性  已选 0 / 1 面  board：4 个点 · 1 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。",
+    "status": "编辑中 · 未保存（点「完成」才写盘）"
+  },
+  {
+    "undo-melt": "undo-melt",
+    "dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。",
+    "status": "已撤销一步（编辑会话）"
+  }
+]

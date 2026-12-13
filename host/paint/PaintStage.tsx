@@ -41,7 +41,7 @@ export function PaintStage({
   point = null,
   point2 = null,
   edges = null,
-  face = null,
+  faces = [],
   createTool,
   createOpts = {},
   showGrid = true,
@@ -97,7 +97,7 @@ export function PaintStage({
   readonly point?: number | null;
   readonly point2?: number | null;
   readonly edges?: readonly (readonly [number, number])[] | null;
-  readonly face?: number | null;
+  readonly faces?: readonly number[];
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
   readonly showGrid?: boolean;
@@ -127,7 +127,7 @@ export function PaintStage({
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
-  readonly onPickFace?: (face: number | null) => void;
+  readonly onPickFace?: (face: number | null, additive: boolean) => void;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
@@ -223,7 +223,7 @@ export function PaintStage({
         point={point}
         point2={point2}
         edges={edges}
-        face={face}
+        faces={faces}
         createTool={createTool}
         createOpts={createOpts}
         showGrid={showGrid}

@@ -18,11 +18,14 @@ import { dissolveEdges } from './fig-dissolve.ts';
 import { deleteEdgesWithPoints } from './fig-edge-points.ts';
 import { addPoint, connectPoints, deleteEdges, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
 import { deleteFaces, deleteFacesClean } from './fig-face-delete.ts';
+import { dissolveFaces } from './fig-face-dissolve.ts';
+import { meltFaces } from './fig-face-melt.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
+import { refitWts, trimDroppedWts } from './fig-weight-trim.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
 export function partBoxesOf(
@@ -127,6 +130,10 @@ export type PartEdit =
   | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
   /** 删面清边（M1-07，draw `meshDeleteFacesClean`）：面 + 只属于它的边一起清；公共边与已有 wire 保留。 */
   | { readonly k: 'faceDeleteClean'; readonly part: string; readonly faces: readonly number[] }
+  /** 消融面（M1-08，draw `meshMeltFaces`）：删面清边 + 收走只剩它用的点（全选面时拒绝）。 */
+  | { readonly k: 'faceMelt'; readonly part: string; readonly faces: readonly number[] }
+  /** 融并面（M1-08，draw `meshDissolveFaces`）：化掉选中面之间的公共边，合成一个面。 */
+  | { readonly k: 'faceDissolve'; readonly part: string; readonly faces: readonly number[] }
   /**
    * 调画法（draw 实例属性坞的 填色 / 描边 / 线宽 / 平滑）：`null` = 删掉这一项、回到默认。
    * `tension` 只在有显式点集时成立（schema 同一条线）；线宽必须有限非负。
@@ -160,10 +167,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'edgeFillet' || edit.k === 'faceFillet') return filletOf(proto, edit);
-  if (edit.k === 'faceDeleteClean') {
-    const { index, paint } = editableShapeOf(proto, edit.part);
-    return withShapeOf(proto, index, deleteFacesClean(paint, edit.faces).paint);
-  }
+  if (edit.k === 'faceDeleteClean' || edit.k === 'faceMelt' || edit.k === 'faceDissolve') return wipeFacesOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve' || edit.k === 'edgePointsDelete') {
     const next = topoOf(proto, edit);
     if (edit.k === 'pointDelete' || edit.k === 'edgePointsDelete') {
@@ -269,6 +273,21 @@ function editableShapeOf(proto: FigProto, partId: string): EditableShape {
   return { index, paint: target.paint };
 }
 
+/** 三档删面（M1-07 / M1-08）：清边 / 消融（收点 + 权重删行）/ 融并面。 */
+function wipeFacesOf(
+  proto: FigProto,
+  edit:
+    | { readonly k: 'faceDeleteClean'; readonly part: string; readonly faces: readonly number[] }
+    | { readonly k: 'faceMelt'; readonly part: string; readonly faces: readonly number[] }
+    | { readonly k: 'faceDissolve'; readonly part: string; readonly faces: readonly number[] },
+): FigProto {
+  const { index, paint } = editableShapeOf(proto, edit.part);
+  if (edit.k === 'faceDeleteClean') return withShapeOf(proto, index, deleteFacesClean(paint, edit.faces).paint);
+  if (edit.k === 'faceDissolve') return withShapeOf(proto, index, dissolveFaces(paint, edit.faces).paint);
+  const out = meltFaces(paint, edit.faces);
+  return trimDroppedWts(withShapeOf(proto, index, out.paint), edit.part, out.dropped);
+}
+
 /** 把新形状写回部件，并从点集重算 `box`（点集是权威，box 只是派生缓存）。 */
 function withShapeOf(proto: FigProto, index: number, paint: ShapePaint): FigProto {
   const points = paint.points;
@@ -361,33 +380,3 @@ function filletOf(
   return refitWts(withShapeOf(proto, index, out.paint), edit.part, out.drop, out.added);
 }
 
-/** 圆角会追加弧点、压掉角点：`wts` 先按"旧行 + 新点全 null"拉长，再按被压掉的旧索引删行。 */
-function refitWts(proto: FigProto, partId: string, drop: readonly number[], added: number): FigProto {
-  if (added === 0 && drop.length === 0) return proto;
-  const target = proto.parts.find((part) => part.id === partId);
-  if (target?.wts === undefined) return proto;
-  const gone = new Set(drop);
-  const rows = [...target.wts, ...Array.from({ length: added }, () => null)].filter((_row, i) => !gone.has(i));
-  const keep = rows.length > 0 && rows.some((row) => row !== null);
-  const parts = proto.parts.map((part) => {
-    if (part.id !== partId) return part;
-    const { wts: _old, ...rest } = part;
-    return keep ? { ...rest, wts: rows } : rest;
-  });
-  return { ...proto, parts };
-}
-
-/** 删点时逐点权重表跟着删行（draw `meshDeletePoint` 同口径）；删空了就整项去掉。 */
-function trimDroppedWts(proto: FigProto, partId: string, dropped: readonly number[]): FigProto {
-  const target = proto.parts.find((part) => part.id === partId);
-  if (target?.wts === undefined || dropped.length === 0) return proto;
-  const drop = new Set(dropped);
-  const wts = target.wts.filter((_row, i) => !drop.has(i));
-  const keep = wts.length > 0 && wts.some((row) => row !== null);
-  const parts = proto.parts.map((part) => {
-    if (part.id !== partId) return part;
-    const { wts: _old, ...rest } = part;
-    return keep ? { ...rest, wts } : rest;
-  });
-  return { ...proto, parts };
-}

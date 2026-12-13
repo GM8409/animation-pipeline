@@ -138,7 +138,7 @@ export interface CanvasDownOptions {
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
-  readonly onPickFace?: (face: number | null) => void;
+  readonly onPickFace?: (face: number | null, additive: boolean) => void;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
 }
 
@@ -249,7 +249,7 @@ function downNoBones(options: CanvasDownOptions): void {
     }
     if (editSub === 'face') {
       const hit = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, point);
-      options.onPickFace?.(hit < 0 ? null : hit);
+      options.onPickFace?.(hit < 0 ? null : hit, event.shiftKey);
       return;
     }
     const index = hitPoint(handles.points, point, 9 / cam.scale);

@@ -223,6 +223,8 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'edgeSubdivide' ||
     edit.k === 'faceDelete' ||
     edit.k === 'faceDeleteClean' ||
+    edit.k === 'faceMelt' ||
+    edit.k === 'faceDissolve' ||
     edit.k === 'faceFill' ||
     edit.k === 'edgeDissolve' ||
     edit.k === 'edgePointsDelete' ||

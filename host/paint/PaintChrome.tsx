@@ -35,7 +35,7 @@ export { PaintStage } from './PaintStage.tsx';
 export function PaintDocks({
   found, node, tree, bone, part, skeleton, policy,
   layer = null,
-  edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], face = null,
+  edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = [], faces = [],
   skeletonTab = 'pose', onSkeletonTab = () => undefined, onEnterBone = () => undefined,
   pose = {}, onResetPose = () => undefined,
   weightDock = null,
@@ -48,7 +48,7 @@ export function PaintDocks({
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
-  onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean,
+  onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -82,7 +82,7 @@ export function PaintDocks({
   readonly point?: number | null;
   readonly point2?: number | null;
   readonly edges?: readonly (readonly [number, number])[];
-  readonly face?: number | null;
+  readonly faces?: readonly number[];
   readonly createTool?: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
   readonly show?: PaintShow;
@@ -114,6 +114,8 @@ export function PaintDocks({
   /** 两档删面（M1-07）：删除整面 / 删面清边。 */
   readonly onDeleteFace?: () => void;
   readonly onDeleteFaceClean?: () => void;
+  readonly onMeltFace?: () => void;
+  readonly onDissolveFace?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -145,7 +147,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (

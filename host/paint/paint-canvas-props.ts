@@ -52,9 +52,9 @@ export interface PaintCanvasProps {
   readonly point?: number | null;
   /** 按住 Shift 点中的第二个点（连接两点用）；与 `point` 一起高亮。 */
   readonly point2?: number | null;
-  /** 选中的边（可多条，闭合环 → 挖洞）与面（faces 下标）。 */
+  /** 选中的边（可多条，闭合环 → 挖洞）与面（可多条，Shift 加减选）。 */
   readonly edges?: readonly (readonly [number, number])[] | null;
-  readonly face?: number | null;
+  readonly faces?: readonly number[];
   /** 创建几何：矩形 / 圆形拖框；线 / 多边形逐点点击。 */
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
@@ -89,7 +89,7 @@ export interface PaintCanvasProps {
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   /** 编辑态点中一条边（`additive` = Shift 加选 / 减选）或空白。 */
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
-  readonly onPickFace?: (face: number | null) => void;
+  readonly onPickFace?: (face: number | null, additive: boolean) => void;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */

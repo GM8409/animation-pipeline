@@ -10,13 +10,13 @@ export function useEditDelete(
     readonly part: string | null;
     readonly point: number | null;
     readonly edges: readonly (readonly [number, number])[];
-    readonly face: number | null;
+    readonly faces: readonly number[];
     readonly editSub: PaintEditSub;
   },
   actions: ReturnType<typeof paintActions>,
   clear: (kind: PaintEditSub) => void,
 ): void {
-  const { mode, part, point, edges, face, editSub } = sel;
+  const { mode, part, point, edges, faces, editSub } = sel;
   useEffect(() => {
     if (mode !== 'edit' || part === null) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -25,12 +25,12 @@ export function useEditDelete(
       if (event.code !== 'Delete' && event.code !== 'Backspace') return;
       if (editSub === 'point' && point !== null) actions.onDeletePoint(part, point);
       else if (editSub === 'edge' && edges.length > 0) actions.onDeleteEdge(part, [...edges]);
-      else if (editSub === 'face' && face !== null) actions.onDeleteFace(part, [face]);
+      else if (editSub === 'face' && faces.length > 0) actions.onDeleteFace(part, faces);
       else return;
       event.preventDefault();
       clear(editSub);
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [mode, part, point, edges, face, editSub, actions, clear]);
+  }, [mode, part, point, edges, faces, editSub, actions, clear]);
 }
