@@ -255,6 +255,7 @@ export function PaintStage({
           x={ops.x}
           y={ops.y}
           count={parts.length}
+          mirrorReason={selBones.length > 0 ? '骨镜像暂不支持：先只选实例再镜像' : ''}
           onClose={() => setOps(null)}
           onSuperPick={() => {
             setOps(null);
@@ -277,6 +278,7 @@ export function PaintStage({
             });
           }}
           onMirror={() => {
+            if (selBones.length > 0) return;
             void onDuplicate(parts, true).then((ids) => {
               if (ids.length > 0) onPickParts?.(ids, false);
               setOps(null);

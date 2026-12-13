@@ -9,6 +9,7 @@ export function PaintOpsMenu({
   x,
   y,
   count,
+  mirrorReason = '',
   onSuperPick,
   onTop,
   onBottom,
@@ -20,6 +21,8 @@ export function PaintOpsMenu({
   readonly x: number;
   readonly y: number;
   readonly count: number;
+  /** 含骨选择时的镜像理由（"骨镜像暂不支持"）：非空即置灰。 */
+  readonly mirrorReason?: string;
   readonly onSuperPick: () => void;
   readonly onTop: () => void;
   readonly onBottom: () => void;
@@ -36,12 +39,13 @@ export function PaintOpsMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const item = (label: string, run: () => void, disabled = false): ReactElement => (
+  const item = (label: string, run: () => void, disabled = false, reason = ''): ReactElement => (
     <button
       type="button"
       role="menuitem"
       className="paint-ops-item"
       disabled={disabled}
+      title={disabled && reason !== '' ? reason : label}
       style={{ display: 'block', width: '100%', textAlign: 'left', margin: 0 }}
       onClick={() => {
         if (disabled) return;
@@ -90,7 +94,7 @@ export function PaintOpsMenu({
         {item('置于顶层', onTop, count === 0)}
         {item('置于底层', onBottom, count === 0)}
         {item('复制实例', onDuplicate, count === 0)}
-        {item('镜像复制', onMirror, count === 0)}
+        {item('镜像复制', onMirror, count === 0 || mirrorReason !== '', mirrorReason || '复制一份并左右镜像')}
         {item('删除实例', onDelete, count === 0)}
       </div>
     </>
