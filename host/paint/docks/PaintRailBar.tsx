@@ -1,31 +1,17 @@
-// B8e · 绘画台的壳零件：竖条 / 工具条 / 骨坞
+// B8e · 绘画台的壳零件：竖条 / 工具条 / 状态行
 //
 // 从 `PaintShell.tsx` 拆出来的理由与剪辑页一样（`check-size` 的函数 80 行硬线）：
 // 取数留在壳里，落结果按块拆开。三段都只吃 props，不读 store。
+//
+// P2：工具条入参 → `paint-toolbar-model.ts`；三组按钮 → `ToolbarGroups.tsx`；
+// 三个坞（`PaintDocks` 等）已搬去 `PaintChrome.tsx`，这个文件里那批死 import 一并删掉。
 export type PaintView = 'assets' | 'layers';
 
-import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
-import { partBindsOf } from '../../../runtime/bones.ts';
-import type { ReactNode } from 'react';
-import type { Box } from '../../../contract/types.ts';
-import type { Prototype } from '../../../contract/schema/prototype.ts';
-import { DockFrame } from '../../components/dock/DockFrame.tsx';
-import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './SkeletonDocks.tsx';
-import { boneDiagOf } from '../../../runtime/interpreters/fig-bind.ts';
-import { DEFAULT_WEIGHT_MARKS } from '../canvas/paint-weight-marks.ts';
-import type { PaintWeightMarks } from '../canvas/paint-weight-marks.ts';
 import { ProjectModal } from '../../app/ProjectModal.tsx';
-import { PaintCanvas } from '../canvas/PaintCanvas.tsx';
-import { PartBox } from '../canvas/PartBox.tsx';
-import type { PartStyle } from '../canvas/PartBox.tsx';
-import { EditPointDock } from './EditPointDock.tsx';
-import { CreateDock } from './CreateDock.tsx';
-import { ViewDock } from './ViewDock.tsx';
-import type { PaintShow } from './ViewDock.tsx';
-import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
-import type { CreateOptions, PaintCreateTool } from '../ops/paint-create.ts';
-import type { PaintPolicy } from '../ops/paint-policy.ts';
+import { BindButton, EditSubButtons, ModeButtons, ToolbarSep } from './ToolbarGroups.tsx';
+import type { PaintToolbarProps } from './paint-toolbar-model.ts';
 
+export { PaintStage } from '../canvas/PaintStage.tsx';
 
 export function PaintPicker({
   mode,
@@ -101,111 +87,17 @@ export function PaintRail({
   );
 }
 
-export { PaintStage } from '../canvas/PaintStage.tsx';
-
-
 /** 工具条：draw 的模式组 + 选择 + 已选计数 + 适配；状态句移到底部状态行。 */
-export function PaintToolbar({
-  skeleton,
-  edit,
-  current,
-  part,
-  selected,
-  editSub,
-  onSub,
-  onSkeleton,
-  onEdit,
-  editAction,
-  onFit,
-  bindPick = false,
-  bindAction,
-  onBind = () => undefined,
-  dirty,
-  onDone,
-  onCancel,
-  onUndo,
-  onRedo = () => undefined,
-  canUndo = true,
-  canRedo = false,
-  undoBusy,
-  subLocked = false,
-}: {
-  readonly skeleton: boolean;
-  readonly edit: boolean;
-  readonly current: string | null;
-  /** 选中的部件（绘画态的实例）：顶栏面包屑 `素材 · 部件`，照 draw 的「图层名 · 实例名」。 */
-  readonly part: string | null;
-  readonly selected: number;
-  readonly editSub: PaintEditSub;
-  readonly onSub: (next: PaintEditSub) => void;
-  readonly onSkeleton: (next: boolean) => void;
-  readonly onEdit: (next: boolean) => void;
-  /** 进编辑的门槛（`paintPolicy.actions.enterEdit`）：没选实例 / 骨时按钮点不动，title 说原因。 */
-  readonly editAction?: { readonly enabled: boolean; readonly reason: string };
-  readonly onFit: () => void;
-  /** 对象态绑定拾取：点「绑定」再点骨。 */
-  readonly bindPick?: boolean;
-  readonly bindAction?: { readonly enabled: boolean; readonly reason: string };
-  readonly onBind?: () => void;
-  /** 编辑草稿有没有改过：没改过时「完成 / 取消」置灰，同 draw。 */
-  readonly dirty: boolean;
-  readonly onDone: () => void;
-  readonly onCancel: () => void;
-  /** 撤销上一次写盘（文档层 `.bak`，一级；多级留给 git，architecture arch-1.7 D9）。 */
-  readonly onUndo: () => void;
-  readonly onRedo?: () => void;
-  /** 当前平面有没有可退的（编辑会话 / 姿态栈 / 对象态 .bak）。 */
-  readonly canUndo?: boolean;
-  readonly canRedo?: boolean;
-  readonly undoBusy: boolean;
-  /** 手绘实例：点 / 线 / 面没有拓扑可编辑，按钮禁用（只留画笔）。 */
-  readonly subLocked?: boolean;
-}) {
+export function PaintToolbar(props: PaintToolbarProps) {
+  const { skeleton, edit, current, part, selected, editSub, dirty, undoBusy, bindPick = false } = props;
+  const canUndo = props.canUndo ?? true;
+  const canRedo = props.canRedo ?? false;
   return (
     <div className="toolbar" data-testid="paint-toolbar">
-      <button type="button" data-testid="paint-object" data-on={!skeleton && !edit ? '1' : '0'} onClick={() => onSkeleton(false)}>
-        对象
-      </button>
-      <button
-        type="button"
-        data-testid="paint-edit"
-        data-on={edit ? '1' : '0'}
-        disabled={!edit && editAction !== undefined && !editAction.enabled}
-        title={edit ? '退出编辑（回对象，Tab 也行）' : (editAction?.reason || '编辑：改这一块的点 / 线 / 面')}
-        onClick={() => onEdit(!edit)}
-      >
-        {edit ? '编辑中' : '编辑'}
-      </button>
-      <button type="button" data-testid="paint-skeleton" data-on={skeleton ? '1' : '0'} onClick={() => onSkeleton(true)}>
-        骨架
-      </button>
-      <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
+      <ModeButtons skeleton={skeleton} edit={edit} editAction={props.editAction} onSkeleton={props.onSkeleton} onEdit={props.onEdit} />
+      <ToolbarSep />
       {edit ? (
-        <>
-          {(['point', 'edge', 'face'] as const).map((sub) => (
-            <button
-              key={sub}
-              type="button"
-              data-testid={`paint-sub-${sub}`}
-              data-on={editSub === sub ? '1' : '0'}
-              disabled={subLocked}
-              title={subLocked ? '手绘实例：没有点 / 线 / 面（续画用画笔）' : sub === 'point' ? '点选择（1）：只有这里能拖点' : sub === 'edge' ? '线选择（2）' : '面选择（3）'}
-              onClick={() => onSub(sub)}
-            >
-              {sub === 'point' ? '点' : sub === 'edge' ? '线' : '面'}
-          </button>
-          ))}
-          <button type="button" data-testid="paint-sub-bone" data-on={editSub === 'bone' ? '1' : '0'} title="骨架结构：增删骨 / 换父" onClick={() => onSub('bone')}>
-            骨架
-          </button>
-          <span style={{ width: 1, height: 18, background: '#2c2c36', margin: '0 4px' }} />
-          <button type="button" data-testid="paint-done" disabled={!dirty} title="提交这一轮编辑" onClick={onDone}>
-            完成
-          </button>
-          <button type="button" data-testid="paint-cancel" disabled={!dirty} title="回滚这一轮编辑" onClick={onCancel}>
-            取消
-          </button>
-        </>
+        <EditSubButtons editSub={editSub} subLocked={props.subLocked ?? false} dirty={dirty} onSub={props.onSub} onDone={props.onDone} onCancel={props.onCancel} />
       ) : null}
       {/* 「选择」不是工具态：对象态点部件、编辑态点 / 线 / 面都由面决定，这里只是标出当前操作语义。
           以前做成 `data-on="1"` 恒真 + 空 onClick 的按钮，点了没反应，像坏开关（audit C6）。 */}
@@ -216,18 +108,7 @@ export function PaintToolbar({
       >
         选择
       </span>
-      {!skeleton && !edit ? (
-        <button
-          type="button"
-          data-testid="paint-bind"
-          data-on={bindPick ? '1' : '0'}
-          disabled={bindAction?.enabled === false || (bindAction === undefined && part === null)}
-          title={bindAction?.reason || (part === null ? '先选一个部件，再点绑定' : '绑定：把选中部件挂到画布上的骨')}
-          onClick={onBind}
-        >
-          {bindPick ? '取消绑定' : '绑定'}
-        </button>
-      ) : null}
+      {!skeleton && !edit ? <BindButton part={part} bindPick={bindPick} bindAction={props.bindAction} onBind={props.onBind ?? (() => undefined)} /> : null}
       <span className="muted" style={{ marginLeft: 8 }} data-testid="paint-breadcrumb">
         {current === null ? '没有素材' : part === null ? current : `${current} · ${part}`}
       </span>
@@ -235,13 +116,13 @@ export function PaintToolbar({
       <span className="muted" data-testid="paint-selected">
         已选 {selected} 项
       </span>
-      <button type="button" data-testid="paint-undo" disabled={undoBusy || !canUndo} title={edit ? '撤销一步（只退当前编辑会话，不出编辑）' : canUndo ? '撤销上一步（Ctrl+Z）' : '没有可撤销的步骤（Ctrl+Z）'} onClick={onUndo}>
+      <button type="button" data-testid="paint-undo" disabled={undoBusy || !canUndo} title={edit ? '撤销一步（只退当前编辑会话，不出编辑）' : canUndo ? '撤销上一步（Ctrl+Z）' : '没有可撤销的步骤（Ctrl+Z）'} onClick={props.onUndo}>
         撤销
       </button>
-      <button type="button" data-testid="paint-redo" disabled={!canRedo} title={canRedo ? '重做一步（Ctrl+Shift+Z / Ctrl+Y）' : '没有可重做的步骤'} onClick={onRedo}>
+      <button type="button" data-testid="paint-redo" disabled={!canRedo} title={canRedo ? '重做一步（Ctrl+Shift+Z / Ctrl+Y）' : '没有可重做的步骤'} onClick={props.onRedo ?? (() => undefined)}>
         重做
       </button>
-      <button type="button" data-testid="paint-fit" title="适配素材（双击画布同一条）" onClick={onFit}>
+      <button type="button" data-testid="paint-fit" title="适配素材（双击画布同一条）" onClick={props.onFit}>
         适配
       </button>
     </div>
@@ -259,17 +140,3 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
     </footer>
   );
 }
-
-/**
- * 右侧坞（B8f，F11 第 3 步）：按模式与选中物切，不是一个常驻大坞。
- *
- * draw 的同位块是 `aside.dock[data-dock]` 里按模式显示的 `rigtree` / `rig` / `pose` / `layer`。
- * 我们这一页只有素材，所以：
- *   · 对象态 → `shape`（这份素材的概览；形状属性还没做成可编的，先如实只读）
- *   · 编辑态 → `edit-point`（点数 / 选中序号；画布上拖点）
- *   · 骨架态 → `rigtree`（骨架树）/ `pose`（姿态），tab 切；不写结构、不写绑定
- *   · 编辑·骨架 → `rig`（骨架结构；添加根骨只在空骨架这里）
- * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
- */
-
-
