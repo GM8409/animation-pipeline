@@ -177,3 +177,23 @@
 - 原审计里的 `85 / 13 / 36` 是“能力面覆盖数”，不是“可施工任务数”。本 todo 按“真缺口 + 设计分歧 + 做歪”重排，施工以本文件 ID 为准。
 - 原审计的截图、`audit.json` / `audit-multi.json` / `audit-marquee.json` 继续作为回归证据，不要删。
 - M0-02 三层撤销会碰 `usePaintUndo` / `useBoneEdit` / `useUndo` / `.bak` 四个点，建议先画状态机再写代码；不要一边改撤销一边改拓扑。
+
+---
+
+## 8. 进度台账（施工中，按批追加）
+
+> 口径：每行写"改了什么 / 口径决定 / 证据（提交、测试、截图）"。M0 全部完成后再动 M1。
+
+| 项 | 状态 | 做了什么 | 口径 / 决定 | 证据 |
+| --- | --- | --- | --- | --- |
+| M0-08 | ✅ | 状态栏改"空白左键拖 = 框选，中键 / 空格 + 左键 = 平移" | 以 `paint-canvas-down.ts` 的 `blankDown` 行为为准，不迁就旧文案 | `e363f95` |
+| M0-01 + M0-07 | ✅ | `enterEdit` 动作加门槛（无工程 / 没选实例骨时置灰并给原因）；`paint-select` 从假按钮改纯标签 | M0-07 二选一里选了"改纯标签"：目前空白拖行为不随工具切换，补 `PaintTool` 状态属新增能力，不在这批塞 | `752750d`、`tests/host/paint-policy.test.ts` |
+| M0-05 | ✅ | 对象态拾取改成"实例优先 → 骨 → 对象路由"，新增导出纯函数 `partUnderPointer` | draw 的 `targetPick` 顺序 | `048ca1a`、`tests/host/paint-pick.test.ts` |
+| M0-06 | ✅ | 含骨选择时镜像置灰并给 title | 只禁不实现（不做带骨复制） | `5ba4403` |
+| M0-09 | ✅ | 点 / 线 / 面坞抬头"已选 n / 总数 单位" | 与 draw 的点面板抬头一致 | `4fa09d7`、`tests/host/paint.test.tsx` |
+| M0-10 | ✅ | 骨属性加只读诊断"骨 id · n 零件 · m 点" | `boneDiagOf` 放 `fig-bind.ts`，不新增写接口 | `f442885`、`tests/unit/fig-bind.test.ts` |
+| M0-04 | ✅ | 实例属性加"权重"行（无权重 / 单骨 / 混合），与拓扑计数分两行 | 判断按整件涉及的不同骨数，不按点 | `726e894`、`tests/unit/fig-weight.test.ts` |
+| M0-03 | ✅ | 绑定入口三处接同一份 `partBindsOf`：实例属性「绑定」行 + 解除、骨坞 `RigDock → BonePanel → PartBinds` 逐行绑/解绑、姿态坞「已绑定部件」 | 审计里"`PartBinds` 零引用/死代码"是错的：组件一直在 `BonePanel` 里渲染，缺的是没人给 `parts` / `onBindPart`——按"未接线"修，不删组件 | `41145b2`、`tests/host/paint-bind.test.tsx`、`docs/shots/m0/01-object-bind-row.png` `02-pose-binds.png` |
+| M0-02 | ✅ | 三套栈：编辑会话（`paint-draft-stack.ts` 纯函数，深度 50）+ 姿态（一次拖拽一步，`beginPose` 在按下时压栈）+ 文档 `.bak`（对象态，一级无重做）；键位 Ctrl/⌘+Z、Ctrl/⌘+Shift+Z、Ctrl+Y；工具条加「重做」 | 编辑 / 骨架态栈空了**不回落**文档栈（draw `popUndo` 同）；redo 不跨会话（重开工程即清空，草稿删了栈跟着没）；姿态压栈按"拖拽会话"而不是每帧 | `5bfd39e`、`tests/host/paint-draft-stack.test.ts` `tests/host/paint-history.test.tsx`、`docs/shots/m0/03-edit-undo.png` `04-edit-redo.png` |
+
+**顺手修的账**：M0-03 接线时 `PaintChrome.tsx` 428 行 / `PaintShell.tsx` 404 行 / `paint-canvas-down.ts` 416 行 / `actionOf` 81 行都破了 400/80 硬线，已拆出 `PaintRailBar.tsx`（竖条 / 工具条 / 状态栏）、`paint-bone-down.ts`（骨架侧按下路由）、`bindActions`；`npm run check` 95 文件 / 891 tests 全绿。
