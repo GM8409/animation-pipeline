@@ -2159,5 +2159,12 @@
 
 - `docs/todos/todo-paint-gap-handoff.md`：按 draw 源码与 `tests/studio/*` 列绘画台缺口：编辑态边 / 面拓扑、引力场（独立点位移，不是权重笔刷）、手绘笔刷 / 笔迹、对象态拆分 / 拆面、参考图、方向键微移、`socket` / `mirror` 数据兼容；标出“连接两点已含切面、边加点已覆盖”等不要重做的部分。
 - `docs/reviews/2026-12-13-clip-area-investigation.md`：核对 `arch-4` 的剪辑页职责，列出 `host/app` 仍混入的三态、骨树、加删换父、绑定、权重、骨架可见性、组展开、绘画 store，以及 `vite.config.ts` 缺 `paint` 入口。
-- `docs/reviews/2026-12-13-clip-area-design.md`：一个 Vite app 多 HTML entry；剪辑页只做实例摆位 / 时间轴 / 行为 / 播放；`pose:<骨>` 只作为只读通道保留（待拍板）；不抽 `lib/`，跨页只 import 纯函数 / 纯渲染 / 类型。
+- `docs/reviews/2026-12-13-clip-area-design.md`：一个 Vite app 多 HTML entry；剪辑页只做实例摆位 / 时间轴 / 行为 / 播放；`pose:<骨>` 只作为只读通道保留（已拍板）；不抽 `lib/`，跨页只 import 纯函数 / 纯渲染 / 类型。
 - 本轮只写文档，未改 `host/app` / `host/paint` 代码。
+
+## #144 · 2026-12-13 · 剪辑页边界拍板：pose 只读通道 / 一个素材一个实例
+
+- 拍板 1：剪辑页保留 `pose:<骨>` 行为，但只做**只读姿态通道**；骨不是可选对象，不能出现骨树 / 父骨 / 静息角 / 长度 / 绑定 / 删骨。
+- 拍板 2：剪辑页**不展开组**。一个素材进入剪辑页 = 一个实例；该素材所有部件（有骨 / 无骨、绑定 / 未绑定、隔多远）共用一个包围盒，不按组 / 部件 / 骨拆成多个可选对象。
+- 文档：`docs/reviews/2026-12-13-clip-area-investigation.md` 的“待拍板”改为“已拍板”；`docs/reviews/2026-12-13-clip-area-design.md` 的实例语义、命令表、画布包围盒、验收清单、风险表同步更新。
+- 本轮仍未改代码。
