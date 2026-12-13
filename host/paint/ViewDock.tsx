@@ -9,6 +9,8 @@ export type PaintShow = {
   readonly axes: boolean;
   readonly others: boolean;
   readonly solid: boolean;
+  /** M3-10 日志：勾上就显示只读日志坞（draw 视图菜单里的「日志」）。 */
+  readonly log: boolean;
 };
 
 export function ViewDock({
@@ -31,6 +33,10 @@ export function ViewDock({
       <label className="row" style={{ margin: '2px 0' }}>
         <span>网格</span>
         <input type="checkbox" data-testid="paint-show-grid" checked={show.grid} onChange={() => onShow({ ...show, grid: !show.grid })} />
+      </label>
+      <label className="row" style={{ margin: '2px 0' }}>
+        <span>日志</span>
+        <input type="checkbox" data-testid="paint-show-log" checked={show.log} onChange={() => onShow({ ...show, log: !show.log })} />
       </label>
       <label className="row" style={{ margin: '2px 0' }}>
         <span className="muted">实色预览</span>

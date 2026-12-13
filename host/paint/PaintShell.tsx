@@ -22,6 +22,8 @@ import { usePaintPull } from './usePaintPull.ts';
 import { usePaintPreview } from './usePaintPreview.ts';
 import { usePaintNudge } from './usePaintNudge.ts';
 import { usePaintRef } from './usePaintRef.ts';
+import { usePaintLog } from './usePaintLog.ts';
+import { PaintLogDock } from './PaintLogDock.tsx';
 import { RefDock } from './RefDock.tsx';
 import { objectLiveEditOf, shownSceneOf } from './paint-live-edit.ts';
 import { usePaintUndo } from './usePaintUndo.ts';
@@ -106,7 +108,7 @@ function usePaintState() {
   /** M3-01 视角锚定：换 key 就让画布 fit 到这个盒（层包围盒）。 */
   const [focus, setFocus] = useState<{ box: Box; key: number } | null>(null);
   const { pose, setPose, resetPose, beginPose, undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo } = usePaintPose(kind);
-  const display = usePaintDisplay();
+  const display = usePaintDisplay(); const log = usePaintLog();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null); const [layer, setLayer] = useState<string | null>(null);
   const bones = useBoneEdit();
   const protoCreate = useProtoCreate();
@@ -168,7 +170,7 @@ usePaintKeys(mode, setMode, setBone, () => {
     const box = layerBoxOf(proto, layerId, pose);
     if (box !== null) setFocus({ box, key: Date.now() });
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
 export type PaintState = ReturnType<typeof usePaintState>;
@@ -180,6 +182,14 @@ function PaintBody() {
   const paint = usePaintState();
   const { view, setView, open, setOpen, bone, part, setPart, selParts, selBones, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
   const { current, total } = scene;
+  // M3-10 日志：状态栏每出一条新话就记一条（去重与上限在 `usePaintLog`，这里只递文案）。
+  const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? statusOf(paint)));
+  const pushLog = paint.log.push;
+  // 写盘那句话在 `useBoneEdit` 里更细（"已删部件 board"），状态栏只显示兜底文案；
+  // 两处都递进来，日志才看得出"这一步到底写了什么"。
+  const detail = paint.bones.status;
+  useEffect(() => { pushLog(statusText); }, [statusText, pushLog]);
+  useEffect(() => { if (detail !== undefined) pushLog(detail); }, [detail, pushLog]);
   return (
     <div
       className="shell" data-testid="paint-shell" data-state="ready"
@@ -225,7 +235,7 @@ function PaintBody() {
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null)} status={draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? statusOf(paint)))} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null)} status={statusText} />
     </div>
   );
 }
@@ -277,6 +287,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         weightDock={<PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} />}
         selectionDock={selectionDock}
         refDock={<RefDock refs={paint.refs} />}
+        logDock={<PaintLogDock entries={paint.log.entries} />}
         weightMarks={poseWeightMarks({ weight })}
         onResetPose={resetPose}
         onSetIk={setIkChain}

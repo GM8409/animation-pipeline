@@ -42,9 +42,10 @@ export function PaintDocks({
   weightDock = null,
   selectionDock = null,
   refDock = null,
+  logDock = null,
   weightMarks = DEFAULT_WEIGHT_MARKS,  ik = null, ikOn = true, onSetIk = () => undefined, onClearIk = () => undefined, onToggleIk = () => undefined,
   createTool = null, createOpts,
-  show = { grid: true, axes: true, others: true, solid: false }, onShow = () => undefined,
+  show = { grid: true, axes: true, others: true, solid: false, log: false }, onShow = () => undefined,
   onTool = () => undefined, onCreateOpt,
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onPickPart,
@@ -77,6 +78,8 @@ export function PaintDocks({
   readonly selectionDock?: ReactNode;
   /** 参考图（M3-09）：由 `PaintRight` 组装成节点递进来，坞只管摆位置。 */
   readonly refDock?: ReactNode;
+  /** 日志（M3-10）：同上，显隐由 `show.log` 决定。 */
+  readonly logDock?: ReactNode;
   /** 骨架姿态的缓冲 / 前置轮廓开关；与归点坞共用同一份会话状态。 */
   readonly weightMarks?: PaintWeightMarks;
   readonly ik?: readonly string[] | null;
@@ -244,6 +247,7 @@ export function PaintDocks({
         />
       )}
       {refDock}
+      {show.log ? logDock : null}
       {edit ? null : <ViewDock show={show} onShow={onShow} />}
     </aside>
   );

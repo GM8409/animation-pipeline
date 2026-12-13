@@ -1,0 +1,46 @@
+{
+  "steps": [
+    {
+      "step": "default",
+      "logPanel": 0,
+      "checkbox": false
+    },
+    {
+      "step": "shown",
+      "entries": 1,
+      "text": "00:02:19 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态"
+    },
+    {
+      "step": "deleted",
+      "parts": [
+        "part1",
+        "part2"
+      ],
+      "logTail": "00:02:19 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n00:02:21 已提交一次编辑（53.3 ms）"
+    },
+    {
+      "step": "undone",
+      "parts": [
+        "board",
+        "part1",
+        "part2"
+      ],
+      "logTail": "00:02:19 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n00:02:21 已提交一次编辑（53.3 ms）\n\n00:02:22 已撤销上一版（99 ms）"
+    },
+    {
+      "step": "hidden-again",
+      "logPanel": 0,
+      "canvas": 1
+    }
+  ],
+  "ok": true,
+  "checks": {
+    "default_hidden": true,
+    "shown_after_check": true,
+    "delete_logged": true,
+    "delete_changed_fixture": true,
+    "undo_restored": true,
+    "undo_logged": true,
+    "hidden_again": true
+  }
+}
