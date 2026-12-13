@@ -14,7 +14,7 @@
 //   3. 传 `SHOTS_VITE` / `SHOTS_WRITER` 给脚本（新脚本按环境变量拼 URL，老脚本写死端口也照样能跑）；
 //   4. 跑完只收自己起的进程；`--keep` 留着自己看。
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,8 @@ function flag(name, fallback) {
 }
 
 const keep = process.argv.includes('--keep');
+const snapshot = process.argv.includes('--snapshot');
+const reset = process.argv.includes('--reset');
 const vitePort = Number(flag('vite-port', process.env.SHOTS_VITE_PORT ?? '5199'));
 const writerPort = Number(flag('writer-port', process.env.SHOTS_WRITER_PORT ?? '5180'));
 const project = flag('project', 'projects/_m0check');
@@ -90,6 +92,36 @@ function pythonOf() {
 
 const started = [];
 
+/**
+ * 夹具快照 / 复位（2026-12-15 加）。
+ *
+ * 30 条脚本共用 `projects/_m0check` 这一份可变夹具：前一条把部件画上去、把面删掉、把图层锁上，
+ * 后一条就在另一个世界里跑。全跑一遍 7 条红，全是这一类（笔落不到部件上 → `paint-done` 一直是禁用态），
+ * 但"红"和"真回归"从输出上分不开。所以：
+ *   - `--snapshot`：把当前夹具存成 `projects/.m0check-base`（一次，手工确认它干净时拍）；
+ *   - `--reset`：跑之前从快照恢复，让每条脚本面对同一个世界。
+ * 脚本里的路径是写死的（`E:/.../projects/_m0check`），所以复位必须在这里做，而不是换 --project。
+ */
+const BASE_BACKUP = path.join(ROOT, 'projects', '.m0check-base');
+
+function copyDir(from, to) {
+  rmSync(to, { recursive: true, force: true });
+  cpSync(from, to, { recursive: true, filter: (src) => !src.endsWith('.bak') });
+}
+
+function handleSnapshot() {
+  const live = path.resolve(ROOT, project);
+  if (snapshot) {
+    copyDir(live, BASE_BACKUP);
+    console.log(`[shots] 夹具快照：${project} → projects/.m0check-base`);
+  }
+  if (reset) {
+    if (!existsSync(BASE_BACKUP)) throw new Error('没有快照可复位：先手工把夹具弄干净，再跑一次 --snapshot');
+    copyDir(BASE_BACKUP, live);
+    console.log(`[shots] 夹具复位：projects/.m0check-base → ${project}`);
+  }
+}
+
 async function ensureServices() {
   if (restartWriter) {
     await stopPort(writerPort);
@@ -139,7 +171,10 @@ async function runScript() {
 }
 
 async function main() {
-  if (script === undefined) throw new Error('缺脚本路径：node tools/shots.mjs docs/shots/m0/m0-check.py');
+  if (script === undefined && !snapshot) throw new Error('缺脚本路径：node tools/shots.mjs docs/shots/m0/m0-check.py');
+  if (script !== undefined || reset) handleSnapshot();
+  else if (snapshot) console.log('[shots] --snapshot 只存快照，不跑脚本');
+  if (script === undefined) return;
   await ensureServices();
   const code = await runScript();
   if (keep) console.log('[shots] --keep：服务留着');

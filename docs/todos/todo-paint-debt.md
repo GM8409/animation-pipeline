@@ -243,6 +243,28 @@
 **拆函数的分界（2026-12-14 定，用户口径）**：80 行这条线**只当新代码的上限**（棘轮：防新函数再长成 300 行），
 不再拿它催着拆旧账——**不到 100 行的不值得为数字硬拆**，一块 87–102 行的函数正好是一个完整语义（"一块坞 / 一段会话"），
 再切就是往 `xxx-model.ts` 里搬字段，读的时候多跳一次文件，收益为负。
+
+**UI 脚本这一层现在不能当回归门禁（2026-12-15 夜查清）**。30 条脚本串行全跑一遍：23 绿 / 7 红
+（`m1-face-melt`、`m1-face-pick`、`m1-face-split`、`m2-stroke-undo`、`m3-layer-pull`、`m3-log`、`m3-nudge`）。
+逐条看错因，全是同一件事，不是代码回归：
+
+1. **它们共用一份可变夹具** `projects/_m0check`，前一条脚本画上去的部件、删掉的面、锁上的层，后一条直接吃。
+   实测签名：`m2-stroke-undo` 报 `paint-done` 一直禁用（= 没有待处理编辑），因为那几笔画到的已经不是原来那件；
+   `m2-brush` 落成部件的序号随历史累加（4 → 5 → 6），**序号本身不是几何信号**，别拿它当断言。
+2. **点画布靠猜像素**：`canvas 盒 + 固定偏移`（`m3-layer-pull.py:52` 的 `+280,+410` 之类）。
+   而画布是 `fitOf` 居中等比的（`paint-geom.ts:21`），**夹具内容一变、画布尺寸一变，同一个像素就落到别处**。
+   实测：把竖条 120→48（画布 800→872）跑 `m2-brush`，落笔直接换部件；改回 120 又回到 4。
+3. 今天这份夹具已经漂得很远：`board` 的 `box` 被 `m3-part-move` 改过、`board` 还挂上了骨 `arm`、多出过 part4/5/6。
+   **仓库里没有夹具快照，也没有生成器**，所以"标准态"已经无从对照——这是这套脚本最贵的一处。
+
+已加的三个工具（都只增不改行为）：
+
+- `tools/shots.mjs --snapshot` / `--reset`：把当前夹具存成 `projects/.m0check-base`，跑之前从它恢复。
+  **拍快照前先手工确认夹具干净**；这一步迟早要做一次，做完上面第 1 条才算解掉。
+- `host/paint/canvas/paint-test-hook.ts` + `usePaintScene.ts:78`：dev 下把 `fitOf` 结果挂到 `window.__paintFit`（只读，生产不挂）。
+- `docs/shots/_stage.py`：`click_part(page, PROTO, "part1")` / `click_scene(page, x, y)` 按**素材局部坐标**点画布。
+  已用一次性探针验过（`part1 → part1`、`part3 → part3`）；挂骨的件会显式抛 `NotImplementedError`，不静默点歪。
+  下一步是把 7 条红脚本改成用它，**改完它们就不再怕布局变化**——这也是 UI 计划里 P1 的前置条件。
 所以 `SkeletonPoseDock` 102 / `usePaintBrushSession` 101 / `BrushPanel` 101 / `CamBody` 98 / `useDraftWrites` 92 /
 `edgeDockActions` 91 / `figEdit` 89 / `initProject` 89 / `useWeightActions` 87 / `Editor` 84 / `PoseChannels` 83 / `evaluateAt` 83
 **全部冻结**，只在"正好要改那一块"时顺手拆；真正该动的只有 ≥120 的四个：
