@@ -44,6 +44,9 @@ export interface PaintCanvasProps {
   /** 对象态超级选择：部件压暗成底图，点击穿透取最底层；Esc / 右键退出。 */
   readonly superPick?: boolean;
   readonly onSuperPick?: (on: boolean) => void;
+  /** M3-04 迁入实例：点画布上的一件（组合按整组）搬进目标层。 */
+  readonly pullMode?: boolean;
+  readonly onPullPart?: (part: string) => void;
   /** 编辑态：只对**选中部件**的显式点集给点把手；点一下选中、拖动预览，抬手落一次盘。 */
   readonly edit?: boolean;
   /** 编辑子态：点 / 边 / 面（draw 的编辑态是三选一的指针）。 */

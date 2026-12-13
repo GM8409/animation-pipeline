@@ -25,6 +25,9 @@ export function PaintSide({
   onLayerLive,
   onLayerLiveEnd,
   onFocusLayer,
+  mode,
+  pull,
+  onPull,
   onNewProto,
   onNewProject,
   onOpenProject,
@@ -44,6 +47,10 @@ export function PaintSide({
   /** M3-03 整层不透明度：实时改动 + 松手收会话。 */
   readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   readonly onLayerLiveEnd: () => void;
+  /** M3-04 迁入实例：`pull` 是要迁进的那一层（拾取态），`mode` 用来判对象态。 */
+  readonly mode: string;
+  readonly pull: string | null;
+  readonly onPull: (layer: string) => void;
   /** M3-01 视角锚定：把画布 fit 到这一层的包围盒。 */
   readonly onFocusLayer: (layer: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
@@ -70,6 +77,9 @@ export function PaintSide({
           onLayerEdit={onLayerEdit}
           onLayerLive={onLayerLive}
           onLayerLiveEnd={onLayerLiveEnd}
+          mode={mode}
+          pull={pull}
+          onPull={onPull}
           onFocusLayer={onFocusLayer}
         />
       )}

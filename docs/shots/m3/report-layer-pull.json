@@ -1,0 +1,39 @@
+[
+  {
+    "start": "start",
+    "parts": {
+      "board": "layer1",
+      "part1": "layer1",
+      "part2": "layer2"
+    },
+    "pull_disabled": false
+  },
+  {
+    "pick-mode": "pick-mode",
+    "status": "滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态",
+    "on": "1"
+  },
+  {
+    "pulled": "pulled",
+    "parts": {
+      "part1": "layer1",
+      "part2": "layer2",
+      "board": "layer2"
+    },
+    "status": "已提交一次编辑（37.5 ms）",
+    "on": "0"
+  },
+  {
+    "undo": "undo",
+    "parts": {
+      "board": "layer1",
+      "part1": "layer1",
+      "part2": "layer2"
+    }
+  },
+  {
+    "locked": "locked",
+    "pull_disabled": true,
+    "title": "当前图层已锁定，先解锁"
+  }
+]

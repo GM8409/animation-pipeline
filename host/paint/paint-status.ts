@@ -5,7 +5,8 @@ import type { PaintCreateTool } from './paint-create.ts';
 import { CREATE_LABELS } from './paint-create.ts';
 
 /** 左下提示条：比状态句更长的一句操作提示（draw 的 hint）。 */
-export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null, bindPick = false, superPick = false): string {
+export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null, bindPick = false, superPick = false, pullMode = false): string {
+  if (pullMode) return '迁入实例：在画布上点一个实例（组合按整组）搬进当前层；Esc / 右键取消。';
   if (superPick) return '超级选择：实例压暗成底图，点击穿透取最底层；Shift 加减选；Esc / 右键退出。';
   if (bindPick) return '绑定拾取：点骨架上的骨完成绑定，再点「取消绑定」或 Esc 退出。';
   if (addMode !== null) return '加点中：Esc 退出；落点后自动选中新点。';

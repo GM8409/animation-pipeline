@@ -58,6 +58,8 @@ export type LayerEdit =
   | { readonly k: 'layerOpacity'; readonly layer: string; readonly opacity: number }
   | { readonly k: 'layerRename'; readonly layer: string; readonly name: string }
   | { readonly k: 'partLayer'; readonly part: string; readonly layer: string }
+  /** 迁入实例（M3-04，抄 draw `pullShapeToLayer`）：命中件在组合里就整组搬，组合记录跟着走。 */
+  | { readonly k: 'partPull'; readonly part: string; readonly layer: string }
   | { readonly k: 'partVisible'; readonly part: string; readonly visible: boolean };
 
 interface LayerEditResult {
@@ -80,6 +82,7 @@ export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
     case 'layerOpacity':
     case 'layerRename':
     case 'partLayer':
+    case 'partPull':
     case 'partVisible':
       return true;
     default:
@@ -144,6 +147,44 @@ function duplicateLayerOf(
   return { proto: { ...proto, layers, parts: [...base.parts, ...copied] }, layer: id };
 }
 
+/** 迁入实例（M3-04，draw `pullShapeToLayer` 同口径）：源层 / 目标层都不能锁；
+ *  命中件在组合里就整组搬，组合记录跟着走；搬进来的件排到 `parts` 末尾（目标层内最上面）。 */
+function pullPartOf(
+  proto: FigProto,
+  base: ReturnType<typeof normalizedLayersOf>,
+  layers: Layer[],
+  partId: string,
+  dstId: string,
+): LayerEditResult {
+  const hit = base.parts.find((part) => part.id === partId);
+  if (hit === undefined) throw new Error(`没有部件 "${partId}"`);
+  const srcId = hit.layer ?? layers[0]!.id;
+  const src = layers.find((layer) => layer.id === srcId);
+  const dst = layers.find((layer) => layer.id === dstId);
+  if (src === undefined || dst === undefined) throw new Error(`没有图层 "${dstId}"`);
+  if (src.id === dst.id) throw new Error(`已经在「${dst.name ?? dst.id}」图层里了`);
+  if (src.locked === true) throw new Error(`源图层「${src.name ?? src.id}」已锁定：先解锁再迁入`);
+  if (dst.locked === true) throw new Error(`目标图层「${dst.name ?? dst.id}」已锁定：先解锁再迁入`);
+  const group = (src.groups ?? []).find((item) => item.shapeIds.includes(partId)) ?? null;
+  const ids = new Set<string>(group === null ? [partId] : group.shapeIds);
+  const moved = base.parts.filter((part) => ids.has(part.id));
+  if (moved.length === 0) throw new Error(`部件 "${partId}" 不在可迁出的图层里`);
+  const rest = base.parts.filter((part) => !ids.has(part.id));
+  const next = layers.map((layer) => {
+    if (layer.id === src.id) {
+      if (group === null) return layer;
+      return { ...layer, groups: (layer.groups ?? []).filter((item) => item.id !== group.id) };
+    }
+    if (layer.id !== dst.id) return layer;
+    if (group === null) return layer;
+    return { ...layer, groups: [...(layer.groups ?? []), group] };
+  });
+  return {
+    proto: { ...proto, layers: next, parts: [...rest, ...moved.map((part) => ({ ...part, layer: dst.id }))] },
+    layer: dst.id,
+  };
+}
+
 /** 图层编辑的纯函数入口；不做 schema 校验（`commitProto` 会对整份文档再跑）。 */
 export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   const base = normalizedLayersOf(proto);
@@ -188,6 +229,8 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
     parts.push({ ...moved, layer: edit.layer });
     return { proto: { ...proto, layers, parts }, layer: edit.layer };
   }
+
+  if (edit.k === 'partPull') return pullPartOf(proto, base, layers, edit.part, edit.layer);
 
   if (edit.k === 'partVisible') {
     const part = base.parts.find((item) => item.id === edit.part);

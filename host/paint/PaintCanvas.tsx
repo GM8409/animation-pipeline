@@ -37,7 +37,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, pullMode = false, onPullPart = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const field = usePaintFieldDrag({
     proto,
@@ -95,10 +95,9 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   const rig = usePaintRig(repaint);
   const create = usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, finishKey, cancelKey, repaint });
   useEffect(() => {
-    setCursor(superPick ? 'crosshair' : space || addMode === null ? 'grab' : 'crosshair');
+    setCursor(superPick || pullMode ? 'crosshair' : space || addMode === null ? 'grab' : 'crosshair');
     if (!superPick) superHotRef.current = null;
-  }, [space, addMode, superPick]);
-
+  }, [space, addMode, superPick, pullMode]);
   useEffect(() => {
     const el = ref.current;
     if (el === null) return;
@@ -150,6 +149,8 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     if (brushActive) { brushRef.current = brushStart(point, onBrushStroke); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (eraseActive) { eraseRef.current = point; onErase?.(point, false); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (edit && field.begin(fieldPx(event) ?? point)) { event.currentTarget.setPointerCapture(event.pointerId); return; }
+    // 迁入实例（M3-04）：只拾取部件；点空处传空串，由调用方给原因并留在拾取态。
+    if (pullMode) { onPullPart(superHitOf(point, proto, sticksRef.current, partsRef.current, (viewRef.current ?? fit).scale).part ?? ''); return; }
     if (superPick) {
       // 超级选择只做拾取：骨优先；部件按底层→顶层找第一个命中的，点透上层。
       const hot = superHitOf(point, proto, sticksRef.current, partsRef.current, (viewRef.current ?? fit).scale);

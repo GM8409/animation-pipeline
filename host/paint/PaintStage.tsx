@@ -37,6 +37,8 @@ export function PaintStage({
   bindPick = false,
   superPick = false,
   onSuperPick = () => undefined,
+  pullMode = false,
+  onPullPart = () => undefined,
   addMode = null,
   point = null,
   point2 = null,
@@ -104,6 +106,9 @@ export function PaintStage({
   readonly bindPick?: boolean;
   readonly superPick?: boolean;
   readonly onSuperPick?: (on: boolean) => void;
+  /** M3-04 迁入实例：拾取态（点画布上的一件搬进 `pull` 那层）。 */
+  readonly pullMode?: boolean;
+  readonly onPullPart?: (part: string) => void;
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
@@ -238,6 +243,8 @@ export function PaintStage({
         bindPick={bindPick}
         superPick={superPick}
         onSuperPick={onSuperPick}
+        pullMode={pullMode}
+        onPullPart={onPullPart}
         onBindPart={onBindPart}
         edit={edit}
         editSub={editSub}

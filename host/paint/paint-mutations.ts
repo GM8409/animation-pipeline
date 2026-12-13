@@ -76,6 +76,11 @@ export function paintActions(current: string | null, bones: ActionBones) {
     onLayerLiveEnd: (): void => {
       bones.endLive?.();
     },
+    /** 迁入实例（M3-04）：把命中的件（组合按整组）搬进目标层，一次编辑一步撤销。 */
+    onPartPull: (part: string, layer: string): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'partPull', part, layer });
+    },
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
     },

@@ -32,6 +32,9 @@ export function PaintLayers({
   onLayerLive,
   onLayerLiveEnd,
   onFocusLayer,
+  mode,
+  pull,
+  onPull,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
@@ -48,6 +51,10 @@ export function PaintLayers({
   readonly onLayerLiveEnd: () => void;
   /** M3-01：视角锚定到这一层（空层按钮禁用）。 */
   readonly onFocusLayer: (layer: string) => void;
+  /** M3-04 迁入实例：只在对象模式 + 当前层未锁 + 图层数 > 1 时可用。 */
+  readonly mode: string;
+  readonly pull: string | null;
+  readonly onPull: (layer: string) => void;
 }) {
   const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
@@ -66,6 +73,12 @@ export function PaintLayers({
     if (at < 0) return;
     onLayerEdit({ k: 'layerMove', layer: source, to: at + (above ? 1 : 0) });
   };
+  const activeLayer = layers.find((item) => item.id === active) ?? null;
+  const pullReason = mode !== 'object'
+    ? '迁入实例只在对象模式可用（先回对象）'
+    : (layers.length <= 1
+      ? '只有一层：没有可迁入的目标'
+      : (activeLayer === null ? '先选一层' : (activeLayer.locked === true ? '当前图层已锁定，先解锁' : '')));
   return (
     <>
       <h2>图层（{kind ?? '未选素材'}）</h2>
@@ -107,6 +120,9 @@ export function PaintLayers({
         </button>
         <button type="button" data-testid="paint-layer-down" title={activeIndex <= 0 ? '已经在最下层' : '当前图层下移一层'} disabled={activeIndex <= 0} onClick={() => onLayerEdit({ k: 'layerMove', layer: active!, to: activeIndex - 1 })}>
           ↓
+        </button>
+        <button type="button" data-testid="paint-layer-pull" data-on={pull !== null && pull === active ? '1' : '0'} title={pullReason !== '' ? pullReason : (pull !== null && pull === active ? '再点一次取消迁入' : '点一下进拾取：在画布上点一个实例（组合按整组）搬进当前层；Esc / 右键取消')} disabled={pullReason !== ''} onClick={() => active !== null && onPull(active)}>
+          迁入
         </button>
         <button type="button" data-testid="paint-layers-hide" title="所有图层都隐藏（一次编辑，一步撤销）" disabled={layers.length === 0} onClick={() => onLayerEdit({ k: 'layersVisible', visible: false })}>
           全隐
