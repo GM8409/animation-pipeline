@@ -165,6 +165,65 @@ function ringsOfFace(face: Face): Ring[] {
   return [face.loop, ...(face.holes ?? [])];
 }
 
+/** 细分段数：draw 的 2–32（`clamp(Math.round(n), 2, 32)`），非法值不猜，直接拒绝。 */
+function segsOf(n: number): number {
+  const segs = Math.round(n);
+  if (!Number.isFinite(n) || segs < 2 || segs > 32) throw new Error(`细分段数要在 2–32 之间，收到 ${n}`);
+  return segs;
+}
+
+/**
+ * 一条边均分 `n` 段（draw `meshSplitEdge`）：在 (a,b) 上依次插 n-1 个点，
+ * 每插一个点，后面待处理的边索引整体 +1。坐标用**原始两点**线性插值，
+ * 所以反复插不会累积误差。
+ */
+function splitOneEdge(paint: ShapePaint, a0: number, b0: number, n: number): ShapePaint {
+  const points = paint.points;
+  if (points === undefined) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
+  const [a, b] = a0 < b0 ? [a0, b0] : [b0, a0];
+  const pa = points[a]!;
+  const pb = points[b]!;
+  let out = paint;
+  let cur = a;
+  let far = b;
+  for (let k = 1; k < n; k++) {
+    const t = k / n;
+    out = insertPointOnEdge(out, cur, far, [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t]);
+    far += 1;
+    cur += 1;
+  }
+  return out;
+}
+
+/**
+ * 批量细分（draw `subdivideSelectedEdges`）：每条边均分 `n` 段，共享边两侧面环一起插，
+ * wire 折线同样拆开。每条原边展开成 n 条子边；索引会平移，所以待处理边边做边重映射。
+ */
+export function subdivideEdges(paint: ShapePaint, edges: readonly (readonly [number, number])[], n: number): ShapePaint {
+  const segs = segsOf(n);
+  const points = paint.points;
+  if (points === undefined) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
+  if (edges.length === 0) throw new Error('先在「线」里选中要细分的边');
+  const exists = new Set(shapeEdges(paint).map(([a, b]) => keyOf(a, b)));
+  for (const [a, b] of edges) {
+    if (a === b || a < 0 || b < 0 || a >= points.length || b >= points.length) throw new Error(`边 (${a},${b}) 的端点必须不同且落在点表内`);
+    if (!exists.has(keyOf(a, b))) throw new Error(`点 ${a} 与 ${b} 之间没有边`);
+  }
+  let out = paint;
+  const pending = edges.map(([a, b]) => (a < b ? [a, b] : [b, a]) as [number, number]);
+  while (pending.length > 0) {
+    const [a, b] = pending.shift()!;
+    const pos = a + 1; // 这条边会插进 n-1 个点，第一个落在 a+1
+    out = splitOneEdge(out, a, b, segs);
+    // 已经处理完的边从表里拿掉了，剩下的边只要端点 >= 插入位置就整体后移 n-1
+    for (const edge of pending) {
+      if (edge[0] >= pos) edge[0] += segs - 1;
+      if (edge[1] >= pos) edge[1] += segs - 1;
+    }
+  }
+  return out;
+}
+
 function ringHasEdge(ring: Ring, a: number, b: number): boolean {
   for (let i = 0; i < ring.length; i++) {
     const x = ring[i]!;

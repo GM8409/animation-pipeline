@@ -4,7 +4,7 @@
 // `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges, subdivideEdges } from '../../runtime/interpreters/fig-topo.ts';
 
 type Shape = Extract<Part['paint'], { type: 'shape' }>;
 
@@ -26,6 +26,41 @@ describe('shapeEdges', () => {
     expect(edges).toContain('0-1');
     expect(edges).toContain('4-5');
     expect(edges.filter((edge) => edge === '0-1')).toHaveLength(1);
+  });
+});
+
+describe('subdivideEdges', () => {
+  it('方形一条边分 4 段：点表插 3 个，环变成 7 点，各段首尾相接', () => {
+    const next = subdivideEdges(square(), [[0, 1]], 4);
+    expect(next.points).toHaveLength(7);
+    expect(next.faces?.[0]?.loop).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(next.points?.[1]).toEqual([5, 0]);
+    expect(next.points?.[3]).toEqual([15, 0]);
+  });
+
+  it('共享边两个面：两条环都插同一批新点', () => {
+    const next = subdivideEdges(square({ faces: [{ loop: [0, 1, 2] }, { loop: [0, 3, 1] }] }), [[0, 1]], 2);
+    expect(next.points).toHaveLength(5);
+    expect(next.faces?.[0]?.loop).toEqual([0, 1, 2, 3]);
+    expect(next.faces?.[1]?.loop).toEqual([0, 4, 2, 1]);
+  });
+
+  it('wire 边：拆成 n 段，方向保留', () => {
+    const next = subdivideEdges(square({ faces: [], wires: [[3, 0]] }), [[0, 3]], 3);
+    expect(next.wires).toEqual([[5, 2], [2, 1], [1, 0]]);
+  });
+
+  it('段数越界 / 边不在拓扑里 / 端点相同就抛', () => {
+    expect(() => subdivideEdges(square(), [[0, 1]], 1)).toThrow();
+    expect(() => subdivideEdges(square(), [[0, 1]], 33)).toThrow();
+    expect(() => subdivideEdges(square(), [[0, 2]], 4)).toThrow();
+    expect(() => subdivideEdges(square(), [[0, 0]], 4)).toThrow();
+  });
+
+  it('同一次多选边：共享角的两个面都正确插点，不出重边', () => {
+    const next = subdivideEdges(square(), [[0, 1], [1, 2]], 2);
+    expect(shapeEdges(next)).toHaveLength(6);
+    expect(next.points).toHaveLength(6);
   });
 });
 
@@ -155,3 +190,6 @@ describe('deletePoint', () => {
     expect(() => deletePoint(square(), 9)).toThrow(/不在/);
   });
 });
+
+
+

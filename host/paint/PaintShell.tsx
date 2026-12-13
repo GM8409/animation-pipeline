@@ -365,6 +365,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
           setEdges([]);
         }}
+        onSubdivide={(used, n, from) => { if (part !== null) actions.onSubdivide(part, used, n, from); setEdges([]); }}
       />
       {open ? (
         <PaintSide

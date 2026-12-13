@@ -178,6 +178,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已删部件 ${change.part} 的第 ${change.index + 1} 个点（${ms} ms）`;
     case 'edgeDelete':
       return `已删部件 ${change.part} 的 ${change.edges.length} 条边（${ms} ms）`;
+    case 'edgeSubdivide':
+      return `已把部件 ${change.part} 的 ${change.edges.length} 条边各分 ${change.n} 段（${ms} ms）`;
     case 'faceDelete':
       return `已删部件 ${change.part} 的 ${change.faces.length} 个面（${ms} ms）`;
     case 'partAdd':

@@ -13,8 +13,9 @@ import { meshBoxOf } from './fig-shape.ts';
 import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges } from './fig-cut.ts';
-import { addPoint, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge } from './fig-topo.ts';
+import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
+import { styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
 
@@ -100,6 +101,8 @@ export type PartEdit =
   | { readonly k: 'pointAdd'; readonly part: string; readonly point: readonly [number, number] }
   /** 删一个点；破环的面把剩余边降级成 wire。 */
   | { readonly k: 'pointDelete'; readonly part: string; readonly index: number }
+  /** 边细分（M1-01，draw 的快速细分）：选中边均分 n 段；rom 非空 = 先还原基准快照再刷（改 N 重刷）。 */
+  | { readonly k: 'edgeSubdivide'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly n: number; readonly from?: ShapePaint }
   /** 删边：面退化为 wire，点保留；洞环边只解除洞标记。 */
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
@@ -136,7 +139,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
-  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
+  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut') {
     return topoOf(proto, edit);
   }
   const index = proto.parts.findIndex((part) => part.id === edit.part);
@@ -190,42 +193,6 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
 }
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
-
-/** 画法的四项：填色 / 描边 / 线宽 / 平滑；`null` 删键。只对 shape 成立（text/path 各有自己的字段）。 */
-function styleOf(proto: FigProto, edit: Extract<PartEdit, { k: 'style' }>): FigProto {
-  const index = proto.parts.findIndex((part) => part.id === edit.part);
-  if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
-  const target = proto.parts[index]!;
-  if (target.paint.type !== 'shape') throw new Error(`部件 "${edit.part}" 不是图形画法：填色 / 描边只对图形有意义`);
-  const paint: ShapePaint = { ...target.paint };
-  const color = (key: 'fill' | 'stroke', value: string | null | undefined): void => {
-    if (value === undefined) return;
-    if (value === null) {
-      delete paint[key];
-      return;
-    }
-    if (value.trim() === '') throw new Error(`${key} 不能为空串；清空请传 null`);
-    paint[key] = value;
-  };
-  color('fill', edit.fill);
-  color('stroke', edit.stroke);
-  if (edit.lineWidth !== undefined) {
-    if (edit.lineWidth === null) delete paint.lineWidth;
-    else if (!Number.isFinite(edit.lineWidth) || edit.lineWidth < 0) throw new Error(`线宽必须有限非负，收到 ${edit.lineWidth}`);
-    else paint.lineWidth = edit.lineWidth;
-  }
-  if (edit.tension !== undefined) {
-    if (edit.tension === null) delete paint.tension;
-    else if (!Number.isFinite(edit.tension) || edit.tension < 0 || edit.tension > 1.6) {
-      throw new Error(`平滑强度必须在 0–1.6，收到 ${edit.tension}`);
-    } else paint.tension = edit.tension;
-  }
-  if (paint.tension !== undefined && paint.points === undefined) {
-    throw new Error(`部件 "${edit.part}" 没有显式点集：平滑只对点集成立`);
-  }
-  const parts = proto.parts.map((part, i) => (i === index ? { ...part, paint } : part));
-  return { ...proto, parts };
-}
 
 /** 改别名：只动 `name`，不碰 id（`part.bone`、撤销、测试都按 id 引用）。 */
 function renameOf(proto: FigProto, edit: Extract<PartEdit, { k: 'rename' }>): FigProto {
@@ -313,6 +280,7 @@ function topoOf(
     | { readonly k: 'pointInsert'; readonly part: string; readonly a: number; readonly b: number; readonly point: readonly [number, number] }
     | { readonly k: 'pointDelete'; readonly part: string; readonly index: number }
     | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+    | { readonly k: 'edgeSubdivide'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly n: number; readonly from?: ShapePaint }
     | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
     | { readonly k: 'holeCut'; readonly part: string; readonly edges: readonly (readonly [number, number])[] },
 ): FigProto {
@@ -328,6 +296,8 @@ function topoOf(
           ? deletePoint(paint, edit.index)
           : edit.k === 'edgeDelete'
             ? deleteEdges(paint, edit.edges)
+            : edit.k === 'edgeSubdivide'
+              ? subdivideEdges(edit.from ?? paint, edit.edges, edit.n)
             : edit.k === 'faceDelete'
               ? deleteFaces(paint, edit.faces)
               : cutByEdges(paint, edit.edges);
@@ -397,3 +367,5 @@ function addPartOf(
   };
   return { ...proto, layers: seed.layers, parts: [...seed.parts, part] };
 }
+
+

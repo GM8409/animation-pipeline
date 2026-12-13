@@ -17,6 +17,7 @@ import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
 import type { PartStyle } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
+import type { PaintSubdivide } from './EditPointDock.tsx';
 import { CreateDock } from './CreateDock.tsx';
 import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
@@ -46,7 +47,7 @@ export function PaintDocks({
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
-  onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onUnbind, onBindPart,
+  onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onUnbind, onBindPart,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -95,6 +96,8 @@ export function PaintDocks({
   readonly onAddMode?: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
   readonly onHoleCut?: () => void;
+  /** 边细分（M1-01）：段数 n + 可选基准快照。 */
+  readonly onSubdivide?: PaintSubdivide;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -126,7 +129,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (

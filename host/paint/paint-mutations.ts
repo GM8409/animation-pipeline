@@ -12,6 +12,9 @@ import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
+/** 形状部件的 paint（边细分的「基准快照」就是它）。 */
+type ShapePaint = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
+
 /** 一块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
 export function pointCountOf(found: Found, part: string): number {
   if (found === null || found.proto.engine !== 'fig') return 0;
@@ -152,6 +155,9 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     },
     onHoleCut: (part: string, edges: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'holeCut', part, edges });
+    },
+    onSubdivide: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): void => {
+      if (current !== null) void bones.edit(current, { k: 'edgeSubdivide', part, edges, n, ...(from === undefined ? {} : { from }) });
     },
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });

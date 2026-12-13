@@ -2,8 +2,9 @@
 //
 // 拖点在画布上；点坞不承担画布命中，也不写盘。边 / 面同样在画布上点选；
 // 加点方式照 draw 的 dock：点态「面内加点」，边态「增加中点 / 自由加点」。
+import { useMemo, useRef, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { shapeEdges, subdivideEdges } from '../../runtime/interpreters/fig-topo.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
@@ -19,6 +20,7 @@ export function EditPointDock({
   onAddMode,
   onConnect,
   onHoleCut,
+  onSubdivide,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
@@ -32,6 +34,8 @@ export function EditPointDock({
   readonly onConnect?: (a: number, b: number) => void;
   /** 选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）。 */
   readonly onHoleCut?: () => void;
+  /** 边细分（M1-01）：给 from 表示先还原这份基准快照，再按新段数重刷。 */
+  readonly onSubdivide?: PaintSubdivide;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
@@ -88,6 +92,7 @@ export function EditPointDock({
                 <button type="button" data-testid="paint-hole-cut" disabled={edges.length < 3} onClick={() => onHoleCut?.()}>
                   删除内面
                 </button>
+                {shape === undefined ? null : <EdgeSubdivide shape={shape} edges={edges} onSubdivide={onSubdivide} />}
               </>
             ) : null}
           </div>
@@ -101,11 +106,62 @@ export function EditPointDock({
               : editSub === 'point'
                 ? '拖点移动；Shift 点第二个点后可「连接两点」；双击边加中点；Delete 删选中点。'
                 : editSub === 'edge'
-                  ? '点边选中，Shift 加减选；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。'
+                  ? '点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。'
                   : '点面内选中；Delete 只删面，边界留成 wire。'}
           </p>
         </>
       )}
     </DockFrame>
+  );
+}
+
+type Shape = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
+
+/** 边细分动作：from 非空 = 先还原基准快照再按 n 重刷。 */
+export type PaintSubdivide = (edges: readonly (readonly [number, number])[], n: number, from?: Shape) => void;
+
+const shapeSig = (shape: Shape): string => JSON.stringify({ p: shape.points ?? null, f: shape.faces ?? null, w: shape.wires ?? null });
+
+/** 边细分（M1-01）：记住上一次的基准快照与结果指纹，改段数时从基准重刷，不在细分结果上层层再分。 */
+function EdgeSubdivide({ shape, edges, onSubdivide }: {
+  readonly shape: Shape;
+  readonly edges: readonly (readonly [number, number])[];
+  readonly onSubdivide?: PaintSubdivide;
+}) {
+  const [n, setN] = useState(4);
+  const last = useRef<{ base: Shape; edges: [number, number][]; sig: string } | null>(null);
+  const sig = useMemo(() => shapeSig(shape), [shape]);
+  const live = last.current !== null && last.current.sig === sig;
+  const run = (): void => {
+    const base = live && last.current !== null ? last.current.base : shape;
+    const used = live && last.current !== null ? last.current.edges : edges.map(([a, b]) => [a, b] as [number, number]);
+    let next = '';
+    try { next = shapeSig(subdivideEdges(base, used, n)); } catch { next = ''; }
+    last.current = { base, edges: used, sig: next };
+    onSubdivide?.(used, n, live ? base : undefined);
+  };
+  return (
+    <>
+      <span className="muted" style={{ marginLeft: 4 }}>
+        段数
+      </span>
+      <input
+        type="number"
+        data-testid="paint-sub-n"
+        aria-label="细分段数"
+        min={2}
+        max={32}
+        step={1}
+        value={n}
+        onChange={(event) => {
+          const next = Math.round(Number(event.target.value));
+          if (Number.isFinite(next)) setN(Math.min(32, Math.max(2, next)));
+        }}
+        style={{ width: 52 }}
+      />
+      <button type="button" data-testid="paint-subdivide" disabled={!live && edges.length === 0} onClick={run}>
+        细分边
+      </button>
+    </>
   );
 }

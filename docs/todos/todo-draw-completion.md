@@ -197,3 +197,11 @@
 | M0-02 | ✅ | 三套栈：编辑会话（`paint-draft-stack.ts` 纯函数，深度 50）+ 姿态（一次拖拽一步，`beginPose` 在按下时压栈）+ 文档 `.bak`（对象态，一级无重做）；键位 Ctrl/⌘+Z、Ctrl/⌘+Shift+Z、Ctrl+Y；工具条加「重做」 | 编辑 / 骨架态栈空了**不回落**文档栈（draw `popUndo` 同）；redo 不跨会话（重开工程即清空，草稿删了栈跟着没）；姿态压栈按"拖拽会话"而不是每帧 | `5bfd39e`、`tests/host/paint-draft-stack.test.ts` `tests/host/paint-history.test.tsx`、`docs/shots/m0/03-edit-undo.png` `04-edit-redo.png` |
 
 **顺手修的账**：M0-03 接线时 `PaintChrome.tsx` 428 行 / `PaintShell.tsx` 404 行 / `paint-canvas-down.ts` 416 行 / `actionOf` 81 行都破了 400/80 硬线，已拆出 `PaintRailBar.tsx`（竖条 / 工具条 / 状态栏）、`paint-bone-down.ts`（骨架侧按下路由）、`bindActions`；`npm run check` 95 文件 / 891 tests 全绿。
+
+### M1 编辑态拓扑
+
+| 项 | 状态 | 做了什么 | 口径 / 决定 | 证据 |
+| --- | --- | --- | --- | --- |
+| M1-01 | ✅ | `subdivideEdges`（多选边各均分 n 段，共享边两侧面环同步插点、wire 折线跟着拆）+ `edgeSubdivide` 编辑类型 + 线坞「段数 N / 细分边」 | 段数夹在 2–32；改 N 时坞内记"基准快照 + 结果指纹"，从**原边**重刷而不是在细分结果上层层再分；细分后清空画布选择，靠记忆仍可改 N；没选边且无记忆时按钮置灰；坐标用原始两点线性插值，反复插不积累误差 | `tests/unit/fig-topo.test.ts`（5 条）、`tests/host/paint-subdivide.test.tsx`（3 条）、`docs/shots/m1/02-edge-selected.png` `03-after-8.png` `04-after-4-rerun.png` `05-after-undo2.png`（实测 32 边 → 8 段 39 边 → 改 4 段 35 边 → Ctrl+Z 39 → 再退 32） |
+
+**顺手修的账（M1-01）**：`fig-part.ts` 400 行硬线被编辑类型顶破，把 `styleOf` 切到 `fig-part-style.ts`（370 行）；`npm run check` 96 文件 / 899 tests 全绿。

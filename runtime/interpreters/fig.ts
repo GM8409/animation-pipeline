@@ -220,6 +220,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'pointInsert' ||
     edit.k === 'pointDelete' ||
     edit.k === 'edgeDelete' ||
+    edit.k === 'edgeSubdivide' ||
     edit.k === 'faceDelete' ||
     edit.k === 'holeCut'
   ) {
@@ -356,3 +357,4 @@ export function createFig(proto: FigProto): Material {
     },
   };
 }
+
