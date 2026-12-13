@@ -3,7 +3,7 @@
 > 交接对象：接手绘画台补功能的人。
 > 基线：`661c3b1`（2026-12-13），当时 `npm run check` 为 91 文件 / 867 tests 全绿。
 > 唯一参考：`E:\github\anim\apps\paint`（draw 的源码、`web/index.html`、`tests/studio/*`）。
-> 原则：**先实机对照 draw，再写代码**；不抽 `lib/` / 共享层；没有 draw 入口或没有语义依据的按钮不加；不把“字段有”当“功能能用”。
+> 原则：**先实机对照 draw，再写代码**；共性纯逻辑可以抽 `lib/`（2026-12-13 口径更新，优先圆角 / 实例渲染），页面状态不抽；没有 draw 入口或没有语义依据的按钮不加；不把“字段有”当“功能能用”。
 
 ---
 
@@ -200,4 +200,4 @@ type ShapePart = {
 - 每个操作一次编辑、一次撤销；拖动期间只改浮层，松手落盘。
 - 至少一条 draw 测试被抄成我们的单测；涉及画面的，实机截图放 `docs/shots/`。
 - `npm run check` 全绿；`check-layers / check-size / check-migrate` 全绿。
-- 不抽 `lib/`；新增纯函数优先放已有 `runtime/interpreters/*`，UI 放 `host/paint/*`。
+- 共性纯逻辑可以抽 `lib/`（2026-12-13 口径更新）；新增纯函数也可先放已有 `runtime/interpreters/*`，UI 放 `host/paint/*`。页面状态不抽共享层。
