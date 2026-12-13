@@ -8,7 +8,7 @@ import type { Box } from '../../../contract/types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintWeightMarks } from '../canvas/paint-weight-marks.ts';
 import type { PartStyle } from '../canvas/PartBox.tsx';
-import type { PaintSubdivide, Shape } from './EditPointDock.tsx';
+import type { PaintSubdivide, Shape } from './edit-point-dock-model.ts';
 import type { BrushDock } from './CreateDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
