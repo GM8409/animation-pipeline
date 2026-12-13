@@ -17,7 +17,7 @@ import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
 import type { PartStyle } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
-import type { PaintSubdivide } from './EditPointDock.tsx';
+import type { PaintSubdivide, Shape } from './EditPointDock.tsx';
 import { CreateDock } from './CreateDock.tsx';
 import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
@@ -48,6 +48,7 @@ export function PaintDocks({
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
+  onFilletEdges, onFilletFaces, onFilletEnd,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -104,6 +105,12 @@ export function PaintDocks({
   readonly onDissolveEdges?: () => void;
   /** 删边 + 两端点（M1-04）。 */
   readonly onEdgePointsDelete?: () => void;
+  /** 边圆角（M1-05）：实时滑块，`from` 是会话基准快照。 */
+  readonly onFilletEdges?: (edges: readonly (readonly [number, number])[], pct: number, segs: number, from?: Shape) => void;
+  /** 面圆角（M1-06）。 */
+  readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
+  /** 结束圆角会话（「应用」）。 */
+  readonly onFilletEnd?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -135,7 +142,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (

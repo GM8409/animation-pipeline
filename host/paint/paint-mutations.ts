@@ -201,18 +201,18 @@ function deleteActions(current: string | null, bones: ActionBones) {
 
 /** 圆角动作：同一组边 / 面的连续改动只占一步撤销（`editLive` 带会话签名）；`from` 是会话基准快照。 */
 function filletActions(current: string | null, bones: ActionBones) {
-  const run = (change: FilletChange, session: string): void => {
-    if (current === null) return;
-    void (bones.editLive ?? bones.edit)(current, change, session);
+  const run = (change: FilletChange, session: string): Promise<boolean> => {
+    if (current === null) return Promise.resolve(false);
+    return (bones.editLive ?? bones.edit)(current, change, session);
   };
   return {
-    onFilletEdges: (part: string, edges: readonly (readonly [number, number])[], pct: number, segs: number, from?: ShapePaint): void => {
+    onFilletEdges: (part: string, edges: readonly (readonly [number, number])[], pct: number, segs: number, from?: ShapePaint): Promise<boolean> => {
       const change: FilletChange = { k: 'edgeFillet', part, edges, pct, segs, ...(from === undefined ? {} : { from }) };
-      run(change, `edge:${part}:${edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`);
+      return run(change, `edge:${part}:${edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`);
     },
-    onFilletFaces: (part: string, faces: readonly number[], pct: number, segs: number, from?: ShapePaint): void => {
+    onFilletFaces: (part: string, faces: readonly number[], pct: number, segs: number, from?: ShapePaint): Promise<boolean> => {
       const change: FilletChange = { k: 'faceFillet', part, faces, pct, segs, ...(from === undefined ? {} : { from }) };
-      run(change, `face:${part}:${[...faces].sort((a, b) => a - b).join(',')}`);
+      return run(change, `face:${part}:${[...faces].sort((a, b) => a - b).join(',')}`);
     },
     /** 「应用」：结束实时会话（不再替换栈顶），下一次改动另起一步。 */
     onFilletEnd: (): void => {

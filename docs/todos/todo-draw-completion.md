@@ -211,6 +211,9 @@
 | M1-03 | ✅ | `dissolveEdges`（新文件 `fig-dissolve.ts`）+ `edgeDissolve` 编辑 + 线坞「融并边」 | 两侧面共用边 → 沿边合并成一个环（两环都躲不开就抛"融并后环会自交"）；边界边 / 独立线按删边；洞环边解除洞标记并把其余洞边落成 wire；**全有或全无**——draw 是"融并 N 条跳过 M 条"，这里任一条不合法就整体不动，状态栏才说得清 | `tests/unit/fig-dissolve.test.ts`（4 条）、`docs/shots/m1/08-dissolve-before.png` `09-dissolve-after.png` `10-dissolve-undo.png`（实测：选 1 条边界边 → 融并 → 32→31 边、面 1→0 → Ctrl+Z 复原） |
 | M1-04 | ✅ | `deleteEdgesWithPoints`（新文件 `fig-edge-points.ts`）+ `edgePointsDelete` 编辑 + 线坞「删边+端点」 | 边和两端点一起硬删、不修环；含被删点的面整块销毁、洞解标记，销毁环的其余存活边落成 wire；剩余点 <2 抛"请直接删除整块部件"；顺手补上**逐点权重跟着删行**（`trimDroppedWts`，`pointDelete` 也一起修，draw `meshDeletePoint` 同口径） | `tests/unit/fig-edge-points.test.ts`（4 条）、`docs/shots/m1/11~13`（实测：32 点 1 面 → 30 点 0 面、边 32→29 → Ctrl+Z 复原） |
 
+| M1-05 | ✅ | 新文件 `fig-fillet.ts` / `fig-fillet-corner.ts` / `fig-fillet-mesh.ts`（按 draw `doc/fillet.js` 移植）+ `edgeFillet` 编辑 + 线坞「圆角」滑块 + 「应用」 | 值一变即重算（不是"点应用才生效"）：同一会话从**基准快照**重刷、`editLive` 只替换栈顶一步；「应用」只结束会话（不写盘、不压步），之后接着拖是在圆角后的几何上**再倒一刀**；选中被清空后仍沿用会话起手那组边（索引已重排）；纯 wire 链整链重写、含环边逐角判断、跨环角 / 分支链跳过、共享角不撕；弧点追加进点表，被倒掉的角点压掉并整体重映射，`wts` 同步拉长 / 删行 | `tests/unit/fig-fillet.test.ts`（12 条）、`tests/host/paint-fillet-actions.test.ts`（3 条）、`docs/shots/m1/14~17`（实测：选 7-8 与 8-9 两条相邻边 → 32% 时 32→35 点、改 40% 仍 35（从基准重刷不叠加）、Ctrl+Z 回 32） |
+| M1-06 | ✅ | `filletFaces` + `faceFillet` 编辑 + 面坞「圆角」滑块 + 「应用」 | 外环与每个洞环分别内收（洞环也倒）；共享角按用量跳过并报"没有可圆角的角点"；与 M1-05 共用一套会话 / 撤销口径 | `tests/unit/fig-fillet.test.ts`（面 4 角 → 12 点、洞环 8 角、共享边只倒 2 角）、`docs/shots/m1/18-fillet-face.png` `19-fillet-face-stack.png`（实测：32 点单面 →30% 192 点 →「应用」后再 40% 叠加成 1152 点，视觉上圆角矩形） |
+
 ### M1-05 / M1-06 前置口径（圆角）
 
 draw 的圆角是**带实时预览的状态机**：`sh.filletState = { mode, base, result, targets, liveTargets, pct, segs }`，拖动时从 `base` 重刷、`result` 记上一版结果用于判断"是否还在同一次圆角"。这套状态**只在内存里**（`normalize` 不落盘），但我们契约是 zod strict，不能往 `proto.json` 里塞临时字段。

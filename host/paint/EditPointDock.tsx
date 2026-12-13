@@ -117,7 +117,7 @@ export function EditPointDock({
                     shape={shape}
                     edges={edges}
                     disabled={edges.length === 0}
-                    onRun={(pct, segs, from) => onFilletEdges?.(edges, pct, segs, from)}
+                    onRun={(pct, segs, from, used) => onFilletEdges?.(used?.edges ?? edges, pct, segs, from)}
                     onApply={onFilletEnd}
                   />
                 )}
@@ -137,7 +137,7 @@ export function EditPointDock({
                   shape={shape}
                   faces={face === null ? [] : [face]}
                   disabled={face === null}
-                  onRun={(pct, segs, from) => face !== null && onFilletFaces?.([face], pct, segs, from)}
+                  onRun={(pct, segs, from, used) => onFilletFaces?.(used?.faces ?? (face === null ? [] : [face]), pct, segs, from)}
                   onApply={onFilletEnd}
                 />
               )
@@ -162,7 +162,7 @@ export function EditPointDock({
   );
 }
 
-type Shape = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
+export type Shape = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
 
 /** 圆角（M1-05 / M1-06）：滑块 / 段数一变就实时改形，同一会话只占一步撤销。
  *  「应用」只结束会话（不写盘、不压新步）：之后接着拖就是从圆角后的几何再倒一刀。 */
@@ -171,29 +171,34 @@ function FilletControls({ shape, edges, faces, disabled, onRun, onApply }: {
   readonly edges?: readonly (readonly [number, number])[];
   readonly faces?: readonly number[];
   readonly disabled: boolean;
-  readonly onRun: (pct: number, segs: number, from?: Shape) => void;
+  readonly onRun: (pct: number, segs: number, from?: Shape, used?: { edges?: readonly (readonly [number, number])[]; faces?: readonly number[] }) => void;
   readonly onApply?: () => void;
 }) {
   const [pct, setPct] = useState(20);
   const [segs, setSegs] = useState(4);
-  const last = useRef<{ key: string; base: Shape; sig: string } | null>(null);
+  const last = useRef<{ key: string; base: Shape; sig: string; edges: readonly (readonly [number, number])[] | null; faces: readonly number[] | null } | null>(null);
   const sig = useMemo(() => shapeSig(shape), [shape]);
   const key = faces === undefined
     ? `e:${(edges ?? []).map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`
     : `f:${[...faces].sort((a, b) => a - b).join(',')}`;
-  const cont = last.current !== null && last.current.key === key && last.current.sig === sig;
+  // 第一次成功后会清掉选中（索引变了），所以选中为空时视为"同一会话继续"；
+  // 只有选了另一组边 / 面（key 变了）或几何被别处改过（sig 变了）才另起会话。
+  const emptySel = (edges?.length ?? 0) === 0 && (faces?.length ?? 0) === 0;
+  const cont = last.current !== null && last.current.sig === sig && (emptySel || key === last.current.key);
   const run = (nextPct: number, nextSegs: number): void => {
     const base = cont && last.current !== null ? last.current.base : shape;
+    const usedEdges = cont && last.current !== null ? last.current.edges : edges ?? null;
+    const usedFaces = cont && last.current !== null ? last.current.faces : faces ?? null;
     let next = '';
     try {
-      next = shapeSig(faces === undefined
-        ? filletEdges(base, edges ?? [], nextPct, nextSegs).paint
-        : filletFaces(base, faces, nextPct, nextSegs).paint);
+      next = shapeSig(usedFaces !== null
+        ? filletFaces(base, usedFaces, nextPct, nextSegs).paint
+        : filletEdges(base, usedEdges ?? [], nextPct, nextSegs).paint);
     } catch {
       next = '';
     }
-    last.current = { key, base, sig: next };
-    onRun(nextPct, nextSegs, cont ? base : undefined);
+    last.current = { key: emptySel && last.current !== null ? last.current.key : key, base, sig: next, edges: usedEdges, faces: usedFaces };
+    onRun(nextPct, nextSegs, cont ? base : undefined, { ...(usedEdges === null ? {} : { edges: usedEdges }), ...(usedFaces === null ? {} : { faces: usedFaces }) });
   };
   const apply = (): void => {
     last.current = null;
@@ -201,7 +206,7 @@ function FilletControls({ shape, edges, faces, disabled, onRun, onApply }: {
   };
   return (
     <>
-      <span className="muted" style={{ marginLeft: 4 }}>
+      <span className="muted" style={{ marginLeft: 4, whiteSpace: 'nowrap' }}>
         圆角
       </span>
       <input
@@ -236,7 +241,8 @@ function FilletControls({ shape, edges, faces, disabled, onRun, onApply }: {
           if (!Number.isFinite(next)) return;
           const clamped = Math.min(32, Math.max(1, next));
           setSegs(clamped);
-          run(pct, clamped);
+          // 段数只改参数：没有已开的圆角会话时不动几何（draw 同口径）。
+          if (last.current !== null) run(pct, clamped);
         }}
         style={{ width: 52 }}
       />
@@ -250,7 +256,8 @@ function FilletControls({ shape, edges, faces, disabled, onRun, onApply }: {
 /** 边细分动作：from 非空 = 先还原基准快照再按 n 重刷。 */
 export type PaintSubdivide = (edges: readonly (readonly [number, number])[], n: number, from?: Shape) => void;
 
-const shapeSig = (shape: Shape): string => JSON.stringify({ p: shape.points ?? null, f: shape.faces ?? null, w: shape.wires ?? null });
+/** 点集指纹（坐标收到 4 位）：写回时也会 round，按它判会话是否还在同一份几何上。 */
+const shapeSig = (shape: Shape): string => JSON.stringify((shape.points ?? []).map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]));
 
 /** 边细分（M1-01）：记住上一次的基准快照与结果指纹，改段数时从基准重刷，不在细分结果上层层再分。 */
 function EdgeSubdivide({ shape, edges, onSubdivide }: {

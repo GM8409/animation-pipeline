@@ -43,14 +43,18 @@ export function edgeDockActions(
       if (part !== null) actions.onEdgePointsDelete(part, edges);
       clear();
     },
-    /** 实时圆角：滑块每次变都从这个会话的基准快照重算，并清掉线选择（索引会变）。 */
+    /** 实时圆角：滑块每次变都从这个会话的基准快照重算；成功才清线选择（索引会变），失败保留选择便于调参。 */
     onFilletEdges: (used, pct, segs, from) => {
-      if (part !== null) actions.onFilletEdges(part, used, pct, segs, from);
-      clear();
+      if (part === null) return;
+      void actions.onFilletEdges(part, used, pct, segs, from).then((ok) => {
+        if (ok) clear();
+      });
     },
     onFilletFaces: (faces, pct, segs, from) => {
-      if (part !== null) actions.onFilletFaces(part, faces, pct, segs, from);
-      clear();
+      if (part === null) return;
+      void actions.onFilletFaces(part, faces, pct, segs, from).then((ok) => {
+        if (ok) clear();
+      });
     },
     onFilletEnd: () => actions.onFilletEnd(),
   };
