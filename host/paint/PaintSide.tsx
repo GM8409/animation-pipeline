@@ -31,6 +31,9 @@ export function PaintSide({
   onNewProto,
   onNewProject,
   onOpenProject,
+  onProtoDup,
+  onProtoRename,
+  onProtoDelete,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
@@ -58,11 +61,15 @@ export function PaintSide({
   /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
   readonly onNewProject: () => void;
   readonly onOpenProject: () => void;
+  /** M4-01～03：draw 对「工程」的复制 / 重命名 / 删除，在本工程是**素材**。 */
+  readonly onProtoDup: (kind: string | null) => void;
+  readonly onProtoRename: (kind: string | null) => void;
+  readonly onProtoDelete: (kind: string | null) => void;
 }) {
   return (
     <section className="side" data-testid="paint-side" data-view={view}>
       {view === 'assets' ? (
-        <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} onNewProject={onNewProject} onOpenProject={onOpenProject} />
+        <Assets state={state} kind={kind} onPick={onPick} onNewProto={onNewProto} onNewProject={onNewProject} onOpenProject={onOpenProject} onProtoDup={onProtoDup} onProtoRename={onProtoRename} onProtoDelete={onProtoDelete} />
       ) : (
         <PaintLayers
           state={state}
@@ -95,6 +102,9 @@ function Assets({
   onNewProto,
   onNewProject,
   onOpenProject,
+  onProtoDup,
+  onProtoRename,
+  onProtoDelete,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
@@ -102,8 +112,12 @@ function Assets({
   readonly onNewProto: () => void;
   readonly onNewProject: () => void;
   readonly onOpenProject: () => void;
+  readonly onProtoDup: (kind: string | null) => void;
+  readonly onProtoRename: (kind: string | null) => void;
+  readonly onProtoDelete: (kind: string | null) => void;
 }) {
   const scene = state.scene;
+  const count = scene?.prototypes.length ?? 0;
   return (
     <>
       <h2 className="side-head">
@@ -123,6 +137,17 @@ function Assets({
         ))}
         {(scene?.prototypes.length ?? 0) === 0 ? <li className="muted">这个工程还没有素材</li> : null}
       </ul>
+      <div className="row" style={{ marginTop: 6 }}>
+        <button type="button" data-testid="paint-proto-dup" title="复制这份素材（目录一起复制，选中副本）" disabled={kind === null} onClick={() => onProtoDup(kind)}>
+          复制
+        </button>
+        <button type="button" data-testid="paint-proto-rename" title="重命名这份素材（目录与登记表同名）" disabled={kind === null} onClick={() => onProtoRename(kind)}>
+          重命名…
+        </button>
+        <button type="button" data-testid="paint-proto-delete" title={count <= 1 ? '至少留一份素材' : '删除这份素材（目录一起删除）'} disabled={kind === null || count <= 1} onClick={() => onProtoDelete(kind)}>
+          删除
+        </button>
+      </div>
       <h2>所属工程</h2>
       <p className="muted" style={{ margin: 0 }} data-testid="paint-project">
         {state.root ?? '—'}

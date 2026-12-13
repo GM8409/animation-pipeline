@@ -160,7 +160,7 @@ usePaintKeys(mode, setMode, setBone, () => {
   });
   const split = usePaintFacePick(mode === 'object');
   const brush = usePaintBrushSession({ found: scene.found, mode, part, layer, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, setPart });
-  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);
+  const { newProto, openProject, duplicateProto, renameProto, deleteProto } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker, log.push);
   /** 迁入实例（M3-04）：拾取态在 `usePaintPull`，这里只把写盘动作接上。 */
   const { pull, pullMsg, togglePull, pullPart } = usePaintPull(mode, kind, actions.onPartPull);
   /** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
@@ -170,7 +170,7 @@ usePaintKeys(mode, setMode, setBone, () => {
     const box = layerBoxOf(proto, layerId, pose);
     if (box !== null) setFocus({ box, key: Date.now() });
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
 export type PaintState = ReturnType<typeof usePaintState>;
@@ -247,7 +247,7 @@ function PaintStageBlock({ paint }: { readonly paint: PaintState }) {
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
 function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, pickPartsRaw, layer, setLayer, point, point2, setPoint2, editSub, edges, setEdges, faces, setFaces, addMode, setAddMode, setEditSub, skeleton, edit, mode, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, policy, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
+  const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, pickPartsRaw, layer, setLayer, duplicateProto, renameProto, deleteProto, point, point2, setPoint2, editSub, edges, setEdges, faces, setFaces, addMode, setAddMode, setEditSub, skeleton, edit, mode, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, policy, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
   const { found, tree, node } = scene;
   const boneBatch = edit && editSub === 'bone' && selBones.length > 0 && found?.proto.engine === 'fig'
     ? <PaintBoneBatch
@@ -363,6 +363,9 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
             setLayer(null);
           }}
           onNewProto={newProto}
+          onProtoDup={duplicateProto}
+          onProtoRename={renameProto}
+          onProtoDelete={deleteProto}
           onNewProject={() => setPicker('new')}
           onOpenProject={() => setPicker('open')}
         />

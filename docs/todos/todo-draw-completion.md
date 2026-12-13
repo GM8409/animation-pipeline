@@ -127,11 +127,11 @@
 
 ### M4 · 工程管理与导入兼容（P2/P3）
 
-| ID | 能力 | 现状 | 要做什么 | 验收 |
-| --- | --- | --- | --- | --- |
-| M4-01 | A2 复制工程 | 无 duplicate 路由/按钮 | 先 `saveNow()` 再复制目录；标签自动加“副本”；列表刷新 | 复制后可打开、内容一致；源工程不动 |
-| M4-02 | A3 删除工程 | 无 | `confirm()` 二次确认；删磁盘；删完载入列表第一个，列表空则新建 | 临时工程测试；不误删当前工程外的目录 |
-| M4-03 | A4 重命名工程 | 只有新建页片名，不是改名 | 工程菜单改名；目录 / `project.json` / 列表标签一致 | 改名后重开、导出、引用不坏 |
+| ID | 能力 | 状态 | 实现 | 口径 / 取舍 | 验收 |
+| --- | --- | --- | --- | --- | --- |
+| M4-01 | A2 复制工程 → **复制素材** | ✅ 2026-12-14 | `writer/proto-ops.mjs` 的 `duplicateProto`（`cp` 目录 → 副本 `proto.json` 改 `kind` → 追加登记表，任一步失败 `rm` 回滚）+ `nextCopyKind`（`名字 副本`、占了 `名字 副本 2`…99 份封顶 409）+ `POST /proto/duplicate` + `usePaintProject.duplicateProto`（成功整份重读 `/scene`、选中副本）+ 「选择素材」视图三个按钮（`paint-proto-dup`） | draw 的"工程"= 一个角色，本工程的对应物是 `prototypes/<kind>/`，不是 `project.json` 那一层（那层是"片子"）：所以复制的是**素材目录 + 登记表**。副本里的 `proto.json.kind` 必须改成新名，否则"目录名 ≠ kind"；`arm 副本` 带空格，所以名字校验不能用 `IdSchema`（它禁空白、却放行 `a/b`），改成"一层目录名"检查 | `tests/integration/proto-ops.test.ts`（8 条：拷目录带别的文件 / 两连副本叫 `副本 2` / 源件不动 / 撞名 409 / 名字带空格照收 / 斜杠 400 / 删除 409 与回滚…）、`docs/shots/m4/m4-proto.py` + `40-proto-actions.png` / `41-proto-copied.png`：`arm`→`arm 副本`，目录在、`kind` 已改、选中跟走、日志「复制素材完成：arm 副本」 |
+| M4-02 | A3 删除工程 → **删除素材** | ✅ 2026-12-14 | `deleteProto`（至少留一份否则 409 -> 先写摘掉该项的登记表 -> `rm` 目录，`rm` 失败把原登记表写回）+ `POST /proto/delete` + `usePaintProject.deleteProto`（`window.confirm` 后整份重读、选中落第一份剩下）+ 按钮 `paint-proto-delete`（只剩一份时禁用，`title` 说明） | 不做"删完自动新建"：draw 删的是角色列表里的一项，本工程的空工程由「新建工程」负责，删到只剩一份直接拦住（空画布没有意义，还会让 `/scene` 与登记表打架）。确认文案写"素材"而不是"工程"，避免和 `project.json` 混淆 | 同上脚本：删 `limb` 后列表 0 行、目录消失、选中回 `arm`、日志「删除素材完成：limb」；单测覆盖"最后一份删不掉"与登记表原样 |
+| M4-03 | A4 重命名工程 → **重命名素材** | ✅ 2026-12-14 | `renameProto`（校验 source 在、target 没占 → `rename` 目录 → 写新 `proto.json`（`kind=next`）→ 登记表替换路径；失败 `rename` 回来）+ `POST /proto/rename` + `usePaintProject.renameProto`（`window.prompt` 预填旧名，trim 后空 / 同名直接返回）+ 按钮 `paint-proto-rename` | 三处同名（目录 / `proto.json.kind` / 登记表）才算改完；用 `window.prompt` 与 draw 一致，不新造弹窗组件 | 同上脚本：`arm 副本`→`limb` 后登记表 `["arm","twoquad","limb"]`、旧目录不在、`proto.json.kind=limb`、选中跟走、日志「重命名素材完成：limb」 |
 | M4-04 | P2 `socket` / 骨 `mirror` 导入兼容 | `socket` 只在 schema；无 `mirror` 字段 | 只做导入保留 / 镜像骨展开 / 限制取反；不做画布/坞 UI；用 draw 工程 fixture 验 | 导入 draw 工程不丢字段；对象态镜像含骨仍禁用 |
 | M4-05 | 工具链 `--fs-root` | writer 只认 `--project`，`--fs-root` 静默忽略 | 修 `tools/project.mjs` 的 `fs-root` / `fsRoot` 键名；补一条外部工程根测试 | `--project` 与 `--fs-root` 两种启动都能读同一工程 |
 
@@ -261,3 +261,20 @@ draw `refimage.js` 的换算全立在"世界单位 = 头高"上：`bh`（头顶�
 2. 图在 5180、页面在 5199，跨源画上去的画布会被判 **tainted**（`getImageData` 抛 SecurityError）。`crossOrigin='anonymous'` 试过反而加载失败（缓存里那份不带 CORS 的响应会顶掉），最后验收改成**画布元素截图 + PIL 取色**——这也顺带避免了"为了验收去改产品代码"。
 
 **坞不随编辑态隐藏**：`ViewDock` 在编辑态收起（它是"怎么看场景"），参考图是"照着什么画"，编辑态恰恰最需要它；只随对象/编辑态切换保留，不做开关。
+
+### M4-01～03 追加：draw 的"工程"不是这里的 project.json
+
+用户在这批开工时纠正了口径：draw 的"工程"= **一个角色**（`src/project.js` 的 `duplicateProject / deleteProject`、`src/ui/titlebar.js` 的 `renameProject`，落盘就是一个 `projects/<id>/` 目录）。搬到本工程，角色级的单位是 `prototypes/<kind>/`（也就是"素材"），而不是 `project.json` 那一层——那层装着多份素材、clip、输出与参考图，是"片子"。
+
+所以 A2 / A3 / A4 三项没有做成"复制/删除/重命名片子"，而是做成**素材**的复制 / 删除 / 重命名，按钮挂在「选择素材」列表下面（选中哪份就作用在哪份）：
+
+- 复制 → `名字 副本`（再复制 `名字 副本 2`；99 份封顶）；副本目录里的 `proto.json.kind` 必须改成新名。
+- 重命名 → 目录、`proto.json.kind`、`project.json.prototypes` 三处同名；撞名拒绝。
+- 删除 → 至少留一份（`409`），删前二次确认，删完选中落回第一份。
+
+**两条实现账**：
+
+1. **素材名不能用 `IdSchema`**：它只禁空白，而 draw 的副本标签本来就带空格（`名字 副本`）；反过来它放行 `a/b`，那会让 `prototypes/<kind>/` 变成两层目录。改用"一层目录名"检查（非空、首尾无空格、不含 `/ \` 与控制符、不是 `.`/`..`）。
+2. **`/scene` 的 prototypes 是 `{ path, proto }`、没有 `kind` 字段**：最初按 `item.kind` 找源原型，单测直接报"登记表与目录不同步"；按 `item.proto.kind` 才对。这类"形状记错"的 bug 靠浏览器手测很难撞见，是 writer 单测先抓到的。
+
+三个动作完成后一律**整份重读 `/scene`**（不留"只改登记表"的半状态），并把结果递进日志坞（M3-10），所以 `复制素材完成：arm 副本` 这种话在右坞「日志」里能看到。

@@ -1,0 +1,59 @@
+{
+  "steps": [
+    {
+      "step": "no-selection",
+      "dup": true,
+      "rename": true
+    },
+    {
+      "step": "selected",
+      "dup": false,
+      "delete": false
+    },
+    {
+      "step": "duplicated",
+      "kinds": [
+        "arm",
+        "twoquad",
+        "arm 副本"
+      ],
+      "dir": true,
+      "copyKind": "arm 副本",
+      "selected": "arm 副本"
+    },
+    {
+      "step": "renamed",
+      "kinds": [
+        "arm",
+        "twoquad",
+        "limb"
+      ],
+      "oldGone": true,
+      "newDir": true,
+      "newKind": "limb",
+      "selected": "limb"
+    },
+    {
+      "step": "deleted",
+      "kinds": [
+        "arm",
+        "twoquad"
+      ],
+      "dirGone": true,
+      "listCount": 0,
+      "selected": "arm",
+      "log": "00:22:25 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n00:22:26 复制素材完成：arm 副本\n\n00:22:27 重命名素材完成：limb\n\n00:22:28 删除素材完成：limb"
+    }
+  ],
+  "ok": true,
+  "checks": {
+    "disabled_without_selection": true,
+    "enabled_with_selection": true,
+    "dup_dir_and_kind": true,
+    "dup_selected": true,
+    "rename_four_places": true,
+    "delete_dir_and_row": true,
+    "delete_falls_back": true,
+    "logged": true
+  }
+}

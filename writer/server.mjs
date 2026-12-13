@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AssetError, readAsset, removeAsset, saveAsset } from './asset.mjs';
+import { deleteProto, duplicateProto, renameProto } from './proto-ops.mjs';
 import { listDir } from './fslist.mjs';
 import { PathError, resolveRootWithin } from './paths.mjs';
 import { ProjectOpError, createProto, exportFilm, initProject } from './projectops.mjs';
@@ -177,6 +178,24 @@ export function createWriterServer(options = {}) {
       if (req.method === 'POST' && url.pathname === '/proto') {
         const body = await readBody(req);
         send(res, 200, await createProto(root, { kind: typeof body.kind === 'string' && body.kind !== '' ? body.kind : undefined }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/proto/duplicate') {
+        const body = await readBody(req);
+        send(res, 200, await duplicateProto(root, { kind: String(body.kind ?? '') }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/proto/rename') {
+        const body = await readBody(req);
+        send(res, 200, await renameProto(root, { kind: String(body.kind ?? ''), next: String(body.next ?? '') }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/proto/delete') {
+        const body = await readBody(req);
+        send(res, 200, await deleteProto(root, { kind: String(body.kind ?? '') }));
         return;
       }
 
