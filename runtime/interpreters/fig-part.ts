@@ -17,6 +17,7 @@ import { connectAndSplit, cutByEdges, fillFaceByEdges } from './fig-cut.ts';
 import { dissolveEdges } from './fig-dissolve.ts';
 import { deleteEdgesWithPoints } from './fig-edge-points.ts';
 import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
+import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
@@ -112,6 +113,13 @@ export type PartEdit =
   | { readonly k: 'edgeDissolve'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删边 + 两端点（M1-04）：一起硬删、不修环；含被删点的面销毁。 */
   | { readonly k: 'edgePointsDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+  /**
+   * 边圆角（M1-05，draw `meshFilletEdges`）：按选中边集精确倒角，`pct` 是内收百分比（1–50），
+   * `segs` 是弧段数。`from` 非空 = 从这份基准快照重算（拖滑块每帧都从同一起点算，不层层累加）。
+   */
+  | { readonly k: 'edgeFillet'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly pct: number; readonly segs: number; readonly from?: ShapePaint }
+  /** 面圆角（M1-06，draw `meshFilletFaces`）：对选中面的外环和洞环分别内收插点。 */
+  | { readonly k: 'faceFillet'; readonly part: string; readonly faces: readonly number[]; readonly pct: number; readonly segs: number; readonly from?: ShapePaint }
   /** 删边：面退化为 wire，点保留；洞环边只解除洞标记。 */
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
@@ -148,6 +156,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
+  if (edit.k === 'edgeFillet' || edit.k === 'faceFillet') return filletOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve' || edit.k === 'edgePointsDelete') {
     const next = topoOf(proto, edit);
     if (edit.k === 'pointDelete' || edit.k === 'edgePointsDelete') {
@@ -328,6 +337,38 @@ function topoOf(
 }
 
 /** 新建一块矩形：四角 + 一个面，`box` 是它的骨局部包围盒。 */
+
+/** 圆角两类写回：几何在 `fig-fillet`，这里只接 `withShapeOf`（重算盒）并把权重表对齐新点表。 */
+function filletOf(
+  proto: FigProto,
+  edit:
+    | { readonly k: 'edgeFillet'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly pct: number; readonly segs: number; readonly from?: ShapePaint }
+    | { readonly k: 'faceFillet'; readonly part: string; readonly faces: readonly number[]; readonly pct: number; readonly segs: number; readonly from?: ShapePaint },
+): FigProto {
+  const { index, paint } = editableShapeOf(proto, edit.part);
+  const base = edit.from ?? paint;
+  const out =
+    edit.k === 'edgeFillet'
+      ? filletEdges(base, edit.edges, edit.pct, edit.segs)
+      : filletFaces(base, edit.faces, edit.pct, edit.segs);
+  return refitWts(withShapeOf(proto, index, out.paint), edit.part, out.drop, out.added);
+}
+
+/** 圆角会追加弧点、压掉角点：`wts` 先按"旧行 + 新点全 null"拉长，再按被压掉的旧索引删行。 */
+function refitWts(proto: FigProto, partId: string, drop: readonly number[], added: number): FigProto {
+  if (added === 0 && drop.length === 0) return proto;
+  const target = proto.parts.find((part) => part.id === partId);
+  if (target?.wts === undefined) return proto;
+  const gone = new Set(drop);
+  const rows = [...target.wts, ...Array.from({ length: added }, () => null)].filter((_row, i) => !gone.has(i));
+  const keep = rows.length > 0 && rows.some((row) => row !== null);
+  const parts = proto.parts.map((part) => {
+    if (part.id !== partId) return part;
+    const { wts: _old, ...rest } = part;
+    return keep ? { ...rest, wts: rows } : rest;
+  });
+  return { ...proto, parts };
+}
 
 /** 删点时逐点权重表跟着删行（draw `meshDeletePoint` 同口径）；删空了就整项去掉。 */
 function trimDroppedWts(proto: FigProto, partId: string, dropped: readonly number[]): FigProto {

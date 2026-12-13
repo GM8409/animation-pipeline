@@ -17,6 +17,10 @@ export function edgeDockActions(
   readonly onFillEdges: () => void;
   readonly onDissolveEdges: () => void;
   readonly onEdgePointsDelete: () => void;
+  readonly onFilletEdges: (used: readonly Edge[], pct: number, segs: number, from?: From) => void;
+  readonly onFilletFaces: (faces: readonly number[], pct: number, segs: number, from?: From) => void;
+  /** 结束实时会话（「应用」）：下一次改圆角从当前几何重新起手。 */
+  readonly onFilletEnd: () => void;
 } {
   return {
     onHoleCut: () => {
@@ -39,6 +43,16 @@ export function edgeDockActions(
       if (part !== null) actions.onEdgePointsDelete(part, edges);
       clear();
     },
+    /** 实时圆角：滑块每次变都从这个会话的基准快照重算，并清掉线选择（索引会变）。 */
+    onFilletEdges: (used, pct, segs, from) => {
+      if (part !== null) actions.onFilletEdges(part, used, pct, segs, from);
+      clear();
+    },
+    onFilletFaces: (faces, pct, segs, from) => {
+      if (part !== null) actions.onFilletFaces(part, faces, pct, segs, from);
+      clear();
+    },
+    onFilletEnd: () => actions.onFilletEnd(),
   };
 }
 

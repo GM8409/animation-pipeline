@@ -122,7 +122,7 @@ function usePaintState() {
   const scene = draft.proto !== null && draft.dirty && pendingScene.found !== null
     ? { ...pendingScene, found: { ...pendingScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto), node: boneTreeOf(draft.proto).find((item) => item.id === bone) ?? null }
     : pendingScene;
-  const actionBones = { ...bones, edit: draft.edit };
+  const actionBones = { ...bones, edit: draft.edit, editLive: draft.editLive, endLive: draft.endLive };
   const actions = paintActions(scene.current, actionBones);
   const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
   const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode);

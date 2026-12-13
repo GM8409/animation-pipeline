@@ -36,8 +36,15 @@ export function nextEdges(
   return prev.filter((_, i) => i !== hit);
 }
 
-/** 写盘动作成一组：所有回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。 */
-export function paintActions(current: string | null, bones: BoneEditHandle) {
+/** 写盘动作要的那几项：`useBoneEdit` 之外的 `editLive` / `endLive` 只在编辑态由草稿提供。 */
+type ActionBones = BoneEditHandle & {
+  readonly editLive?: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
+  readonly endLive?: () => void;
+};
+
+/** 写盘动作成一组：所有回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。
+ *  编辑态会换成 `usePaintDraft` 的 `edit` / `editLive`（后者让同一会话的连续改动只占一步撤销）。 */
+export function paintActions(current: string | null, bones: ActionBones) {
   return {
     onAng: (id: string, ang: number): void => {
       if (current !== null) void bones.edit(current, { k: 'ang', bone: id, ang });
@@ -102,7 +109,7 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
 }
 
 /** 部件形 / 点 / 删除的写盘动作：与骨动作分开只为把 `paintActions` 压在 80 行内。 */
-function partActions(current: string | null, bones: BoneEditHandle) {
+function partActions(current: string | null, bones: ActionBones) {
   return {
     onBox: (part: string, box: Box): void => {
       if (current !== null) void bones.edit(current, { k: 'box', part, box });
@@ -171,6 +178,15 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
     },
+    ...deleteActions(current, bones),
+    /** 边圆角（M1-05）/ 面圆角（M1-06）与「应用」：见 `filletActions`。 */
+    ...filletActions(current, bones),
+  };
+}
+
+/** 删点 / 删边 / 删面：每种都是"一步编辑"，没有成组口径。 */
+function deleteActions(current: string | null, bones: ActionBones) {
+  return {
     onDeletePoint: (part: string, index: number): void => {
       if (current !== null) void bones.edit(current, { k: 'pointDelete', part, index });
     },
@@ -182,6 +198,32 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     },
   };
 }
+
+/** 圆角动作：同一组边 / 面的连续改动只占一步撤销（`editLive` 带会话签名）；`from` 是会话基准快照。 */
+function filletActions(current: string | null, bones: ActionBones) {
+  const run = (change: FilletChange, session: string): void => {
+    if (current === null) return;
+    void (bones.editLive ?? bones.edit)(current, change, session);
+  };
+  return {
+    onFilletEdges: (part: string, edges: readonly (readonly [number, number])[], pct: number, segs: number, from?: ShapePaint): void => {
+      const change: FilletChange = { k: 'edgeFillet', part, edges, pct, segs, ...(from === undefined ? {} : { from }) };
+      run(change, `edge:${part}:${edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`);
+    },
+    onFilletFaces: (part: string, faces: readonly number[], pct: number, segs: number, from?: ShapePaint): void => {
+      const change: FilletChange = { k: 'faceFillet', part, faces, pct, segs, ...(from === undefined ? {} : { from }) };
+      run(change, `face:${part}:${[...faces].sort((a, b) => a - b).join(',')}`);
+    },
+    /** 「应用」：结束实时会话（不再替换栈顶），下一次改动另起一步。 */
+    onFilletEnd: (): void => {
+      bones.endLive?.();
+    },
+  };
+}
+
+type FilletChange =
+  | { k: 'edgeFillet'; part: string; edges: readonly (readonly [number, number])[]; pct: number; segs: number; from?: ShapePaint }
+  | { k: 'faceFillet'; part: string; faces: readonly number[]; pct: number; segs: number; from?: ShapePaint };
 
 
 

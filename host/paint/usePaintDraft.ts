@@ -7,12 +7,12 @@
 //
 // 会话内撤销 / 重做（M0-02）：栈的搬运在 `paint-draft-stack.ts`（纯函数），这里只管
 // 哪个素材的草稿、什么时候落 / 提交 / 丢。编辑态 Ctrl+Z 只退一步，**不退出编辑**。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { editBoneOf } from '../../runtime/bones.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
-import { isDirty, newDraft, pushStep, stepBack, stepForward } from './paint-draft-stack.ts';
+import { isDirty, newDraft, pushStep, replaceStep, stepBack, stepForward } from './paint-draft-stack.ts';
 import type { PaintDraft } from './paint-draft-stack.ts';
 
 /** 编辑事务只认当前素材与它的已提交版本；骨树 / 尺寸仍归 `paintScene`。 */
@@ -25,6 +25,10 @@ export interface PaintDraftHandle {
   /** 编辑态要画的草稿；不在编辑或没草稿时是 `null`。 */
   readonly proto: Prototype | null;
   readonly edit: BoneEditHandle['edit'];
+  /** 同 `edit`，但同一 `session` 内的连续改动只占一步撤销（拖滑块每帧改一次，撤销回会话起点）。 */
+  readonly editLive: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
+  /** 结束实时会话（draw 的「应用」）：下一次改动从当前几何重新起手，可叠加第二刀。 */
+  readonly endLive: () => void;
   readonly dirty: boolean;
   readonly status: string | undefined;
   readonly commit: () => void;
@@ -47,7 +51,8 @@ function useDraftWrites(
   bones: BoneEditHandle,
   onExit: () => void,
   setStatus: (next: string | undefined) => void,
-): Pick<PaintDraftHandle, 'edit' | 'commit' | 'cancel' | 'reset'> {
+  live: { current: { target: string; session: string } | null },
+): Pick<PaintDraftHandle, 'edit' | 'editLive' | 'endLive' | 'commit' | 'cancel' | 'reset'> {
   /** 编辑态的改动只落草稿；对象 / 骨架态照旧一步一写。 */
   const edit = (target: string, change: BoneEdit): Promise<boolean> => {
     if (mode !== 'edit') return bones.edit(target, change);
@@ -57,7 +62,27 @@ function useDraftWrites(
       const out = editBoneOf(heldNow.proto, change);
       if (out === null) return Promise.resolve(false);
       setStatus(undefined);
+      live.current = null;
       replace(target, pushStep(heldNow, out.proto));
+      return Promise.resolve(true);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+      return Promise.resolve(false);
+    }
+  };
+
+  /** 会话内的实时改动：换会话才压新步，同一会话替换栈顶（draw `filletState` 的 reuse）。 */
+  const editLive = (target: string, change: BoneEdit, session: string): Promise<boolean> => {
+    if (mode !== 'edit') return bones.edit(target, change);
+    const heldNow = drafts[target];
+    if (heldNow === undefined) return Promise.resolve(false);
+    try {
+      const out = editBoneOf(heldNow.proto, change);
+      if (out === null) return Promise.resolve(false);
+      setStatus(undefined);
+      const cont = live.current !== null && live.current.target === target && live.current.session === session;
+      live.current = { target, session };
+      replace(target, cont ? replaceStep(heldNow, out.proto) : pushStep(heldNow, out.proto));
       return Promise.resolve(true);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
@@ -90,7 +115,7 @@ function useDraftWrites(
     replace(id, null);
   };
 
-  return { edit, commit, cancel, reset };
+  return { edit, editLive, endLive: () => { live.current = null; }, commit, cancel, reset };
 }
 
 export function usePaintDraft(
@@ -121,7 +146,8 @@ export function usePaintDraft(
     });
   };
 
-  const writes = useDraftWrites(id, drafts, replace, mode, bones, onExit, setStatus);
+  const live = useRef<{ target: string; session: string } | null>(null);
+  const writes = useDraftWrites(id, drafts, replace, mode, bones, onExit, setStatus, live);
 
   /** 退一步：当前草稿进 `redo`，上一份回到 `proto`；不清草稿、不离开编辑。 */
   const undoStep = (): boolean => {
