@@ -1,0 +1,1320 @@
+{
+ "object_nopick": {
+  "shell": {
+   "state": "ready",
+   "mode": "object",
+   "part": "",
+   "bone": ""
+  },
+  "dock": "▾\n实例属性\nupperArmshape\nforeArmshape\n\n点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。\n\n▾\n创建几何\n线\n矩形\n圆形\n多边形\n骨\n\n选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。\n\n▾\n显示 / 视图\n其他图层\n坐标轴\n网格\n实色预览",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "绑定",
+    "id": "paint-bind",
+    "d": true,
+    "on": "0"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-shape-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "upperArmshape",
+    "id": "dock-part-upperArm",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "foreArmshape",
+    "id": "dock-part-foreArm",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "▾",
+    "id": "dock-create-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "线",
+    "id": "paint-create-line",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "矩形",
+    "id": "paint-rect",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "圆形",
+    "id": "paint-create-circle",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "多边形",
+    "id": "paint-create-poly",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨",
+    "id": "paint-create-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "▾",
+    "id": "dock-view-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "part": {
+  "shell": {
+   "state": "ready",
+   "mode": "object",
+   "part": "upperArm",
+   "bone": ""
+  },
+  "dock": "▾\n实例属性\nupperArmshape\nforeArmshape\n名称\nx\ny\nw\nh\n填色\n100%\n描边\n线宽\n平滑\n0%\n点状态\n32 点 · 1 面 · 0 线\n删除选中实例\n▾\n创建几何\n线\n矩形\n圆形\n多边形\n骨\n\n选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。\n\n▾\n显示 / 视图\n其他图层\n坐标轴\n网格\n实色预览",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "绑定",
+    "id": "paint-bind",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-shape-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "upperArmshape",
+    "id": "dock-part-upperArm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "foreArmshape",
+    "id": "dock-part-foreArm",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "删除选中实例",
+    "id": "part-delete",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-create-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "线",
+    "id": "paint-create-line",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "矩形",
+    "id": "paint-rect",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "圆形",
+    "id": "paint-create-circle",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "多边形",
+    "id": "paint-create-poly",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨",
+    "id": "paint-create-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "▾",
+    "id": "dock-view-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "edit_point": {
+  "shell": {
+   "state": "ready",
+   "mode": "edit",
+   "part": "upperArm",
+   "bone": ""
+  },
+  "dock": "▾\n点属性\n\nupperArm：32 个点 · 1 个面\n\n面内加点\n连接两点\n\n拖点移动；Shift 点第二个点后可「连接两点」；双击边加中点；Delete 删选中点。",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "点",
+    "id": "paint-sub-point",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "线",
+    "id": "paint-sub-edge",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "面",
+    "id": "paint-sub-face",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-sub-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "完成",
+    "id": "paint-done",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "取消",
+    "id": "paint-cancel",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-edit-point-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "面内加点",
+    "id": "paint-add-inside",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "连接两点",
+    "id": "paint-connect",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "after_ctrl_z_in_edit": {
+  "mode": "edit",
+  "part": "upperArm"
+ },
+ "edit_edge": {
+  "shell": {
+   "state": "ready",
+   "mode": "edit",
+   "part": "upperArm",
+   "bone": ""
+  },
+  "dock": "▾\n线属性\n\nupperArm：32 个点 · 1 个面\n\n增加中点\n自由加点\n删除内面\n\n点边选中，Shift 加减选；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "点",
+    "id": "paint-sub-point",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "线",
+    "id": "paint-sub-edge",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "面",
+    "id": "paint-sub-face",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-sub-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "完成",
+    "id": "paint-done",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "取消",
+    "id": "paint-cancel",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-edit-edge-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "增加中点",
+    "id": "paint-add-mid",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "自由加点",
+    "id": "paint-add-free",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "删除内面",
+    "id": "paint-hole-cut",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "edit_face": {
+  "shell": {
+   "state": "ready",
+   "mode": "edit",
+   "part": "upperArm",
+   "bone": ""
+  },
+  "dock": "▾\n面属性\n\nupperArm：32 个点 · 1 个面\n\n点面内选中；Delete 只删面，边界留成 wire。",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "点",
+    "id": "paint-sub-point",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "线",
+    "id": "paint-sub-edge",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "面",
+    "id": "paint-sub-face",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-sub-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "完成",
+    "id": "paint-done",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "取消",
+    "id": "paint-cancel",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-edit-face-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "edit_bone": {
+  "shell": {
+   "state": "ready",
+   "mode": "edit",
+   "part": "",
+   "bone": "root"
+  },
+  "dock": "▾\n骨架树\nroot0\nupper120\nfore100\n▾\n骨架结构\nroot\n静息角\n骨名\n骨长\n＋ 子骨\n删骨\n父骨\n（根）\n▾\n归点\n方式\n范围\n手动\n0 点 · 单 0 / 多 0 / 空 0\n\n选中骨无可归点目标，请先绑定一个几何实例\n\n影响半径\n半径内\n0 点\n应用范围权重\n重置权重\n缓冲区\n前置轮廓",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "点",
+    "id": "paint-sub-point",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "线",
+    "id": "paint-sub-edge",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "面",
+    "id": "paint-sub-face",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-sub-bone",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "完成",
+    "id": "paint-done",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "取消",
+    "id": "paint-cancel",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-rigtree-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "root0",
+    "id": "paint-bone-root",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "upper120",
+    "id": "paint-bone-upper",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "fore100",
+    "id": "paint-bone-fore",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "▾",
+    "id": "dock-rig-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋ 子骨",
+    "id": "add-bone-root",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "删骨",
+    "id": "delete-bone-root",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-weight-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "范围",
+    "id": "paint-weight-method-range",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "手动",
+    "id": "paint-weight-brush",
+    "d": true,
+    "on": "0"
+   },
+   {
+    "t": "应用范围权重",
+    "id": "paint-weight-range",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "重置权重",
+    "id": "paint-weight-reset",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "skeleton_pose": {
+  "shell": {
+   "state": "ready",
+   "mode": "skeleton",
+   "part": "",
+   "bone": "root"
+  },
+  "dock": "骨架树姿态\n▾\n姿态\n\n当前骨：root\n\n姿态增量\n0°\n复位姿态设为 IK 链取消 IKIK 开\n显示缓冲区\n前置轮廓\n进入骨架编辑\n▾\n显示 / 视图\n其他图层\n坐标轴\n网格\n实色预览",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "骨架树",
+    "id": "paint-skeleton-tab-tree",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "姿态",
+    "id": "paint-skeleton-tab-pose",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "▾",
+    "id": "dock-pose-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "复位姿态",
+    "id": "paint-pose-reset",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "设为 IK 链",
+    "id": "paint-ik-set",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "取消 IK",
+    "id": "paint-ik-clear",
+    "d": true,
+    "on": null
+   },
+   {
+    "t": "IK 开",
+    "id": "paint-ik-toggle",
+    "d": true,
+    "on": "1"
+   },
+   {
+    "t": "进入骨架编辑",
+    "id": "paint-enter-bone",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-view-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "before_marquee": "object",
+ "marquee": {
+  "shell": {
+   "state": "ready",
+   "mode": "object",
+   "part": "upperArm",
+   "bone": ""
+  },
+  "dock": "▾\n实例属性\nupperArmshape\nforeArmshape\n名称\nx\ny\nw\nh\n填色\n100%\n描边\n线宽\n平滑\n0%\n点状态\n32 点 · 1 面 · 0 线\n删除选中实例\n▾\n创建几何\n线\n矩形\n圆形\n多边形\n骨\n\n选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。\n\n▾\n显示 / 视图\n其他图层\n坐标轴\n网格\n实色预览",
+  "side": "选择素材\n＋\narm2 部件\n所属工程\n\nE:/github/animation-pipeline/projects/bones\n\n新建工程\n打开…",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "绑定",
+    "id": "paint-bind",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-shape-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "upperArmshape",
+    "id": "dock-part-upperArm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "foreArmshape",
+    "id": "dock-part-foreArm",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "删除选中实例",
+    "id": "part-delete",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "▾",
+    "id": "dock-create-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "线",
+    "id": "paint-create-line",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "矩形",
+    "id": "paint-rect",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "圆形",
+    "id": "paint-create-circle",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "多边形",
+    "id": "paint-create-poly",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "骨",
+    "id": "paint-create-bone",
+    "d": false,
+    "on": "0"
+   },
+   {
+    "t": "▾",
+    "id": "dock-view-toggle",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "on": "1"
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "on": null
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "on": null
+   }
+  ]
+ },
+ "text_probe": {
+  "手绘": false,
+  "橡皮": false,
+  "引力场": false,
+  "细分": false,
+  "融并": false,
+  "消融": false,
+  "圆角": false,
+  "拆分": false,
+  "透明度": false,
+  "方向键": false,
+  "日志": false,
+  "导出": false,
+  "参考图": false,
+  "重做": false
+ },
+ "errors": []
+}

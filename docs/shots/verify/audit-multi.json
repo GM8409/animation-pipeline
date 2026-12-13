@@ -1,0 +1,219 @@
+{
+ "multi": {
+  "shell": {
+   "state": "ready",
+   "mode": "object",
+   "part": "upperArm",
+   "bone": "upper"
+  },
+  "dock": "▾\n选中\n\n已选 2 项（1 实例 / 1 骨）\n\n实例 upperArm·图层 1\n移除\n骨 upper\n移除\n组合\n解组\n合并\n外裁剪\n内裁剪\n求并\n清空选择删除选中（1 实例 / 1 骨）解绑选中（1）\n▾\n创建几何\n线\n矩形\n圆形\n多边形\n骨\n\n选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。\n\n▾\n显示 / 视图\n其他图层\n坐标轴\n网格\n实色预览",
+  "status": "滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态",
+  "btns": [
+   {
+    "t": "＋ 新建素材",
+    "id": "paint-new-proto",
+    "d": false,
+    "title": "新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
+   },
+   {
+    "t": "选择素材 1",
+    "id": "paint-assets",
+    "d": false,
+    "title": "选择素材：这一部片用到的原型（一份素材一张骨）"
+   },
+   {
+    "t": "图层管理器",
+    "id": "paint-layers",
+    "d": false,
+    "title": "图层管理器：这份素材的部件与骨"
+   },
+   {
+    "t": "‹",
+    "id": "paint-toggle",
+    "d": false,
+    "title": "收起主侧栏"
+   },
+   {
+    "t": "对象",
+    "id": "paint-object",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "编辑",
+    "id": "paint-edit",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "骨架",
+    "id": "paint-skeleton",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "选择",
+    "id": "paint-select",
+    "d": false,
+    "title": "选择：对象态点部件、编辑态点 / 线 / 面"
+   },
+   {
+    "t": "绑定",
+    "id": "paint-bind",
+    "d": false,
+    "title": "绑定：把选中部件挂到画布上的骨"
+   },
+   {
+    "t": "撤销",
+    "id": "paint-undo",
+    "d": false,
+    "title": "撤销上一次写盘（文档层 .bak，一级）"
+   },
+   {
+    "t": "适配",
+    "id": "paint-fit",
+    "d": false,
+    "title": "适配素材（双击画布同一条）"
+   },
+   {
+    "t": "▾",
+    "id": "dock-selection-toggle",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "移除",
+    "id": "paint-selection-remove-upperArm",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "移除",
+    "id": "paint-selection-remove-upper",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "组合",
+    "id": "paint-selection-group",
+    "d": true,
+    "title": "先选至少 2 个实例"
+   },
+   {
+    "t": "解组",
+    "id": "paint-selection-ungroup",
+    "d": true,
+    "title": "选中实例不在任何组合里"
+   },
+   {
+    "t": "合并",
+    "id": "paint-selection-merge",
+    "d": true,
+    "title": "先只选实例"
+   },
+   {
+    "t": "外裁剪",
+    "id": "paint-selection-trim",
+    "d": true,
+    "title": "先只选实例"
+   },
+   {
+    "t": "内裁剪",
+    "id": "paint-selection-trimIn",
+    "d": true,
+    "title": "先只选实例"
+   },
+   {
+    "t": "求并",
+    "id": "paint-selection-union",
+    "d": true,
+    "title": "先只选实例"
+   },
+   {
+    "t": "清空选择",
+    "id": "paint-selection-clear",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "删除选中（1 实例 / 1 骨）",
+    "id": "paint-selection-delete",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "解绑选中（1）",
+    "id": "paint-selection-unbind",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "▾",
+    "id": "dock-create-toggle",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "线",
+    "id": "paint-create-line",
+    "d": false,
+    "title": "线：逐点点击，不自动闭合；回车 / 右键 / 双击结束，Esc 取消。"
+   },
+   {
+    "t": "矩形",
+    "id": "paint-rect",
+    "d": false,
+    "title": "矩形：在画布上拖框，抬手落四角一面；工具不退出，可接着拖。"
+   },
+   {
+    "t": "圆形",
+    "id": "paint-create-circle",
+    "d": false,
+    "title": "圆形：在画布上拖框，按顶点数落一圈；不自动圆滑。"
+   },
+   {
+    "t": "多边形",
+    "id": "paint-create-poly",
+    "d": false,
+    "title": "多边形：逐点点击，吸附附近点；首点可吸附闭合，回车 / 右键 / 双击结束。"
+   },
+   {
+    "t": "骨",
+    "id": "paint-create-bone",
+    "d": false,
+    "title": "骨：连续点击画骨链，第一点设起点，之后每击增加一个折点；完成 / 回车整链创建，取消 /"
+   },
+   {
+    "t": "▾",
+    "id": "dock-view-toggle",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "＋",
+    "id": "paint-add-proto",
+    "d": false,
+    "title": "新建素材：空白原型（0 骨 0 部件）"
+   },
+   {
+    "t": "arm2 部件",
+    "id": "asset-arm",
+    "d": false,
+    "title": ""
+   },
+   {
+    "t": "新建工程",
+    "id": "paint-new",
+    "d": false,
+    "title": "新建工程：开一个空工程（再自己建素材）"
+   },
+   {
+    "t": "打开…",
+    "id": "paint-open",
+    "d": false,
+    "title": "打开另一个工程（目录选择）"
+   }
+  ]
+ },
+ "errors": []
+}
