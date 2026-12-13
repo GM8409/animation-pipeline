@@ -47,6 +47,7 @@ export function PaintStage({
   showGrid = true,
   showAxes = true,
   fitKey = 0,
+  focus = null,
   finishKey = 0,
   cancelKey = 0,
   onPick,
@@ -113,6 +114,7 @@ export function PaintStage({
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
   readonly fitKey?: number;
+  readonly focus?: { readonly box: import('../../contract/types.ts').Box; readonly key: number } | null;
   readonly finishKey?: number;
   readonly cancelKey?: number;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
@@ -249,6 +251,7 @@ export function PaintStage({
         showGrid={showGrid}
         showAxes={showAxes}
         fitKey={fitKey}
+        focus={focus}
         finishKey={finishKey}
         cancelKey={cancelKey}
         onPick={onPick}

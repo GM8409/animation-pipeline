@@ -22,6 +22,7 @@ export function PaintSide({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
+  onFocusLayer,
   onNewProto,
   onNewProject,
   onOpenProject,
@@ -38,6 +39,8 @@ export function PaintSide({
   readonly onLayerDup: (layer: string) => void;
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
+  /** M3-01 视角锚定：把画布 fit 到这一层的包围盒。 */
+  readonly onFocusLayer: (layer: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
   readonly onNewProto: () => void;
   /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
@@ -60,6 +63,7 @@ export function PaintSide({
           onLayerDup={onLayerDup}
           onLayerDelete={onLayerDelete}
           onLayerEdit={onLayerEdit}
+          onFocusLayer={onFocusLayer}
         />
       )}
     </section>

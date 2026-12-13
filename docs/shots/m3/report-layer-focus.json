@@ -1,0 +1,27 @@
+[
+  {
+    "rows": "rows",
+    "count": 2,
+    "ids": [
+      "paint-layer-focus-layer2",
+      "paint-layer-focus-layer1"
+    ]
+  },
+  {
+    "empty-layer": "empty-layer",
+    "buttons": [
+      [
+        "paint-layer-focus-layer3",
+        true
+      ],
+      [
+        "paint-layer-focus-layer2",
+        false
+      ],
+      [
+        "paint-layer-focus-layer1",
+        false
+      ]
+    ]
+  }
+]

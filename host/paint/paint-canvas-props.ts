@@ -64,6 +64,8 @@ export interface PaintCanvasProps {
   readonly showAxes?: boolean;
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
+  /** M3-01 视角锚定：给一个世界盒 + 一个递增 key，画布把视图 fit 到这块（层包围盒）。 */
+  readonly focus?: { readonly box: Box; readonly key: number } | null;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
   readonly onBindPart?: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;

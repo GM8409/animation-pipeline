@@ -114,7 +114,7 @@
 
 | ID | 能力 | 现状 | 要做什么 | 验收 |
 | --- | --- | --- | --- | --- |
-| M3-01 | B6 视角锚定到图层 | 无 | 图层行加准星；点击把视图 fit 到该层包围盒 | 单层/多层/空层表现正确；截图 |
+| M3-01 | B6 视角锚定到图层 | ✅ 2026-12-13 | `paint-layer-focus.ts` 的 `layerBoxOf`（层内可见部件世界盒并集，空层/全隐层 → null）+ 图层行准星按钮 `paint-layer-focus-<id>`；画布新增 `focus {box,key}`（`useCanvasFocus` 换 key 就 `fitOf` 到这块盒）；顺带把画布 props 摊平抽到 `paint-stage-props.ts`，压回 400 行硬线 | `tests/unit/paint-layer-focus.test.ts`（3 条：并集 / 空层 null / 全隐层 null）、`docs/shots/m3/m3-layer-focus.py` + `01~04*.png`（两层各锚定一次、画面缩放明显变化；新增空图层后它的准星 `disabled`） |
 | M3-02 | B10/B11/B12 图层批量操作 | 只有拖拽换序 | 上移/下移一层、全部显示/隐藏、全部锁定/解锁；菜单或图层栏入口 | 与单层按钮状态一致；锁定后行按钮禁用 |
 | M3-03 | B16 图层不透明度 | 无 | 图层 schema 加 `opacity`；渲染整层乘 alpha；0–100 滑杆 | 与部件 alpha 叠加顺序明确；截图/hash |
 | M3-04 | B17 迁入实例 | 无 | 对象态 + 当前层未锁 + 图层数 >1；画布点选目标实例迁入当前层 | 单层时禁用并给原因；迁移后层序/选择正确 |

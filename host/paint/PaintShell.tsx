@@ -11,8 +11,10 @@ import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
-import { brushDockProps, brushStageProps, usePaintBrushSession } from './paint-brush-session.ts';
-import { fieldDockProps, fieldStageProps } from './paint-field-props.ts';
+import { brushDockProps, usePaintBrushSession } from './paint-brush-session.ts';
+import { fieldDockProps } from './paint-field-props.ts';
+import { layerBoxOf } from './paint-layer-focus.ts';
+import { stagePropsOf } from './paint-stage-props.ts';
 import { usePaintFacePick } from './usePaintFacePick.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
@@ -93,6 +95,8 @@ function usePaintState() {
   };
   const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
   const [fieldOn, setFieldOn] = useState(false); const [fieldR, setFieldR] = useState(14);
+  /** M3-01 视角锚定：换 key 就让画布 fit 到这个盒（层包围盒）。 */
+  const [focus, setFocus] = useState<{ box: Box; key: number } | null>(null);
   const { pose, setPose, resetPose, beginPose, undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo } = usePaintPose(kind);
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null); const [layer, setLayer] = useState<string | null>(null);
@@ -146,8 +150,18 @@ function usePaintState() {
   });
   const split = usePaintFacePick(mode === 'object');
   const brush = usePaintBrushSession({ found: scene.found, mode, part, layer, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, setPart });
-  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);
+  /** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
+  const focusLayer = (layerId: string): void => {
+    const proto = scene.found?.proto;
+    if (proto === undefined || proto.engine !== 'fig') return;
+    const box = layerBoxOf(proto, layerId, pose);
+    if (box !== null) setFocus({ box, key: Date.now() });
+  };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
+/** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
+export type PaintState = ReturnType<typeof usePaintState>;
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
  * 快捷键与按钮同源：Tab 对象↔编辑，Esc 逐级退，1 进编辑（draw 的 Tab / Esc / 1/2/3，见 draw-interact §10）。
@@ -206,78 +220,9 @@ function PaintBody() {
   );
 }
 
-/** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
-function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, selParts, selBones, pickParts, clearSelection, skeleton, edit, editSub, addMode, point, point2, edges, faces, split, brush, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, scene, beginPending, boneChain, bindPick, superPick, weight } = paint;
-  const { pose, setPose, skeletonTab, ik, ikOn } = paint;
-  const { found, width, height } = scene;
-  return (
-    <PaintStage
-      found={found}
-      width={width}
-      height={height}
-      bone={bone}
-      selBones={selBones}
-      part={part}
-      parts={selParts}
-      onPickParts={pickParts}
-      skeleton={skeleton}
-      edit={edit}
-      editSub={editSub}
-      skeletonTab={skeletonTab}
-      weight={weight}
-      tree={scene.tree}
-      pose={pose}
-      ik={ik}
-      ikOn={ikOn}
-      bindPick={bindPick}
-      superPick={superPick}
-      onSuperPick={(next) => {
-        // 超级选择和绑定拾取互斥：进超级选择先把绑定拾取收掉。
-        if (next && bindPick) paint.toggleBind();
-        paint.setSuperPick(next);
-      }}
-      onBindPart={paint.bindPart}
-      addMode={addMode}
-      point={point}
-      point2={point2}
-      edges={edges}
-      faces={faces}
-      createTool={createTool}
-      createOpts={createTool === null ? {} : createOpts[createTool]}
-      showGrid={show.grid}
-      showAxes={show.axes}
-      fitKey={fitKey}
-      finishKey={boneChain.finishKey}
-      cancelKey={boneChain.cancelKey}
-      onPick={setBone}
-      onPickPart={setPart}
-      onAng={actions.onAng}
-      onPose={(_boneId, next) => setPose(next)}
-      onPoseBegin={paint.beginPose}
-      onBox={actions.onBox} onBoxes={actions.onBoxes} onRotates={actions.onRotates} onScales={actions.onScales} onRigs={actions.onRigs}
-      onDraftPart={beginPending}
-      onDraftBone={boneChain.draft}
-      onBoneDraft={boneChain.onCount}
-      onPickPoint={setPoint}
-      onPickSecond={(index) => setPoint2(index)}
-      onAddPoint={(part, point) => { actions.onAddPoint(part, point); setPoint(pointCountOf(found, part)); setAddMode(null); }}
-      onPickEdge={(edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive))}
-      onPickFace={(hit, additive) => setFaces((prev) => nextFaces(prev, hit, additive))}
-      {...brushStageProps(brush)}
-      {...fieldStageProps(paint, part, isPaintPart(found, part))}
-      facePick={split.facePick}
-      onPickFaceSplit={(id, face) => {
-        split.stop();
-        void actions.onSplitFace(id, [face]).then((ids) => { const next = ids[0]; if (next !== undefined) { setPart(next); setFaces([]); } });
-      }}
-      onPoints={actions.onPoints}
-      onInsertPoint={(part, a, b, point) => { actions.onInsertPoint(part, a, b, point); setPoint(a + 1); }}
-      onReorder={actions.onReorder}
-      onDuplicate={actions.onDuplicate}
-      onDeleteSelected={() => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); }}
-    />
-  );
+/** 画布这一块：props 的拼装搬到 `paint-stage-props.ts`，这里只负责挂上去。 */
+function PaintStageBlock({ paint }: { readonly paint: PaintState }) {
+  return <PaintStage {...stagePropsOf(paint)} />;
 }
 
 /** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
@@ -381,6 +326,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           onLayerDup={(id) => { void actions.onLayer({ k: 'layerDup', layer: id }).then((next) => { if (next !== null) setLayer(next); }); }}
           onLayerDelete={(id) => { void actions.onLayer({ k: 'layerDelete', layer: id }).then(() => { setLayer(null); setPart(null); }); }}
           onLayerEdit={(change) => { void actions.onLayer(change); }}
+          onFocusLayer={paint.focusLayer}
           onPick={(next) => {
             setKind(next);
             setBone(null);

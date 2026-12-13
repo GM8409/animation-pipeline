@@ -17,6 +17,7 @@ import { canvasDoubleClick } from './paint-canvas-draw.ts';
 import { canvasPointerDown, hiddenPart, lockedPart } from './paint-canvas-down.ts';
 import { brushExtend, brushFinish, brushStart } from './paint-canvas-brush.ts';
 import { pixelOf, usePaintFieldDrag } from './paint-canvas-field.ts';
+import { useCanvasFocus } from './paint-canvas-focus.ts';
 import type { BrushDrag } from './paint-canvas-brush.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
 import { superHitOf } from './paint-super-pick.ts';
@@ -36,7 +37,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const field = usePaintFieldDrag({
     proto,
@@ -86,7 +87,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
   const { spaceRef, space } = useSpacePan();
-  const marquee = usePaintMarquee(partsRef, onPickParts, repaint);
+  useCanvasFocus(ref, viewRef, focus, repaint);  const marquee = usePaintMarquee(partsRef, onPickParts, repaint);
   const marqueeRef = marquee.marqueeRef;
   const dragMove = usePaintMoveDrag(repaint);
   const rotate = usePaintRotate(repaint);

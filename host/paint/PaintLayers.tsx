@@ -29,6 +29,7 @@ export function PaintLayers({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
+  onFocusLayer,
 }: {
   readonly state: SceneState;
   readonly kind: string | null;
@@ -40,6 +41,8 @@ export function PaintLayers({
   readonly onLayerDup: (layer: string) => void;
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
+  /** M3-01：视角锚定到这一层（空层按钮禁用）。 */
+  readonly onFocusLayer: (layer: string) => void;
 }) {
   const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
@@ -74,6 +77,7 @@ export function PaintLayers({
             onPickPart={onPickPart}
             onPickLayer={onPickLayer}
             onLayerEdit={onLayerEdit}
+            onFocusLayer={onFocusLayer}
             onDropLayer={moveLayer}
           />
         ))}
@@ -107,6 +111,7 @@ function LayerRow({
   onPickPart,
   onPickLayer,
   onLayerEdit,
+  onFocusLayer,
   onDropLayer,
 }: {
   readonly layer: Layer;
@@ -118,6 +123,7 @@ function LayerRow({
   readonly onPickPart: (part: string) => void;
   readonly onPickLayer: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
+  readonly onFocusLayer: (layer: string) => void;
   readonly onDropLayer: (source: string, target: string, above: boolean) => void;
 }) {
   const [open, setOpen] = useState(true);
@@ -173,6 +179,15 @@ function LayerRow({
             : <input className="paint-layer-rename" data-testid={`paint-layer-rename-${layer.id}`} autoFocus value={rename} onClick={(event) => event.stopPropagation()} onChange={(event) => setRename(event.target.value)} onBlur={() => commitRename(true)} onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Enter') commitRename(true); else if (event.key === 'Escape') commitRename(false); }} />}
           <span className="badge">{members.length}</span>
           <span className="paint-layer-actions">
+            <button
+              type="button"
+              data-testid={`paint-layer-focus-${layer.id}`}
+              title={members.length === 0 ? '这一层还没有部件，没法锚定视角' : '视角锚定这一层（画布 fit 到它的包围盒）'}
+              disabled={members.length === 0}
+              onClick={(event) => { stop(event); onFocusLayer(layer.id); }}
+            >
+              ◎
+            </button>
             <button
               type="button"
               data-testid={`paint-layer-lock-${layer.id}`}
