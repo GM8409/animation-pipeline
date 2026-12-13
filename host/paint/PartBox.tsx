@@ -10,6 +10,7 @@ import { TextInput } from '../components/atoms/TextInput.tsx';
 import { parseColor, toHex6, withAlpha } from './paint-color.ts';
 import { weightStatusOf } from '../../runtime/interpreters/fig-weight.ts';
 import type { PartWeightState } from '../../runtime/interpreters/fig-weight.ts';
+import { paletteOf } from '../../runtime/interpreters/fig-palette.ts';
 
 export interface PartStyle {
   readonly fill?: string | null;
@@ -68,6 +69,10 @@ export function PartBox({
     ? def.binds
     : def.bone === undefined ? [] : [def.bone];
   const tension = shape?.tension ?? 0;
+  // 色板（M3-06）：draw `#fillToken` 只在 fill 本身就是 token 时选中它；选中后写的是色值 + α，
+  // 与 draw 的 `withAlpha(colorOf(v), fillAlphaOf(sh))` 同一口径（token 不是第二套颜色字段）。
+  const palette = paletteOf(found.proto);
+  const token = shape?.fill !== undefined && palette[shape.fill] !== undefined ? shape.fill : '';
   const tensionPct = Math.round((tension / 1.6) * 50);
   const faceCount = shape === null ? 0 : (shape.faces?.length ?? (shape.points !== undefined && shape.wires === undefined ? 1 : 0));
   return (
@@ -118,6 +123,24 @@ export function PartBox({
       )}
       {shape === null ? null : (
         <>
+          <Field label="色板">
+            <select
+              data-testid="part-fill-token"
+              aria-label={`${part} 色板`}
+              title="色板：选一个 token 就用它的色值填（保留当前填充透明度）；手调色后回到「自定义」"
+              value={token}
+              onChange={(event) => {
+                const next = palette[event.target.value];
+                if (next !== undefined) onStyle(part, { fill: withAlpha(next, fill.a) });
+              }}
+              style={{ width: '100%' }}
+            >
+              <option value="">自定义 / {toHex6(fill)}</option>
+              {Object.keys(palette).map((key) => (
+                <option key={key} value={key}>{key} · {palette[key]}</option>
+              ))}
+            </select>
+          </Field>
           <Field label="填色">
             <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input

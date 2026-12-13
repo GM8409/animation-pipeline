@@ -16,6 +16,7 @@ import { isLayerEdit, layerEditOf, layerIdOf, layersOf, orderedPartsOf } from '.
 import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
 import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
+import { paintedProto } from './fig-palette.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
@@ -300,6 +301,7 @@ export function drawFig(
   opts?: { readonly alphaOf?: (part: Part) => number },
 ): void {
   const unit = proto.unit ?? 1;
+  proto = paintedProto(proto); // M3-06 色板 token → 色值；没人用 token 时原样返回
   const frames = framesOf(proto, pose);
   const skin = skinFramesOf(proto, pose);
   // M3-03 整层不透明度：画布与产物同一份口径（draw 的 `l.opacity`），层查表只建一次。
@@ -352,10 +354,7 @@ export function drawFig(
   raster.restore();
 }
 
-/**
- * 把一份 `proto.json` 变成素材。加载期就把"画不出来的东西"拦掉（D1）：
- * 没有 media 加载器就不许有 media 部件，不做占位框——占位框会让一部片子看起来是好的。
- */
+/** 把一份 `proto.json` 变成素材。加载期就把"画不出来的东西"拦掉（D1）：没有 media 加载器就不许有 media 部件，不做占位框——占位框会让一部片子看起来是好的。 */
 export function createFig(proto: FigProto): Material {
   const media = proto.parts.find((part) => part.paint.type === 'media');
   if (media !== undefined) {

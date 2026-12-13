@@ -333,6 +333,12 @@ export const FigProtoShape = z
      * 新写入的部件一定带层。
      */
     layers: z.array(LayerShape).min(1),
+    /**
+     * 色板（draw `state.project.palette`）：`{ token: 色值 }`，缺省回落到十个默认色。
+     * 颜色字段里写 token（如 `"fill": "blue"`）就取这里；写 `#rrggbb` / `rgba()` 照原样用。
+     * 只有读，没有编辑器——draw 也没有色板编辑器，token 是给素材作者手写 / 主题覆盖的。
+     */
+    palette: z.record(z.string().min(1), z.string().min(1)).optional(),
     sockets: z.array(SocketShape).optional(),
   })
   .strict();

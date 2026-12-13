@@ -1,0 +1,44 @@
+[
+  {
+    "start": "start",
+    "fill": "#7aa2ff",
+    "token": "",
+    "px": [
+      122,
+      162,
+      255
+    ],
+    "blue_px": 142926
+  },
+  {
+    "pick-navy": "pick-navy",
+    "fill": "#2f4d6e",
+    "token": "",
+    "px": [
+      47,
+      77,
+      110
+    ],
+    "blue_px": 0,
+    "status": "已改部件 board 的画法（44.7 ms）"
+  },
+  {
+    "undo": "undo",
+    "fill": "#7aa2ff",
+    "px": [
+      122,
+      162,
+      255
+    ]
+  },
+  {
+    "read-token": "read-token",
+    "fill": "white",
+    "token": "white",
+    "px": [
+      255,
+      255,
+      255
+    ]
+  }
+]
