@@ -64,13 +64,14 @@
 | `runtime/interpreters/fig-strokes.ts` | `strokePointsOf` |
 | `host/paint/paint-overlay.ts` | `drawPartBox` |
 | `host/paint/paint-canvas-rotate.ts` | `obbCornersOf` |
-| `host/app/canvas/bones.ts` | `tipOf`、`drawAim` |
 | `host/commands.ts` | `Command` |
 | `contract/types.ts` | `ClipId` |
 | `contract/schema/fig.ts` | `FigSpec`、`PoseSchema` |
 | `contract/schema/verbs.ts` | `SeedGroup`、`PoseParams` |
 
 `drawPartBox` 是"画选中部件的框"，现在画布已经走 `drawHandles` / `drawPoints` 那条，它多半是上一轮换手感的遗留。
+
+`bones.ts` 的 `tipOf` / `drawAim` 原本也在这张表里，2026-12-14 已按决定**删掉**（见 §6 ④）：change-log-b5 记的"关节到指针虚线 + 角度读数"在 B8d3 重写拖拽时就没接回，留着是"功能没接"的墓碑；真要就专门重做一版，不靠这段旧代码。
 
 **⑤ 测试里的类型绕过。** `tests/integration/proto-ops.test.ts` 里 `saved.bones[2]` 后面跟着一堆 `(b: { id: string })` 判型，是当时为了绕过 `Prototype` 三分支联合写的。改成 `FigProto` 收窄后可以直接 `.bones.map((b) => b.id)`。同类还有 `tests/unit/draw-import.test.ts` 的 `as unknown as`。
 
@@ -155,7 +156,7 @@
 
 | 项 | 状态 | 做了什么 / 判定 |
 | --- | --- | --- |
-| ④ 死导出 | ✅ 5 删 2 留 | **删**：`render.ts` 的 `ledgerOf`（`frameAt` 自己 `buildLedger`，这个包装没人用；顺带删掉 `Ledger` 类型导入）、`fig-bool-kernel.ts` 的 `BOOL_EPS`（文件内一直用 `EPS`，导出没人用）、`fig-strokes.ts` 的 `strokePointsOf`、`paint-overlay.ts` 的 `drawPartBox`（对象态已走 `drawHandles`）、`paint-canvas-rotate.ts` 的 `obbCornersOf`。**留**：`bones.ts` 的 `tipOf` / `drawAim`——不是普通闲置，是 **change-log-b5 里写的"关节到指针的虚线 + 角度读数"这个功能没接线**（`drawAim` 全仓零调用）。删掉等于把"功能没接"变成"功能不存在"，所以留着待你定：要么接回姿态拖拽，要么连文档一起删。**留**：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command` 六个类型导出——它们是词汇表，删了对体积无收益、对后来人反而少一个名字。 |
+| ④ 死导出 | ✅ 7 删 6 留 | **删**：`render.ts` 的 `ledgerOf`（`frameAt` 自己 `buildLedger`，这个包装没人用；顺带删掉 `Ledger` 类型导入）、`fig-bool-kernel.ts` 的 `BOOL_EPS`（文件内一直用 `EPS`，导出没人用）、`fig-strokes.ts` 的 `strokePointsOf`、`paint-overlay.ts` 的 `drawPartBox`（对象态已走 `drawHandles`）、`paint-canvas-rotate.ts` 的 `obbCornersOf`、`host/app/canvas/bones.ts` 的 `tipOf` / `drawAim`（2026-12-14 用户定：**删**，"后面哪天想要会专门做的"——change-log-b5 那条 aim 在 B8d3 重写拖拽时就没接回，留墓碑不如空出来；`jointOf` 仍在用）。**留**：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command` 六个类型导出——它们是词汇表，删了对体积无收益、对后来人反而少一个名字。 |
 | ① HTTP 信封 | ✅ 收成 1 个 | `dispatch.ts` 新增 `postJson(target, route, payload)`：一处判 `response.ok && body.ok === true`、一处抛 `SceneError(\`${route} ${status}\`, errors)`、一处取回包。`postDoc` 改叫它（`/op` 的耗时仍由 `postDoc` 计，`ms` 语义不变），`createProto` 一度也改叫它，但在 ② 里随"只留一条命令路"一起删掉了——它唯一的调用方 `useProtoCreate` 改走 `sceneCommand`，留着就是一条没人走的第二路。回包字段校验（`kind`/`file` 是不是字符串）随 `createProto` 一起消失：`useProtoCreate` 现在只取 `kind`，`sceneCommand` 统一 `typeof === 'string' ? … : null`。 |
 | ② 命令 + 重读 + set | ✅ 3 份 → 1 份 | 新增 `host/paint/paint-command.ts` 的 `sceneCommand(route, body)`：判 `root` / `target` → `postJson` → `loadScene` → `sceneStore.set`，成功只回 `{ok:true, kind}`，失败回 `{ok:false, error}`。`useProtoCreate` 整份改走它（`create` 只剩"说什么话、返回谁"，39 行 → 30 行）；`usePaintProject.run` 从"自己 fetch + 自己解析 errors + 自己重读"改成"调 `sceneCommand` + 包一句 `复制素材完成：…`"（16 行 → 6 行）。第三份（参考图 `commitProject`）这轮没动：它写的是 `project.json` 的 `ref` 字段、要处理"删字段"，与"整份重读 scene"不同源，硬合会把两种语义搅在一起，留到 P1 再看。 |
 | ③ 错误文案 | ✅ 2 口径 → 1 口径 | `reasonOf(error)` 放在 `paint-command.ts`：`SceneError.issues` 全 join（`路由 状态码：path msg；path msg`），`usePaintProject` 删掉 `lastText`（只取第一条那版），失败文案统一为 `{动作}失败：{reasonOf}`。新增 `tests/unit/paint-command.test.ts` 3 条钉住：无 issues 只报路由、3 个字段全带上、`Error`/字符串都能说人话。 |

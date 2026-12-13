@@ -106,7 +106,7 @@
 - `host/app/patch.ts`：加 `setPose(clip, {instance,bone,deg,at,dur})` + `wrapDeg`（规范化到 (-180,180]、**只留 0.1°**）。规则：当前时刻有块覆盖就改那块的 `deg`；没有就新建一块（`bid` 顺延，`dur` 缺省 0.3）。同刻多块覆盖 → 直接拒并列出 `bid`。
 - `host/app/commit.ts`：`commitPose` 走唯一出口 `commitClip`。
 - `host/app/hooks/usePoseEdit.ts`：与 `useEditClip`/`useInstanceEdit` 同构的写盘链路（先写盘、用写回文档替换内存）。
-- `host/app/canvas/bones.ts`：`jointOf`（骨的关节像素）、`drawAim`（关节到指针的虚线 + 角度读数）。**部件不跟预览**：姿态还没落盘，先转肉就是在显示一份不存在的画面。
+- `host/app/canvas/bones.ts`：`jointOf`（骨的关节像素）、`drawAim`（关节到指针的虚线 + 角度读数）。**部件不跟预览**：姿态还没落盘，先转肉就是在显示一份不存在的画面。（2026-12-14 注：B8d3 重写拖拽走 `jointOf` / `tipOf` 之后 `drawAim` 没接回、`tipOf` 也没人调；两条已按决定删掉，要做 aim 时专门重做，不让这段旧代码冒充"已完成"。）
 - `host/app/CanvasArea.tsx`：骨架态点骨 → 选中 + 起拖；拖动只更新浮层 aim；松手角度变化 >1° 才发一条 `/op`。
 - **`runtime/evaluate.ts`（唯一碰到求值的改动）**：`applyPose` / `applyDerive` 的 `edit` 分支前置了 `if (t < behavior.at) return`。编辑态的"完成"= 已经到点的块，不是"全段最后一块"。
 - 测试：`tests/host/pose.test.ts` 6 条（新建块 bid 顺延与 `270 → -90`；覆盖时刻改块不增条；重叠被拒；首尾相接不算冲突；NaN 拒；别的实例同名骨不受影响）；`tests/integration/pose-to-file.test.ts` 5 条（真 writer、真磁盘、真重读：新建 b3、重读后 `fore` 端点按 20° 算得出、覆盖时刻只改 b2、重读后按 -60° 画）；`verbs-extra.test.ts` 两条 derive 用例按新时序改写。

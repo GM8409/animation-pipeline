@@ -61,11 +61,11 @@
     },
     {
       "id": "dead-exports",
-      "where": "全仓值导出（P0 ④ 后仍有 6 个类型导出 + 2 个未接线函数）",
-      "count": 8,
-      "what": "只出现一次的值/类型导出还剩 8 个：`bones.ts` 的 `tipOf`/`drawAim`（change-log-b5 的\"关节到指针虚线 + 角度读数\"没接线）+ 6 个类型词汇（ClipId/FigSpec/PoseSchema/SeedGroup/PoseParams/Command，有意保留）",
-      "impact": "`drawAim` 那条最要命：删掉等于把\"功能没接\"变成\"功能不存在\"",
-      "plan": "`drawAim` 待定：接回姿态拖拽，或连 change-log-b5 一起删；类型导出不删"
+      "where": "contract/types.ts / contract/schema/fig.ts / contract/schema/verbs.ts / host/commands.ts",
+      "count": 6,
+      "what": "只出现一次的类型导出 6 个：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）",
+      "impact": "无行为影响；删了对体积无收益，反而让后来人少一个名字",
+      "plan": "不处理。保留它们是口径：类型词汇表不算死代码"
     }
   ]
 }
