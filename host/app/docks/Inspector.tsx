@@ -1,8 +1,10 @@
 // B6d · 检查器：**按选中类型分派坞表**（draw 的 010 / 040 / 111 / 112 四张图）
 //
-//   选中骨   → 骨架面板（`pose:<骨>` 的 deg）
 //   选中实例 → 实例面板：身份 + 删除 + 行为块列表，点一块展开它的参数
 //   什么都没选 → 空态
+//
+// 2026-12-13：剪辑页不再分派骨架面板。`pose:<骨>` 的只读通道在 `PoseChannels` 里，
+// 结构编辑（骨长 / 加删换父 / 绑定）留在绘画台。
 //
 // 为什么参数控件不手写：控件由 `params.ts` 从 schema 生成（见那个文件的头注释）。
 // 这里只做三件事——把字段映射成控件、把改动拼成**整块 params**、把清空翻译成删键。
@@ -16,80 +18,20 @@ import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ParamField } from '../params.ts';
-import type { BoneRef } from '../session.ts';
-import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
-import { BonePanel } from './BonePanel.tsx';
 
 export interface InspectorProps {
   readonly clip: Clip | null;
   readonly instanceId: string | null;
-  /** 选中的骨（带实例，B7d）：`bones.length > 0` 就换骨表，骨名只在这张表里用。 */
-  readonly bones: readonly BoneRef[];
-  /** 选中骨所在原型的 kind（B7j）：改骨长要写回它那一份，拿不到就不给控件。 */
-  readonly boneKind?: string | null;
-  /** 选中骨当前的原型骨长（不含 unit）；`null` = 拿不到（code 原型 / 没选中）。 */
-  readonly boneLen?: number | null;
-  /** 换父骨的候选（B8d1，draw 的 `#skParent`）：`parent` 是现在挂谁，`options` 为 `''`（根）+ 可选的父。 */
-  readonly boneParent?: { readonly parent: string | null; readonly options: readonly string[] };
-  /** 改结构：改骨长 / 加子骨，落到 `boneKind` 那份原型。 */
-  readonly onBone?: (kind: string, change: BoneEdit) => void;
-  /** 删骨（B8d4，draw 的 `deleteBone`）：有子骨或还挂着部件时会被拒，理由进 `status`。 */
-  readonly onDeleteBone?: (kind: string, bone: string) => void;
   /** 选中的行为块（检查器第三态）。 */
   readonly bid: string | null;
   readonly onSelectBid: (bid: string | null) => void;
   readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
   readonly onDelete?: (id: string) => void;
-  /** 当前选中集（B8c0）：组合要 ≥2 个，解组要求选中集里有成员属于某个组。 */
-  readonly shapes?: readonly string[];
-  /** 选中集是否已有成员在组里：决定"解组"能不能点。 */
-  readonly grouped?: boolean;
-  readonly onGroup?: (mode: 'group' | 'ungroup') => void;
-  /**
-   * 选中骨所在素材的部件与绑定（2026-12-12）：绑定是**素材**的事实（`part.bone`，
-   * draw 的 `shape.binds`），所以入口在骨架面板——对象态还没有自己的面（`arch-4 G2` 待改）。
-   * `bone` 空 = 这块部件没绑骨（按实例局部画）。
-   */
-  readonly parts?: readonly { readonly id: string; readonly bone: string | null }[];
-  /** 绑 / 解绑：`bone` 为 null = 解绑，几何不动。写的是这份 proto.json。 */
-  readonly onBindPart?: (kind: string, part: string, bone: string | null) => void;
-  /** 选中骨自己的静息角（原型 `ang`，F7 的 `#skAng`）。`undefined` = 拿不到（code 原型）。 */
-  readonly boneRestAng?: number;
-  /** 骨名（F7 抄 draw 的 `boneNameInp`）。`null` = 没起名。 */
-  readonly boneName?: string | null;
-  /** 选中的骨（可多选）：多于一根时骨架面板换成"批量换父"面。 */
-  readonly picked?: readonly BoneRef[];
-  /** 选中骨所在素材的整棵树（批量换父的候选）。 */
-  readonly nodes?: readonly BoneNode[];
-  /** 复位姿态（F7，draw 的 `#skPoseReset`）：删掉这一段全部 `pose:<骨>`。 */
-  readonly onClearPose?: () => void;
   readonly status?: string;
 }
 
 export function Inspector(props: InspectorProps) {
-  if (props.bones.length > 0) {
-    return (
-      <BonePanel
-        clip={props.clip}
-        bone={props.bones[0]?.bone ?? ''}
-        onEdit={props.onEdit}
-        status={props.status}
-        path={props.boneKind ?? null}
-        len={props.boneLen ?? null}
-        restAng={props.boneRestAng}
-        name={props.boneName}
-        parent={props.boneParent}
-        onBone={props.onBone}
-        onDeleteBone={props.onDeleteBone}
-        parts={props.parts}
-        onBindPart={props.onBindPart}
-        picked={props.picked}
-        nodes={props.nodes}
-        onClearPose={props.onClearPose}
-      />
-    );
-  }
   if (props.clip === null || props.instanceId === null) {
     return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
   }
@@ -197,8 +139,8 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
   );
 }
 
-/** 实例面板：身份、删除、绑定骨、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, shapes, grouped, onGroup, status }: InspectorProps & { readonly instanceId: string }) {
+/** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -216,28 +158,6 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, s
           </button>
         )}
       </div>
-      {onGroup === undefined ? null : (
-        <div style={{ display: 'flex', gap: 4, paddingBottom: 4 }}>
-          <button
-            type="button"
-            data-testid="group-selection"
-            disabled={(shapes?.length ?? 0) < 2}
-            title={(shapes?.length ?? 0) < 2 ? '组合需要至少两个实例（draw 同一条）' : '把选中的实例合成一个组'}
-            onClick={() => onGroup('group')}
-          >
-            组合
-          </button>
-          <button
-            type="button"
-            data-testid="ungroup-selection"
-            disabled={grouped !== true}
-            title={grouped === true ? '拆开选中实例所属的组合' : '选中的实例不在任何组里'}
-            onClick={() => onGroup('ungroup')}
-          >
-            解组
-          </button>
-        </div>
-      )}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
           <button

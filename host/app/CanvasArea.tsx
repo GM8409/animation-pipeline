@@ -1,47 +1,32 @@
-// B3b / B6a / B6b · 画布区：挂一次孤岛，之后播放/命中都不经过 React 的渲染
+// B3b / B6a / B6b · 剪辑页画布：挂一次孤岛，之后播放/命中都不经过 React 的渲染
 //
-// 这一块是 A7 的现场。三条纪律破了任何一条，`__perf.renders === 0` 就再也测不出来：
+// 三条纪律破了任何一条，`__perf.renders === 0` 就再也测不出来：
 //   1. 播放时**不写 store**（`t` 写进去 = 每个订阅者都重渲染）；
 //   2. 命中用 `island.t()` 而不是 store 里的 `t`（播放中两者不同）；
 //   3. 画布内部分辨率固定为工程输出尺寸，坞开合只改 CSS 显示尺寸。
 //
-// B6a 加的是"允许人做的三个动作"（G12 新口径）：点选、Shift 加选、空白拖框选。
-// B6b 加第四个：拖实例——**过程只动浮层**，松手才发一条 `ins.move` 落盘（一次拖动 = 一次 `/op`）。
+// 2026-12-13：剪辑页不再画骨、不再拖骨、不再按骨架态收窄可见面。画布只做
+// “素材实例的选中框 + 拖实例 + 框选 + 缩放/平移”。
 import { useEffect, useRef } from 'react';
 import type { Box } from '../../contract/types.ts';
 import type { Stage } from '../../runtime/render.ts';
-import { clipAt, frameAt, screenBoxOf } from '../../runtime/render.ts';
 import { createClock } from '../components/clock/clock.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore, timelineStore } from './state.ts';
-import { dispatchSession } from './commands.ts';
 import { createIsland } from './canvas/island.ts';
 import type { Island, RenderOpts } from './canvas/island.ts';
-import { visibleIn } from './session.ts';
-import { boundKindsOf } from '../../runtime/bones.ts';
 import { toCanvasPoint } from './canvas/interact.ts';
 import type { Pt } from './canvas/interact.ts';
 import type { DragState } from './canvas/drag.ts';
 import { dragPx, isDrag } from './canvas/drag.ts';
 import { drawOverlay } from './canvas/overlay.ts';
-import { drawAim, drawBones, focusOf } from './canvas/bones.ts';
 import { createPointer } from './canvas/pointer.ts';
-import type { EndDrag, PoseDrag } from './canvas/pointer.ts';
-import { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Viewport } from './canvas/view.ts';
 import { IDENTITY, fitTo, zoomAt } from './canvas/view.ts';
 import { useMoveInstance } from './hooks/useMoveInstance.ts';
-import type { useBoneEdit } from './hooks/useBoneEdit.ts';
 
-export function CanvasArea({
-  stage,
-  boneEdit,
-}: {
-  stage: Stage;
-  /** 改结构（B8d3）：拖末端也走这个句柄，写 proto.json；`status` 只有坞里那条用得上。 */
-  boneEdit: ReturnType<typeof useBoneEdit>['edit'];
-}) {
+export function CanvasArea({ stage }: { readonly stage: Stage }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const islandRef = useRef<Island | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -50,18 +35,6 @@ export function CanvasArea({
   // 视图只活在会话里（不落盘、不进货 frame）：缩放/平移是"人怎么看"，不是"片子怎么拍"。
   const viewRef = useRef<Viewport>(IDENTITY);
   const panRef = useRef<Pt | null>(null);
-  // 拖骨（B7e）：只记起点角度与当前姿态增量，松手才落一条 `/op`。
-  const poseRef = useRef<PoseDrag | null>(null);
-  // 拖末端（B8d3）：改结构，与 `poseRef` 互斥；落盘走 `useBoneEdit`，写 proto.json。
-  const endRef = useRef<EndDrag | null>(null);
-  const aimRef = useRef<
-    { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
-  >(null);
-  const poses = usePoseEdit();
-  const commitPoseRef = useRef(poses.pose);
-  commitPoseRef.current = poses.pose;
-  const commitEditRef = useRef(boneEdit);
-  commitEditRef.current = boneEdit;
   // 监听器只挂一次；回调每次渲染都会变，所以从 ref 里读。
   const downRef = useRef<(event: PointerEvent) => void>(() => {});
   const moveRef = useRef<(event: PointerEvent) => void>(() => {});
@@ -71,62 +44,32 @@ export function CanvasArea({
   commitMoveRef.current = moves.move;
   const t = useSnap(timelineStore, (state) => state.t);
   const playing = useSnap(timelineStore, (state) => state.playing);
-  const mode = useSnap(timelineStore, (state) => state.mode);
   const selection = useSnap(timelineStore, (state) => state.selection);
   const total = useSnap(sceneStore, (state) =>
     state.scene === null ? 0 : state.scene.clips.reduce((sum, clip) => sum + clip.duration, 0),
   );
 
   /**
-   * 静止态要的那一层"编辑器 chrome"：三态可见面 + 选中框 + 框选带。
+   * 静止态要的那一层"编辑器 chrome"：选中框 + 框选带。
    * 直接读 store 而不是读 props：指针回调只在挂载时绑一次，闭包里的 props 会旧。
    */
   const chrome = (wanted?: number): RenderOpts => {
     const island = islandRef.current;
     const now = timelineStore.get();
     // `at` 一定要用"这次要画的那个 t"：`island.render(t, chrome())` 里 `chrome()` 先求值，
-    // 此时 `island.t()` 还是上一帧的（B8d3 手测撞出来的）——画面画在旧 t、命中按新 t，
-    // 骨看着在那儿却点不中，跳一次 `?t=` 就必红。所以调用处把 t 递进来，别回读孤岛。
+    // 此时 `island.t()` 还是上一帧的（B8d3 手测撞出来的）——画面画在旧 t、命中按新 t。
     const at = wanted ?? island?.t() ?? 0;
-    // D11：编辑 / 骨架态按"入场已完成"求值。摆位与命中都要看见完整构图——
-    // t=0.2 时那张 0.4 秒才入场的卡片必须是白色可见的，不是半透明的中间帧。
-    const edit = now.mode !== 'object';
-    const frame = frameAt(stage, at, { edit });
     const drag = dragRef.current;
     const shift = drag !== null && isDrag(drag) ? dragPx(drag) : null;
-    // 骨架态把实例压到 35%：骨链要能压在半透明部件上读出来（同 draw 的骨架态观感）。
-    const skeleton = now.mode === 'skeleton';
     return {
-      edit,
-      only: visibleIn(now.mode, now.selection, frame.instances, boundKindsOf(stage.prototypes)),
       view: viewRef.current,
-      ...(skeleton ? { dim: 0.35 } : {}),
       overlay: (raster, painted) => {
-        // 骨架态：画骨、不画实例框（draw 的骨架态里框是噪声，骨才是被选中的东西）。
-        if (now.mode === 'skeleton') {
-          // 选中了有骨的实例就只画它的骨（B7i）；没选中 / 选中的没骨就画全部，先进来看全貌。
-          // 骨架态 `shapes` 可能是空的（B8c1：选骨不动对象态选中），聚焦要回退到"骨属于谁"，
-          // 与 `hitBone` 用同一份 focus（`boneFocus`）。
-          const focus = focusOf(stage, painted, now.selection);
-          drawBones(raster, stage, painted, viewRef.current, now.selection.bones, { focus });
-          const aim = aimRef.current;
-          if (aim !== null) drawAim(raster, aim.joint, aim.pointer, aim.deg);
-        }
-        drawOverlay(
-          raster,
-          stage,
-          now.mode === 'skeleton' ? [] : now.selection.shapes,
-          painted,
-          bandRef.current,
-          shift,
-          viewRef.current,
-        );
+        drawOverlay(raster, stage, now.selection.shapes, painted, bandRef.current, shift, viewRef.current);
       },
     };
   };
 
-  // 指针三段在 `canvas/pointer.ts`：依赖全是 ref + store + 两个命令函数，
-  // 搬出去之后这个组件只剩"建孤岛、绑事件、按 t 重画"（B7g，行数顶到 400 才拆的）。
+  // 指针三段在 `canvas/pointer.ts`：依赖全是 ref + store + 一个命令函数。
   const pointer = createPointer({
     island: () => islandRef.current,
     stage,
@@ -136,13 +79,7 @@ export function CanvasArea({
     drag: dragRef,
     bandStart: bandStartRef,
     band: bandRef,
-    pose: poseRef,
-    end: endRef,
-    aim: aimRef,
     commitMove: (clipId, ids, delta) => commitMoveRef.current(clipId, ids, delta),
-    commitPose: (clipId, set) => commitPoseRef.current(clipId, set),
-    commitEnd: (kind, bone, worldAng, len, pose) =>
-      commitEditRef.current(kind, { k: 'end', bone, worldAng, len, pose }),
   });
   downRef.current = pointer.down;
   moveRef.current = pointer.move;
@@ -211,11 +148,11 @@ export function CanvasArea({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 读的是最新 store，不参与依赖
   }, [stage]);
 
-  // 静止态：`t` / 三态 / 选中变了才画一帧（seek、暂停回写、切模式都走这里）。
+  // 静止态：`t` / 选中变了才画一帧（seek、暂停回写、点选都走这里）。
   useEffect(() => {
     islandRef.current?.render(t, timelineStore.get().playing ? {} : chrome(t));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 是函数，语义等价于 mode/selection/stage
-  }, [t, stage, mode, selection]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chrome 是函数，语义等价于 selection/stage
+  }, [t, stage, selection]);
 
   // 播放：时钟只管画布；`t` 不回写 store（A7 第 1 条），暂停时才回写。
   // 播放中不叠编辑器 chrome：此刻看的是片子，不是选中框。

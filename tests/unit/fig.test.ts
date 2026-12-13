@@ -11,7 +11,7 @@ import { world } from '../../contract/types';
 import type { FigProto } from '../../contract/schema/fig';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
-import { createFig, drawFig, measureFig } from '../../runtime/interpreters/fig';
+import { createFig, drawFig, figPartBoxes, measureFig } from '../../runtime/interpreters/fig';
 
 const readProto = (relative: string): FigProto => {
   const raw = JSON.parse(
@@ -196,6 +196,27 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
 
   it('子骨转 90°：部件绕父骨末端转，不在原点', () => {
     expect(measureFig(armProto(), { arm: 90 })).toEqual({ x: 90, y: 0, w: 20, h: 20 });
+  });
+
+  it('一个素材一个盒：隔很远的部件也并进同一个 measure，不按部件拆盒', () => {
+    // 剪辑页的可选集是“素材实例”，不是部件：同一份 proto 里两个部件相隔 1000，
+    // 量出来仍是一个盒（有骨 / 无骨的部件都算），否则画布会给出多个可选对象。
+    const proto: FigProto = {
+      ...armProto(),
+      parts: [
+        ...armProto().parts,
+        { id: 'far', box: { x: 2000, y: 0, w: 20, h: 20 }, paint: { type: 'shape' } },
+      ],
+    };
+    const boxes = figPartBoxes(proto, undefined);
+    const union = {
+      x: Math.min(...boxes.map(({ box }) => box.x)),
+      y: Math.min(...boxes.map(({ box }) => box.y)),
+      w: Math.max(...boxes.map(({ box }) => box.x + box.w)) - Math.min(...boxes.map(({ box }) => box.x)),
+      h: Math.max(...boxes.map(({ box }) => box.y + box.h)) - Math.min(...boxes.map(({ box }) => box.y)),
+    };
+    expect(measureFig(proto, undefined)).toEqual(union);
+    expect(measureFig(proto, undefined).w).toBeGreaterThan(1000);
   });
 
   it('unit 是骨与部件的公共尺度', () => {

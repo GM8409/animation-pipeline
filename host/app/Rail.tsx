@@ -44,7 +44,7 @@ export function Rail({
         type="button"
         data-testid="rail-layers"
         data-on={open && view === 'layers' ? '1' : '0'}
-        title="图层管理器：这一段的实例与组合"
+        title="图层管理器：这一段的实例（一个素材一个实例，不展开部件 / 骨）"
         onClick={() => onView('layers')}
       >
         图层（本段实例）

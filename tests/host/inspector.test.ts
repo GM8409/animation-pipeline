@@ -10,11 +10,40 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { paramFields, writeAt, eraseAt } from '../../host/app/params';
 import { patchBehavior, EditError } from '../../host/app/patch';
-import { Inspector } from '../../host/app/docks/Inspector';
+import { Inspector as ClipInspector } from '../../host/app/docks/Inspector';
+import { BonePanel } from '../../host/app/docks/BonePanel';
 import { dispatchSession } from '../../host/app/commands';
 import { timelineStore } from '../../host/app/state';
 import type { Clip } from '../../contract/schema/clip';
 import { ClipSchema } from '../../contract/schema/clip';
+
+// 剪辑页的 `Inspector` 不再分派骨架面板；骨架面板自己的用例还在这个文件里，
+// 所以测试侧做一层显式适配：有 `bones` 就渲染 `BonePanel`，否则交给剪辑检查器。
+// 这不是产品路径，只是把“剪辑页没有骨入口”和“绘画台骨面板仍有测试”分开。
+const Inspector = (props: Record<string, unknown>) => {
+  const bones = props.bones as readonly { bone: string }[] | undefined;
+  if (bones !== undefined && bones.length > 0) {
+    return createElement(BonePanel, {
+      clip: props.clip,
+      bone: bones[0]?.bone ?? '',
+      onEdit: props.onEdit,
+      status: props.status,
+      path: (props.boneKind as string | null | undefined) ?? null,
+      len: (props.boneLen as number | null | undefined) ?? null,
+      restAng: props.boneRestAng as number | undefined,
+      name: props.boneName as string | null | undefined,
+      parent: props.boneParent,
+      onBone: props.onBone,
+      onDeleteBone: props.onDeleteBone,
+      parts: props.parts,
+      onBindPart: props.onBindPart,
+      picked: props.picked,
+      nodes: props.nodes,
+      onClearPose: props.onClearPose,
+    } as never);
+  }
+  return createElement(ClipInspector, props as never);
+};
 
 // React 19 的 act 只在"知道自己被 act 着"时才同步刷，缺这句会打一堆 stderr 警告。
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,31 +146,6 @@ describe('会话 · 选块与选骨', () => {
     dispatchSession({ k: 'select.bid', bid: 'b2' });
     dispatchSession({ k: 'select', id: 'T:line1' });
     expect(timelineStore.get().bid).toBeNull();
-  });
-
-  it('select.bone：只写骨、不动对象态选中（draw 的 selectBone 不改 shapeId），块选中同时清掉', () => {
-    dispatchSession({ k: 'select.clear' });
-    dispatchSession({ k: 'select.bid', bid: 'b2' });
-    dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
-    expect(timelineStore.get().selection).toEqual({ shapes: [], bones: [{ instance: 'A', bone: 'b23' }] });
-    // 检查器盯谁：对象态选中集是空的，只能从骨回退到它的实例。
-    expect(timelineStore.get().selectedId).toBe('A');
-    expect(timelineStore.get().bid).toBeNull();
-  });
-
-  it('select.bone：已有对象态选中时不被骨改写', () => {
-    dispatchSession({ k: 'select', id: 'T:line1' });
-    dispatchSession({ k: 'select.bone', id: 'A', bone: 'b23' });
-    expect(timelineStore.get().selection.shapes).toEqual(['T:line1']);
-    expect(timelineStore.get().selectedId).toBe('T:line1');
-  });
-});
-
-describe('会话 · 选块与选骨（续）', () => {
-  it('select.bone 之后再选实例：骨选中被清、实例成为唯一选中', () => {
-    dispatchSession({ k: 'select.bone', id: 'A', bone: 'root' });
-    dispatchSession({ k: 'select', id: 'T:line1' });
-    expect(timelineStore.get().selection).toEqual({ shapes: ['T:line1'], bones: [] });
   });
 });
 

@@ -2168,3 +2168,17 @@
 - 拍板 2：剪辑页**不展开组**。一个素材进入剪辑页 = 一个实例；该素材所有部件（有骨 / 无骨、绑定 / 未绑定、隔多远）共用一个包围盒，不按组 / 部件 / 骨拆成多个可选对象。
 - 文档：`docs/reviews/2026-12-13-clip-area-investigation.md` 的“待拍板”改为“已拍板”；`docs/reviews/2026-12-13-clip-area-design.md` 的实例语义、命令表、画布包围盒、验收清单、风险表同步更新。
 - 本轮仍未改代码。
+
+## #145 · 2026-12-13 · 剪辑页剥离三态 / 骨架结构；姿态只读通道
+
+- `host/app` 去掉对象 / 编辑 / 骨架三态：`ToolBar` 只留播放 / 时钟 / 撤销；`AppShell` 只留空格播放。
+- `clip-session.ts` 取代剪辑页的三态选中：只有素材实例 id，没有 `BoneRef` / `groups` / `visibleIn`；`commands.ts` 收成 select / select.box / select.bid / seek / play / pause。
+- 画布：`CanvasArea` / `canvas/pointer.ts` 删除画骨、拖骨、拖末端、骨架态可见面；只保留点选、Shift 加减选、拖实例、框选、缩放 / 平移。
+- 侧栏：删除骨树、加根骨、组徽标；`Rail` 的图层入口文案改成“一段的实例（一个素材一个实例）”。
+- 检查器：删除 `BonePanel` 分派与组合 / 解组按钮；实例面板只留身份、行为块与参数。`BonePanel` / `PartBinds` 仍留给 `host/paint`。
+- 新增 `PoseChannels` 窄坞：按当前实例的原型只读列 `pose:<骨>` 通道，写的是当前 clip 的行为块，不出现骨长 / 父骨 / 静息角 / 绑定 / 删骨；复位按钮明确写“本段全部”。
+- `vite.config.ts` 构建入口补 `paint`：产物同时有 `app / paint / play / cam` 四个 HTML。
+- 守卫：`tests/host/clip-boundary.test.ts` 7 条静态断言（入口、会话、画布、检查器、构建入口）；旧 `drag-end` 集成测试随剪辑页拖骨一起删除，拖骨行为归绘画台后续补测。
+- 测试：`check:types` 0；`npm run build` 0（四个 HTML）；`check-layers / check-size / check-migrate` 0；`fig.test.ts` 27 条含新“隔很远部件仍一个盒”用例。全量 91 文件 / 869 条中仅 `dispatch.test.ts` 两条往返耗时门限受本机负载影响红（热往返 149.6ms / 首取 372.9ms，非剪辑页逻辑），其余全绿。
+- 实机：内置浏览器打开 `_rig-test` 剪辑页，确认无三态 / 骨树 / 绑定；实例列表、实例选中、`pose:fore` 通道与已有 `b2` 块可见；播放 / 暂停可切。截图 `docs/shots/2026-12-13-clip-boundary.png`。
+- 架构口径追加：绘画台与剪辑页已是一个 app 多页，后续可抽 `lib/` 共享层（优先圆角 / 实例渲染等纯逻辑）；本批不混做，避免职责剥离与共享层搬迁同刀。

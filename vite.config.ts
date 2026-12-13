@@ -29,6 +29,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: 'host/app/index.html',
+        paint: 'host/paint/index.html',
         play: 'host/play/index.html',
         cam: 'host/cam/index.html',
       },

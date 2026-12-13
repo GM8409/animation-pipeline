@@ -1,33 +1,20 @@
-// B7g · 画布的指针三段（down / move / up）：从 `CanvasArea` 搬出来，行为一字不改
+// 剪辑页画布指针：点选 / Shift 加选 / 拖实例 / 空白框选 / 平移 / 缩放
 //
-// 搬的原因只有一条：`CanvasArea.tsx` 顶到 399 行（硬线 400），而它还要继续长。
-// 指针逻辑的依赖全部是 ref + store + 两三个命令函数，搬出去之后组件只剩
-// "建孤岛、绑事件、按 t 重画"——没有一处需要读 props 的新状态。
-//
-// 三段各自是模块级函数（`createPointer` 只做组装）：一个 175 行的工厂会被
-// check-size 判成"同时在管三件事"，事实也如此。
-//
-// 一个约定保持不动：`drag` / `band` / `pose` 三者互斥，且**先判 pan**
-// （中键平移最优先，任何模态下都不该改选中）。
+// 2026-12-13：脱离绘画台三态。这里不再有 `grabBone` / `grabEnd` / `PoseDrag`：
+// 骨结构编辑和拖骨属于 `host/paint`。剪辑页只命中素材实例，拖的是实例的 `at`。
 import type { Box } from '../../../contract/types.ts';
 import type { Stage } from '../../../runtime/render.ts';
 import { clipAt, frameAt, screenBoxOf } from '../../../runtime/render.ts';
 import { dispatchSession } from '../commands.ts';
-import { sceneStore, timelineStore } from '../state.ts';
-import { boxSelect, expandGroups, visibleIn } from '../session.ts';
-import type { BoneRef } from '../session.ts';
+import { boxSelect } from '../clip-session.ts';
+import { timelineStore } from '../state.ts';
 import type { Island, RenderOpts } from './island.ts';
 import { toCanvasPoint } from './interact.ts';
 import type { Pt } from './interact.ts';
-import { DRAG_MIN_PX, dragPx, dragStart, dragTo, isDrag, worldDeltaOf } from './drag.ts';
+import { DRAG_MIN_PX, dragStart, dragTo, dragPx, isDrag, worldDeltaOf } from './drag.ts';
 import type { DragState } from './drag.ts';
-import { focusOf, hitBone, jointOf, tipOf } from './bones.ts';
-import { boundKindsOf, boneTreeOf } from '../../../runtime/bones.ts';
-/** 末端命中容差（画布像素）：比骨线的 6px 宽一点——末端是个圆点，目标是抓住它。 */
-const END_HIT = 10;
 import type { Viewport } from './view.ts';
 import { panBy } from './view.ts';
-import type { PoseSet } from '../patch.ts';
 
 /** 一个可写的槽。用结构类型而不是 React 的 `MutableRefObject`：这一层不认 React。 */
 export interface Slot<T> {
@@ -41,37 +28,6 @@ const normRect = (a: Pt, b: Pt): Box => ({
   h: Math.abs(b.y - a.y),
 });
 
-/** 关节 → 指针的角度（度）。取景只有等比缩放与平移，屏幕角度可以直接当世界角度用。 */
-const angleOf = (a: { readonly x: number; readonly y: number }, b: Pt): number =>
-  (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-
-/** 一次拖骨：按下时的角度与姿态增量，松手时用"起点 + 角度差"算最终 deg。 */
-export interface PoseDrag {
-  readonly ref: BoneRef;
-  readonly joint: { readonly x: number; readonly y: number };
-  readonly ang0: number;
-  readonly deg0: number;
-  deg: number;
-}
-
-/**
- * 一次拖末端（B8d3）：同时改长度与朝向，松手才落盘。
- *
- * `len0`/`deg0` 是按下那一刻的样子（用来判"有没有真拖"），`scale` 是"每原型单位多少像素"
- * ——从关节到末端的屏幕距离除原长得到，缩放与 `unit` 都含在里面，不用另算。
- */
-export interface EndDrag {
-  readonly ref: BoneRef;
-  readonly kind: string;
-  readonly joint: { readonly x: number; readonly y: number };
-  readonly len0: number;
-  readonly deg0: number;
-  readonly scale: number;
-  readonly pose: Readonly<Record<string, number>>;
-  len: number;
-  deg: number;
-}
-
 export interface PointerDeps {
   readonly island: () => Island | null;
   readonly stage: Stage;
@@ -81,16 +37,7 @@ export interface PointerDeps {
   readonly drag: Slot<DragState | null>;
   readonly bandStart: Slot<Pt | null>;
   readonly band: Slot<Box | null>;
-  readonly pose: Slot<PoseDrag | null>;
-  /** 正在拖末端（B8d3）：与 `pose` 互斥——一个改结构、一个改姿态。 */
-  readonly end: Slot<EndDrag | null>;
-  readonly aim: Slot<
-    { readonly joint: { readonly x: number; readonly y: number }; readonly pointer: Pt; readonly deg: number } | null
-  >;
   readonly commitMove: (clipId: string, ids: readonly string[], delta: { readonly dx: number; readonly dy: number }) => Promise<unknown>;
-  readonly commitPose: (clipId: string, set: PoseSet) => Promise<unknown>;
-  /** 改结构（B8d3）：`{k:'end'}` 交给 `useBoneEdit`，写的是 proto.json。 */
-  readonly commitEnd: (kind: string, bone: string, worldAng: number, len: number, pose: Readonly<Record<string, number>>) => Promise<unknown>;
 }
 
 export interface PointerHandlers {
@@ -98,9 +45,6 @@ export interface PointerHandlers {
   readonly move: (event: PointerEvent) => void;
   readonly up: (event: PointerEvent) => void;
 }
-
-/** 组表为空时的常量：`expandGroups` 见到空表原样返回，省掉每次点选一个 Map（与 commands 同一条）。 */
-const NO_GROUPS: ReadonlyMap<string, readonly string[]> = new Map();
 
 /** 抓一个指针（合成事件没有真实 pointerId，捕获会抛：抓不到也照样收 move/up）。 */
 const capture = (island: Island, event: PointerEvent): void => {
@@ -119,84 +63,9 @@ const release = (island: Island, event: PointerEvent): void => {
   }
 };
 
-/** 骨架态点骨：选中 + 起"拖骨"。返回 true 表示这件事已经处理完（B7d / B7e）。 */
-function grabBone(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt): boolean {
-  const { stage, view, pose } = deps;
-  // 与 `drawBones` 同一个 focus：**看得见的骨才点得中**（B7i），否则画面上只有三根，
-  // 点在空白处却选中了另一只实例的骨，那就是最坏的一种"说不清改谁"。
-  const aiming = island.frame() ?? frameAt(stage, island.t(), { edit: true });
-  const focus = focusOf(stage, aiming, timelineStore.get().selection);
-  const bone = hitBone(stage, aiming, view.current, point.x, point.y, { focus });
-  if (bone === null) return false;
-
-  // Shift 点骨 = 多选（draw 的 `boneIds()` 是一组）：只改选中集、不起拖，手一挪就改姿态会和"攒多根"打架。
-  dispatchSession({ k: 'select.bone', id: bone.instance, bone: bone.bone, additive: event.shiftKey });
-  if (event.shiftKey) return true;
-  // 按下不动 = 只选中；挪超过 1° 才算在转（松手时才判）。
-  const frame = frameAt(stage, island.t(), { edit: true });
-  const joint = jointOf(stage, frame, view.current, bone);
-  const deg0 = frame.instances.find((item) => item.id === bone.instance)?.structure[bone.bone] ?? 0;
-  if (joint !== null) {
-    pose.current = { ref: bone, joint, ang0: angleOf(joint, point), deg0, deg: deg0 };
-    capture(island, event);
-  }
-  return true;
-}
-
-/**
- * 装配态点"选中骨的末端"：起拖改 `ang/len`（draw 的 `test_drag_bone_end_changes_length_and_undo`）。
- *
- * 只在 `edit` 态生效：骨架态点骨是"选中"（B8c1），装配态点末端才是"改形状"——
- * 与 draw 的"骨架树只做选择，改骨切到装配"同一条。
- */
-function grabEnd(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt): boolean {
-  const { stage, view, end } = deps;
-  const aiming = island.frame() ?? frameAt(stage, island.t(), { edit: true });
-  // 选中的骨优先；没选中就从"点在哪根骨上"认——点在末端 10px 内才继续，比"必须先选骨"
-  // 少一步（draw 靠骨架树选中，我们没有骨树列表，只能让"点末端"自己带出目标）。
-  const ref =
-    timelineStore.get().selection.bones[0] ?? hitBone(stage, aiming, view.current, point.x, point.y, { tolerance: END_HIT });
-  if (ref === null) return false;
-  const instance = aiming.instances.find((item) => item.id === ref.instance);
-  const proto = instance === undefined ? undefined : stage.prototypes.find((item) => item.kind === instance.proto);
-  if (instance === undefined || proto === undefined) return false;
-  const node = boneTreeOf(proto).find((item) => item.id === ref.bone);
-  const len0 = node?.len ?? 0;
-  // 零长的骨拖末端没有"每单位几像素"可算，等它先有长度（draw 的默认子骨长分支也是这条路）。
-  if (len0 < 1e-6) return false;
-
-  const joint = jointOf(stage, aiming, view.current, ref);
-  const tip = tipOf(stage, aiming, view.current, ref);
-  if (joint === null || tip === null) return false;
-  if (Math.hypot(point.x - tip.x, point.y - tip.y) > END_HIT) return false;
-
-  const scale = Math.hypot(tip.x - joint.x, tip.y - joint.y) / len0;
-  if (!(scale > 0)) return false;
-  const deg0 = angleOf(joint, tip);
-  end.current = {
-    ref,
-    kind: instance.proto,
-    joint,
-    len0,
-    deg0,
-    scale,
-    pose: instance.structure,
-    len: len0,
-    deg: deg0,
-  };
-  dispatchSession({ k: 'select.bone', id: ref.instance, bone: ref.bone });
-  capture(island, event);
-  return true;
-}
-
-/** 点中一个实例时的分派：Shift 只加选、骨架态不选中、其余进拖动。 */
+/** 点中一个实例：Shift 只加选，其余进拖动。 */
 function grabInstance(deps: PointerDeps, island: Island, event: PointerEvent, point: Pt, hit: string): void {
   const { drag } = deps;
-  // 骨架态点部件 = 什么都不做（B8c1）。抄 draw 的 `test_instances_are_not_selectable_until_bind_pick`：
-  // 普通骨架态点实例之后 `shapeId` 仍是 `None`。骨架态里唯一允许改选中集的点击是"点骨"。
-  // B7d 曾在这里"点实例 = 选它第一根 `pose:` 骨"，那是替用户猜他要哪根骨，draw 没有这条。
-  // 绑定不再走指针（2026-12-12）：它在实例属性面板里按骨名勾选，不在这里点谁绑谁。
-  if (timelineStore.get().mode === 'skeleton') return;
   if (event.shiftKey) {
     // Shift 只改选中，不起拖：加选时手还在动，直接进拖动会拖错一组。
     dispatchSession({ k: 'select', id: hit, additive: true });
@@ -220,11 +89,6 @@ function onDown(deps: PointerDeps, event: PointerEvent): void {
   }
   if (event.button !== 0) return;
   const point = toCanvasPoint(island.canvas, event);
-  // 骨架态先点骨：骨是这一态真正被操作的东西，落在部件上才回落到"无操作"（B8c1）。
-  if (timelineStore.get().mode === 'skeleton' && grabBone(deps, island, event, point)) return;
-  // 装配态先认"选中骨的末端"（B8d3）：这是改结构的入口，比"拖实例"更具体。
-  if (timelineStore.get().mode === 'edit' && grabEnd(deps, island, event, point)) return;
-
   const hit = island.hitAll(point.x, point.y)[0] ?? null;
   if (hit !== null) {
     grabInstance(deps, island, event, point, hit);
@@ -254,28 +118,13 @@ function onMove(deps: PointerDeps, event: PointerEvent): void {
     island.render(island.t(), deps.chrome());
     return;
   }
-  const bone = deps.pose.current;
-  if (bone !== null) {
-    bone.deg = bone.deg0 + angleOf(bone.joint, point) - bone.ang0;
-    deps.aim.current = { joint: bone.joint, pointer: point, deg: bone.deg };
-    island.render(island.t(), deps.chrome());
-    return;
-  }
-  const tip = deps.end.current;
-  if (tip !== null) {
-    tip.deg = angleOf(tip.joint, point);
-    tip.len = Math.max(0, Math.hypot(point.x - tip.joint.x, point.y - tip.joint.y) / tip.scale);
-    deps.aim.current = { joint: tip.joint, pointer: point, deg: tip.deg };
-    island.render(island.t(), deps.chrome());
-    return;
-  }
   const from = deps.bandStart.current;
   if (from === null) return;
   deps.band.current = normRect(from, point);
   island.render(island.t(), deps.chrome());
 }
 
-/** 松手：拖实例 / 拖骨 / 框选，三选一；每次最多落一条 `/op`。 */
+/** 松手：拖实例 / 框选，二选一；每次最多落一条 `/op`。 */
 function onUp(deps: PointerDeps, event: PointerEvent): void {
   const island = deps.island();
   if (island === null) return;
@@ -294,40 +143,9 @@ function onUp(deps: PointerDeps, event: PointerEvent): void {
     island.render(island.t(), deps.chrome());
     if (isDrag(dragged)) {
       const at = island.t();
-      const frame = frameAt(stage, at, { edit: timelineStore.get().mode !== 'object' });
+      const frame = frameAt(stage, at);
       const depth = frame.instances.find((item) => item.id === dragged.ids[0])?.depth ?? 1;
       void deps.commitMove(clipAt(stage, at).clip.id, dragged.ids, worldDeltaOf(stage, at, dragPx(dragged), depth));
-    }
-    return;
-  }
-
-  const bone = deps.pose.current;
-  if (bone !== null) {
-    deps.pose.current = null;
-    deps.aim.current = null;
-    release(island, event);
-    island.render(island.t(), deps.chrome());
-    if (Math.abs(bone.deg - bone.deg0) > 1) {
-      const at = island.t();
-      void deps.commitPose(clipAt(stage, at).clip.id, {
-        instance: bone.ref.instance,
-        bone: bone.ref.bone,
-        deg: bone.deg,
-        at: clipAt(stage, at).local,
-      });
-    }
-    return;
-  }
-
-  const tip = deps.end.current;
-  if (tip !== null) {
-    deps.end.current = null;
-    deps.aim.current = null;
-    release(island, event);
-    island.render(island.t(), deps.chrome());
-    // 同一套"真拖才算"的门槛：转 1° 或长了 1 像素以上才写盘，原地点一下不算改。
-    if (Math.abs(tip.deg - tip.deg0) > 1 || Math.abs(tip.len - tip.len0) * tip.scale > 1) {
-      void deps.commitEnd(tip.kind, tip.ref.bone, tip.deg, tip.len, tip.pose);
     }
     return;
   }
@@ -347,23 +165,15 @@ function onUp(deps: PointerDeps, event: PointerEvent): void {
   island.render(island.t(), deps.chrome());
 }
 
-/**
- * 框选落一次选中：只在"画得出来的东西"里选（2026-12-12，draw 的 `hitCandidates` 同一条：
- * `modePolicy.js:153-169` 全走 `shapeInSpace`）。骨架态只画已绑实例，框选却按全表算的话，
- * 会选中一个刚才根本没画在画布上的实例——看不见却被选中，是最坏的一种"说不清改谁"。
- */
+/** 框选落一次选中：一个素材一个盒子，框到盒子就选中这个实例。 */
 function selectBand(deps: PointerDeps, island: Island, rect: Box): void {
   const { stage } = deps;
   const at = island.t();
-  const mode = timelineStore.get().mode;
-  const frame = frameAt(stage, at, { edit: mode !== 'object' });
-  const only = visibleIn(mode, timelineStore.get().selection, frame.instances, boundKindsOf(stage.prototypes));
-  const boxes = frame.instances
-    .filter((item) => only === null || only.has(item.id))
-    .map((item) => ({
-      id: item.id,
-      box: screenBoxOf(stage, at, item.box, undefined, item.depth),
-    }));
+  const frame = frameAt(stage, at);
+  const boxes = frame.instances.map((item) => ({
+    id: item.id,
+    box: screenBoxOf(stage, at, item.box, undefined, item.depth),
+  }));
   dispatchSession({ k: 'select.box', ids: boxSelect(rect, boxes) });
 }
 
