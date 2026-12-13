@@ -355,6 +355,21 @@ export function createFig(proto: FigProto): Material {
     measure(view) {
       return measureFig(proto, view.structure);
     },
+    inspect(view) {
+      if (proto.bones.length === 0) return [];
+      return [{
+        id: 'bones',
+        label: '骨',
+        fields: proto.bones.map((bone) => ({
+          key: `pose:${bone.id}`,
+          label: bone.name ?? bone.id,
+          control: 'boneAngle' as const,
+          valuePath: 'state' as const,
+          unit: 'deg' as const,
+          readOnly: true,
+        })),
+      }];
+    },
     draw(raster, view) {
       drawFig(proto, view.structure, raster, view.at, view.content.text);
     },
