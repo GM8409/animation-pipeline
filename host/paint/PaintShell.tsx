@@ -33,6 +33,8 @@ import { PaintCanvas } from './canvas/PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './docks/PaintSide.tsx';
 import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
+import { docksPropsOf } from './docks/paint-right-props.tsx';
+import { PaintSideBlock } from './docks/PaintSideBlock.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 import type { PaintAddMode, PaintEditSub } from './canvas/paint-points.ts';
 import type { PaintCreateTool } from './ops/paint-create.ts';
@@ -245,133 +247,18 @@ function PaintStageBlock({ paint }: { readonly paint: PaintState }) {
   return <PaintStage {...stagePropsOf(paint)} pullMode={paint.pull !== null} onPullPart={paint.pullPart} />;
 }
 
-/** 右侧三块（坞 / 侧栏 / 路径面板）；单独成函数只是为了把 `PaintBody` 压回 80 行硬线。 */
-function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { state, kind, view, open, picker, bone, part, selParts, selBones, removePart, removeBone, clearSelection, pickPartsRaw, layer, setLayer, duplicateProto, renameProto, deleteProto, point, point2, setPoint2, editSub, edges, setEdges, faces, setFaces, addMode, setAddMode, setEditSub, skeleton, edit, mode, skeletonTab, setSkeletonTab, pose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, show, setShow, setBone, setPart, setKind, setPicker, newProto, openProject, actions, policy, scene, pending, commitPending, cancelPending, boneChain, addRoot, weight } = paint;
-  const { found, tree, node } = scene;
-  const boneBatch = edit && editSub === 'bone' && selBones.length > 0 && found?.proto.engine === 'fig'
-    ? <PaintBoneBatch
-        proto={found.proto}
-        bones={selBones}
-        onEdit={(change) => { if (scene.current !== null) void actions.onBone(scene.current, change); }}
-        showBuffer={weight.showBuffer}
-        onShowBuffer={weight.setShowBuffer}
-      />
-    : null;
-  const selectionDock = selParts.length + selBones.length > 1 || (mode === 'object' && selBones.length > 0) ? (
-    <PaintSelectionDock found={found} parts={selParts} bones={selBones} boneBatch={boneBatch} onClear={clearSelection}
-      onRemovePart={removePart} onRemoveBone={removeBone} unbindReason={policy.actions.unbind.reason}
-      onDeleteSelected={() => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); }}
-      onUnbind={() => { actions.onUnbind(selParts, selBones); }} onGroup={() => { void actions.onGroup(selParts); }}
-      onUngroup={() => { void actions.onUngroup(selParts).then((ids) => { if (ids.length > 0) pickPartsRaw(ids, false); }); }} onArea={(op, ids) => { void actions.onArea(op, ids).then((next) => { if (next.length > 0) pickPartsRaw(next, false); }); }} />
-  ) : null;
+/** 右侧三块（坞 / 侧栏 / 路径面板）。
+ *
+ * P2：坞的 40 多条 props → `docks/paint-right-props.tsx` 的 `docksPropsOf()`，
+ * 侧栏 → `docks/PaintSideBlock.tsx`。这里只剩"挂三块"。 */
+function PaintRight({ paint }: { readonly paint: PaintState }) {
+  const { open, picker, setPicker, openProject } = paint;
   return (
     <>
-      <PaintDocks
-        found={found}
-        node={node}
-        tree={tree}
-        bone={bone}
-        part={part}
-        layer={layer}
-        skeleton={skeleton}
-        policy={paint.policy}
-        edit={edit}
-        editSub={editSub}
-        skeletonTab={skeletonTab}
-        onSkeletonTab={setSkeletonTab}
-        onEnterBone={() => setEditSub('bone')}
-        pose={pose}
-        ik={ik}
-        ikOn={ikOn}
-        weightDock={<PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} />}
-        selectionDock={selectionDock}
-        refDock={<RefDock refs={paint.refs} />}
-        logDock={<PaintLogDock entries={paint.log.entries} />}
-        weightMarks={poseWeightMarks({ weight })}
-        onResetPose={resetPose}
-        onSetIk={setIkChain}
-        onClearIk={clearIk}
-        onToggleIk={toggleIk}
-        addMode={addMode}
-        point={point}
-        point2={point2}
-        edges={edges}
-        faces={faces}
-        createTool={createTool}
-        createOpts={createTool === null ? {} : createOpts[createTool]}
-        hasPending={pending !== null}
-        bonePending={boneChain.count > 0}
-        pendingName={pending?.part.name ?? null}
-        onFinishCreate={boneChain.count > 0 ? boneChain.finish : commitPending}
-        onCancelCreate={boneChain.count > 0 ? boneChain.cancel : cancelPending}
-        show={show}
-        onShow={setShow}
-        onTool={setCreateTool}
-        onCreateOpt={(next) => {
-          if (createTool !== null) setCreateOpt(createTool, next);
-        }}
-        onAddRoot={addRoot}
-        onAddMode={setAddMode}
-        onConnect={(a, b) => {
-          if (part !== null) actions.onConnect(part, a, b);
-          setPoint2(null);
-        }}
-        onPick={setBone}
-        onBone={(path, change) => { const before = change.k === 'delete' ? scene.tree.find((item) => item.id === change.bone) : null; void actions.onBone(path, change)?.then((ok) => { if (ok === true && change.k === 'delete') setBone(before?.parent ?? scene.tree.find((item) => item.id !== change.bone)?.id ?? null); }); }}
-        onBindPart={actions.onBindPart}
-        onUnbind={(id) => { actions.onUnbind([id], []); }}
-        onPickPart={setPart}
-        facePick={paint.split.facePick}
-        onSplitFacePick={paint.split.start}
-        onBox={actions.onBox}
-        onRadius={actions.onRadius}
-        onStyle={actions.onStyle}
-        onAlpha={paint.liveEdit.onPartAlpha}
-        onAlphaEnd={paint.liveEdit.onPartAlphaCommit}
-        onRename={actions.onRename}
-        onDeletePart={(id) => {
-          void actions.onDeletePart(id).then((ok) => {
-            if (ok) setPart(null);
-          });
-        }}
-        {...brushDockProps(paint.brush)}
-        {...fieldDockProps(paint)}
-        {...edgeDockActions(actions, part, edges, () => setEdges([]), faces, () => setFaces([]), (id) => { setPart(id); setFaces([]); })}
-      />      {open ? (
-        <PaintSide
-          state={state}
-          kind={kind}
-          view={view}
-          part={part} onPickPart={setPart}
-          layer={layer}
-          onPickLayer={(id) => { setLayer(id); setPart(null); }}
-          onLayerAdd={() => { void actions.onLayer({ k: 'layerAdd' }).then((id) => { if (id !== null) setLayer(id); }); }}
-          onLayerDup={(id) => { void actions.onLayer({ k: 'layerDup', layer: id }).then((next) => { if (next !== null) setLayer(next); }); }}
-          onLayerDelete={(id) => { void actions.onLayer({ k: 'layerDelete', layer: id }).then(() => { setLayer(null); setPart(null); }); }}
-          onLayerEdit={(change) => { void actions.onLayer(change); }}
-          onLayerPreview={paint.liveEdit.onLayerPreview}
-          onLayerCommit={paint.liveEdit.onLayerCommit}
-          onFocusLayer={paint.focusLayer}
-          mode={paint.mode}
-          pull={paint.pull}
-          onPull={paint.togglePull}
-          onPick={(next) => {
-            setKind(next);
-            setBone(null);
-            setPart(null);
-            setLayer(null);
-          }}
-          onNewProto={newProto}
-          onProtoDup={duplicateProto}
-          onProtoRename={renameProto}
-          onProtoDelete={deleteProto}
-          onNewProject={() => setPicker('new')}
-          onOpenProject={() => setPicker('open')}
-        />
-      ) : null}
+      <PaintDocks {...docksPropsOf(paint)} />
+      {open ? <PaintSideBlock paint={paint} /> : null}
       {picker === null ? null : (
-        <PaintPicker mode={picker} root={state.root} onDone={openProject} onClose={() => setPicker(null)} />
+        <PaintPicker mode={picker} root={paint.state.root} onDone={openProject} onClose={() => setPicker(null)} />
       )}
     </>
   );

@@ -15,7 +15,11 @@ import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
 import type { CreateOptions, PaintCreateTool } from '../ops/paint-create.ts';
 import type { PaintPolicy } from '../ops/paint-policy.ts';
 
-export type PaintDocksProps = {
+/** 分两组拼装用（`paint-right-props.tsx` 的两个 helper 各交一组），合起来才是 `PaintDocksProps`。 */
+export type PaintDocksProps = PaintDocksBase & PaintDocksEdit;
+
+/** 组一：选了什么 / 什么态 / 三个外挂节点。 */
+export type PaintDocksBase = {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
   readonly tree: readonly BoneNode[];
@@ -48,6 +52,10 @@ export type PaintDocksProps = {
   readonly onSetIk?: () => void;
   readonly onClearIk?: () => void;
   readonly onToggleIk?: () => void;
+};
+
+/** 组二：编辑 / 创建 / 拾取的回调与它们的即时状态。 */
+export type PaintDocksEdit = {
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
