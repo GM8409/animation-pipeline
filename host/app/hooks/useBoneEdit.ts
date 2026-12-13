@@ -136,6 +136,12 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return change.bone === null
         ? `已把部件 ${change.part} 解绑成无骨（几何没动，${ms} ms）`
         : `已把部件 ${change.part} 绑到 ${change.bone}（几何没动，${ms} ms）`;
+    case 'boneAll':
+      return change.bone === null
+        ? `已把 ${change.parts.length} 块一起解绑（几何没动，${ms} ms）`
+        : `已把 ${change.parts.length} 块绑到 ${change.bone}（几何没动，${ms} ms）`;
+    case 'bones':
+      return `已把 ${change.parts.length} 块绑到 ${change.bones.length} 节骨链（${change.bones.join(' → ')}；已有权重保留，${ms} ms）`;
     case 'root':
       return `已加根骨 ${bone}（竖直、默认长度，${ms} ms）`;
     case 'chain':

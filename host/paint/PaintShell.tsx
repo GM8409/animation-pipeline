@@ -160,7 +160,7 @@ function usePaintState() {
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones);
   const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
-  const bind = usePaintBind(actions.onBindParts, selParts, part, mode);
+  const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode);
   const undo = usePaintUndo(draft, () => {
     setBone(null);
     setPart(null);
@@ -234,7 +234,7 @@ function PaintBody() {
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, selParts, pickParts, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain, bindPick, weight } = paint;
+  const { bone, part, selParts, selBones, pickParts, skeleton, edit, editSub, addMode, point, point2, edges, face, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFace, setAddMode, actions, scene, beginPending, boneChain, bindPick, weight } = paint;
   const { pose, setPose, skeletonTab, ik, ikOn } = paint;
   const { found, width, height } = scene;
   return (
@@ -243,6 +243,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       width={width}
       height={height}
       bone={bone}
+      selBones={selBones}
       part={part}
       parts={selParts}
       onPickParts={pickParts}

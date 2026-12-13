@@ -18,6 +18,7 @@ export function PaintStage({
   width,
   height,
   bone,
+  selBones = [],
   part,
   parts = [],
   onPickParts,
@@ -67,6 +68,7 @@ export function PaintStage({
   readonly width: number;
   readonly height: number;
   readonly bone: string | null;
+  readonly selBones?: readonly string[];
   readonly part: string | null;
   readonly parts?: readonly string[];
   readonly skeleton: boolean;
@@ -91,7 +93,7 @@ export function PaintStage({
   readonly fitKey?: number;
   readonly finishKey?: number;
   readonly cancelKey?: number;
-  readonly onPick: (bone: string) => void;
+  readonly onPick: (bone: string | null, additive?: boolean) => void;
   readonly onBindPart?: (bone: string) => void;
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
@@ -142,9 +144,10 @@ export function PaintStage({
         width={width}
         height={height}
         bone={bone}
+        selBones={selBones}
         part={part}
         parts={parts}
-        showBones={skeleton || (edit && editSub === 'bone') || bindPick}
+        showBones={skeleton || (edit && editSub === 'bone') || bindPick || (!skeleton && !edit)}
         boneEdit={edit && editSub === 'bone'}
         weight={weight}
         tree={tree}

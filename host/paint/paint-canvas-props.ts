@@ -18,6 +18,8 @@ export interface PaintCanvasProps {
   readonly width: number;
   readonly height: number;
   readonly bone: string | null;
+  /** 骨多选整组（含 active）：骨链叠层把每根都点亮（draw 的多骨选择观感）。 */
+  readonly selBones?: readonly string[];
   readonly part: string | null;
   /** 对象态多选的整组（含 active）；只用于画每块的细框与整组框。 */
   readonly parts?: readonly string[];
@@ -55,7 +57,7 @@ export interface PaintCanvasProps {
   readonly showAxes?: boolean;
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
-  readonly onPick: (bone: string, additive?: boolean) => void;
+  readonly onPick: (bone: string | null, additive?: boolean) => void;
   readonly onBindPart?: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;

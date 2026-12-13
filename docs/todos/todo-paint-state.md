@@ -35,9 +35,11 @@
 - 多选阶段 C（三·组缩放）已落（2026-12-13）：`scale` / `scaleAll` 编辑绕局部点等比缩（点 / 盒 / 支点一起缩、`rot` 保留、原子）；组框补 draw 的 8 个方柄，拖任一都绕整组中心按投影比等比缩（下限 0.02），旋转柄是第 9 个。实测两块 `k≈1.2023` 同步缩、盒中心绕组中心 `(110,0)` 搬走；截图 `docs/shots/2026-12-13-gscale-sel.png`、`...-gscale-dragging.png`、`...-gscale-done.png`。
 - 多选阶段 C（四·单选 8 柄）已落（2026-12-13）：`rot === 0` 的单块在四角之外补 4 个边中柄，拖边中只改一个轴（宽高至少 1、可翻面）；`rot ≠ 0` 仍只给四角。实测拖右柄 `w 120→144.8`、`h` 不变；截图 `docs/shots/2026-12-13-gside-sel.png`、`...-gside-dragging.png`、`...-gside-done.png`。
 - 多选阶段 C（五·批量绑定）已落（2026-12-13）：`boneAll` 一次原子绑 / 解绑选中集；顶栏「绑定」对整组生效，选中坞加「解绑选中（N）」。实测两块一起解绑（`foreArm.box` 换成实例局部、世界位置不变）→ 一起绑到 `upper`；截图 `docs/shots/2026-12-13-gbind-sel.png`、`...-gbind-unbound.png`、`...-gbind-picking.png`、`...-gbind-bound.png`。
-- 多选阶段 C（二）未做：多骨选择（骨架态 Shift 加选）、多骨平移 / 多骨半径应用、多选时其余骨点亮。
+- 多选阶段 C（六·多骨链绑定）已落（2026-12-13）：对象态实例与骨同屏（`showBones` 对象态为真，骨段 / 关节优先于部件命中）；`usePaintBind` 按 draw 的 `beginBind`——实例和骨都已选就直接绑、只有实例才进拾取；`figEdit({k:'bones'})` → `runtime/interpreters/fig-bind.ts` 的 `bindChainOf`，只允许同一条骨链，混入兄弟骨整批拒。权重照 draw 的 `bindShape`：首绑铺基线，已有 `wts` 只追加 `binds`、不重铺（旧素材缺 `wts` 时补 1/N 基线，否则 schema 不让多骨）。选择集改成 draw 的 `replaceSelection` 语义：换选实例清骨、换选骨清实例，Shift 才能把两者叠在一起。实测 `_gchain-test`：两块 + `upper,fore` → 「已把 2 块绑到 2 节骨链（upper → fore）」，落盘 `upperArm.binds=[upper,fore]`、`foreArm.binds=[fore,upper]`，`wts` 各只含自己的基准骨（1.0）；截图 `docs/shots/2026-12-13-gchain-sel.png`、`...-gchain-done.png`。
+- 多骨仍缺：对象态拖骨树平移 / 骨树箱式缩放旋转（draw 的 `startRigDrag` / `beginRigMove`，8 柄 + 旋转柄绕骨树包围盒）。
+- 多骨点亮已落（2026-12-13）：`drawSticks` 收整组 `selBones`，骨架树 / 姿态里选中的每根都加粗变琥珀；选择跨两页保留，离开骨架态才清。
 - 多选未做（2026-12-13 调查）：draw 的选择集是 `{shapes[], bones[], active}`（`objsel.js`），带 Shift 加减选、空白框选、整组外框、选中坞与批量操作；差距、入口与分阶段计划见 `docs/reviews/2026-12-13-draw-multiselect.md`。
-- 绑定口径（2026-12-13，用户拍板）：**一个实例只绑一根骨**，不做多骨绑定。判定看基准骨 `part.bone`，`part.binds` 只是“刷过哪些骨的影响”（`wts` 里出现过的骨的并集），不算绑定。已绑在 `A` 上再点 `B` 直接失败（“绑定失败：暂不支持绑定多骨（此实例已绑在 A 上，先「取消绑定」再换骨）”），不静默 append、不悄悄替换；换骨 = 先解绑再绑（解绑会连影响表一起清）。draw 的 `bindShape` 是静默 `binds.push`，这一条不跟。
+- 绑定口径（2026-12-13 更新，替换“一个实例只绑一根骨”）：**基准骨 `part.bone` 只决定坐标系，不限制影响集合**；`part.binds` 是能受哪些骨影响，`part.wts` 是逐点结果。多骨组合**只允许同一条骨链**（互为祖先/后代）；分属两支的兄弟子骨混进整批拒绝（`chainOrderOf` 抛「不在同一条骨链上」）。已绑的骨在链里就沿用基准帧；链外则拒绝并提示先解绑。权重保留 draw 语义：首绑铺 1/N 基线，已有 `wts` 一个数不动；一次绑 N 节骨只给锚骨 1.0，其余等笔刷写入。旧口径（“已绑 A 再点 B 直接失败”）只对**跨分支**成立。
 - 归点范围收口（2026-12-13）：范围态补「半径内 N 点」（`rangeCountOf`，与 draw 的 `rangeCountOf` 同口径：只数 `rangeWeightAt > 0` 的点）与「重置权重」（`weightsReset`：骨 `wtR` 归零、有 binds 的部件按 binds 铺 1/N、无 binds 删 `wts`，draw 的 `resetWeightsRigid`）；两个查询落 `fig-weight.ts`，整表写入 / 重置落新文件 `fig-weight-edit.ts`。姿态坞只剩「显示缓冲区 / 前置轮廓」两个开关。
 
 

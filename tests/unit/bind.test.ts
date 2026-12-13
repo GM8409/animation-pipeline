@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { ClipSchema, PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import { bindPartOf, dragTipOf } from '../../runtime/interpreters/fig-struct';
+import { bindChainOf } from '../../runtime/interpreters/fig-bind';
 import { figEdit, figPartBinds, measureFig } from '../../runtime/interpreters/fig';
 import { boundKindsOf, partBindsOf } from '../../runtime/bones';
 import { dropBoneTracks } from '../../host/app/patch-bind';
@@ -131,6 +132,89 @@ describe('bindPartOf：绑 / 解绑不改外观（draw 的 bind 不改变外观�
     const out = figEdit(p, { k: 'boneAll', parts: ['p2'], bone: null });
     expect(out.proto.parts.find((part) => part.id === 'p2')?.bone).toBeUndefined();
     expect(measureFig(out.proto, { b: 45 })).toEqual(measureFig(out.proto, {}));
+  });
+});
+
+describe('bindChainOf：多骨只走同一条骨链（draw 的 bindRelation 收窄）', () => {
+  /** a → b → c 是一条链，d 与 b 是兄弟（a 的另一支）：混选 d 必须整批拒。 */
+  const tree = (): FigProto =>
+    proto({
+      kind: 'tree',
+      engine: 'fig',
+      unit: 1,
+      bones: [
+        { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 100 },
+        { id: 'b', parent: 'a', x: 100, y: 0, ang: 45, len: 60 },
+        { id: 'c', parent: 'b', x: 60, y: 0, ang: 0, len: 40 },
+        { id: 'd', parent: 'a', x: 100, y: 0, ang: -45, len: 50 },
+      ],
+      parts: [
+        {
+          id: 'p',
+          box: { x: 0, y: 0, w: 20, h: 20 },
+          paint: { type: 'shape', points: [[0, 0], [20, 0], [20, 20], [0, 20]], faces: [{ loop: [0, 1, 2, 3] }] },
+        },
+      ],
+    });
+
+  it('新实例一次绑三节骨：基准骨取链首，binds 全登记，逐点权重只铺首骨（draw 的 rigidWeightsOf）', () => {
+    const p = tree();
+    const out = bindChainOf(p, ['p'], ['a', 'b', 'c']);
+    const part = out.proto.parts[0]!;
+    expect(part.bone).toBe('a');
+    expect(part.binds).toEqual(['a', 'b', 'c']);
+    expect(part.wts?.every((row) => row?.length === 1 && row[0]!.bone === 'a' && row[0]!.w === 1)).toBe(true);
+    expect(out.bone).toBe('a');
+    expect(measureFig(out.proto, {})).toEqual(measureFig(p, {}));
+  });
+
+  it('已绑在链中某节骨（c）再加整链：基准骨不换、已有 wts 一个数不动，只追加 binds', () => {
+    const p = tree();
+    const bound = bindPartOf(p, 'p', 'c').proto;
+    const brushed = proto({
+      ...bound,
+      parts: bound.parts.map((part) => ({
+        ...part,
+        binds: ['c', 'b'],
+        wts: part.wts?.map(() => [{ bone: 'c', w: 0.75 }, { bone: 'b', w: 0.25 }]),
+      })),
+    });
+    const out = bindChainOf(brushed, ['p'], ['a', 'b', 'c']).proto;
+    const part = out.parts[0]!;
+    expect(part.bone).toBe('c');
+    expect(part.binds).toEqual(['c', 'b', 'a']);
+    expect(part.wts).toEqual(brushed.parts[0]!.wts);
+    expect(measureFig(out, {})).toEqual(measureFig(brushed, {}));
+  });
+
+  it('已绑但旧素材没有 wts：多骨前补 1/N 基线（schema 要求多骨必须逐点写清）', () => {
+    const p = tree();
+    const legacy = proto({ ...p, parts: p.parts.map((part) => ({ ...part, bone: 'c' })) });
+    const out = bindChainOf(legacy, ['p'], ['a', 'b', 'c']).proto;
+    const part = out.parts[0]!;
+    expect(part.binds).toEqual(['c', 'a', 'b']);
+    expect(part.wts?.[0]).toEqual([{ bone: 'c', w: 1 }]);
+    expect(() => proto(out)).not.toThrow();
+  });
+
+  it('混入另一支的兄弟骨：整批拒，数据不动', () => {
+    const p = tree();
+    expect(() => bindChainOf(p, ['p'], ['a', 'b', 'd'])).toThrow(/不在同一条骨链上/);
+    expect(() => bindChainOf(p, ['p'], ['b', 'd'])).toThrow(/不在同一条骨链上/);
+  });
+
+  it('实例已绑在链外的骨：拒并说清先解绑', () => {
+    const p = bindPartOf(tree(), 'p', 'd').proto;
+    expect(() => bindChainOf(p, ['p'], ['a', 'b'])).toThrow(/不在选中的骨链里/);
+  });
+
+  it('`figEdit({k:\'bones\'})` 走同一入口；批量实例任一块不合规就整批不写', () => {
+    const p = tree();
+    const out = figEdit(p, { k: 'bones', parts: ['p'], bones: ['a', 'b'] });
+    expect(out.bone).toBe('a');
+    expect(out.proto.parts[0]?.binds).toEqual(['a', 'b']);
+    const two = proto({ ...p, parts: [p.parts[0]!, { ...p.parts[0]!, id: 'q', bone: 'd' }] });
+    expect(() => figEdit(two, { k: 'bones', parts: ['p', 'q'], bones: ['a', 'b'] })).toThrow(/不在选中的骨链里/);
   });
 });
 

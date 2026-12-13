@@ -122,7 +122,7 @@ export interface CanvasDownOptions {
   readonly createDown: (point: Point, tolerance: number) => boolean;
   readonly capture: () => void;
   readonly onBind: (bone: string) => void;
-  readonly onPick: (bone: string, additive?: boolean) => void;
+  readonly onPick: (bone: string | null, additive?: boolean) => void;
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onPickPoint?: (point: number | null) => void;
@@ -152,7 +152,28 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
     downNoBones(options);
     return;
   }
+  // 对象态骨和部件同屏（draw 的 objectView）：骨段 / 关节优先，空白与部件照旧走对象路由。
+  if (!boneEdit && !options.poseMode) {
+    if (downObjectBone(options)) return;
+    downNoBones(options);
+    return;
+  }
   downBones(options);
+}
+
+/** 对象态点骨：只做选择，之后落回对象路由（部件 / 框选 / 平移）。 */
+function downObjectBone(options: CanvasDownOptions): boolean {
+  const { event, point, cam, sticks } = options;
+  if (event.button === 1) return false;
+  const joint = hitBoneJoint(sticks, point, 10 / cam.scale);
+  if (joint !== null) {
+    options.onPick(joint.id, event.shiftKey);
+    return true;
+  }
+  const seg = hitBone(sticks, point, 7 / cam.scale);
+  if (seg === null) return false;
+  options.onPick(seg, event.shiftKey);
+  return true;
 }
 
 function downNoBones(options: CanvasDownOptions): void {
@@ -226,12 +247,21 @@ function downNoBones(options: CanvasDownOptions): void {
     return;
   }
   // 空白：中键 / 空格 = 平移（不动选择集）；其余左键不按 Shift 先清空（draw 同）再起框选。
+  blankDown(options);
+}
+
+function blankDown(options: CanvasDownOptions): void {
+  const { event, point } = options;
   if (event.button === 1 || options.space) {
-    panRef.current = { x: event.clientX, y: event.clientY };
+    options.panRef.current = { x: event.clientX, y: event.clientY };
     options.capture();
     return;
   }
-  if (!event.shiftKey) options.onPickPart(null);
+  if (!event.shiftKey) {
+    options.onPickPart(null);
+    // draw 的 `clearSelection` 是实例 + 骨一起清；只清实例会留下旧骨让「绑定」直接生效。
+    options.onPick(null, false);
+  }
   options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
   options.capture();
 }

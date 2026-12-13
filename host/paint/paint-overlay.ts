@@ -6,10 +6,10 @@ import type { Stick } from '../../runtime/bones.ts';
 import type { Box } from '../../contract/types.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 
-/** 骨链叠在素材上：选中那根加粗变亮（draw 骨架态里"选中的骨"就是这个观感）。 */
-export function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam: Viewport, bone: string | null): void {
+/** 骨链叠在素材上：选中的骨（多选时全部）加粗变亮（draw 骨架态里"选中的骨"就是这个观感）。 */
+export function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam: Viewport, bones: readonly string[]): void {
   for (const stick of sticks) {
-    const on = stick.id === bone;
+    const on = bones.includes(stick.id);
     const x1 = stick.x1 * cam.scale + cam.ox;
     const y1 = stick.y1 * cam.scale + cam.oy;
     const x2 = stick.x2 * cam.scale + cam.ox;

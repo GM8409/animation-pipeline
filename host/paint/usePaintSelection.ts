@@ -22,55 +22,92 @@ export interface PaintSelection {
   readonly clearSelection: () => void;
 }
 
+/** Shift 加减选：在列表里就摘掉，不在就追加（draw 的 `toggleSelection`）。 */
+function toggled(list: readonly string[], id: string): readonly string[] {
+  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+}
+
+/** 选择集当前的读值 + 写口：两个 setter 工厂共用，不各自摸一遍 state。 */
+interface SelState {
+  readonly part: string | null;
+  readonly bone: string | null;
+  readonly selParts: readonly string[];
+  readonly selBones: readonly string[];
+  readonly setPartRaw: (value: string | null) => void;
+  readonly setBoneRaw: (value: string | null) => void;
+  readonly setSelParts: (value: readonly string[]) => void;
+  readonly setSelBones: (value: readonly string[]) => void;
+}
+
+function partSetters(s: SelState) {
+  const setPart = (next: string | null, additive = false): void => {
+    if (next === null) {
+      if (!additive) {
+        s.setPartRaw(null);
+        s.setSelParts([]);
+      }
+      return;
+    }
+    if (additive) {
+      const list = toggled(s.selParts, next);
+      s.setSelParts(list);
+      s.setPartRaw(list.includes(next) ? (list[0] ?? null) : next);
+      return;
+    }
+    // draw 的 `replaceSelection`：换选实例会把骨一起换掉，两者共用一个选择集。
+    s.setSelParts([next]);
+    s.setSelBones([]);
+    s.setBoneRaw(null);
+    s.setPartRaw(next);
+  };
+  const pickParts = (ids: readonly string[], additive: boolean): void => {
+    if (ids.length === 0) {
+      if (!additive) {
+        s.setPartRaw(null);
+        s.setSelParts([]);
+      }
+      return;
+    }
+    const list = additive ? [...new Set([...s.selParts, ...ids])] : [...new Set(ids)];
+    s.setSelParts(list);
+    if (!additive) {
+      s.setSelBones([]);
+      s.setBoneRaw(null);
+    }
+    s.setPartRaw(ids[ids.length - 1] ?? list[0] ?? null);
+  };
+  return { setPart, pickParts };
+}
+
+function boneSetter(s: SelState): (next: string | null, additive?: boolean) => void {
+  return (next, additive = false) => {
+    if (next === null) {
+      if (!additive) {
+        s.setBoneRaw(null);
+        s.setSelBones([]);
+      }
+      return;
+    }
+    const has = s.selBones.includes(next);
+    const list = additive ? toggled(s.selBones, next) : [next];
+    s.setSelBones(list);
+    if (!additive) {
+      s.setSelParts([]);
+      s.setPartRaw(null);
+    }
+    s.setBoneRaw(additive && has ? (list[0] ?? null) : next);
+  };
+}
+
 /** 纯选择集：不碰编辑子态、不碰层，`usePaintSelection` 只负责把这两件事接上。 */
 function useSelectionSet() {
   const [part, setPartRaw] = useState<string | null>(null);
   const [bone, setBoneRaw] = useState<string | null>(null);
   const [selParts, setSelParts] = useState<readonly string[]>([]);
   const [selBones, setSelBones] = useState<readonly string[]>([]);
-  const setPart = (next: string | null, additive = false): void => {
-    if (next === null) {
-      if (!additive) {
-        setPartRaw(null);
-        setSelParts([]);
-      }
-      return;
-    }
-    if (additive) {
-      const has = selParts.includes(next);
-      const list = has ? selParts.filter((id) => id !== next) : [...selParts, next];
-      setSelParts(list);
-      setPartRaw(has ? (list[0] ?? null) : next);
-    } else {
-      setSelParts([next]);
-      setPartRaw(next);
-    }
-  };
-  const pickParts = (ids: readonly string[], additive: boolean): void => {
-    if (ids.length === 0) {
-      if (!additive) {
-        setPartRaw(null);
-        setSelParts([]);
-      }
-      return;
-    }
-    const list = additive ? [...new Set([...selParts, ...ids])] : [...new Set(ids)];
-    setSelParts(list);
-    setPartRaw(ids[ids.length - 1] ?? list[0] ?? null);
-  };
-  const setBone = (next: string | null, additive = false): void => {
-    if (next === null) {
-      if (!additive) {
-        setBoneRaw(null);
-        setSelBones([]);
-      }
-      return;
-    }
-    const has = selBones.includes(next);
-    const list = additive ? (has ? selBones.filter((id) => id !== next) : [...selBones, next]) : [next];
-    setSelBones(list);
-    setBoneRaw(additive && has ? (list[0] ?? null) : next);
-  };
+  const state: SelState = { part, bone, selParts, selBones, setPartRaw, setBoneRaw, setSelParts, setSelBones };
+  const { setPart, pickParts } = partSetters(state);
+  const setBone = boneSetter(state);
   const removePart = (id: string): void => {
     const list = selParts.filter((item) => item !== id);
     setSelParts(list);

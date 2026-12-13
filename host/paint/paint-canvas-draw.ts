@@ -54,15 +54,16 @@ export function drawBonesMode(
     readonly sticks: readonly Stick[];
     readonly tree: readonly BoneNode[];
     readonly bone: string | null;
+    readonly bones: readonly string[];
     readonly boneEdit: boolean;
     readonly poseMode: boolean;
     readonly weight: PaintWeightHandle | null;
     readonly restPoint: { readonly x: number; readonly y: number } | null;
   },
 ): void {
-  const { cam, bone, weight } = options;
+  const { cam, bone, bones, weight } = options;
   if (weight === null) {
-    drawSticks(ctx, options.sticks, cam, bone);
+    drawSticks(ctx, options.sticks, cam, bones);
     return;
   }
   const restStick = boneSticksOf(options.view, {}).find((item) => item.id === bone) ?? null;
@@ -81,7 +82,7 @@ export function drawBonesMode(
     ctx.restore();
     return;
   }
-  drawSticks(ctx, options.sticks, cam, bone);
+  drawSticks(ctx, options.sticks, cam, bones);
   // 姿态态只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
   if (options.poseMode) {
     drawWeightMarks(ctx, {

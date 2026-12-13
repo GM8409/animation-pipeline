@@ -19,6 +19,28 @@
 
 ---
 
+## #132 · 2026-12-13 · 对象态多骨链绑定（bones）：draw 原处的两条语义
+
+**做了什么**
+- 新增 `runtime/interpreters/fig-bind.ts`：`chainOrderOf` 判“选中骨是否两两互为祖先/后代”，`bindChainOf` 逐块落 `binds`。`BoneEdit` 加 `{k:'bones', parts, bones}`，`figEdit` 早期分支接住；对象态「绑定」在实例和骨都已选时**直接绑**（draw 的 `beginBind`），只选实例才进拾取。
+- 权重照 draw 的 `bindShape`（`rig/weights.js:44`）：首次绑铺全刚体基线（1/N），已有 `wts` **只追加 `binds`、一个数不动**；一次绑 N 节骨逐点权重仍只落在锚骨（1.0），其余骨等笔刷写入。旧素材“有 `bone` 没 `wts`”时补 1/N 基线，否则 `binds.length > 1` 过不了 `assertFig`。
+- 对象态骨与部件同屏：`showBones` 在对象态为真，`canvasPointerDown` 先走 `downObjectBone`（关节 / 骨段优先），不中再落回对象路由；空白左键同时清实例与骨（draw 的 `clearSelection`）。
+- 骨多选整组点亮：`drawSticks` 收 `bones: readonly string[]`，骨架树 / 姿态里选中的每根都加粗变琥珀（`PaintCanvas` 透传 `selBones`，空则退回 active），选中的骨跨「骨架树 / 姿态」两页保留，离开骨架态才清。
+- 选择集改 draw 的 `replaceSelection` 语义：换选实例清骨、换选骨清实例，Shift 才把两者叠在一个选择集里；`usePaintSelection` 拆出 `partSetters` / `boneSetter` 压回 80 行。
+
+**为什么这么做**
+- 用户第 7 次职责线的落点：绑定是素材事实，写在 `proto.json`；剪辑侧不参与。多骨只在**同一条骨链**成立（互为祖先/后代），分属两支的兄弟子骨混进来整批拒——那说明部件该拆，不是多绑一根能修好的（用户拍板）。
+- draw 原处核对结果：`bindRelation` 是骨 × 实例笛卡尔积、没有拓扑判据；`bindShape` 先 push `binds`，只有还没 `wts` 才 `rigidWeightsOf`，已有权重不动。我们照此实现，不把“一次绑 N 骨 = 1/N 平滑”这种想当然写进去。
+
+**怎么验的**
+- 单测：`tests/unit/bind.test.ts` 新增 5 条（新实例绑三节骨只铺首骨基线 / 已绑链中骨再扩链不动 `wts` / 兄弟骨整批拒 / 链外骨拒 / 旧素材补基线后 schema 通过）。`npm run check`：85 文件 / 807 tests 全绿；`check-size / check-layers / check-migrate` 全绿。
+- 实机（`projects/bones` 副本 `_gchain-test`，writer 5182）：点 `upperArm`（1 实例）→ Shift `foreArm`（2 实例）→ Shift `upper`、`fore`（4 项）→「绑定」→ 状态栏「已把 2 块绑到 2 节骨链（upper → fore）」，落盘 `upperArm.binds=[upper,fore]` / `foreArm.binds=[fore,upper]`，`wts` 各只有自己的基准骨 1.0，画面无跳变；截图 `docs/shots/2026-12-13-gchain-sel.png`、`...-gchain-done.png`。同一工程进骨架态：骨架树 Shift 选 `upper,fore` → 「已选 2 项（0 实例 / 2 骨）」、两根骨都琥珀加粗；切到姿态页仍是 2 项；截图 `docs/shots/2026-12-13-multibone-tree.png`、`...-multibone-pose.png`。
+
+**下一步**
+- 对象态拖骨树平移 / 骨树箱式缩放旋转（draw 的 `startRigDrag` / `beginRigMove`：`selectedBoneTreeIds` + 骨树包围盒 8 柄 + 旋转柄）。之后再回骨架态多选的其余差口。
+
+---
+
 ## #131 · 2026-12-13 · 对象多选阶段 C（五）：批量绑 / 解绑（boneAll 原子）
 
 **做了什么**

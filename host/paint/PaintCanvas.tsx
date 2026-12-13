@@ -36,7 +36,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -128,7 +128,8 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     const boxes = figPartBoxes(view, pose);
     partsRef.current = boxes;
     if (showBones || createTool === 'bone') {
-      drawBonesMode(ctx, { view, cam, sticks, tree, bone, boneEdit, poseMode, weight, restPoint: weightAtRef.current });
+      const highlighted = selBones.length > 0 ? selBones : (bone === null ? [] : [bone]);
+      drawBonesMode(ctx, { view, cam, sticks, tree, bone, bones: highlighted, boneEdit, poseMode, weight, restPoint: weightAtRef.current });
       // 建骨是对象态的画法：骨链预览要压在骨链上，不能因为画了骨就提前收笔。
       create.preview(ctx, cam);
       return;
@@ -150,7 +151,7 @@ export function PaintCanvas({ proto, width, height, bone, part, parts = [], show
     const marquee = marqueeRef.current;
     if (marquee !== null && marquee.moved) drawMarquee(ctx, marquee.a, marquee.b, cam);
     create.preview(ctx, cam);
-  }, [proto, width, height, bone, part, parts, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree]);
+  }, [proto, width, height, bone, selBones, part, parts, showBones, edit, editSub, point, point2, edges, face, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree]);
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => {
     const el = ref.current;

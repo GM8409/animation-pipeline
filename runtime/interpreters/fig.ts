@@ -18,6 +18,7 @@ import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
 import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
+import { bindChainOf } from './fig-bind.ts';
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
 import type { PartEdit } from './fig-part.ts';
@@ -157,6 +158,11 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
    */
   | { readonly k: 'boneAll'; readonly parts: readonly string[]; readonly bone: string | null }
   /**
+   * 多骨绑定（对象态同时选中实例与一条骨链）：`bones` 必须互为祖先/后代，混入无关骨整批抛；
+   * 基准骨不换（已绑的骨在链里就沿用），已有 `wts` 一个数不动、只追加 `binds`（draw 的 `bindShape`）。
+   */
+  | { readonly k: 'bones'; readonly parts: readonly string[]; readonly bones: readonly string[] }
+  /**
    * 加一根根骨（F6，draw 的 `#skAddRoot`）：`bones: []` 是合法态，但"显式创建第一根骨"这条路
    * 之前没有入口——删光骨之后这份素材就永远是空骨架。
    */
@@ -228,6 +234,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const next = edit.parts.reduce((out, id) => bindPartOf(out, id, edit.bone).proto, proto);
     return { proto: next, bone: edit.bone ?? '' };
   }
+  if (edit.k === 'bones') return bindChainOf(proto, edit.parts, edit.bones);
   if (edit.k === 'root') return addRootOf(proto);
   if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
