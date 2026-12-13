@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit && node tools/check-layers.mjs && node tools/check-size.mjs && node tools/check-migrate.mjs && vitest run",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit && node tools/check-layers.mjs && node tools/check-size.mjs && node tools/check-migrate.mjs && node tools/check-debt.mjs && vitest run",
     "check:types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit",
+    "check:debt": "node tools/check-debt.mjs",
     "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test && node tools/check-migrate.mjs --self-test",
     "probe": "node tools/probe.mjs",
     "verify": "npm run probe && npm run check && npm run check:baseline",

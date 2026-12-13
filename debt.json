@@ -13,10 +13,10 @@
     },
     {
       "id": "output-reads",
-      "where": "runtime/render.ts:240,289,304 / host/film/main.ts:65,66,98,99 / host/paint/paint-scene.ts:21,22 / host/app/CanvasArea.tsx:105,117,118 / host/cam/CamShell.tsx:84 / host/cam/WorldView.tsx:43",
+      "where": "runtime/render.ts×3 / host/app/CanvasArea.tsx×3 / host/cam/CamShell.tsx×1 / host/cam/WorldView.tsx×1 / host/film/main.ts×2 / host/paint/canvas/paint-scene.ts×2 / host/play/main.ts×2（`node tools/check-debt.mjs --show` 随时重列）",
       "count": 14,
-      "what": "project.output 被 14 处各读一次（B4 复盘时 5 处；B5b/B5c 加 film 入口与画布挂载，M0–M4 的绘画台又加了 paint-scene 2 处）",
-      "impact": "改输出尺寸要改 14 处，漏一处就是两套尺寸",
+      "what": "`project.output` 被 14 处（按行）各读一次（B4 复盘时 5 处；B5b/B5c 加 film 入口与画布挂载，M0–M4 的绘画台又加了 paint-scene 2 处）",
+      "impact": "改输出尺寸要改 14 处，漏一处就是两套尺寸。行号已漂过一轮（原记的 film 98,99 实际是 play），故改为记\"文件×处数\"，不记行号",
       "plan": "收敛成 runtime/framing.ts 的 layoutOfStage(project)，host 只读 layout；见 todo-paint-debt.md §1"
     },
     {
@@ -63,7 +63,7 @@
       "id": "dead-exports",
       "where": "contract/types.ts / contract/schema/fig.ts / contract/schema/verbs.ts / host/commands.ts",
       "count": 6,
-      "what": "只出现一次的类型导出 6 个：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）",
+      "what": "只出现一次的类型导出 6 个：`FigSpec` / `SeedGroup` / `PoseParams` / `Screen` / `ClipId` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）。名单由 `check-debt.mjs` 现算，本行按最近一次 `--show` 抄",
       "impact": "无行为影响；删了对体积无收益，反而让后来人少一个名字",
       "plan": "不处理。保留它们是口径：类型词汇表不算死代码"
     },
