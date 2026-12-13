@@ -13,14 +13,19 @@ import { pathToFileURL } from 'node:url';
 // 而它的**值**变成位置参数——工程根就悄悄被读成那个目录（比"忽略 flag"更糟）。
 const FLAG_WITH_VALUE = new Set(['--project', '--out', '--fs-root', '--fsRoot']);
 
-/** 从 argv 里剥掉 node 与脚本路径，再把 --flag value 收成对象 */
-function parseArgs(argv) {
+/** 从 argv 里剥掉 node 与脚本路径，再把 --flag value 收成对象。
+ *
+ *  `withValue`：本模块不认识的"后面跟一个值"的 flag（例如 import-draw 的 `--kind`，
+ *  它的值可能带空格）。不传就是原来的行为。
+ */
+export function parseArgs(argv, withValue = []) {
+  const valued = withValue.length === 0 ? FLAG_WITH_VALUE : new Set([...FLAG_WITH_VALUE, ...withValue]);
   const rest = argv.slice(2).filter((a) => !/\.(mjs|cjs|js|ts|tsx)$/i.test(a));
   const flags = {};
   const positionals = [];
   for (let i = 0; i < rest.length; i += 1) {
     const a = rest[i];
-    if (FLAG_WITH_VALUE.has(a)) {
+    if (valued.has(a)) {
       flags[a.slice(2)] = rest[i + 1];
       i += 1;
       continue;

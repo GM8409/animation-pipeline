@@ -12,30 +12,13 @@
 // **只搬骨架**：draw 的 shape → 我们的 parts/box 是迁移的活（M5），这里不假装做完。
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveProject } from './project.mjs';
+import { parseArgs, resolveProject } from './project.mjs';
 import { importDrawProto } from '../writer/proto-ops.mjs';
 
-/** 位置参数里的第一个 .json 是输入文件；`--kind` 单独取（它可能带空格）。 */
-function argsOf(argv) {
-  const rest = argv.slice(2);
-  const flags = {};
-  const files = [];
-  for (let i = 0; i < rest.length; i += 1) {
-    const a = rest[i];
-    if (a === '--kind' || a === '--project') {
-      flags[a.slice(2)] = rest[i + 1];
-      i += 1;
-    } else if (a.startsWith('--')) {
-      flags[a.slice(2)] = true;
-    } else if (/\.json$/i.test(a)) {
-      files.push(a);
-    }
-  }
-  return { flags, file: files[0] };
-}
-
 async function main() {
-  const { flags, file } = argsOf(process.argv);
+  // 参数解析与 `tools/project.mjs` 同一份（P1 ⑩）；`--kind` 的值可能带空格，声明成带值 flag。
+  const { flags, positionals } = parseArgs(process.argv, ['--kind']);
+  const file = positionals.find((a) => /\.json$/i.test(a));
   if (file === undefined) {
     console.error('用法：node tools/import-draw.mjs <draw-proto.json> [--project <工程根>] [--kind <素材名>]');
     process.exit(2);
