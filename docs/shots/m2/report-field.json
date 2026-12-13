@@ -1,0 +1,118 @@
+[
+  {
+    "before": "before",
+    "points": [
+      [
+        26.9064,
+        21.0422
+      ],
+      [
+        100.1722,
+        0.0861
+      ],
+      [
+        100,
+        100
+      ],
+      [
+        0,
+        100
+      ],
+      [
+        200,
+        0
+      ],
+      [
+        200,
+        100
+      ]
+    ]
+  },
+  {
+    "dock": "dock",
+    "field_btn": true
+  },
+  {
+    "field-on": "field-on",
+    "r": "14",
+    "note": "编辑（点）：拖点移动 · Shift 点第二个点可连接 · 双击边加中点 · Delete 删选中点"
+  },
+  {
+    "dragged": "dragged",
+    "status": "编辑中 · 未保存（点「完成」才写盘）"
+  },
+  {
+    "after": "after",
+    "status": "已提交「twoquad」这一轮编辑（80 ms）",
+    "moved": true,
+    "points": [
+      [
+        41.0554,
+        32.1074
+      ],
+      [
+        100.1722,
+        0.0861
+      ],
+      [
+        100,
+        100
+      ],
+      [
+        0,
+        100
+      ],
+      [
+        200,
+        0
+      ],
+      [
+        200,
+        100
+      ]
+    ]
+  },
+  {
+    "undo": "undo",
+    "disabled": false,
+    "reverted": true,
+    "points": [
+      [
+        26.9064,
+        21.0422
+      ],
+      [
+        100.1722,
+        0.0861
+      ],
+      [
+        100,
+        100
+      ],
+      [
+        0,
+        100
+      ],
+      [
+        200,
+        0
+      ],
+      [
+        200,
+        100
+      ]
+    ]
+  },
+  {
+    "paint-part": "paint-part",
+    "field_btn": false
+  },
+  {
+    "edge-sub": "edge-sub",
+    "field_btn": false
+  },
+  {
+    "back-point": "back-point",
+    "field_btn": true
+  }
+]

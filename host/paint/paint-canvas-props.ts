@@ -100,6 +100,10 @@ export interface PaintCanvasProps {
   /** 橡皮两档（M2-03）：按下开始擦，拖动连续擦，抬手 `done=true` 落一步。 */
   readonly eraseActive?: boolean;
   readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => void;
+  /** 引力场（M2-04）：只在编辑态点选择 + 几何实例时开；半径按画布短边的百分比。 */
+  readonly fieldOn?: boolean;
+  readonly fieldR?: number;
+  readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 手绘预览块（未完成的本批笔迹）：只参与绘制，不参与命中 / 量盒。 */
   readonly previewPart?: Part | null;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */

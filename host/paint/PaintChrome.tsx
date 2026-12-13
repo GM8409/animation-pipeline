@@ -51,7 +51,7 @@ export function PaintDocks({
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
   onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace, onSplitFace,
   facePick = null, onSplitFacePick,
-  brush, onBrushFinish,
+  brush, onBrushFinish, field = null,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -126,6 +126,8 @@ export function PaintDocks({
   /** 手绘会话（M2-01）：转给创建坞的画笔按钮组。 */
   readonly brush?: import('./CreateDock.tsx').BrushDock;
   readonly onBrushFinish?: () => void;
+  /** 引力场（M2-04）：坞里的开关与半径。 */
+  readonly field?: { readonly on: boolean; readonly r: number; readonly toggle: () => void; readonly setR: (next: number) => void } | null;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -159,7 +161,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' && !paintPart ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} onSplitFace={onSplitFace} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} onSplitFace={onSplitFace} field={field} />
       ) : null}
       {edit && part !== null && brush !== undefined ? (
         <DockFrame id="edit-brush" title="手绘">

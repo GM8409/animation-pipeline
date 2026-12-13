@@ -16,6 +16,7 @@ import { poseAfterDrag, solvePoseTo } from './paint-pose.ts';
 import { canvasDoubleClick } from './paint-canvas-draw.ts';
 import { canvasPointerDown, hiddenPart, lockedPart } from './paint-canvas-down.ts';
 import { brushExtend, brushFinish, brushStart } from './paint-canvas-brush.ts';
+import { pixelOf, usePaintFieldDrag } from './paint-canvas-field.ts';
 import type { BrushDrag } from './paint-canvas-brush.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
 import { superHitOf } from './paint-super-pick.ts';
@@ -35,8 +36,18 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const field = usePaintFieldDrag({
+    proto,
+    part,
+    on: fieldOn && edit,
+    radius: fieldR,
+    canvas: () => (ref.current === null ? null : { width: ref.current.width, height: ref.current.height }),
+    fit: () => viewRef.current ?? fitRef.current,
+    onCommit: (id, points) => onFieldPoints?.(id, points),
+  });
+  const fieldPx = (event: { readonly clientX: number; readonly clientY: number }) => pixelOf(ref.current, event);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
   const superHotRef = useRef<SuperHot | null>(null);
@@ -137,6 +148,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     if (point === null || fit === null) return;
     if (brushActive) { brushRef.current = brushStart(point, onBrushStroke); event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (eraseActive) { eraseRef.current = point; onErase?.(point, false); event.currentTarget.setPointerCapture(event.pointerId); return; }
+    if (edit && field.begin(fieldPx(event) ?? point)) { event.currentTarget.setPointerCapture(event.pointerId); return; }
     if (superPick) {
       // 超级选择只做拾取：骨优先；部件按底层→顶层找第一个命中的，点透上层。
       const hot = superHitOf(point, proto, sticksRef.current, partsRef.current, (viewRef.current ?? fit).scale);
@@ -258,6 +270,8 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
       onPoseRef.current(poseDrag.bone, { ...poseRef.current, [poseDrag.bone]: next });
       return;
     }
+    const fieldPoints = field.move(fieldPx(event));
+    if (fieldPoints !== null) { if (part !== null) pointPreviewRef.current = { part, points: fieldPoints }; repaint(); return; }
     const pointDrag = pointDragRef.current;
     if (pointDrag !== null) {
       if (point === null) return;
@@ -302,6 +316,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
   const up = (): void => {
     if (brushRef.current !== null) { brushRef.current = brushFinish(brushRef.current, onBrushStroke); return; }
     if (eraseRef.current !== null) { const last = eraseRef.current; eraseRef.current = null; onErase?.(last, true); return; }
+    if (field.end() !== null) { pointPreviewRef.current = null; repaint(); return; }
     panRef.current = null;
     if (weightDragRef.current) {
       weightDragRef.current = false;
@@ -348,22 +363,13 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     poseDragRef.current = null;
     pointDragRef.current = null;
     pointPreviewRef.current = null;
-    if (poseDrag !== null) {
-      repaint();
-      return;
-    }
+    if (poseDrag !== null) { repaint(); return; }
     if (pointDrag !== null) {
-      if (pointDrag.changed && pointPreview !== null && pointPreview.part === pointDrag.part) {
-        onPoints?.(pointDrag.part, pointPreview.points);
-      }
+      if (pointDrag.changed && pointPreview !== null && pointPreview.part === pointDrag.part) onPoints?.(pointDrag.part, pointPreview.points);
       repaint();
       return;
     }
-    if (resize !== null) {
-      if (resize.changed) boxRef.current(resize.part, resize.box);
-      repaint();
-      return;
-    }
+    if (resize !== null) { if (resize.changed) boxRef.current(resize.part, resize.box); repaint(); return; }
     if (drag !== null && over !== null && over.bone === drag.bone) angRef.current(drag.bone, over.ang);
   };
 
@@ -375,14 +381,8 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
       onMove={move}
       onUp={up}
       onLeave={() => {
-        if (weight?.active) {
-          weightAtRef.current = null;
-          repaint();
-        }
-        if (superPick) {
-          superHotRef.current = null;
-          repaint();
-        }
+        if (weight?.active) { weightAtRef.current = null; repaint(); }
+        if (superPick) { superHotRef.current = null; repaint(); }
       }}
       onDoubleClick={(event) =>
         canvasDoubleClick(event, { createTool, finishCreate: () => create.finish(), edit, editSub, part, proto, cam: viewRef.current ?? fitRef.current, localOf, onInsertPoint })
@@ -396,5 +396,3 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     />
   );
 }
-
-

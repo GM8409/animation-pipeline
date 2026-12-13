@@ -76,6 +76,9 @@ export function PaintStage({
   onBrushStroke,
   eraseActive = false,
   onErase,
+  fieldOn = false,
+  fieldR = 14,
+  onFieldPoints,
   previewPart = null,
   onReorder = () => Promise.resolve(false),
   onDuplicate = () => Promise.resolve([]),
@@ -141,6 +144,9 @@ export function PaintStage({
   readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
   readonly eraseActive?: boolean;
   readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => void;
+  readonly fieldOn?: boolean;
+  readonly fieldR?: number;
+  readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly previewPart?: import('../../contract/schema/fig.ts').Part | null;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
@@ -273,6 +279,9 @@ export function PaintStage({
         onBrushStroke={onBrushStroke}
         eraseActive={eraseActive}
         onErase={onErase}
+        fieldOn={fieldOn}
+        fieldR={fieldR}
+        onFieldPoints={onFieldPoints}
         previewPart={previewPart}
       />
       {ops !== null && objectMode ? (

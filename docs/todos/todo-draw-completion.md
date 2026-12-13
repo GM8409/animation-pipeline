@@ -105,8 +105,8 @@
 | --- | --- | --- | --- | --- |
 | M2-01 | L1–L6 手绘实例 | ✅ 2026-12-13 | schema `StrokeShape`/`StrokePaintShape` + `fig-strokes`（包围盒含半线宽）+ `strokeCreate`；对象态画笔坞（颜色/粗细/浓度/完成/清空），完成才写盘 | `docs/shots/m2/m2-brush.py`：两笔预览 → 完成生成 `手绘 1`（`part1`，2 笔）；清空不落盘。注：**改 schema 后 writer 必须重启**，否则 `/op` 用旧 schema 回 400（"Invalid discriminator value"） |
 | M2-02 | L7 几何附加笔迹 | ✅ 2026-12-13 | `ShapePaintShape.strokes` + `appendStrokes` + `strokeAdd`；编辑态选中手绘/几何后画笔坞出现在编辑坞（`DockFrame id="edit-brush"`），完成进本轮草稿、工具条「完成」才写盘；手绘实例的点/线/面按钮禁用（`isPaintPart`） | `docs/shots/m2/m2-brush-append.py`：`part1` 2→3→4 笔；`board`（shape）追加 2 笔；`paint-sub-point` 在手绘实例上 `disabled`；无新建多余部件 |
-| M2-03 | L2/L3 橡皮两档 | 无 | 整笔删除 / 精细按半径切开笔迹；一次完成/一次擦除各记一步撤销 | 两档行为分开；撤销恢复整笔/切口 |
-| M2-04 | C11 引力场 | `applyField/fieldR` 0 命中 | `PaintTool` 加 `field`；半径 2–40%；`t=1-dist/Rr`、`w=t²(3-2t)`；只对当前几何点；带 rot 先旋回局部；松手一次写盘 | 点/线/面工具栏可见，骨架/手绘不可见；半径内位移按权重；不碰权重/骨/绑定；抄 `applyField` |
+| M2-03 | L2/L3 橡皮两档 | ✅ 2026-12-13 | `fig-stroke-cut`（`strokeNear` / `cutStroke` / `eraseStrokes`）+ `strokeErase` 编辑；手绘擦空删块、几何擦空只删 `strokes`；坞内「橡皮 · 整笔 / 精细」+ 半径滑块，拖动只改会话、抬手一次落盘；顺手修 `fig-paint` 的 `paint` 分支没补盒原点 | `tests/unit/fig-stroke-cut.test.ts`（6 条）、`docs/shots/m2/m2-eraser.py`（会话 2 笔 → 整笔 1 笔 → 精细切 2 段 → 完成 `last_strokes=2`；编辑态 `part1` 4→3 笔） |
+| M2-04 | C11 引力场 | ✅ 2026-12-13 | `paint-canvas-field`（`fieldRadiusPx` / `fieldStep` / `pixelOf` / `usePaintFieldDrag`）+ `paint-field-props`；只在「编辑 · 点 + 几何实例」开，坞里「引力场」开关 + 半径 2–40%；按下取点集、移动只改预览、抬手一次 `onPoints`。**距离按画布像素量**（`localOf` 给的是素材局部坐标，混用会导致半径内点完全不动——实测踩到并修掉） | `tests/unit/paint-field.test.ts`（4 条）、`docs/shots/m2/m2-field.py` + `08~10*.png`（board 左上角跟手到 41.1,32.1、其余点不动、完成落盘、撤销一步整段回退、手绘实例与边态无开关、点态有） |
 | M2-05 | 手绘选择 / 变换 | 无 | 手绘实例可整体移动/缩放/旋转；外框按 strokes 包围盒；不进入点线面编辑 | 对象态 8 柄 / 旋转可用；编辑态点线面禁用 |
 | M2-06 | 手绘撤销 | 依赖 M0-02 | 一笔 / 一次擦除 / 一次完成各为一步；与三层撤销栈接 | Ctrl+Z 回退一笔，不丢整批 |
 

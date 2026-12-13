@@ -33,7 +33,10 @@ export function EditPointDock({
   onMeltFace,
   onDissolveFace,
   onSplitFace,
+  field = null,
 }: {
+  /** 引力场（M2-04）：开关与半径（2–40%）；只在点态、几何实例时给。 */
+  readonly field?: { readonly on: boolean; readonly r: number; readonly toggle: () => void; readonly setR: (next: number) => void } | null;
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
   readonly point: number | null;
@@ -105,6 +108,20 @@ export function EditPointDock({
             {editSub === 'edge' && edges.length > 0 ? `（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
             {editSub === 'face' && faces.length > 0 ? `，第 ${faces.map((i) => i + 1).join(' / ')} 个面` : ''}
           </p>
+          {editSub === 'point' && field !== null ? (
+            <div style={{ margin: '0 0 6px' }}>
+              <button type="button" data-testid="paint-field" data-on={field.on ? '1' : '0'} title="引力场：按住左键拖动，半径内的点跟着走" onClick={field.toggle}>
+                引力场{field.on ? '（开）' : ''}
+              </button>
+              {field.on ? (
+                <label className="row" style={{ gap: 6, marginTop: 4 }}>
+                  <span style={{ color: '#8a8a96' }}>半径</span>
+                  <input type="range" data-testid="paint-field-r" aria-label="引力场半径" min={2} max={40} step={1} value={field.r} onChange={(event) => field.setR(Number(event.target.value))} style={{ flex: 1 }} />
+                  <b className="muted" style={{ width: 32 }}>{field.r}%</b>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
           <div className="row" style={{ marginBottom: 6, flexWrap: 'wrap', rowGap: 4 }}>
             {editSub === 'point' ? (
               <>
