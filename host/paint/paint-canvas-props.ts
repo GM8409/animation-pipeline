@@ -3,6 +3,7 @@
 // 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。
 import type { Box } from '../../contract/types.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
+import type { Part } from '../../contract/schema/fig.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';
@@ -93,6 +94,11 @@ export interface PaintCanvasProps {
   /** 对象态拆面：进入拾取后点中的面。 */
   readonly facePick?: string | null;
   readonly onPickFaceSplit?: (part: string, face: number) => void;
+  /** 手绘会话中（M2-01）：按下开始一笔，抬笔结束；点用原型局部坐标。 */
+  readonly brushActive?: boolean;
+  readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
+  /** 手绘预览块（未完成的本批笔迹）：只参与绘制，不参与命中 / 量盒。 */
+  readonly previewPart?: Part | null;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */

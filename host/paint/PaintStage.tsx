@@ -72,6 +72,9 @@ export function PaintStage({
   onPickFace,
   facePick = null,
   onPickFaceSplit,
+  brushActive = false,
+  onBrushStroke,
+  previewPart = null,
   onReorder = () => Promise.resolve(false),
   onDuplicate = () => Promise.resolve([]),
   onDeleteSelected = () => undefined,
@@ -132,6 +135,9 @@ export function PaintStage({
   readonly onPickFace?: (face: number | null, additive: boolean) => void;
   readonly facePick?: string | null;
   readonly onPickFaceSplit?: (part: string, face: number) => void;
+  readonly brushActive?: boolean;
+  readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
+  readonly previewPart?: import('../../contract/schema/fig.ts').Part | null;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
@@ -259,6 +265,9 @@ export function PaintStage({
         onPickFace={onPickFace}
         facePick={facePick}
         onPickFaceSplit={onPickFaceSplit}
+        brushActive={brushActive}
+        onBrushStroke={onBrushStroke}
+        previewPart={previewPart}
       />
       {ops !== null && objectMode ? (
         <PaintOpsMenu

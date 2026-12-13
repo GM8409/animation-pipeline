@@ -30,3 +30,12 @@ export function movedProto(proto: CanvasProto, drag: { readonly boxes: MoveBoxes
 export function movedBoxes(drag: { readonly boxes: MoveBoxes; readonly dx: number; readonly dy: number }): MoveBoxes {
   return drag.boxes.map((item) => ({ id: item.id, box: offsetBox(item.box, drag.dx, drag.dy) }));
 }
+
+/** 指针 → 画布局部坐标（画布被 CSS 缩放过，要先换算）；没有元素 / 视口时返回 null。 */
+export function eventLocalOf(
+  el: HTMLCanvasElement | null,
+  cam: Viewport | null,
+  event: { readonly clientX: number; readonly clientY: number },
+): { x: number; y: number } | null {
+  return el === null || cam === null ? null : canvasLocalOf(el, event, cam);
+}

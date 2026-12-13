@@ -9,6 +9,7 @@ import type { AreaOp } from '../../runtime/bones.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
 import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
+import type { Stroke } from '../../runtime/interpreters/fig-strokes.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -185,9 +186,32 @@ function partActions(current: string | null, bones: ActionBones) {
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
     },
+    ...brushActions(current, bones),
     ...deleteActions(current, bones),
     /** 边圆角（M1-05）/ 面圆角（M1-06）与「应用」：见 `filletActions`。 */
     ...filletActions(current, bones),
+  };
+}
+
+/** 手绘落盘（M2-01/02）：新建 / 追加两档，一次会话只写一步。 */
+function brushActions(current: string | null, bones: ActionBones) {
+  return {
+    onBrushCommit: async (input: {
+      readonly id: string;
+      readonly part: string | null;
+      readonly strokes: readonly Stroke[];
+      readonly layer?: string;
+      readonly bone?: string | null;
+      readonly name?: string;
+    }): Promise<readonly string[]> => {
+      if (current === null || input.strokes.length === 0) return [];
+      const change: BoneEdit = input.part === null
+        ? { k: 'strokeCreate', id: input.id, strokes: input.strokes, bone: input.bone ?? null, ...(input.layer === undefined ? {} : { layer: input.layer }), ...(input.name === undefined ? {} : { name: input.name }) }
+        : { k: 'strokeAdd', part: input.part, strokes: input.strokes };
+      const out = await bones.editResult(current, change);
+      if (!out.ok) return [];
+      return out.select ?? (input.part === null ? [] : [input.part]);
+    },
   };
 }
 

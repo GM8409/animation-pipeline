@@ -212,7 +212,11 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const out = splitFacesOf(proto, edit.part, edit.faces);
     return { proto: out.proto, bone: edit.part, select: [out.partId] };
   }
+  if (edit.k === 'strokeCreate') {
+    return { proto: editPartOf(proto, edit), bone: edit.bone ?? '', select: [edit.id] };
+  }
   if (
+    edit.k === 'strokeAdd' ||
     edit.k === 'box' ||
     edit.k === 'radius' ||
     edit.k === 'style' ||

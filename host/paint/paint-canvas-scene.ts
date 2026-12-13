@@ -2,6 +2,7 @@
 //
 // 从 `PaintCanvas` 的 effect 里搬出来，只为让画布文件守 400 行；这里不持有状态，
 // 只按传入的 proto、视图与 hot 画一次，并把命中要用的骨段与部件盒交回调用方。
+import type { Part } from '../../contract/schema/fig.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import type { Box } from '../../contract/types.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
@@ -27,6 +28,8 @@ import type { SuperHot } from './paint-super-pick.ts';
 export interface PaintSceneOptions {
   readonly ctx: CanvasRenderingContext2D;
   readonly view: CanvasProto;
+  /** 手绘预览块（M2-01）：只画不命中，量盒也不认它。 */
+  readonly previewPart?: Part | null;
   readonly pose: Readonly<Record<string, number>>;
   readonly width: number;
   readonly height: number;
@@ -62,7 +65,8 @@ export function drawPaintScene(options: PaintSceneOptions): {
   readonly sticks: readonly Stick[];
   readonly boxes: readonly { readonly id: string; readonly box: Box }[];
 } {
-  const { ctx, view, pose, width, height, cam, showBones, createTool, objectMode, edit, part, parts } = options;
+  const { ctx, pose, width, height, cam, showBones, createTool, objectMode, edit, part, parts } = options;
+  const view = options.previewPart == null ? options.view : { ...options.view, parts: [...options.view.parts, options.previewPart] };
   drawBackdrop(ctx, width, height, cam, { grid: options.showGrid, axes: options.showAxes });
   const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
   const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;

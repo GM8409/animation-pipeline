@@ -20,6 +20,8 @@ import { addPoint, connectPoints, deleteEdges, deletePoint, insertPointOnEdge, s
 import { deleteFaces, deleteFacesClean } from './fig-face-delete.ts';
 import { dissolveFaces } from './fig-face-dissolve.ts';
 import { splitFacesOf } from './fig-face-split.ts';
+import { strokeEditOf } from './fig-stroke-edit.ts';
+import type { Stroke } from './fig-strokes.ts';
 import { meltFaces } from './fig-face-melt.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
@@ -153,10 +155,21 @@ export type PartEdit =
   | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number }
   /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
   | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
+  /**
+   * 往已有部件上追加手绘笔迹（M2-02，draw `finishPaint` 的"追加 / 绑定"两支）：
+   * 手绘实例合并后重算盒；几何实例挂 `paint.strokes`、几何盒不动。笔迹坐标与 `part.box` 同坐标系。
+   */
+  | { readonly k: 'strokeAdd'; readonly part: string; readonly strokes: readonly Stroke[] }
+  /**
+   * 新建手绘实例（M2-01，draw 的 `makePaintShape`）：`strokes` 是画布局部坐标，
+   * 盒按笔迹包围盒算；插在层末（`layer` 空 = 默认层）。
+   */
+  | { readonly k: 'strokeCreate'; readonly id: string; readonly strokes: readonly Stroke[]; readonly bone: string | null; readonly layer?: string; readonly name?: string }
   /** 删整块部件（素材内的一个实例）；模型里点集 / 面 / 线随部件一起消失。 */
   | { readonly k: 'partDelete'; readonly part: string };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
+  if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd') return strokeEditOf(proto, edit);
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'rename') return renameOf(proto, edit);
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);

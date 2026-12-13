@@ -29,3 +29,9 @@ export function layerOfPart(scene: ReturnType<typeof paintScene>, id: string | n
   const proto = scene.found.proto;
   return proto.parts.find((item) => item.id === id)?.layer ?? proto.layers?.[0]?.id ?? null;
 }
+
+/** 选中的部件是不是手绘实例（`paint` 与几何 `shape` 的工具集不同，M2-02）。 */
+export function isPaintPart(found: ReturnType<typeof paintScene>['found'], part: string | null): boolean {
+  if (found === null || part === null || found.proto.engine !== 'fig') return false;
+  return found.proto.parts.some((item) => item.id === part && item.paint.type === 'paint');
+}

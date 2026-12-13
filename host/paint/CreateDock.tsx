@@ -110,6 +110,20 @@ function Options({
   );
 }
 
+export interface BrushDock {
+  readonly on: boolean;
+  readonly color: string;
+  readonly width: number;
+  readonly alpha: number;
+  readonly count: number;
+  readonly target: string | null;
+  readonly toggle: () => void;
+  readonly setColor: (next: string) => void;
+  readonly setWidth: (next: number) => void;
+  readonly setAlpha: (next: number) => void;
+  readonly clear: () => void;
+}
+
 export function CreateDock({
   createTool,
   createOpts = {},
@@ -122,6 +136,8 @@ export function CreateDock({
   onCancel = () => undefined,
   shapeAction,
   boneAction,
+  brush,
+  onBrushFinish = () => undefined,
 }: {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
@@ -135,6 +151,9 @@ export function CreateDock({
   readonly onCancel?: () => void;
   readonly shapeAction?: { readonly enabled: boolean; readonly reason: string };
   readonly boneAction?: { readonly enabled: boolean; readonly reason: string };
+  /** 手绘会话（M2-01）：按钮 + 颜色 / 粗细 / 浓度 + 完成 / 清空。 */
+  readonly brush?: BrushDock;
+  readonly onBrushFinish?: () => void;
 }) {
   return (
     <DockFrame id="create" title="创建几何">
@@ -154,6 +173,11 @@ export function CreateDock({
         ))}
       </div>
       {createTool !== null && onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
+      {brush === undefined ? null : (
+        <div style={{ marginTop: 8, borderTop: '1px solid #ffffff14', paddingTop: 6 }}>
+          <BrushPanel brush={brush} onFinish={onBrushFinish} />
+        </div>
+      )}
       {hasPending || bonePending ? (
         <>
           <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
@@ -176,5 +200,80 @@ export function CreateDock({
         </p>
       )}
     </DockFrame>
+  );
+}
+
+/**
+ * 画笔区块本体（M2-01/02）：对象态挂在「创建几何」坞，编辑态单独成一坞。
+ * 只吃 `BrushDock`，所以两处共用同一套按钮与文案。
+ */
+export function BrushPanel({ brush, onFinish }: { readonly brush: BrushDock; readonly onFinish: () => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="paint-brush"
+        data-on={brush.on ? '1' : '0'}
+        style={{ width: '100%' }}
+        title="手绘：按住左键作画；完成后生成手绘实例，或清空丢弃本批"
+        onClick={brush.toggle}
+      >
+        {brush.on ? '收笔（关画笔）' : '画笔'}
+      </button>
+      {brush.on ? (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+            <span style={{ width: 40, color: '#8a8a96' }}>颜色</span>
+            <input
+              type="color"
+              data-testid="paint-brush-color"
+              aria-label="画笔颜色"
+              value={brush.color}
+              onChange={(event) => brush.setColor(event.target.value)}
+              style={{ width: 40, height: 24, padding: 0 }}
+            />
+            <span style={{ width: 40, color: '#8a8a96' }}>粗细</span>
+            <input
+              type="range"
+              data-testid="paint-brush-width"
+              aria-label="画笔粗细"
+              min={1}
+              max={40}
+              value={brush.width}
+              onChange={(event) => brush.setWidth(Number(event.target.value))}
+              style={{ flex: 1 }}
+            />
+            <span className="muted" style={{ width: 28, textAlign: 'right' }}>{brush.width}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <span style={{ width: 40, color: '#8a8a96' }}>浓度</span>
+            <input
+              type="range"
+              data-testid="paint-brush-alpha"
+              aria-label="画笔浓度"
+              min={5}
+              max={100}
+              value={Math.round(brush.alpha * 100)}
+              onChange={(event) => brush.setAlpha(Number(event.target.value) / 100)}
+              style={{ flex: 1 }}
+            />
+            <span className="muted" style={{ width: 28, textAlign: 'right' }}>{Math.round(brush.alpha * 100)}%</span>
+          </div>
+          <div className="row" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-start' }}>
+            <button type="button" data-testid="paint-brush-done" style={{ flex: 1 }} disabled={brush.count === 0} onClick={onFinish}>
+              完成
+            </button>
+            <button type="button" data-testid="paint-brush-clear" style={{ flex: 1 }} disabled={brush.count === 0} onClick={brush.clear}>
+              清空
+            </button>
+          </div>
+          <p className="muted" data-testid="paint-brush-note" style={{ margin: '4px 0 0' }}>
+            {brush.count === 0
+              ? '按住左键作画；完成后生成手绘实例，或清空丢弃本批'
+              : `${brush.count} 笔待处理 · ${brush.target === null ? '完成后生成手绘实例' : `完成后追加到「${brush.target}」`}`}
+          </p>
+        </>
+      ) : null}
+    </>
   );
 }

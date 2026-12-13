@@ -17,8 +17,9 @@ import { PaintCanvas } from './PaintCanvas.tsx';
 import { PartBox } from './PartBox.tsx';
 import type { PartStyle } from './PartBox.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
+import { isPaintPart } from './paint-scene.ts';
 import type { PaintSubdivide, Shape } from './EditPointDock.tsx';
-import { CreateDock } from './CreateDock.tsx';
+import { CreateDock, BrushPanel } from './CreateDock.tsx';
 import { ViewDock } from './ViewDock.tsx';
 import type { PaintShow } from './ViewDock.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
@@ -50,6 +51,7 @@ export function PaintDocks({
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
   onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace, onSplitFace,
   facePick = null, onSplitFacePick,
+  brush, onBrushFinish,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -121,6 +123,9 @@ export function PaintDocks({
   /** 对象态拆面拾取（M1-09 · E11）：当前在拾取哪块实例的面。 */
   readonly facePick?: string | null;
   readonly onSplitFacePick?: (part: string) => void;
+  /** 手绘会话（M2-01）：转给创建坞的画笔按钮组。 */
+  readonly brush?: import('./CreateDock.tsx').BrushDock;
+  readonly onBrushFinish?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -149,10 +154,20 @@ export function PaintDocks({
   const boneDiag = node === null || found.proto.engine !== 'fig' ? null : boneDiagOf(found.proto, node.id).text;
   // 绑定列表（draw J6/J10/K7）：一份素材的部件与各自的骨，骨坞 / 姿态坞共用同一份。
   const partRows = partBindsOf(found.proto);
+  // 手绘实例没有点 / 线 / 面：编辑态只给画笔（续画）与盒子 / 圆角 / 画法。
+  const paintPart = isPaintPart(found, part);
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
-      {edit && editSub !== 'bone' ? (
+      {edit && editSub !== 'bone' && !paintPart ? (
         <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} onSplitFace={onSplitFace} />
+      ) : null}
+      {edit && part !== null && brush !== undefined ? (
+        <DockFrame id="edit-brush" title="手绘">
+          <BrushPanel brush={brush} onFinish={onBrushFinish ?? (() => undefined)} />
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            {paintPart ? '手绘实例：继续画会追加到这一件（点 / 线 / 面不适用）。' : '几何实例：继续画会作为笔迹挂在它上面。'}
+          </p>
+        </DockFrame>
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (
@@ -216,6 +231,8 @@ export function PaintDocks({
           onCancel={onCancelCreate}
           shapeAction={actions.createShape}
           boneAction={actions.createBoneChain}
+          brush={brush}
+          onBrushFinish={onBrushFinish}
         />
       )}
       {edit ? null : <ViewDock show={show} onShow={onShow} />}

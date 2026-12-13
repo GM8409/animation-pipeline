@@ -1,0 +1,41 @@
+[
+  {
+    "start": "start",
+    "part1_strokes": 3,
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ],
+      [
+        "dock-part-part1",
+        "手绘 1paint"
+      ]
+    ]
+  },
+  {
+    "hand-append-on": "hand-append-on",
+    "note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批",
+    "mode": "edit",
+    "point_disabled": ""
+  },
+  {
+    "hand-drawn": "hand-drawn",
+    "note": "1 笔待处理 · 完成后追加到「手绘 1」"
+  },
+  {
+    "hand-append": "hand-append",
+    "before": 3,
+    "after": 4,
+    "status": "已提交「twoquad」这一轮编辑（54.3 ms）"
+  },
+  {
+    "geo-append-on": "geo-append-on",
+    "note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批"
+  },
+  {
+    "geo-append": "geo-append",
+    "board_strokes": 2,
+    "status": "已提交「twoquad」这一轮编辑（30.3 ms）"
+  }
+]

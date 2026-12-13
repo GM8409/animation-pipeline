@@ -128,6 +128,7 @@ export function PaintToolbar({
   canUndo = true,
   canRedo = false,
   undoBusy,
+  subLocked = false,
 }: {
   readonly skeleton: boolean;
   readonly edit: boolean;
@@ -157,6 +158,8 @@ export function PaintToolbar({
   readonly canUndo?: boolean;
   readonly canRedo?: boolean;
   readonly undoBusy: boolean;
+  /** 手绘实例：点 / 线 / 面没有拓扑可编辑，按钮禁用（只留画笔）。 */
+  readonly subLocked?: boolean;
 }) {
   return (
     <div className="toolbar" data-testid="paint-toolbar">
@@ -185,7 +188,8 @@ export function PaintToolbar({
               type="button"
               data-testid={`paint-sub-${sub}`}
               data-on={editSub === sub ? '1' : '0'}
-              title={sub === 'point' ? '点选择（1）：只有这里能拖点' : sub === 'edge' ? '线选择（2）' : '面选择（3）'}
+              disabled={subLocked}
+              title={subLocked ? '手绘实例：没有点 / 线 / 面（续画用画笔）' : sub === 'point' ? '点选择（1）：只有这里能拖点' : sub === 'edge' ? '线选择（2）' : '面选择（3）'}
               onClick={() => onSub(sub)}
             >
               {sub === 'point' ? '点' : sub === 'edge' ? '线' : '面'}

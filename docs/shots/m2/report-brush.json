@@ -1,0 +1,46 @@
+[
+  {
+    "brush-on": "brush-on",
+    "note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批",
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ]
+    ]
+  },
+  {
+    "strokes": "strokes",
+    "note": "2 笔待处理 · 完成后生成手绘实例"
+  },
+  {
+    "done": "done",
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ],
+      [
+        "dock-part-part1",
+        "手绘 1paint"
+      ]
+    ],
+    "part": "part1",
+    "status": "已提交一次编辑（50.6 ms）"
+  },
+  {
+    "clear": "clear",
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ],
+      [
+        "dock-part-part1",
+        "手绘 1paint"
+      ]
+    ],
+    "same": true,
+    "note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批"
+  }
+]

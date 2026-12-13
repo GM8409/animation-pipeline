@@ -11,6 +11,7 @@ import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
+import { brushDockProps, brushStageProps, usePaintBrushSession } from './paint-brush-session.ts';
 import { usePaintFacePick } from './usePaintFacePick.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
@@ -44,7 +45,7 @@ import { poseWeightMarks } from './paint-weight-marks.ts';
 import type { PaintShow } from './ViewDock.tsx';
 import { usePaintDisplay } from './paint-display.ts';
 import { usePaintSelection } from './usePaintSelection.ts';
-import { layerOfPart, paintScene } from './paint-scene.ts';
+import { isPaintPart, layerOfPart, paintScene } from './paint-scene.ts';
 
 export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
@@ -145,8 +146,8 @@ function usePaintState() {
     else setFaces([]);
   });
   const split = usePaintFacePick(mode === 'object');
-  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  const brush = usePaintBrushSession({ found: scene.found, mode, part, layer, commit: actions.onBrushCommit, setPart });
+  const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
@@ -158,9 +159,7 @@ function PaintBody() {
   const { current, total } = scene;
   return (
     <div
-      className="shell"
-      data-testid="paint-shell"
-      data-state="ready"
+      className="shell" data-testid="paint-shell" data-state="ready"
       data-kind={current ?? ''}
       data-bone={bone ?? ''}
       data-part={part ?? ''}
@@ -199,6 +198,7 @@ function PaintBody() {
         canUndo={paint.canUndo}
         canRedo={paint.canRedo}
         undoBusy={undoBusy}
+        subLocked={isPaintPart(scene.found, part)}
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
@@ -209,7 +209,7 @@ function PaintBody() {
 
 /** 画布这一块；从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来。 */
 function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaintState> }) {
-  const { bone, part, selParts, selBones, pickParts, clearSelection, skeleton, edit, editSub, addMode, point, point2, edges, faces, split, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, scene, beginPending, boneChain, bindPick, superPick, weight } = paint;
+  const { bone, part, selParts, selBones, pickParts, clearSelection, skeleton, edit, editSub, addMode, point, point2, edges, faces, split, brush, createTool, createOpts, show, fitKey, setBone, setPart, setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, scene, beginPending, boneChain, bindPick, superPick, weight } = paint;
   const { pose, setPose, skeletonTab, ik, ikOn } = paint;
   const { found, width, height } = scene;
   return (
@@ -265,6 +265,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       onAddPoint={(part, point) => { actions.onAddPoint(part, point); setPoint(pointCountOf(found, part)); setAddMode(null); }}
       onPickEdge={(edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive))}
       onPickFace={(hit, additive) => setFaces((prev) => nextFaces(prev, hit, additive))}
+      {...brushStageProps(brush)}
       facePick={split.facePick}
       onPickFaceSplit={(id, face) => {
         split.stop();
@@ -365,6 +366,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
             if (ok) setPart(null);
           });
         }}
+        {...brushDockProps(paint.brush)}
         {...edgeDockActions(actions, part, edges, () => setEdges([]), faces, () => setFaces([]), (id) => { setPart(id); setFaces([]); })}
       />      {open ? (
         <PaintSide

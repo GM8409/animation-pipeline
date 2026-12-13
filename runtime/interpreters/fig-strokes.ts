@@ -70,7 +70,8 @@ export function strokeWiresOf(count: number): readonly (readonly [number, number
  * - 手绘实例：合并后重算包围盒，整件笔迹重新落到新盒原点；
  * - 几何实例：笔迹挂在 `paint.strokes`，几何盒不动（draw 也不为笔迹撑盒）。
  *
- * `extra` 用**部件局部坐标**（调用方负责把画布点换算进来）。
+ * `extra` 用**部件所在坐标系**（与 `part.box` 同一套：原型 / 骨局部）。手绘实例内部笔迹
+ * 是盒局部坐标，所以要减盒原点；几何实例的点本来就写在同一套坐标里，不需要换算。
  */
 export function appendStrokes(part: Part, extra: readonly Stroke[]): Part {
   if (extra.length === 0) return part;
