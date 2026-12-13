@@ -18,7 +18,7 @@ export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditS
         : '编辑（面）：点面内选中；Delete 只删面，边界留成 wire。';
   }
   if (mode === 'skeleton') return '骨架模式：骨架树选骨；姿态下拖骨做 FK，设 IK 链后拖末端解算；改结构进骨架编辑。';
-  return '对象模式：点部件选中；拖四角改盒；滚轮缩放，空白拖平移，双击适配。';
+  return '对象模式：点部件选中；拖四角改盒；滚轮缩放；空白左键拖 = 框选，中键 / 空格 + 左键 = 平移；双击适配。';
 }
 
 export function statusOf(paint: {
@@ -50,5 +50,5 @@ export function statusOf(paint: {
         ? '编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线'
         : '编辑（面）：点面内选中 · Delete 只删面，边界留成 wire';
   }
-  return paint.protoCreate.status ?? '滚轮缩放 · 空白拖平移 · 双击适配 · Tab 切态';
+  return paint.protoCreate.status ?? '滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态';
 }
