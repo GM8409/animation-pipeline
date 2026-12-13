@@ -112,5 +112,5 @@ host/paint/
 ## 6. 这轮已经落下的东西
 
 - `accd3be`：`contract/inspector.ts`、`Material.inspect`、`host/app/instance-template.ts`、`runtime/interpreters/text-layout.ts`，以及两份单测（14 个用例通过）。
-- 单独类型检查：`text-layout.ts` / `instance-template.ts` 及其测试通过；全量 `npm run check:types` 被另一侧未提交的 `EditPointDock.tsx`（`onEdgePointsDelete` 未定义）挡住，不是本轮改动。
+- 单独类型检查：`text-layout.ts` / `instance-template.ts` 及其测试通过；全量 `npm run check:types` 在本轮收口时已通过（另一侧 M1-04 提交后）。
 - 下一步仍建议在剪辑侧：先把 `text` 实例接到 `text-layout` 与 `Material.inspect`，不要先动目录。目录归组等 M1 收口后单独一次提交，避免和功能改动混在一起。
