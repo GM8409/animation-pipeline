@@ -181,21 +181,29 @@
 
 1. `canvasDown` 一度写成 `return void ((event) => …)`——返回的是函数、没执行，画布点下去没反应且 tsc 不报（返回类型是 void）。这类"表达式位置写错"只能靠 UI 实测发现。
 2. `CanvasIo` 漏了 `onFieldPoints`、`spaceRef`、`ikRef`（最后一个还有 `readonly string[] | null | undefined` 与 `canvasPointerDown` 窄类型不兼容，改 `props.ik ?? null`）——拆 ctx 时"哪些 props 被谁读"必须逐个 grep，不能凭记忆列。
-3. **`check-size` 一直是假绿**：函数体从签名里第一个 `{` 起算，`PaintCanvas(props: {…})` 这种带对象解构的签名会让它认为函数只有几行。改成 `(props: PaintCanvasProps)` 后才暴露 `canvasDown` 真实 100+ 行，这才真正拆开。`figEdit`（返回 `{ proto; bone; select? }`）**现在仍是假绿**，待下一步修 `check-size` 的起算逻辑（见 §8）。
-
----
-
-## 8. P2 待办（更新后的清单）
-
-- **⑪ `check:baseline` 并进 `check`**：未做，等批准。
-- **⑫ `tools/shots.mjs`**：未做；脚本仍假设 5180/5199 有人起。
-- **⑬ `vitest` `isolate:false`**：未做；`tests/integration/open-flow.test.tsx` 已实锤偶发（`isolate:false` 状态残留，单跑必过），债表原有记录。
-- **⑭ 4 个 Python 脚本进 CI**：未做，建议排在 ⑫ 后。
-- **新加：修 `check-size` 的函数体起算**——从"第一个 `{`"改成"参数列表结束后的 `{`"，或至少把"签名里含对象类型"标黄。否则 `figEdit` 这类函数永远假绿，80 行线形同虚设。
-- **新加：`tools/check-debt.mjs`**：只自动核三项（`render-exports` 数导出、`output-reads` 数 `\.output\b`、`dead-exports` 数"总出现 = 1"），其余手写在 `updatedAt` 体现。现状 `debt.json` 仍是"没人读的数"。
+3. **`check-size` 一直是假绿**：函数体从签名里第一个 `{` 起算，`PaintCanvas(props: {…})` 这种带对象解构的签名会让它认为函数只有几行。改成 `(props: PaintCanvasProps)` 后才暴露 `canvasDown` 真实 100+ 行，这才真正拆开。`figEdit`（返回 `{ proto; bone; select? }`）**现在仍是假绿**，待下一步修 `check-size` 的起算逻辑（已修，见 §8）。
 
 **P1 自评（哪里还可以更好）**：
 
 - ⑥ 的搬移脚本第一版就直接写磁盘，靠 `git checkout` 兜——应该先 `--dry` 打全量清单再执行（脚本后来加了这个开关，但第一次没用）。
 - ⑧ 初版把 12 个导出塞进一个文件，明知硬线 8 还抱着"先写完再拆"的侥幸；应该一开始就按"判据 / 落盘"分两文件。
 - ⑦ 拆 `PaintCanvas` 时按"函数边界"切，切完才发现 ctx 字段漏了三个——更稳的做法是先 `console.log(Object.keys(ctx))` 把 prop 依赖打全，再切。
+
+---
+
+## 8. P2 进展（2026-12-14）
+
+| 项 | 状态 | 结论 |
+| --- | --- | --- |
+| **修 `check-size` 函数体定位** | ✅ 提交 `4a65aa6` | 旧版从 `match.index` 起找第一个 `{`，会落进参数解构 / 返回类型对象：`figEdit`、`PaintStage`、`PartBox` 这类被算成 1–2 行，**32 个函数全假绿**。现在箭头函数在 `=>` 之后找、具名函数先配对参数括号再跳过返回类型（对象 / 泛型 / 联合都跳）。量准后 32 个真身超线，落 `debt.json` 的 `fn-over-80` 名单（`file::name` 集合判据：名单内不报、名单外红、名单里已修好的报"该下调"），`check-size --list-fn` 随时重列。新增 `tests/unit/check-size.test.ts` 5 条。 |
+| **`tools/check-debt.mjs`** | ✅ 提交（同上批 `check-debt` 那次） | 三项与债表比对：`render-exports`（数 `runtime/render.ts` 值导出）、`output-reads`（`project.output` 按**行**数，runtime+host）、`dead-exports`（只出现一次的类型导出）。涨了红、**降了也红**（逼着下调）。挂进 `npm run check`，另给 `npm run check:debt` + `--show` 列清单。`debt.json` 的 `output-reads` where 改成"文件×处数"——原记的行号已漂（写的 film 98,99 实际在 play），`dead-exports` 名单也按现算改对（`Screen` 在、`PoseSchema` 不在）。 |
+| **⑪ `check:baseline` 并入 `check`** | ⛔ 卡住，需你定 | **基线自 B5c 起就是红的**：`body` 段 t=1.854 / 2.562 / 3 三帧 hash 对不上。查了原因：基线表停在 `52e0b4c`（B5c-2），之后 M2 手绘、B8b 绑定都改了图元；更要紧的是 `projects/demo` 的 proto 已随 schema 换代（`bones[].at/angle`、`paint.points/faces`、`layers`），拿旧代码回放**连读都读不进去**。所以现在重刷基线 = 把"当前这套"认定为真值，得先过视觉确认（`docs/shots/p2/baseline-frames.py` 已写好，会截这三帧）。我看过 t=1.854 那张：卡、文字、底色都在，构图完整，但"文字被卡压住"到底是不是设计意图，我判断不了。**在你点头之前 `check` 不挂基线**。 |
+| **⑫ `tools/shots.mjs`** | ✅ 提交 `f1d20c5` | 一次跑一个 py 脚本：writer **默认重启**（`--project` 指哪就是哪，不赌旧进程）、vite 没在听才起、跑完只收自己起的进程（`--keep` 留着）。踩坑：vite 只听 `::1`、writer 只听 `127.0.0.1`，只探一个会把"已在听"判成"没起"。顺手把 5 个脚本写死的 5173 统一到 5199（本机两套 vite 并存，脚本各打各的，结果对不上号）。 |
+| **⑬ `isolate:false`** | ↩️ 试了，不改 | `isolate:true` 实测 **411 s**（现在 44 s，9 倍），且全量跑时 `lock-to-file` 的"重读之后再写就通了"报 `/op 500`——单跑该文件 6/6 过，判为 run 级不稳定（不是 isolate 本身带来的信息）。9 倍换一个仍会偶发的门禁不划算，**保持 `isolate:false`**，纪律写死：凡是 `setActive` 的用例必须在 `finally` 里 unmount（`paint-bind` / `inspector` / `bonetree` 已是这么写的）。 |
+| **⑭ Python 脚本进 CI** | ⛔ 无 CI 可进 | 仓库里没有 `.github/`、没有 CI 配置，`check:baseline` / `verify` 都是本机脚本。这一项先落空，等真有 CI 再说；在那之前 `tools/shots.mjs` 就是"人肉 CI"的入口。 |
+
+**下一步建议（按性价比）**：
+
+1. ⑪ 你给个话：这三帧算数就 `npm run baseline:write` 重刷 + 把 baseline 挂进 `check`；不算数就先盯 `body` 段的构图。
+2. `fn-over-80` 的 32 个函数：先从 UI 壳下手（`PaintStage` 337 / `PartBox` 243 / `PaintDocks` 219 / `PaintToolbar` 142），它们都是"一个组件里塞了三四段互不相干的 JSX"，拆完顺手把名单项删掉、count 减。
+3. `output-reads` 14 处收敛成 `layoutOfStage(project)`：这是债表里唯一"改一处要动十四处"的真风险。
