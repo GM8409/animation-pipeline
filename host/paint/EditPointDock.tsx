@@ -3,6 +3,7 @@
 // 拖点在画布上；点坞不承担画布命中，也不写盘。边 / 面同样在画布上点选；
 // 加点方式照 draw 的 dock：点态「面内加点」，边态「增加中点 / 自由加点」。
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import { shapeEdges } from '../../runtime/interpreters/fig-topo.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 
@@ -39,6 +40,13 @@ export function EditPointDock({
   const turned = target !== undefined && (target.rot ?? 0) !== 0;
   const add = (mode: PaintAddMode): void => onAddMode(addMode === mode ? null : mode);
   const title = editSub === 'point' ? '点属性' : editSub === 'edge' ? '线属性' : '面属性';
+  // 已选 / 总数（draw 的「已选 n / m」）：多选时不给这条就成了盲选。
+  const edgeTotal = shape === undefined ? 0 : shapeEdges(shape).length;
+  const picked = editSub === 'point' ? (point === null ? 0 : 1) + (point2 === null ? 0 : 1)
+    : editSub === 'edge' ? edges.length
+      : face === null ? 0 : 1;
+  const total = editSub === 'point' ? count : editSub === 'edge' ? edgeTotal : faces;
+  const unit = editSub === 'point' ? '点' : editSub === 'edge' ? '边' : '面';
   return (
     <DockFrame id={`edit-${editSub}`} title={title}>
       {target === undefined ? (
@@ -49,12 +57,15 @@ export function EditPointDock({
         <p className="muted">这块没有最终点集（紧凑矩形或 path）：先展开成 points 才能编辑。</p>
       ) : (
         <>
+          <p className="muted" data-testid="edit-selected-count" style={{ margin: '0 0 2px' }}>
+            已选 {picked} / {total} {unit}
+          </p>
           <p className="muted" style={{ margin: '0 0 6px' }}>
             {target.name ?? target.id}：{count} 个点 · {faces} 个面
-            {editSub === 'point' && point !== null ? `，已选第 ${point + 1} 个点` : ''}
+            {editSub === 'point' && point !== null ? `，第 ${point + 1} 个点` : ''}
             {editSub === 'point' && point2 !== null ? ` + 第 ${point2 + 1} 个点（Shift）` : ''}
-            {editSub === 'edge' && edges.length > 0 ? `，已选 ${edges.length} 条边（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
-            {editSub === 'face' && face !== null ? `，已选第 ${face + 1} 个面` : ''}
+            {editSub === 'edge' && edges.length > 0 ? `（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
+            {editSub === 'face' && face !== null ? `，第 ${face + 1} 个面` : ''}
           </p>
           <div className="row" style={{ marginBottom: 6 }}>
             {editSub === 'point' ? (
