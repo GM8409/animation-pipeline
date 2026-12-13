@@ -202,7 +202,7 @@
 | **⑬ `isolate:false`** | ↩️ 试了，不改 | `isolate:true` 实测 **411 s**（现在 44 s，9 倍），且全量跑时 `lock-to-file` 的"重读之后再写就通了"报 `/op 500`——单跑该文件 6/6 过，判为 run 级不稳定（不是 isolate 本身带来的信息）。9 倍换一个仍会偶发的门禁不划算，**保持 `isolate:false`**，纪律写死：凡是 `setActive` 的用例必须在 `finally` 里 unmount（`paint-bind` / `inspector` / `bonetree` 已是这么写的）。 |
 | **⑭ Python 脚本进 CI** | ⛔ 无 CI 可进 | 仓库里没有 `.github/`、没有 CI 配置，`check:baseline` / `verify` 都是本机脚本。这一项先落空，等真有 CI 再说；在那之前 `tools/shots.mjs` 就是"人肉 CI"的入口。 |
 
-**拆函数批次（`fn-over-80` 名单逐项兑现，32 → 30）**：
+**拆函数批次（`fn-over-80` 名单逐项兑现，32 → 20）**：
 
 | 项 | 状态 | 做法 |
 | --- | --- | --- |
@@ -218,6 +218,10 @@
 | `EditPointDock` 201 → 约 75 / `FilletControls` 86 → 拆两半 | ✅ 提交（本次），**count 30 → 28** | 类型 + 三段纯文字（`shapeSig` / `editSummaryOf` / `editHintOf`）→ `docks/edit-point-dock-model.ts`；三排动作按钮 + 引力场 → `docks/EditPointActions.tsx`（`PointActions` / `EdgeActions` / `FaceActions` / `FieldBlock`，只吃"选中了什么 + 回调"）；圆角 → `docks/FilletControls.tsx`（会话状态留组件里，三个控件再拆 `FilletFields`）；细分 → `docks/EdgeSubdivide.tsx`。`Shape` / `PaintSubdivide` 的定义挪进 model 文件、组件文件按 `export type` 转出，`paint-docks-model.ts` 改从 model 取。UI 三条脚本原输出通过：`m1-fillet.py`（边 30/40%、撤销、面 32→192→1152 点）、`m1-subdivide.py`（8 段 39 边 / 改 4 段 35 边 / 两次撤销回到 32）、`m2-field.py`（半径 14%、拖动落点、撤销回原坐标、手绘与边态不给引力场按钮）。 |
 
 
+| `usePaintCreate` 169 → 约 69 | ✅ 提交（本次），**count 21 → 20** | 草稿迁移与落件判定 → `canvas/paint-create-draft.ts`（`rectDownOf` / `rectMoveOf` / `rectPartOf` / `appendPointOf` / `hoverOf` / `commitDraftOf`，全是纯函数，`StepArgs` 一把收 proto·bone·tool·point·pending·tol·snapOn）；预览 → `canvas/paint-create-preview.ts`（`drawCreatePreview` 只按"有没有草稿 + 哪种工具"分支，画法仍归 `paint-create-overlay.ts`）；四条键盘监听 → `canvas/paint-create-keys.ts`（`useCreateKeys`：Enter/Esc、finishKey、cancelKey、换工具清空——换工具那条复用 `cancel`，两者本来逐字相同）。会话只剩 refs + 指针三段。手测：矩形拖框 →「已生成「矩形 1」」→ 取消回原状；圆形拖框、多边形三点 + 回车（预览活头跟鼠标）、线两点 + Esc、骨链两点 + Esc（待定链「完成/取消」亮起）全部符合。 |
+
+| `PaintStageCanvas` 81 → 约 13 | ✅ 提交（本次），**count 20 → 19** | 摊字段的活搬 `canvas/paint-stage-canvas-props.ts`：`flagsOf` / `refViewOf` 一并带走，再按"取景 / 骨 / 拾取 / 编辑点面 / 手绘与引力场 / 创建 / 落盘回调"七组各写一个构造器，`canvasViewOf()` 返回 `Omit<PaintCanvasProps,'proto'>`——**必填键少一个 tsc 就报**；可选键用一条编译期兜底（`Uncovered extends never ? true : Uncovered`）挡住"少写一个开关但 tsc 不报"的静默退化。`PaintStageCanvas` 只剩"挡非 fig + 按 `kind` 换代 key + 一次展开"。UI：`m0-check`（对象/编辑/骨架三态、绑定、姿态、两步撤销）、`m3-part-move`（跨层/同层/锁定）、`m2-field`（引力场开关与拖点落盘）原输出全通过。 |
+
 **这次拆出来的两个坑（都是"默认值从解构签名搬到 props 类型"带来的）**：
 
 1. **`undefined !== null`**：旧签名 `selectionDock = null`，新类型是 `selectionDock?: ReactNode`；`ObjectDocks` 里照着写 `props.selectionDock !== null`，等于"没传也算有"，`实例属性` 整块消失——`paint.test`/`paint-bind` 4 条红。改成 `!= null`（同时吃 `undefined`/`null`）才对。**判"外部没给"一律用 `!= null`，别用 `!== null`。**
@@ -231,8 +235,11 @@
 
 **全量 `vitest run` 的偶发串味（2026-12-14 记，未修）**：今天 8 次全量里 2 次报 39 / 55 条红，集中在 `cam-drag`（"世界视图没挂上"）、`track`、`bonetree`、`paint-bind`、`store`；**同一批文件单跑 24/24 全绿**，重跑全量也绿。判为 `isolate:false` 下跨文件共享模块状态 + 并发 worker 的次序问题（⑬ 已量过 `isolate:true` 要 411 s，9 倍）。纪律：**全量红了先单跑失败文件**，单跑绿就重跑全量，别照着报错去改代码。
 
+**同一类红的另一种签名（2026-12-14 晚，拆 `PaintStageCanvas` 后）**：一次全量 12 文件 / 58 条红，日志里带 `connect ECONNREFUSED 127.0.0.1:5180`（UI 测试自起的 writer 没起来）、以及 `expected null not to be null` 这类"渲染出空"；单跑 `bonetree` / `inspector` / `paint-bind` = 32/32 绿，紧接着重跑全量 132/1105 绿。**推断同一根因**：红的那次紧跟在 `tools/shots.mjs` 之后开跑，vite（5199）仍在听、writer 已被收走，`ui-to-file` / `open-flow` 这批要写盘的用例先崩，随后同一 worker 里排队的其它文件跟着空渲染。
+纪律再加一条：**跑完 UI 脚本别立刻开全量**，先等 `5199` 上的 vite 静一会儿，或干脆 `git checkout -- docs/shots` 之后再起 `check`。
+
 **下一步建议（按性价比）**：
 
 1. ⑪ 你给个话：这三帧算数就 `npm run baseline:write` 重刷 + 把 baseline 挂进 `check`；不算数就先盯 `body` 段的构图。
-2. `fn-over-80` 剩 30 个：UI 壳里还有 `EditPointDock` 201 / `PaintLayers::LayerRow` 170 / `PaintSelectionDock` 170 / `PaintToolbar` 142 / `PaintLayers` 135 / `PaintRight` 130 / `BonePanel` 216，仍是"一个组件塞三四段 JSX"的同一病，可按本次三件套的套路继续；`createWriterServer` 145 / `initProject` 89 与 `evaluateAt` 83 / `filletEdges` 185 放后面单独一批。
+2. `fn-over-80` 剩 20 个：`host/paint` 侧还有 `SkeletonPoseDock` 102 / `usePaintBrushSession` 101 / `BrushPanel` 101 / `useDraftWrites` 92 / `edgeDockActions` 91 / `useWeightActions` 87 / `PaintSide` 84 / `PaintStageCanvas` 81，同一病；`host/app` 侧 `BonePanel` 216 / `CanvasArea` 158 / `ProjectModal` 122 / `SidePanel` 101 / `Editor` 84 / `PoseChannels` 83；`writer` 的 `createWriterServer` 145 / `initProject` 89 与 `runtime` 的 `filletEdges` 185 / `figEdit` 89 / `evaluateAt` 83 放后面单独一批。
 3. `output-reads` 14 处收敛成 `layoutOfStage(project)`：这是债表里唯一"改一处要动十四处"的真风险。
