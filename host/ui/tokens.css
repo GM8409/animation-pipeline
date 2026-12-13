@@ -1,0 +1,52 @@
+/* 设计变量（UI 计划 §3）。只放「值」，不放规则；绘画台和剪辑页都 link 这一份。
+   加变量前先问一句：第二个页面会不会用到？只给一个页面用的，写进那个页面的 <style>。
+   命名按用途不按颜色（--bg-panel 而不是 --gray-800），换配色时只改这里。 */
+:root {
+  color-scheme: dark; /* 原生滚动条 / 表单控件跟着走深色，别在组件里再造一遍 */
+
+  /* 背景：四档，越靠上越亮；画布底比面板更暗，画布才"沉"得下去 */
+  --bg-app: #0e0f13;
+  --bg-canvas: #0b0c10;
+  --bg-panel: #16171c;
+  --bg-raised: #1d1f26;
+  --bg-hover: #252833;
+
+  /* 分割线：半透明白，不写死灰——叠在任何底色上都成立 */
+  --line: #ffffff14;
+  --line-strong: #ffffff26;
+
+  /* 文字三档：正文 / 次要 / 极弱（占位、禁用） */
+  --fg: #e4e6ec;
+  --fg-dim: #9aa0ad;
+  --fg-faint: #6b7280;
+
+  /* 状态色 */
+  --accent: #4c8dff;
+  --accent-weak: #4c8dff26;
+  --warn: #f0b429;
+  --danger: #ef5b5b;
+  --ok: #3ecf8e;
+
+  /* 画布上的几何色：新点 / 吸附 / 骨，和面板色互不借 */
+  --stage-create: #e2644d;
+  --stage-snap: #ffce6e;
+  --stage-bone: #7ee0a8;
+
+  /* 尺寸：控件统一 24 高，热区不小于它 */
+  --h-row: 24px;
+  --h-toolbar: 40px;
+  --h-status: 24px;
+
+  /* 圆角只有两档：6 和胶囊 */
+  --r: 6px;
+  --r-pill: 999px;
+
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+
+  --t-sm: 11px;
+  --t-md: 12px;
+  --t-lg: 13px;
+}

@@ -5,94 +5,73 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>anim · 素材</title>
+    <!-- 变量层与共用外壳（host/ui/）：配色/字阶/控件观感只在那边定义一次 -->
+    <link rel="stylesheet" href="/host/ui/tokens.css" />
+    <link rel="stylesheet" href="/host/ui/base.css" />
     <style>
       /* 四层（B8f 起与 draw 同向）：竖条 | 侧栏 | 画布 | 右侧坞；工具条在画布顶上。
-         坞按模式切（对象态 = 素材概览；骨架态 = 骨架树 / 姿态；编辑·骨架 = 骨架结构）。 */
-      :root { color-scheme: dark; }
-      html, body, #root { height: 100%; margin: 0; }
-      body { background: #101014; color: #d8d8de; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; }
+         坞按模式切（对象态 = 素材概览；骨架态 = 骨架树 / 姿态；编辑·骨架 = 骨架结构）。
+         这里只写"这一页怎么摆"，配色与控件观感在 host/ui/。 */
       .shell {
-        display: grid; height: 100%;
         grid-template-columns: 120px 220px minmax(0, 1fr) 300px;
-        grid-template-rows: 40px minmax(0, 1fr) 24px;
+        grid-template-rows: var(--h-toolbar) minmax(0, 1fr) var(--h-status);
       }
-      .rail { grid-row: 1 / 4; grid-column: 1; border-right: 1px solid #24242c; background: #14141a;
-        display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 10px; }
-      .rail-title { padding: 0 4px 10px; color: #8a8a96; font-size: 12px; }
-      .rail button, .rail-link { width: 100%; text-align: left; padding: 7px 8px; background: transparent; color: #c8c8d2;
-        cursor: pointer; border: 1px solid transparent; border-radius: 4px; font-size: 12px; text-decoration: none; }
-      .rail button:hover, .rail-link:hover { background: #1e1e26; border-color: #2c2c36; }
-      .rail button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
-      .rail-count { color: #8a8a96; }
-      .rail button[data-on="1"] .rail-count { color: #cfe0f5; }
-      .rail-gap { flex: 1; }
-      .toolbar { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: 6px;
-        padding: 0 10px; border-bottom: 1px solid #24242c; background: #14141a; min-width: 0; }
-      .toolbar button { background: #1e1e26; color: #c8c8d2; border: 1px solid #2c2c36; border-radius: 4px;
-        padding: 3px 10px; cursor: pointer; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
-      .toolbar button:hover { background: #26262f; }
-      .toolbar button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
+      .rail { grid-row: 1 / 4; grid-column: 1; }
+      .toolbar { grid-row: 1; grid-column: 3; }
       .toolbar-gap { flex: 0 0 0; }
       .toolbar [data-testid="paint-breadcrumb"] { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .toolbar [data-testid="paint-selected"] { flex: 0 0 auto; white-space: nowrap; }
       /* 底部状态行：左边一句提示，右边当前状态；与 draw 的 stats / hint 同位置。 */
-      .statusbar { grid-column: 2 / 5; grid-row: 3; display: flex; align-items: center; gap: 12px;
-        padding: 0 10px; border-top: 1px solid #24242c; background: #14141a; min-width: 0; font-size: 11px; }
-      .statusbar .hint-text { color: #8a8a96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .statusbar .status-main { margin-left: auto; color: #c8c8d2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .stage { grid-column: 3; grid-row: 2; min-width: 0; display: flex; flex-direction: column; background: #0b0b0f; overflow: hidden; }
+      .statusbar { grid-column: 2 / 5; grid-row: 3; display: flex; align-items: center; gap: var(--gap-3);
+        padding: 0 10px; border-top: 1px solid var(--line); background: var(--bg-panel); min-width: 0; font-size: var(--t-sm); }
+      .statusbar .hint-text { color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .statusbar .status-main { margin-left: auto; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .stage { grid-column: 3; grid-row: 2; }
       .stage canvas { width: 100%; height: 100%; display: block; }
       /* 右侧坞（B8f）：与 draw 的 `aside.dock` 同位置，按模式切块，不是底部常驻条。 */
-      .docks { grid-column: 4; grid-row: 1 / 4; border-left: 1px solid #24242c; background: #14141a; overflow: auto; }
-      .docks .dock { border-top: 1px solid #24242c; }
+      .docks { grid-column: 4; grid-row: 1 / 4; border-left: 1px solid var(--line); }
+      .docks .dock { border-top: 1px solid var(--line); }
       .docks .dock:first-child { border-top: 0; }
       .docks button { white-space: nowrap; }
-      .side { grid-row: 1 / 4; grid-column: 2; border-right: 1px solid #24242c; padding: 12px; overflow: auto; }
-      .side h2 { font-size: 12px; font-weight: 600; color: #8a8a96; margin: 16px 0 6px; }
-      .side h2:first-child { margin-top: 0; }
+      .side { grid-row: 1 / 4; grid-column: 2; border-right: 1px solid var(--line); }
       .side-head { display: flex; align-items: center; justify-content: space-between; }
-      .side-add { padding: 0 6px; line-height: 18px; font-size: 13px; }
-      .side button { background: #1e1e26; color: inherit; border: 1px solid #2c2c36; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-      .side button[data-on="1"] { background: #2f4a6b; border-color: #4a7ab5; color: #fff; }
+      .side-add { padding: 0 6px; line-height: 18px; font-size: var(--t-lg); }
+      .side button[data-on="1"] { border-color: var(--accent); background: var(--accent-weak); color: var(--fg); }
       .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-      .paint-filter { width: 100%; margin: 4px 0 6px; padding: 3px 6px; background: #14141a; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; font: inherit; }
+      .paint-filter { width: 100%; margin: var(--gap-1) 0 6px; padding: 3px 6px; background: var(--bg-app); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--fg); font: inherit; }
       .paint-list .row { justify-content: space-between; }
       /* 对象态右键菜单（draw 的 #popOps 同位置）：按钮只有悬停高亮，不抢画布颜色。 */
-      .paint-ops-item { background: transparent; border: 0; color: #d8d8e2; padding: 5px 8px; border-radius: 4px; cursor: pointer; font: inherit; }
-      .paint-ops-item:hover { background: #26262f; }
+      .paint-ops-item { background: transparent; border: 0; color: var(--fg); padding: 5px var(--gap-2); border-radius: var(--r); cursor: pointer; font: inherit; }
+      .paint-ops-item:hover { background: var(--bg-hover); }
       .paint-ops-item:disabled { opacity: 0.45; cursor: default; }
       .paint-tree summary { list-style: none; cursor: pointer; }
       .paint-tree summary::-webkit-details-marker { display: none; }
       .paint-tree summary::marker { content: ''; }
-      .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: #1a1a22; border: 1px solid #2c2c36; border-radius: 4px; color: #d8d8e2; }
-      .paint-layer-caret { flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: #8a8a96; font-size: 10px; cursor: pointer; }
+      .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--fg); }
+      .paint-layer-caret { flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: var(--fg-dim); font-size: 10px; cursor: pointer; }
       .paint-layer-caret:disabled { opacity: 0.3; cursor: default; }
       .paint-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .paint-layer-rename { flex: 1 1 auto; min-width: 0; padding: 1px 4px; background: #101014; border: 1px solid #4a7ab5; border-radius: 3px; color: #e8e8f0; font: inherit; }
+      .paint-layer-rename { flex: 1 1 auto; min-width: 0; padding: 1px 4px; background: var(--bg-app); border: 1px solid var(--accent); border-radius: 3px; color: var(--fg); font: inherit; }
       .paint-layer-actions { display: flex; flex: 0 0 auto; gap: 2px; }
       .paint-layer-actions button { padding: 0 3px; font-size: 10px; line-height: 16px; }
-      .paint-tree li[data-visible="0"] .paint-layer-name { color: #6a6a76; }
-      .paint-tree > li[data-on="1"] > details > summary { background: #26364c; border-color: #4a7ab5; }
-      .paint-tree li.drop-above > details > summary { border-top: 2px solid #4a7ab5; }
-      .paint-tree li.drop-below > details > summary { border-bottom: 2px solid #4a7ab5; }
+      .paint-tree li[data-visible="0"] .paint-layer-name { color: var(--fg-faint); }
+      .paint-tree > li[data-on="1"] > details > summary { background: var(--accent-weak); border-color: var(--accent); }
+      .paint-tree li.drop-above > details > summary { border-top: 2px solid var(--accent); }
+      .paint-tree li.drop-below > details > summary { border-bottom: 2px solid var(--accent); }
       /* 实例行拖动（M3-05）：插到这一行的上 / 下，拖到图层标题 = 搬到该层顶 */
-      .paint-list li.drop-above { box-shadow: inset 0 2px 0 #4a7ab5; }
-      .paint-list li.drop-below { box-shadow: inset 0 -2px 0 #4a7ab5; }
-      .layer-tools { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid #2c2c36; margin-top: 6px; }
-      .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: 11px; white-space: nowrap; }
+      .paint-list li.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+      .paint-list li.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+      .layer-tools { display: flex; gap: var(--gap-1); padding-top: 6px; border-top: 1px solid var(--line-strong); margin-top: 6px; }
+      .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: var(--t-sm); white-space: nowrap; }
       .paint-tree ul { padding-left: 14px; margin-top: 3px; }
-      .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
-      .paint-part-eye { flex: 0 0 auto; padding: 0 3px; border: 0; background: transparent; color: #8a8a96; font-size: 10px; cursor: pointer; }
+      .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); width: 100%; text-align: left; }
+      .paint-part-eye { flex: 0 0 auto; padding: 0 3px; border: 0; background: transparent; color: var(--fg-dim); font-size: 10px; cursor: pointer; }
       .paint-part-eye:disabled { opacity: 0.3; cursor: default; }
-      .paint-tree li[data-visible="0"] .paint-part-row > span:first-child { color: #6a6a76; }
-      .badge { margin-left: 6px; color: #8a8a96; border: 1px solid #2c2c36; border-radius: 3px; padding: 0 4px; font-size: 10px; }
-      .row { display: flex; justify-content: space-between; gap: 8px; }
-      .muted { color: #8a8a96; }
-      .empty { padding: 24px; color: #8a8a96; }
+      .paint-tree li[data-visible="0"] .paint-part-row > span:first-child { color: var(--fg-faint); }
       /* 路径面板：盖住整页（打开 / 新建都从这里走）。出现时人正要选目录，不加动画 */
-      .paint-modal { position: fixed; inset: 0; z-index: 30; overflow: auto; background: rgba(8, 8, 12, 0.94); padding: 24px 0; }
-      .paint-modal-close { position: absolute; top: 12px; right: 16px; padding: 4px 10px; background: #1a1a22;
-        color: #c8c8d2; border: 1px solid #2c2c36; border-radius: 4px; cursor: pointer; }
+      .paint-modal { position: fixed; inset: 0; z-index: 30; overflow: auto; background: color-mix(in srgb, var(--bg-app) 94%, transparent); padding: 24px 0; }
+      .paint-modal-close { position: absolute; top: 12px; right: 16px; padding: 4px 10px; background: var(--bg-raised);
+        color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--r); cursor: pointer; }
     </style>
   </head>
   <body>

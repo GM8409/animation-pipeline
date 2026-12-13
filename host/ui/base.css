@@ -1,0 +1,186 @@
+/* 两页共用的外壳规则（UI 计划 §3）。只收「两个页面本来就一模一样」的部分：
+   底色、文字档位、竖条/工具条/侧栏的观感、badge/row/muted/empty 这几个小件。
+   grid 的行列（四区怎么排）各页自己写——绘画台 4 列、剪辑页 3 列，不能共用。
+   页面 <style> 排在本文之后，需要覆盖时直接写同名选择器即可，不用提高优先级。 */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-app);
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--t-lg);
+  line-height: 1.5;
+}
+
+.shell {
+  display: grid;
+  height: 100%;
+}
+
+/* 竖条：只管"打开哪个面板"，选中态用底色+左边一条亮线，不用加粗字 */
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--gap-2) var(--gap-2) 10px;
+  border-right: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.rail-title {
+  padding: 0 var(--gap-1) 10px;
+  color: var(--fg-dim);
+  font-size: var(--t-md);
+}
+
+.rail button,
+.rail-link {
+  width: 100%;
+  padding: 7px var(--gap-2);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--t-md);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rail button:hover,
+.rail-link:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.rail button[data-on='1'] {
+  border-color: var(--accent);
+  background: var(--accent-weak);
+  color: var(--fg);
+}
+
+.rail-count {
+  color: var(--fg-dim);
+}
+
+.rail button[data-on='1'] .rail-count {
+  color: var(--accent);
+}
+
+.rail-gap {
+  flex: 1;
+}
+
+/* 工具条：画布顶上一条，按钮 24 高、间距 6 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.toolbar button {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: var(--t-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: var(--bg-hover);
+}
+
+.toolbar button[data-on='1'] {
+  border-color: var(--accent);
+  background: var(--accent-weak);
+  color: var(--fg);
+}
+
+/* 画布区：底色比面板更暗 */
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+/* 侧栏 / 右侧坞：标题小一号、灰一档，内容自己排 */
+.docks {
+  background: var(--bg-panel);
+  overflow: auto;
+}
+
+.side {
+  padding: var(--gap-3);
+  background: var(--bg-panel);
+  overflow: auto;
+}
+
+.side h2 {
+  margin: var(--gap-4) 0 6px;
+  color: var(--fg-dim);
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.side h2:first-child {
+  margin-top: 0;
+}
+
+.side button {
+  padding: 2px var(--gap-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--bg-raised);
+  color: inherit;
+  cursor: pointer;
+}
+
+.side button:hover {
+  background: var(--bg-hover);
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--fg-dim);
+  font-size: 10px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
+.muted {
+  color: var(--fg-dim);
+}
+
+.empty {
+  padding: 24px;
+  color: var(--fg-dim);
+}
