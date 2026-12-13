@@ -9,6 +9,8 @@ export function PaintOpsMenu({
   x,
   y,
   count,
+  step,
+  targetName = '',
   mirrorReason = '',
   onSuperPick,
   onTop,
@@ -16,11 +18,16 @@ export function PaintOpsMenu({
   onDuplicate,
   onMirror,
   onDelete,
+  onStep,
   onClose,
 }: {
   readonly x: number;
   readonly y: number;
   readonly count: number;
+  /** 方向键步长（屏幕像素，draw `#stepPx` 0.1–40）。 */
+  readonly step: number;
+  /** 方向键挪谁（draw `popTargetName`）；空 = 没选实例，步长那行整块收起。 */
+  readonly targetName?: string;
   /** 含骨选择时的镜像理由（"骨镜像暂不支持"）：非空即置灰。 */
   readonly mirrorReason?: string;
   readonly onSuperPick: () => void;
@@ -29,6 +36,7 @@ export function PaintOpsMenu({
   readonly onDuplicate: () => void;
   readonly onMirror: () => void;
   readonly onDelete: () => void;
+  readonly onStep: (next: number) => void;
   readonly onClose: () => void;
 }) {
   useEffect(() => {
@@ -96,6 +104,34 @@ export function PaintOpsMenu({
         {item('复制实例', onDuplicate, count === 0)}
         {item('镜像复制', onMirror, count === 0 || mirrorReason !== '', mirrorReason || '复制一份并左右镜像')}
         {item('删除实例', onDelete, count === 0)}
+        {count === 0 ? null : (
+          // draw `#popStep`：只在选了实例时露出；骨没有键盘微调。
+          <div
+            className="paint-ops-step"
+            data-testid="paint-ops-step"
+            style={{ borderTop: '1px solid #343442', marginTop: 3, padding: '5px 6px 0' }}
+          >
+            <label className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+              步长
+              <input
+                type="number"
+                data-testid="paint-step-px"
+                aria-label="方向键步长"
+                min={0.1}
+                max={40}
+                step={0.5}
+                value={step}
+                title="方向键每次移动多少屏幕像素"
+                onChange={(event) => onStep(Number(event.target.value))}
+                style={{ width: 62 }}
+              />
+              px
+            </label>
+            <p className="muted" data-testid="paint-ops-step-hint" style={{ margin: '3px 0 0', fontSize: 11 }}>
+              {`方向键移动 ${targetName === '' ? '选中内容' : targetName}`}
+            </p>
+          </div>
+        )}
       </div>
     </>
   );

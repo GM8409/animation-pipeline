@@ -57,6 +57,8 @@ export function partBoxesOf(
 /** 部件"形"的两类编辑：盒（缩放几何）、圆角（只对紧凑写法的矩形）。都只改 `Part`，不碰骨。 */
 export type PartEdit =
   | { readonly k: 'box'; readonly part: string; readonly box: Box }
+  /** 整组平移（M3-08 方向键微移）：一组 box 原子提交，一次按键一步撤销。 */
+  | { readonly k: 'boxAll'; readonly edits: readonly { readonly part: string; readonly box: Box }[] }
   /**
    * 刚性自转：绕局部点 `origin` 转 `deg` 度（正 = 屏幕上顺时针，与 draw 同向）。
    *
@@ -201,6 +203,10 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
       return trimDroppedWts(next, edit.part, dropped);
     }
     return next;
+  }
+  if (edit.k === 'boxAll') {
+    // 复用单块那条路：校验、path 画法拒绝、盒 → 点集重算都只写一遍。
+    return edit.edits.reduce((out, item) => editPartOf(out, { k: 'box', part: item.part, box: item.box }), proto);
   }
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);

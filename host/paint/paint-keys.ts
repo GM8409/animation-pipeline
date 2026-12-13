@@ -8,6 +8,14 @@ import type { PaintEditSub } from './paint-points.ts';
 /** 素材页的三态：对象 / 编辑（点 / 边 / 面）/ 骨架。剪辑页的"三态"是活/冻结/产物，不是这套。 */
 export type PaintMode = 'object' | 'edit' | 'skeleton';
 
+/** 方向键 → 屏幕像素方向（draw `onArrow` 的同四个）。 */
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
+
 export function usePaintKeys(
   mode: PaintMode,
   setMode: (next: PaintMode) => void,
@@ -17,6 +25,7 @@ export function usePaintKeys(
   onDelete?: () => void,
   onUndo?: () => void,
   onRedo?: () => void,
+  onNudge?: (dxPx: number, dyPx: number) => void,
 ): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -46,6 +55,13 @@ export function usePaintKeys(
       if (event.code === 'Digit1') {
         setMode('edit');
         setSub?.('point');
+        return;
+      }
+      // 方向键微移（M3-08，draw `keys.js` 的 `onArrow`）：屏幕像素方向，步长由坞决定。
+      const arrow = ARROWS[event.code];
+      if (arrow !== undefined) {
+        event.preventDefault();
+        onNudge?.(arrow[0], arrow[1]);
         return;
       }
       if (mode === 'edit' && (event.code === 'Digit2' || event.code === 'Digit3')) {

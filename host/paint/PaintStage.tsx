@@ -83,6 +83,9 @@ export function PaintStage({
   fieldR = 14,
   onFieldPoints,
   previewPart = null,
+  step = 1,
+  scaleRef,
+  onStep = () => undefined,
   onReorder = () => Promise.resolve(false),
   onDuplicate = () => Promise.resolve([]),
   onDeleteSelected = () => undefined,
@@ -155,6 +158,11 @@ export function PaintStage({
   readonly fieldR?: number;
   readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly previewPart?: import('../../contract/fig-types.ts').Part | null;
+  /** 方向键步长（M3-08）：右键面板里改，键位读的是这份。 */
+  readonly step?: number;
+  /** 画布把当前视图缩放回填到这里（屏幕 px → 素材单位）。 */
+  readonly scaleRef?: { current: number };
+  readonly onStep?: (next: number) => void;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
@@ -228,6 +236,7 @@ export function PaintStage({
         proto={found.proto}
         width={width}
         height={height}
+        scaleRef={scaleRef}
         bone={bone}
         selBones={selBones}
         part={part}
@@ -299,6 +308,9 @@ export function PaintStage({
           x={ops.x}
           y={ops.y}
           count={parts.length}
+          step={step}
+          targetName={parts.length === 0 ? '' : (found.proto.parts.find((item) => item.id === parts[0])?.name ?? String(parts[0]))}
+          onStep={onStep}
           mirrorReason={selBones.length > 0 ? '骨镜像暂不支持：先只选实例再镜像' : ''}
           onClose={() => setOps(null)}
           onSuperPick={() => {

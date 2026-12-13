@@ -4,6 +4,7 @@ import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
+import type { PartEdit } from '../../runtime/interpreters/fig-part.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
 import type { AreaOp } from '../../runtime/bones.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
@@ -154,6 +155,10 @@ function instanceActions(current: string | null, bones: ActionBones) {
 /** 部件形 / 点 / 删除的写盘动作：与骨动作分开只为把 `paintActions` 压在 80 行内。 */
 function partActions(current: string | null, bones: ActionBones) {
   return {
+    /** 部件级通用编辑（M3-08 方向键微移这类"一次一条"的合成编辑）。 */
+    onPartEdit: (change: PartEdit): void => {
+      if (current !== null) void bones.edit(current, change);
+    },
     onBox: (part: string, box: Box): void => {
       if (current !== null) void bones.edit(current, { k: 'box', part, box });
     },

@@ -252,7 +252,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     return { proto: editPartOf(proto, edit), bone: edit.part };
   }
   if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
-  if (edit.k === 'rotate' || edit.k === 'rotateAll' || edit.k === 'scale' || edit.k === 'scaleAll') return { proto: editPartOf(proto, edit), bone: '' };
+  if (edit.k === 'rotate' || edit.k === 'rotateAll' || edit.k === 'scale' || edit.k === 'scaleAll' || edit.k === 'boxAll') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'len') {
     const index = proto.bones.findIndex((bone) => bone.id === edit.bone);
     if (index < 0) throw new Error(`原型里没有骨 "${edit.bone}"`);

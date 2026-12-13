@@ -37,7 +37,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, pullMode = false, onPullPart = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, scaleRef, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, pullMode = false, onPullPart = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, faces = [], facePick = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, focus = null, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPickFaceSplit, brushActive = false, onBrushStroke, eraseActive = false, onErase, fieldOn = false, fieldR = 14, onFieldPoints, previewPart = null, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const field = usePaintFieldDrag({
     proto,
@@ -122,7 +122,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     const box = measureFig(view, {});
     const fit = fitOf(box, w, h);
     fitRef.current = fit;
-    const cam = viewRef.current ?? fit;
+    const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
       ctx, view, pose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
@@ -134,7 +134,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     });
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
-  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick]);
+  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, scaleRef]);
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null => eventLocalOf(ref.current, viewRef.current ?? fitRef.current, event);
 

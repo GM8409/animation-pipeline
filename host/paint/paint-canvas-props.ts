@@ -18,6 +18,8 @@ type FigProto = CanvasProto;
 export interface PaintCanvasProps {
   readonly proto: FigProto;
   readonly width: number;
+  /** 当前视图缩放回填（M3-08 方向键：1px 步长是屏幕像素，要除以它）。 */
+  readonly scaleRef?: { current: number };
   readonly height: number;
   readonly bone: string | null;
   /** 骨多选整组（含 active）：骨链叠层把每根都点亮（draw 的多骨选择观感）。 */

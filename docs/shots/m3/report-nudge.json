@@ -1,0 +1,105 @@
+[
+  {
+    "menu-no-selection": "menu-no-selection",
+    "menu": 1,
+    "step_row": 0
+  },
+  {
+    "pick": "pick",
+    "part": "board",
+    "spot": [
+      700,
+      340
+    ]
+  },
+  {
+    "menu-selected": "menu-selected",
+    "step_row": 1,
+    "step": "1",
+    "hint": "方向键移动 board"
+  },
+  {
+    "arrows": "arrows",
+    "before": {
+      "x": 3.6,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    },
+    "after_right2": {
+      "x": 7.2158,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    },
+    "after_left1": {
+      "x": 5.4079,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    }
+  },
+  {
+    "undo-one-press": "undo-one-press",
+    "box": {
+      "x": 7.2158,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    }
+  },
+  {
+    "locked-layer": "locked-layer",
+    "selected": "board",
+    "before": {
+      "x": 7.2158,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    },
+    "after": {
+      "x": 7.2158,
+      "y": 0,
+      "w": 200,
+      "h": 100
+    }
+  },
+  {
+    "edit-no-point": "edit-no-point",
+    "mode": "edit",
+    "points_unchanged": true
+  },
+  {
+    "edit-pick-point": "edit-pick-point",
+    "spot": [
+      748,
+      328
+    ],
+    "count": "已选 1 / 6 点"
+  },
+  {
+    "edit-nudged": "edit-nudged",
+    "points": [
+      [
+        7.2158,
+        0
+      ],
+      [
+        107.2158,
+        0
+      ],
+      [
+        107.2158,
+        100
+      ],
+      [
+        7.2158,
+        100
+      ],
+      [
+        207.2158,
+        0
+      ]
+    ]
+  }
+]
