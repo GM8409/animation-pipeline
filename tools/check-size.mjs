@@ -36,7 +36,7 @@ function walk(dir, out = []) {
 }
 
 /** 把字符串 / 模板 / 注释的内容涂成空格，保留换行与引号本身：括号计数只看代码。 */
-function mask(src) {
+export function mask(src) {
   let out = '';
   let state = 'code';
   const pushSpace = (c) => (c === '\n' ? '\n' : ' ');
@@ -185,7 +185,7 @@ function functionBlocks(masked) {
   return blocks;
 }
 
-function countExports(masked) {
+export function countExports(masked) {
   let count = 0;
   for (const match of masked.matchAll(/export\s+(type\s+)?\{([^}]*)\}/g)) {
     if (match[1]) continue;
