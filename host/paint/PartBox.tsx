@@ -37,6 +37,8 @@ export function PartBox({
   onDelete,
   onUnbind,
   deleteAction,
+  facePick = null,
+  onSplitFacePick,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
@@ -48,6 +50,9 @@ export function PartBox({
   /** 解除这块实例的绑定（draw `#unbindBtn`）：几何停在原处，不再跟姿态。 */
   readonly onUnbind?: (part: string) => void;
   readonly deleteAction?: { readonly enabled: boolean; readonly reason: string };
+  /** 对象态拆面拾取（M1-09）：进拾取后点这块上的面拆成新部件。 */
+  readonly facePick?: string | null;
+  readonly onSplitFacePick?: (part: string) => void;
 }) {
   if (found.proto.engine !== 'fig') return null;
   const def = found.proto.parts.find((item) => item.id === part);
@@ -197,6 +202,17 @@ export function PartBox({
               {WEIGHT_LABEL[weightStatusOf(found.proto, part)]}
             </span>
           </Field>
+          {faceCount < 2 ? null : (
+            <button
+              type="button"
+              data-testid="part-face-split"
+              style={{ width: '100%', marginTop: 6 }}
+              title={`在这块实例上点一个面，它会被拆出新部件（Esc 取消）。要整件复制用「复制部件」`}
+              onClick={() => onSplitFacePick?.(part)}
+            >
+              {facePick === part ? '点一个面…（Esc 取消）' : '拆出面…'}
+            </button>
+          )}
           <button type="button" data-testid="part-delete" style={{ width: '100%', marginTop: 6 }} disabled={deleteAction?.enabled === false} title={deleteAction?.reason || '删除选中实例'} onClick={() => onDelete(part)}>
             删除选中实例
           </button>

@@ -25,6 +25,8 @@ export interface PaintDraftHandle {
   /** 编辑态要画的草稿；不在编辑或没草稿时是 `null`。 */
   readonly proto: Prototype | null;
   readonly edit: BoneEditHandle['edit'];
+  /** 同 `edit`，但把新部件 / 新骨的 id 交回（拆面要改选中）。 */
+  readonly editResult: BoneEditHandle['editResult'];
   /** 同 `edit`，但同一 `session` 内的连续改动只占一步撤销（拖滑块每帧改一次，撤销回会话起点）。 */
   readonly editLive: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
   /** 结束实时会话（draw 的「应用」）：下一次改动从当前几何重新起手，可叠加第二刀。 */
@@ -52,7 +54,7 @@ function useDraftWrites(
   onExit: () => void,
   setStatus: (next: string | undefined) => void,
   live: { current: { target: string; session: string } | null },
-): Pick<PaintDraftHandle, 'edit' | 'editLive' | 'endLive' | 'commit' | 'cancel' | 'reset'> {
+): Pick<PaintDraftHandle, 'edit' | 'editResult' | 'editLive' | 'endLive' | 'commit' | 'cancel' | 'reset'> {
   /** 编辑态的改动只落草稿；对象 / 骨架态照旧一步一写。 */
   const edit = (target: string, change: BoneEdit): Promise<boolean> => {
     if (mode !== 'edit') return bones.edit(target, change);
@@ -68,6 +70,24 @@ function useDraftWrites(
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
       return Promise.resolve(false);
+    }
+  };
+
+  /** 同 `edit`，但把解释器交回的选中 id 带出来（拆面后要选新部件）。 */
+  const editResult: BoneEditHandle['editResult'] = (target, change) => {
+    if (mode !== 'edit') return bones.editResult(target, change);
+    const heldNow = drafts[target];
+    if (heldNow === undefined) return Promise.resolve({ ok: false, bone: null });
+    try {
+      const out = editBoneOf(heldNow.proto, change);
+      if (out === null) return Promise.resolve({ ok: false, bone: null });
+      setStatus(undefined);
+      live.current = null;
+      replace(target, pushStep(heldNow, out.proto));
+      return Promise.resolve({ ok: true, bone: out.bone, ...(out.select === undefined ? {} : { select: out.select }) });
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+      return Promise.resolve({ ok: false, bone: null });
     }
   };
 
@@ -115,7 +135,7 @@ function useDraftWrites(
     replace(id, null);
   };
 
-  return { edit, editLive, endLive: () => { live.current = null; }, commit, cancel, reset };
+  return { edit, editResult, editLive, endLive: () => { live.current = null; }, commit, cancel, reset };
 }
 
 export function usePaintDraft(

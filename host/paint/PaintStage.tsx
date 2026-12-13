@@ -70,6 +70,8 @@ export function PaintStage({
   onInsertPoint,
   onPickEdge,
   onPickFace,
+  facePick = null,
+  onPickFaceSplit,
   onReorder = () => Promise.resolve(false),
   onDuplicate = () => Promise.resolve([]),
   onDeleteSelected = () => undefined,
@@ -128,6 +130,8 @@ export function PaintStage({
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null, additive: boolean) => void;
+  readonly facePick?: string | null;
+  readonly onPickFaceSplit?: (part: string, face: number) => void;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
@@ -253,6 +257,8 @@ export function PaintStage({
         onInsertPoint={onInsertPoint}
         onPickEdge={onPickEdge}
         onPickFace={onPickFace}
+        facePick={facePick}
+        onPickFaceSplit={onPickFaceSplit}
       />
       {ops !== null && objectMode ? (
         <PaintOpsMenu

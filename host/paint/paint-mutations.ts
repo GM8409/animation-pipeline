@@ -213,6 +213,11 @@ function deleteActions(current: string | null, bones: ActionBones) {
     onDissolveFace: (part: string, faces: readonly number[]): void => {
       if (current !== null) void bones.edit(current, { k: 'faceDissolve', part, faces });
     },
+    /** 拆面：解释器把新部件 id 交回，宿主改选中。 */
+    onSplitFace: (part: string, faces: readonly number[]): Promise<readonly string[]> => {
+      if (current === null) return Promise.resolve([]);
+      return bones.editResult(current, { k: 'faceSplit', part, faces }).then((out) => (out.ok ? out.select ?? [] : []));
+    },
   };
 }
 

@@ -19,6 +19,7 @@ import { deleteEdgesWithPoints } from './fig-edge-points.ts';
 import { addPoint, connectPoints, deleteEdges, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
 import { deleteFaces, deleteFacesClean } from './fig-face-delete.ts';
 import { dissolveFaces } from './fig-face-dissolve.ts';
+import { splitFacesOf } from './fig-face-split.ts';
 import { meltFaces } from './fig-face-melt.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
@@ -134,6 +135,8 @@ export type PartEdit =
   | { readonly k: 'faceMelt'; readonly part: string; readonly faces: readonly number[] }
   /** 融并面（M1-08，draw `meshDissolveFaces`）：化掉选中面之间的公共边，合成一个面。 */
   | { readonly k: 'faceDissolve'; readonly part: string; readonly faces: readonly number[] }
+  /** 拆面（M1-09，draw `splitFacesOf`）：选中面复制成新部件，源部件消融这几面。 */
+  | { readonly k: 'faceSplit'; readonly part: string; readonly faces: readonly number[] }
   /**
    * 调画法（draw 实例属性坞的 填色 / 描边 / 线宽 / 平滑）：`null` = 删掉这一项、回到默认。
    * `tension` 只在有显式点集时成立（schema 同一条线）；线宽必须有限非负。
@@ -167,6 +170,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'edgeFillet' || edit.k === 'faceFillet') return filletOf(proto, edit);
+  if (edit.k === 'faceSplit') return splitFacesOf(proto, edit.part, edit.faces).proto;
   if (edit.k === 'faceDeleteClean' || edit.k === 'faceMelt' || edit.k === 'faceDissolve') return wipeFacesOf(proto, edit);
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve' || edit.k === 'edgePointsDelete') {
     const next = topoOf(proto, edit);

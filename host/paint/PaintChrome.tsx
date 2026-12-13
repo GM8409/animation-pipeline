@@ -48,7 +48,8 @@ export function PaintDocks({
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
-  onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace,
+  onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace, onSplitFace,
+  facePick = null, onSplitFacePick,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -116,6 +117,10 @@ export function PaintDocks({
   readonly onDeleteFaceClean?: () => void;
   readonly onMeltFace?: () => void;
   readonly onDissolveFace?: () => void;
+  readonly onSplitFace?: () => void;
+  /** 对象态拆面拾取（M1-09 · E11）：当前在拾取哪块实例的面。 */
+  readonly facePick?: string | null;
+  readonly onSplitFacePick?: (part: string) => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -147,7 +152,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} faces={faces} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} onMeltFace={onMeltFace} onDissolveFace={onDissolveFace} onSplitFace={onSplitFace} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (
@@ -173,7 +178,7 @@ export function PaintDocks({
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
-            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} onUnbind={onUnbind} deleteAction={actions.deleteSelection} />
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} onUnbind={onUnbind} deleteAction={actions.deleteSelection} facePick={facePick} onSplitFacePick={onSplitFacePick} />
           )}
         </DockFrame>
       )}

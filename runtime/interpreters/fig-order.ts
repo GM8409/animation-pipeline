@@ -60,7 +60,7 @@ function reorderOf(proto: FigProto, edit: Extract<OrderEdit, { k: 'reorder' }>):
 }
 
 /** 新 id：沿用 `partN` 的空位，不碰已有 id（draw 的 `uid('s')` 同义）。 */
-function freshPartId(taken: Set<string>): string {
+export function freshPartId(taken: Set<string>): string {
   for (let n = 1; ; n += 1) {
     const id = `part${n}`;
     if (!taken.has(id)) {

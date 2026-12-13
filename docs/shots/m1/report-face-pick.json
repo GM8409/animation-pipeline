@@ -1,0 +1,50 @@
+[
+  {
+    "select": "select",
+    "part": "board",
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ]
+    ]
+  },
+  {
+    "enter": "enter",
+    "label": "点一个面…（Esc 取消）"
+  },
+  {
+    "pick": "pick",
+    "at": [
+      0.66,
+      0.62
+    ],
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ],
+      [
+        "dock-part-part1",
+        "board · 分片shape"
+      ]
+    ],
+    "part": "part1",
+    "status": "已提交一次编辑（101 ms）"
+  },
+  {
+    "label-after": "label-after",
+    "label": null
+  },
+  {
+    "undo": "undo",
+    "rows": [
+      [
+        "dock-part-board",
+        "boardshape"
+      ]
+    ],
+    "part": "",
+    "status": "已撤销上一版（95 ms）"
+  }
+]

@@ -13,6 +13,7 @@ export function edgeDockActions(
   clear: () => void,
   faces: readonly number[] = [],
   clearFace: () => void = () => undefined,
+  picked: (id: string) => void = () => undefined,
 ): {
   readonly onHoleCut: () => void;
   readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
@@ -31,6 +32,8 @@ export function edgeDockActions(
   readonly onMeltFace: () => void;
   /** 「融并面」：选中面之间的公共边化掉，合成一个面。 */
   readonly onDissolveFace: () => void;
+  /** 「拆出选中面」：面复制成新部件，源部件消融这几面；成功后选中新部件。 */
+  readonly onSplitFace: () => void;
 } {
   return {
     onHoleCut: () => {
@@ -83,6 +86,14 @@ export function edgeDockActions(
     onDissolveFace: () => {
       if (part !== null && faces.length > 0) actions.onDissolveFace(part, faces);
       clearFace();
+    },
+    onSplitFace: () => {
+      if (part === null || faces.length === 0) return;
+      void actions.onSplitFace(part, faces).then((ids) => {
+        clearFace();
+        clear();
+        if (ids.length > 0) picked(ids[0]!);
+      });
     },
   };
 }

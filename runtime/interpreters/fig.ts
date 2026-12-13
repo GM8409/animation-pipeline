@@ -19,6 +19,7 @@ import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
+import { splitFacesOf } from './fig-face-split.ts';
 import { rigTransformOf } from './fig-rig.ts';
 import { orderEditOf } from './fig-order.ts';
 import { groupEditOf } from './fig-group.ts';
@@ -207,6 +208,10 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
   if (edit.k === 'weightsReset') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'weightsAll') return { proto: editPartOf(proto, edit), bone: '' };
+  if (edit.k === 'faceSplit') {
+    const out = splitFacesOf(proto, edit.part, edit.faces);
+    return { proto: out.proto, bone: edit.part, select: [out.partId] };
+  }
   if (
     edit.k === 'box' ||
     edit.k === 'radius' ||

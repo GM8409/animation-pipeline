@@ -139,6 +139,10 @@ export interface CanvasDownOptions {
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null, additive: boolean) => void;
+  /** 对象态拆面拾取：点中的面（索引）交给宿主拆成新部件。 */
+  readonly onPickFaceSplit?: (part: string, face: number) => void;
+  /** 对象态拆面拾取中：只认这块部件上的面。 */
+  readonly facePick: string | null;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
 }
 
@@ -155,6 +159,13 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
   if (bindPick) {
     const id = hitBone(sticks, point, 10 / cam.scale);
     if (id !== null) options.onBind(id);
+    return;
+  }
+  // 对象态拆面拾取：只认这一块部件上的面，点空不落到选择 / 平移（draw 的 `facePick` 同口径）。
+  if (options.facePick !== null) {
+    const pick = partHandlesOf(options.proto, options.facePick);
+    const face = pick === null || pick.local === null || pick.faces === null ? -1 : hitFace(pick.local, pick.faces, point);
+    if (face >= 0) options.onPickFaceSplit?.(options.facePick, face);
     return;
   }
   if (!showBones) {

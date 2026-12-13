@@ -90,6 +90,9 @@ export interface PaintCanvasProps {
   /** 编辑态点中一条边（`additive` = Shift 加选 / 减选）或空白。 */
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null, additive: boolean) => void;
+  /** 对象态拆面：进入拾取后点中的面。 */
+  readonly facePick?: string | null;
+  readonly onPickFaceSplit?: (part: string, face: number) => void;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */

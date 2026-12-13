@@ -2,7 +2,7 @@
 //
 // 规则与 draw 一致：Shift 加选、再 Shift 同一项减选；单选换掉整组；空白不按 Shift 清空。
 // 删部件 / 删骨 / 换素材后把失效 id 剔掉（draw 的 `reconcileSelection`）。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { expandGroupIdsOf } from '../../runtime/interpreters/layer-groups.ts';
 
@@ -23,6 +23,8 @@ export interface PaintSelection {
   readonly removeBone: (id: string) => void;
   /** 清空选择（draw 的 `清空选择`：实例与骨一起清）。 */
   readonly clearSelection: () => void;
+  /** 宿主把"当前可见的部件 id 表"同步进来（编辑态是草稿表）；传 null 回落已提交版本。 */
+  readonly syncParts: (ids: readonly string[] | null) => void;
 }
 
 /** Shift 加减选：在列表里就摘掉，不在就追加（draw 的 `toggleSelection`）。 */
@@ -183,15 +185,25 @@ export function usePaintSelection(
     setLayer(layerOf(all[all.length - 1] ?? null));
   };
 
+  const liveParts = useRef<readonly string[] | null>(null);
+  const syncParts = (ids: readonly string[] | null): void => {
+    liveParts.current = ids;
+  };
+
   useEffect(() => {
     if (found === null || found.proto.engine !== 'fig') return;
-    const partIds = new Set(found.proto.parts.map((item) => item.id));
+    const partIds = new Set(liveParts.current ?? found.proto.parts.map((item) => item.id));
     const keepParts = selParts.filter((id) => partIds.has(id));
-    if (keepParts.length !== selParts.length) pruneParts(keepParts);
+    if (keepParts.length !== selParts.length) {
+      pruneParts(keepParts);
+      // 选中的部件整个消失（撤销拆面 / 删掉最后一块）时落到现存第一块，不留"什么都没选"的空台面。
+      const fallback = liveParts.current?.[0];
+      if (keepParts.length === 0 && fallback !== undefined) pickParts([fallback], false);
+    }
     const boneIds = new Set(found.proto.bones.map((item) => item.id));
     const keepBones = selBones.filter((id) => boneIds.has(id));
     if (keepBones.length !== selBones.length) pruneBones(keepBones);
   }, [found, selParts, selBones]);
 
-  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection };
+  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection, syncParts };
 }

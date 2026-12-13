@@ -32,6 +32,7 @@ export function EditPointDock({
   onDeleteFaceClean,
   onMeltFace,
   onDissolveFace,
+  onSplitFace,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
@@ -67,6 +68,8 @@ export function EditPointDock({
   readonly onMeltFace?: () => void;
   /** 融并面（draw「融并面」）：选中面之间的公共边化掉，合成一个面。 */
   readonly onDissolveFace?: () => void;
+  /** 拆出选中面（draw「拆出选中面」）：面连同点复制成新部件，源部件消融这几面。 */
+  readonly onSplitFace?: () => void;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
@@ -102,7 +105,7 @@ export function EditPointDock({
             {editSub === 'edge' && edges.length > 0 ? `（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : ''}
             {editSub === 'face' && faces.length > 0 ? `，第 ${faces.map((i) => i + 1).join(' / ')} 个面` : ''}
           </p>
-          <div className="row" style={{ marginBottom: 6 }}>
+          <div className="row" style={{ marginBottom: 6, flexWrap: 'wrap', rowGap: 4 }}>
             {editSub === 'point' ? (
               <>
                 <button type="button" data-testid="paint-add-inside" data-on={addMode === 'inside' ? '1' : '0'} onClick={() => add('inside')}>
@@ -156,6 +159,9 @@ export function EditPointDock({
                 </button>
                 <button type="button" data-testid="paint-face-dissolve" disabled={faces.length < 2} title="化掉选中面之间的公共边，把它们合成一个面（Shift 加选相邻面）" onClick={() => onDissolveFace?.()}>
                   融并面
+                </button>
+                <button type="button" data-testid="paint-face-split" disabled={faces.length === 0 || faces.length >= faceTotal} title="把选中面连同它们的点复制成一块新部件；源部件只丢掉这些面（全部面都选中时不给拆）" onClick={() => onSplitFace?.()}>
+                  拆出选中面
                 </button>
                 {shape === undefined ? null : (
                   <FilletControls
