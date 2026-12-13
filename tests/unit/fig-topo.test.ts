@@ -4,7 +4,8 @@
 // `shiftMeshRefs`；删点后按 remap 修环，破环的面把剩余边降级成 wire。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, shapeEdges, subdivideEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { addPoint, connectPoints, deleteEdges, deletePoint, insertPointOnEdge, shapeEdges, subdivideEdges } from '../../runtime/interpreters/fig-topo.ts';
+import { deleteFaces } from '../../runtime/interpreters/fig-face-delete.ts';
 
 type Shape = Extract<Part['paint'], { type: 'shape' }>;
 

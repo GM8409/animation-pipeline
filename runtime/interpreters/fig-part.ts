@@ -16,7 +16,8 @@ import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges, fillFaceByEdges } from './fig-cut.ts';
 import { dissolveEdges } from './fig-dissolve.ts';
 import { deleteEdgesWithPoints } from './fig-edge-points.ts';
-import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
+import { addPoint, connectPoints, deleteEdges, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
+import { deleteFaces, deleteFacesClean } from './fig-face-delete.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { styleOf } from './fig-part-style.ts';
@@ -124,6 +125,8 @@ export type PartEdit =
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
   | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
+  /** 删面清边（M1-07，draw `meshDeleteFacesClean`）：面 + 只属于它的边一起清；公共边与已有 wire 保留。 */
+  | { readonly k: 'faceDeleteClean'; readonly part: string; readonly faces: readonly number[] }
   /**
    * 调画法（draw 实例属性坞的 填色 / 描边 / 线宽 / 平滑）：`null` = 删掉这一项、回到默认。
    * `tension` 只在有显式点集时成立（schema 同一条线）；线宽必须有限非负。
@@ -157,6 +160,10 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'edgeFillet' || edit.k === 'faceFillet') return filletOf(proto, edit);
+  if (edit.k === 'faceDeleteClean') {
+    const { index, paint } = editableShapeOf(proto, edit.part);
+    return withShapeOf(proto, index, deleteFacesClean(paint, edit.faces).paint);
+  }
   if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve' || edit.k === 'edgePointsDelete') {
     const next = topoOf(proto, edit);
     if (edit.k === 'pointDelete' || edit.k === 'edgePointsDelete') {
@@ -384,9 +391,3 @@ function trimDroppedWts(proto: FigProto, partId: string, dropped: readonly numbe
   });
   return { ...proto, parts };
 }
-
-
-
-
-
-

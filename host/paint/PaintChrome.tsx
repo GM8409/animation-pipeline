@@ -48,7 +48,7 @@ export function PaintDocks({
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
-  onFilletEdges, onFilletFaces, onFilletEnd,
+  onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -111,6 +111,9 @@ export function PaintDocks({
   readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
   /** 结束圆角会话（「应用」）。 */
   readonly onFilletEnd?: () => void;
+  /** 两档删面（M1-07）：删除整面 / 删面清边。 */
+  readonly onDeleteFace?: () => void;
+  readonly onDeleteFaceClean?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -142,7 +145,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} onEdgePointsDelete={onEdgePointsDelete} onFilletEdges={onFilletEdges} onFilletFaces={onFilletFaces} onFilletEnd={onFilletEnd} onDeleteFace={onDeleteFace} onDeleteFaceClean={onDeleteFaceClean} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (

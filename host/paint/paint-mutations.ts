@@ -196,6 +196,10 @@ function deleteActions(current: string | null, bones: ActionBones) {
     onDeleteFace: (part: string, faces: readonly number[]): void => {
       if (current !== null) void bones.edit(current, { k: 'faceDelete', part, faces });
     },
+    /** 删面清边（M1-07）：面连同只属于它的边一起清，公共边与已有 wire 保留。 */
+    onDeleteFaceClean: (part: string, faces: readonly number[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceDeleteClean', part, faces });
+    },
   };
 }
 

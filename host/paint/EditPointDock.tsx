@@ -28,6 +28,8 @@ export function EditPointDock({
   onFilletEdges,
   onFilletFaces,
   onFilletEnd,
+  onDeleteFace,
+  onDeleteFaceClean,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
@@ -55,6 +57,10 @@ export function EditPointDock({
   readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
   /** 「应用」：结束本次实时会话，下一次改动另起一步（可以接着加第二刀）。 */
   readonly onFilletEnd?: () => void;
+  /** 删面（draw「删除整面」）：只删面，边全留成 wire。 */
+  readonly onDeleteFace?: () => void;
+  /** 删面清边（draw「删面清边」）：面 + 专属边一起清，公共边与已有 wire 保留。 */
+  readonly onDeleteFaceClean?: () => void;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
@@ -132,15 +138,23 @@ export function EditPointDock({
                 </button>
               </>
             ) : (
-              shape === undefined ? null : (
-                <FilletControls
-                  shape={shape}
-                  faces={face === null ? [] : [face]}
-                  disabled={face === null}
-                  onRun={(pct, segs, from, used) => onFilletFaces?.(used?.faces ?? (face === null ? [] : [face]), pct, segs, from)}
-                  onApply={onFilletEnd}
-                />
-              )
+              <>
+                <button type="button" data-testid="paint-face-delete" disabled={face === null} title="只删面：专属边保留成独立线（draw「删除整面」）" onClick={() => onDeleteFace?.()}>
+                  删除整面
+                </button>
+                <button type="button" data-testid="paint-face-delete-clean" disabled={face === null} title="删面并把只属于它的边一起清掉；公共边与已有独立线保留（draw「删面清边」）" onClick={() => onDeleteFaceClean?.()}>
+                  删面清边
+                </button>
+                {shape === undefined ? null : (
+                  <FilletControls
+                    shape={shape}
+                    faces={face === null ? [] : [face]}
+                    disabled={face === null}
+                    onRun={(pct, segs, from, used) => onFilletFaces?.(used?.faces ?? (face === null ? [] : [face]), pct, segs, from)}
+                    onApply={onFilletEnd}
+                  />
+                )}
+              </>
             )}
           </div>
           <p className="muted" style={{ margin: 0 }}>

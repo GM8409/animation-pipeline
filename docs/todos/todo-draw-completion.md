@@ -213,6 +213,7 @@
 
 | M1-05 | ✅ | 新文件 `fig-fillet.ts` / `fig-fillet-corner.ts` / `fig-fillet-mesh.ts`（按 draw `doc/fillet.js` 移植）+ `edgeFillet` 编辑 + 线坞「圆角」滑块 + 「应用」 | 值一变即重算（不是"点应用才生效"）：同一会话从**基准快照**重刷、`editLive` 只替换栈顶一步；「应用」只结束会话（不写盘、不压步），之后接着拖是在圆角后的几何上**再倒一刀**；选中被清空后仍沿用会话起手那组边（索引已重排）；纯 wire 链整链重写、含环边逐角判断、跨环角 / 分支链跳过、共享角不撕；弧点追加进点表，被倒掉的角点压掉并整体重映射，`wts` 同步拉长 / 删行 | `tests/unit/fig-fillet.test.ts`（12 条）、`tests/host/paint-fillet-actions.test.ts`（3 条）、`docs/shots/m1/14~17`（实测：选 7-8 与 8-9 两条相邻边 → 32% 时 32→35 点、改 40% 仍 35（从基准重刷不叠加）、Ctrl+Z 回 32） |
 | M1-06 | ✅ | `filletFaces` + `faceFillet` 编辑 + 面坞「圆角」滑块 + 「应用」 | 外环与每个洞环分别内收（洞环也倒）；共享角按用量跳过并报"没有可圆角的角点"；与 M1-05 共用一套会话 / 撤销口径 | `tests/unit/fig-fillet.test.ts`（面 4 角 → 12 点、洞环 8 角、共享边只倒 2 角）、`docs/shots/m1/18-fillet-face.png` `19-fillet-face-stack.png`（实测：32 点单面 →30% 192 点 →「应用」后再 40% 叠加成 1152 点，视觉上圆角矩形） |
+| M1-07 | ✅ | 新文件 `fig-ring.ts`（`ringsOfFace` / `addEdgesOfRings` / `edgesOfFaces` / `keyOf`，从 `fig-topo` 抽出供两处共用）+ `fig-face-delete.ts`（`deleteFaces` / `deleteFacesClean`）+ `faceDeleteClean` 编辑 + 面坞「删除整面 / 删面清边」两按钮 | 「删除整面」只移面，专属边降级成 wire、已有 wire 不动；「删面清边」连专属边一起清（`edgesRemoved` 回报条数），公共边与 wire 占着的边都不算清、点表整份留着（M1-08 消融面就是这档 + 收孤儿点）；没选面直接抛"没有选中的面"；`fig-topo` 因此瘦到 7 个导出 | `tests/unit/fig-face-delete.test.ts`（6 条：专属边落 wire 3 条 / 已有 wire 原样留 / 空选择拒绝 / 面对面清边 3 条且不出 wire / wire 占边只清 2 条 / 走 `editPartOf` 两种 kind）、`docs/shots/m1/20~23`（实测：选中 1 面 → 删除整面后 upperArm 成空心框、foreArm 完好 → Ctrl+Z 回 1 面 → 删面清边后 upperArm 只剩 4 个角点、Ctrl+Z 复原） |
 
 ### M1-05 / M1-06 前置口径（圆角）
 
