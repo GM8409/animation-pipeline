@@ -1,5 +1,7 @@
 # todo-paint-gap-handoff · 绘画台 draw 缺口交接
 
+> 2026-12-13：按本文件 + `paint-gap-audit.md` 已重排为 `todo-draw-completion.md`；施工以那份的 ID、依赖和验收为准。
+>
 > 交接对象：接手绘画台补功能的人。
 > 基线：`661c3b1`（2026-12-13），当时 `npm run check` 为 91 文件 / 867 tests 全绿。
 > 唯一参考：`E:\github\anim\apps\paint`（draw 的源码、`web/index.html`、`tests/studio/*`）。
