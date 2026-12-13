@@ -56,6 +56,8 @@ body {
   font-size: var(--t-md);
   text-align: left;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
 }
 
@@ -69,9 +71,35 @@ body {
   border-color: var(--accent);
   background: var(--accent-weak);
   color: var(--fg);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .rail-count {
+  color: var(--fg-dim);
+}
+
+/* 竖条按钮：图标 + 文字一行；选中 = 左侧 2px 竖线 + 弱底色（不靠加粗） */
+.rail-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding-right: 6px;
+}
+
+.rail-ico {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+.rail button[data-on='1'] .rail-ico {
+  opacity: 1;
+}
+
+.rail-collapse {
+  justify-content: center;
   color: var(--fg-dim);
 }
 
@@ -184,3 +212,92 @@ body {
   padding: 24px;
   color: var(--fg-dim);
 }
+
+/* ── 控件：只有下面这几种，高度一律 --h-row ────────────────────────────────
+   这些是"默认长相"，组件里的内联 style 还会盖它（内联优先级更高，这是故意的：
+   页面上确实要特例的地方就地写，不要为了一个数字去加类）。 */
+
+button {
+  font: inherit;
+  font-size: var(--t-md);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+input,
+select,
+textarea {
+  min-width: 0;
+  height: var(--h-row);
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--t-md);
+}
+
+select {
+  padding-right: 2px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  height: auto;
+  accent-color: var(--accent);
+}
+
+input[type='range'] {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
+input[type='color'] {
+  width: 34px;
+  padding: 1px 2px;
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.45;
+}
+
+/* 键盘焦点：只给键盘，鼠标点不加框（否则每次点按钮都闪一圈） */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 滚动条：深色细条，别用系统的亮灰 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--fg-faint);
+  background-clip: content-box;
+}
+

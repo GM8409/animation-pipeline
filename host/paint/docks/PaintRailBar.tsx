@@ -34,6 +34,22 @@ export function PaintPicker({
   );
 }
 
+/**
+ * 竖条图标：14px、线性、`currentColor`——跟着按钮的选中态变色，不用另给一套。
+ * 只做这四个：多一个图标就要多一条维护；draw 竖条也只有四行。
+ */
+function Icon({ path }: { readonly path: string }) {
+  return (
+    <svg className="rail-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const ICON_NEW = 'M8 3v10M3 8h10';
+const ICON_ASSETS = 'M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1';
+const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3';
+
 /** 左侧竖条：照 draw 只留 新建素材 / 选择素材 / 图层管理器 / 收起；工程动作归侧栏。 */
 export function PaintRail({
   open,
@@ -55,32 +71,35 @@ export function PaintRail({
     <nav className="rail" aria-label="面板" data-testid="paint-rail">
       <button
         type="button"
+        className="rail-item"
         data-testid="paint-new-proto"
         title="新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
         onClick={onNewProto}
       >
-        ＋ 新建素材
+        <Icon path={ICON_NEW} />新建素材
       </button>
       <button
         type="button"
+        className="rail-item"
         data-testid="paint-assets"
         data-on={open && view === 'assets' ? '1' : '0'}
         title="选择素材：这一部片用到的原型（一份素材一张骨）"
         onClick={() => onView('assets')}
       >
-        选择素材 <span className="rail-count">{count}</span>
+        <Icon path={ICON_ASSETS} />选择素材 <span className="rail-count">{count}</span>
       </button>
       <button
         type="button"
+        className="rail-item"
         data-testid="paint-layers"
         data-on={open && view === 'layers' ? '1' : '0'}
         title="图层管理器：这份素材的部件与骨"
         onClick={() => onView('layers')}
       >
-        图层管理器
+        <Icon path={ICON_LAYERS} />图层管理器
       </button>
       <span className="rail-gap" />
-      <button type="button" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
+      <button type="button" className="rail-item rail-collapse" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
         {open ? '‹' : '›'}
       </button>
     </nav>
