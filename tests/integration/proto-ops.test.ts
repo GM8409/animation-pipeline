@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deleteProto, duplicateProto, nextCopyKind, renameProto } from '../../writer/proto-ops.mjs';
+import { deleteProto, duplicateProto, importDrawProto, nextCopyKind, renameProto } from '../../writer/proto-ops.mjs';
 
 let root = '';
 
@@ -104,8 +104,7 @@ describe('重命名素材', () => {
   });
 });
 
-describe('删除素材', () => {
-  it('摘登记表 + 删目录，剩一份', async () => {
+describe('删除素材', () => {  it('摘登记表 + 删目录，剩一份', async () => {
     const result = await deleteProto(root, { kind: 'arm' });
     expect(result.remaining).toBe(1);
     expect(existsSync(path.join(root, 'prototypes', 'arm'))).toBe(false);
@@ -116,5 +115,28 @@ describe('删除素材', () => {
     await deleteProto(root, { kind: 'arm' });
     await expect(deleteProto(root, { kind: 'twoquad' })).rejects.toMatchObject({ status: 409 });
     expect(registry()).toEqual(['prototypes/twoquad/proto.json']);
+  });
+});
+
+describe('导入 draw 骨架（M4-04）', () => {
+  const drawRig = () => ({
+    kind: 'mirror',
+    bones: [
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+      { id: 'armL', parent: 'root', x: 0, y: -0.5, ang: 30, len: 1, limit: [10, 30], mirror: 'R' },
+    ],
+    sockets: { handL: { bone: 'armL', at: [0.5, 0.2], mirror: 'R' } },
+  });
+
+  it('落盘成展开后的原型：R 骨在、limit 取反、sockets 变数组，部件留空', async () => {
+    const result = await importDrawProto(root, { draw: drawRig() });
+    expect(result.kind).toBe('mirror');
+    const saved = JSON.parse(readFileSync(path.join(root, 'prototypes', 'mirror', 'proto.json'), 'utf8'));
+    expect(saved.bones.map((b: { id: string }) => b.id)).toEqual(['root', 'armL', 'armR']);
+    expect(saved.bones[2]).toMatchObject({ y: 0.5, ang: -30, limit: [-30, -10] });
+    expect(saved.sockets.map((s: { id: string }) => s.id)).toEqual(['handL', 'handR']);
+    expect(saved.parts).toEqual([]);
+    expect(registry()).toContain('prototypes/mirror/proto.json');
+    await expect(importDrawProto(root, { draw: drawRig() })).rejects.toMatchObject({ status: 409 });
   });
 });

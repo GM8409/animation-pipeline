@@ -6,7 +6,7 @@
 //
 // 三条命令都按 createProto 的纪律办：**先校验 → 再动磁盘 → 最后写登记表**，失败就回滚到
 // "要么都成、要么什么都没发生"，不留"存在但未登记"的目录。
-import { cp, readdir, rename as renameDir, rm } from 'node:fs/promises';
+import { cp, mkdir, readdir, rename as renameDir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PrototypeSchema } from '../contract/schema/prototype.ts';
@@ -14,6 +14,7 @@ import { ProjectSchema } from '../contract/schema/project.ts';
 import { validate } from '../contract/validate.ts';
 import { writeDoc } from './write.mjs';
 import { readProject } from './read.mjs';
+import { protoFromDrawRig } from './draw-import.mjs';
 import { ProjectOpError } from './projectops.mjs';
 
 /**
@@ -146,4 +147,38 @@ export async function deleteProto(rootDir, { kind }) {
     throw error;
   }
   return { ok: true, kind, remaining: stripped.prototypes.length };
+}
+
+/**
+ * 导入一份 draw 骨架（M4-04）：`mirror` 骨/挂点展开、`limit` 取反，然后按 createProto 的
+ * 纪律落盘——**只搬骨架，部件留空**（draw 的 shape → 我们的 `parts` + `box` 是迁移的活，
+ * 放在 M5，不在这条里假装做完）。
+ * @param {string} rootDir
+ * @param {{ kind?: string, draw: any }} options `kind` 缺省取 `draw.kind`
+ */
+export async function importDrawProto(rootDir, { kind, draw }) {
+  const root = path.resolve(rootDir);
+  const scene = await readProject(root);
+  const taken = new Set(kindsOf(scene.project));
+  const target = idOk((kind ?? draw?.kind ?? '').trim());
+  if (taken.has(target)) {
+    throw new ProjectOpError(`素材 "${target}" 已经有了`, [{ path: 'project.json', message: '同一个工程里素材名不能重复' }], 409);
+  }
+  const checked = protoFromDrawRig({ ...draw, kind: target });
+  if (!checked.ok) throw new ProjectOpError('draw 原型过不了 schema', checked.errors, 400);
+  const file = fileOf(target);
+  const dir = path.join(root, 'prototypes', target);
+  if (existsSync(dir) && (await readdir(dir)).length > 0) {
+    throw new ProjectOpError('目标目录不是空的', [{ path: dir, message: '这个素材目录已有内容：不覆盖别人的东西' }], 409);
+  }
+  await mkdir(dir, { recursive: true });
+  try {
+    await writeDoc(root, file, checked.data);
+    const project = checkProject(withRegistry(scene.project, [...scene.project.prototypes, file]));
+    await writeDoc(root, 'project.json', project);
+  } catch (error) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
+  return { ok: true, kind: target, file, bones: checked.data.bones.length };
 }
