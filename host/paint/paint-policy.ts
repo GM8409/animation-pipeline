@@ -14,6 +14,7 @@ export const PAINT_ACTION_IDS = [
   'createBoneChain',
   'bind',
   'unbind',
+  'enterEdit',
   'editGeometry',
   'editRig',
   'addRoot',
@@ -168,6 +169,14 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
       !editShape ? '几何编辑只在编辑 · 点 / 线 / 面可用'
         : (input.selection.shapes === 0 ? '先在对象态选一个几何实例'
           : (input.partLocked ? '实例所在图层已锁定，请先解锁' : '当前实例不可编辑')),
+    ),
+    // 进编辑的门槛（draw 的 `syncEditUI`：没选实例 / 骨时按钮点不动）。
+    // 已经在编辑态时恒可点，用同一个按钮退出；否则一旦把选择丢了就再也点不出来。
+    enterEdit: act(
+      true,
+      input.hasProject && (input.mode === 'edit' || selected > 0),
+      noProject !== '' ? noProject
+        : (input.mode === 'edit' ? '' : '先在对象态选一块实例或一根骨，再点「编辑」'),
     ),
     editRig: act(editBone, editBone, '骨架结构只在编辑 · 骨架可用'),
     addRoot: act(

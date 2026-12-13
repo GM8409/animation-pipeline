@@ -223,11 +223,31 @@ describe('绘画台状态策略', () => {
     expect(noProject.layerDelete.reason).toContain('没有工程');
   });
 
+  it('进编辑要有选择：没选实例 / 骨时按钮点不动，已在编辑态时恒可点', () => {
+    const empty = paintPolicy(input());
+    expect(empty.actions.enterEdit.enabled).toBe(false);
+    expect(empty.actions.enterEdit.reason).toContain('先');
+
+    const part = paintPolicy(input({ selection: { shapes: 1, bones: 0 } }));
+    expect(part.actions.enterEdit).toMatchObject({ visible: true, enabled: true, reason: '' });
+
+    const bone = paintPolicy(input({ selection: { shapes: 0, bones: 1 } }));
+    expect(bone.actions.enterEdit.enabled).toBe(true);
+
+    // 已在编辑态：按钮变成出口，不能再被门槛挡住。
+    const inside = paintPolicy(input({ mode: 'edit', editSub: 'point' }));
+    expect(inside.actions.enterEdit.enabled).toBe(true);
+
+    const noProject = paintPolicy(input({ hasProject: false, selection: { shapes: 1, bones: 0 } }));
+    expect(noProject.actions.enterEdit.enabled).toBe(false);
+    expect(noProject.actions.enterEdit.reason).toContain('没有工程');
+  });
+
   it('策略返回完整的动作键，不在当前面的动作保持不可用', () => {
     const policy = paintPolicy(input({ mode: 'edit', editSub: 'bone' }));
     expect(Object.keys(policy.actions).sort()).toEqual([
       'addChild', 'addRoot', 'bind', 'createBoneChain', 'createShape', 'deleteBone',
-      'deleteSelection', 'editGeometry', 'editRig', 'pose', 'unbind', 'weight',
+      'deleteSelection', 'editGeometry', 'editRig', 'enterEdit', 'pose', 'unbind', 'weight',
       'layerAdd', 'layerDup', 'layerDelete', 'layerRename', 'layerVisible', 'layerLock',
     ].sort());
     for (const action of Object.values(policy.actions)) expect(action.enabled).toBeTypeOf('boolean');

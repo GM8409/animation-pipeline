@@ -116,6 +116,7 @@ export function PaintToolbar({
   onSub,
   onSkeleton,
   onEdit,
+  editAction,
   onFit,
   bindPick = false,
   bindAction,
@@ -136,6 +137,8 @@ export function PaintToolbar({
   readonly onSub: (next: PaintEditSub) => void;
   readonly onSkeleton: (next: boolean) => void;
   readonly onEdit: (next: boolean) => void;
+  /** 进编辑的门槛（`paintPolicy.actions.enterEdit`）：没选实例 / 骨时按钮点不动，title 说原因。 */
+  readonly editAction?: { readonly enabled: boolean; readonly reason: string };
   readonly onFit: () => void;
   /** 对象态绑定拾取：点「绑定」再点骨。 */
   readonly bindPick?: boolean;
@@ -154,8 +157,15 @@ export function PaintToolbar({
       <button type="button" data-testid="paint-object" data-on={!skeleton && !edit ? '1' : '0'} onClick={() => onSkeleton(false)}>
         对象
       </button>
-      <button type="button" data-testid="paint-edit" data-on={edit ? '1' : '0'} onClick={() => onEdit(!edit)}>
-        编辑
+      <button
+        type="button"
+        data-testid="paint-edit"
+        data-on={edit ? '1' : '0'}
+        disabled={!edit && editAction !== undefined && !editAction.enabled}
+        title={edit ? '退出编辑（回对象，Tab 也行）' : (editAction?.reason || '编辑：改这一块的点 / 线 / 面')}
+        onClick={() => onEdit(!edit)}
+      >
+        {edit ? '编辑中' : '编辑'}
       </button>
       <button type="button" data-testid="paint-skeleton" data-on={skeleton ? '1' : '0'} onClick={() => onSkeleton(true)}>
         骨架
@@ -187,9 +197,15 @@ export function PaintToolbar({
           </button>
         </>
       ) : null}
-      <button type="button" data-testid="paint-select" data-on="1" title="选择：对象态点部件、编辑态点 / 线 / 面" onClick={() => undefined}>
+      {/* 「选择」不是工具态：对象态点部件、编辑态点 / 线 / 面都由面决定，这里只是标出当前操作语义。
+          以前做成 `data-on="1"` 恒真 + 空 onClick 的按钮，点了没反应，像坏开关（audit C6）。 */}
+      <span
+        data-testid="paint-select"
+        title="选择不是开关：对象态点部件、编辑态点 / 线 / 面，随当前模式自动生效"
+        style={{ padding: '2px 6px', color: '#8a8a96', border: '1px solid transparent' }}
+      >
         选择
-      </button>
+      </span>
       {!skeleton && !edit ? (
         <button
           type="button"

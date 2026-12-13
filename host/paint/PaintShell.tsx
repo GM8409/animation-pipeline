@@ -187,6 +187,7 @@ function PaintBody() {
         onSub={setEditSub}
         onSkeleton={(next) => setMode(next ? 'skeleton' : 'object')}
         onEdit={(next) => setMode(next ? 'edit' : 'object')}
+        editAction={policy.actions.enterEdit}
         onFit={fit}
         bindPick={bindPick}
         bindAction={policy.actions.bind}
