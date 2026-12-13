@@ -46,6 +46,19 @@ describe('check-size 函数判据', () => {
     expect(found[0]!.message).toContain('debt.json');
   });
 
+  it('冻结档记了账上行数：涨一行就红（老口径只认名单不认涨）', () => {
+    const root = fixture({ 'f.ts': `export function frozen() {\n${pad}\n}\n` });
+    // 账上 81：这个夹具函数实测 83 行，比账上多 2 行
+    const found = checkSize(root, new Map([['contract/f.ts::frozen', 81]]));
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain('从账上 81 行涨到 83 行');
+  });
+
+  it('冻结档没记数（老条目）：照旧只认名单，不误报', () => {
+    const root = fixture({ 'g.ts': `export function legacy() {\n${pad}\n}\n` });
+    expect(checkSize(root, new Map([['contract/g.ts::legacy', null]]))).toEqual([]);
+  });
+
   it('短函数不误报', () => {
     const root = fixture({ 'e.ts': 'export function brief(): { a: string } {\n  return { a: "x" };\n}\n' });
     expect(checkSize(root)).toEqual([]);

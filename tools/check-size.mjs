@@ -208,7 +208,11 @@ function isBarrel(file, masked) {
 
 /**
  * @param {string} [rootDir]
- * @param {Set<string> | null} [quota] 债表认账的"file::函数名"名单；null = 硬线，一个都不许超
+ * @param {Set<string> | Map<string, number | null> | null} [quota]
+ *   债表认账的名单；null = 硬线，一个都不许超。
+ *   - `Set`：老口径，只认名单、不管涨（已废弃，留着兼容测试）；
+ *   - `Map`：新口径，`key → 账上行数`（null = 没记数，老条目）。涨过账上数就红——
+ *     "冻结"必须是"不许再涨"，不然它就成了"免检"（`initProject` 89→93 就是这么过去的）。
  */
 export function checkSize(rootDir = ROOT, quota = null) {
   const violations = [];
@@ -246,7 +250,17 @@ export function checkSize(rootDir = ROOT, quota = null) {
         if (length <= LIMITS.functionLines) continue;
         const key = `${rel}::${block.name}`;
         seen.add(key);
-        if (quota !== null && quota.has(key)) continue;
+        if (quota !== null && quota.has(key)) {
+          const cap = quota instanceof Map ? quota.get(key) : null;
+          if (cap === null || cap === undefined || length <= cap) continue;
+          violations.push({
+            file: rel,
+            line: block.line,
+            message: `函数 ${block.name} 从账上 ${cap} 行涨到 ${length} 行（冻结档只许降不许涨）`,
+            fix: '要么把这 ${length - cap} 行搬到别的件里，要么在 debt.json 的 fn-over-80.sizes 里显式抬账（抬一次就要写清为什么）',
+          });
+          continue;
+        }
         violations.push({
           file: rel,
           line: block.line,
@@ -257,7 +271,7 @@ export function checkSize(rootDir = ROOT, quota = null) {
     }
   }
   if (quota !== null) {
-    for (const key of quota) {
+    for (const key of quota.keys()) {
       if (seen.has(key)) continue;
       const [file, name] = key.split('::');
       violations.push({
@@ -287,7 +301,10 @@ export function overlongFunctions(rootDir = ROOT) {
   return out;
 }
 
-/** 从 debt.json 里取某项的名单（`list` 字段）；没有该项就返回 null（= 硬线，不许超）。 */
+/**
+ * 从 debt.json 里取某项的额度（`list` 名单 + `sizes` 账上行数）。
+ * 没有该项返回 null（= 硬线，不许超）；`sizes` 缺某个键时记 null（老条目，只认名单不认涨）。
+ */
 export function quotaOf(rootDir, id) {
   let raw;
   try {
@@ -297,7 +314,8 @@ export function quotaOf(rootDir, id) {
   }
   const item = (JSON.parse(raw).items ?? []).find((entry) => entry.id === id);
   if (item === undefined || !Array.isArray(item.list)) return null;
-  return new Set(item.list);
+  const sizes = item.sizes !== null && typeof item.sizes === 'object' ? item.sizes : {};
+  return new Map(item.list.map((key) => [key, typeof sizes[key] === 'number' ? sizes[key] : null]));
 }
 
 function selfTest() {
