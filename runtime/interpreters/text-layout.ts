@@ -10,6 +10,7 @@
 // 测试给固定表）。等宽字的 0.6em 估算留在调用方，不在这里偷偷用。
 
 export type TextAlign = 'left' | 'center' | 'right';
+export type TextVertical = 'top' | 'middle' | 'bottom';
 export type TextWrap = 'none' | 'box';
 export type TextOverflow = 'clip' | 'autoHeight';
 
@@ -27,6 +28,8 @@ export interface TextLayoutOptions {
   /** 行高倍率，默认 1.2。 */
   readonly lineHeight?: number;
   readonly align?: TextAlign;
+  /** 内容块在 box 内的垂直位置；默认 top。文本框默认顶对齐，字幕常见 middle。 */
+  readonly vertical?: TextVertical;
   readonly wrap?: TextWrap;
   readonly overflow?: TextOverflow;
   /** 内边距，默认 0。 */
@@ -47,6 +50,8 @@ export interface TextLayout {
   readonly height: number;
   /** 内容实际高度（不含 padding）。 */
   readonly contentHeight: number;
+  /** 实际行高（已乘字号），调用方画基线时要用它。 */
+  readonly lineHeight: number;
   readonly overflow: boolean;
 }
 
@@ -178,6 +183,7 @@ export function layoutText(options: TextLayoutOptions): TextLayout {
   const padding = Math.max(0, options.padding ?? 0);
   const lineHeight = Math.max(0.1, options.lineHeight ?? 1.2) * fontSize;
   const align = options.align ?? 'left';
+  const vertical = options.vertical ?? 'top';
   const wrap = options.wrap ?? 'box';
   const overflowMode = options.overflow ?? 'clip';
   const maxWidth = Math.max(0, options.box.w - padding * 2);
@@ -189,6 +195,12 @@ export function layoutText(options: TextLayoutOptions): TextLayout {
     ? contentHeight + padding * 2
     : options.box.h;
   const overflow = contentHeight + padding * 2 > options.box.h || contentWidth > maxWidth;
+  const innerHeight = Math.max(0, height - padding * 2);
+  const offsetY = vertical === 'top'
+    ? 0
+    : vertical === 'middle'
+      ? Math.max(0, (innerHeight - contentHeight) / 2)
+      : Math.max(0, innerHeight - contentHeight);
 
   const lines: TextLine[] = texts.map((text, i) => {
     const width = options.measure(text, fontSize);
@@ -197,8 +209,8 @@ export function layoutText(options: TextLayoutOptions): TextLayout {
       : align === 'right'
         ? options.box.w - padding - width
         : padding + (maxWidth - width) / 2;
-    return { text, width, x, y: padding + i * lineHeight };
+    return { text, width, x, y: padding + offsetY + i * lineHeight };
   });
 
-  return { lines, height, contentHeight, overflow };
+  return { lines, height, contentHeight, lineHeight, overflow };
 }

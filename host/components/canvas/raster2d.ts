@@ -45,6 +45,10 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
       ctx.textBaseline = 'middle';
       ctx.fillText(text, x, y);
     },
+    measureText: (text, font) => {
+      ctx.font = font;
+      return ctx.measureText(text).width;
+    },
   };
 }
 

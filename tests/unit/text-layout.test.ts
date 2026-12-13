@@ -56,6 +56,14 @@ describe('text-layout', () => {
     expect(auto.height).toBe(2 * 30 + 10);
   });
 
+  it('vertical=middle 把内容块垂直居中；bottom 贴底', () => {
+    const middle = layoutText({ text: '一行', box: { w: 200, h: 100 }, fontSize: 20, measure, lineHeight: 1.5, vertical: 'middle' });
+    const bottom = layoutText({ text: '一行', box: { w: 200, h: 100 }, fontSize: 20, measure, lineHeight: 1.5, vertical: 'bottom' });
+    expect(middle.lineHeight).toBe(30);
+    expect(middle.lines[0]?.y).toBe(35);
+    expect(bottom.lines[0]?.y).toBe(70);
+  });
+
   it('字号是独立输入：改字号不改 box，只改行高与字宽', () => {
     const small = layoutText({ text: 'abc\ndef', box, fontSize: 10, measure });
     const large = layoutText({ text: 'abc\ndef', box, fontSize: 20, measure });
