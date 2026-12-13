@@ -2198,3 +2198,9 @@
 - `Material.inspect` 的返回从“整张模板”改成“素材自己的组”：channel 由宿主按实例所在轨给，素材不声明 channel，避免 fig 素材硬写 `stage`。
 - `createFig` 实现 `inspect`：一根骨一个 `pose:<骨>` 只读字段（`boneAngle` / `valuePath:'state'` / `unit:'deg'`），label 优先骨名；没有骨返回空数组，不造空组。
 - 测试：`fig-inspect` 2 条；`tsc -p tsconfig.json`、`check-size`、`check-layers` 通过。`Inspector.tsx` 仍未消费这份自述，下一步再接显示。
+
+## #148 · 2026-12-13 · frame.test 逐字揭示按“一行一个 op”断言
+
+- `1a3f9d6` 文本画法改为按文本框换行后，`frame.test.ts` 的逐字揭示整句在 480 宽盒里分成 2 行，绘制 op 从 1 条变 2 条；测试仍按 1 条断言，是真红。
+- 改测试口径：不假设“一句话永远一个 op”，改为把同一实例的 `text` op 拼起来再断言完整句子；同时明确 late 为 2 条，锁住“一行一个绘制 op”的新语义。
+- 验证：`frame.test.ts` 21 条通过；全量 `npm run check` 104 文件 / 947 tests 全绿，`EXIT=0`（38.35s）。

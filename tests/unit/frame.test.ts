@@ -157,10 +157,13 @@ describe('render · 世界 → 画布', () => {
     const early = at(1.2);
     const late = at(2.6);
     expect(early).toHaveLength(1);
-    expect(late).toHaveLength(1);
+    // 文本画法改成“一行一个绘制 op”后，整句 11 字在 480 宽的盒里会分成 2 行；
+    // 逐字揭示改的仍是同一个 content.text，拼接后必须还是完整句子。
+    expect(late).toHaveLength(2);
+    const shown = (ops: readonly string[]): string => ops.map((op) => op.split(' ')[1] ?? '').join('');
     // t=1.2：进度 1/3，7 个字露出 3 个；t=2.6：整句
-    expect(early[0]).toContain('一条可');
-    expect(late[0]).toContain('一条可确定性重放的片子');
+    expect(shown(early)).toContain('一条可');
+    expect(shown(late)).toContain('一条可确定性重放的片子');
   });
 
   it('屏幕盒 = 世界盒按取景折算（同尺寸输出时只是平移）', async () => {
