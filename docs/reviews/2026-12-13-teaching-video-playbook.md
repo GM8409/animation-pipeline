@@ -194,6 +194,8 @@ vo-01   channel=audio    proto=audio    spec={ src: "audio.mp3" }
 
 `link` / `point` 仍然按“关系”处理：`point` 是行为写 relation；`link` 可以作为 overlay 实例引用两个 id。相机、seam、beats、groups 不进实例：相机是取景单例，seam 是段与段的关系，beats 是时间标记，groups 是选择集。
 
+文字实例的“文本框尺寸 ≠ 字号”、以及实例检查器的“公共模板 + 素材字段”落法，见 `docs/reviews/2026-12-13-instance-inspector-design.md`。
+
 ### 4.4 命名冲突：`derive`
 
 这是本次调查最需要先拍板的一条：
