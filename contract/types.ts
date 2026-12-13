@@ -157,6 +157,13 @@ export interface Raster {
   ): void;
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
+  /**
+   * 量一段文字在给定字体下的宽度（当前坐标系单位）。
+   *
+   * 可选：浏览器适配器用 `ctx.measureText`；测试的记录器可以不给，调用方退回
+   * “宽字符 1em / 窄字符 0.5em”的估算。文字排版必须走这一条，不能按字符数硬断。
+   */
+  measureText?(text: string, font: string): number;
 }
 
 export type TextAlign = 'left' | 'center' | 'right';

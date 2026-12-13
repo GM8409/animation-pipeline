@@ -211,3 +211,11 @@
 | M1-03 | ✅ | `dissolveEdges`（新文件 `fig-dissolve.ts`）+ `edgeDissolve` 编辑 + 线坞「融并边」 | 两侧面共用边 → 沿边合并成一个环（两环都躲不开就抛"融并后环会自交"）；边界边 / 独立线按删边；洞环边解除洞标记并把其余洞边落成 wire；**全有或全无**——draw 是"融并 N 条跳过 M 条"，这里任一条不合法就整体不动，状态栏才说得清 | `tests/unit/fig-dissolve.test.ts`（4 条）、`docs/shots/m1/08-dissolve-before.png` `09-dissolve-after.png` `10-dissolve-undo.png`（实测：选 1 条边界边 → 融并 → 32→31 边、面 1→0 → Ctrl+Z 复原） |
 | M1-04 | ✅ | `deleteEdgesWithPoints`（新文件 `fig-edge-points.ts`）+ `edgePointsDelete` 编辑 + 线坞「删边+端点」 | 边和两端点一起硬删、不修环；含被删点的面整块销毁、洞解标记，销毁环的其余存活边落成 wire；剩余点 <2 抛"请直接删除整块部件"；顺手补上**逐点权重跟着删行**（`trimDroppedWts`，`pointDelete` 也一起修，draw `meshDeletePoint` 同口径） | `tests/unit/fig-edge-points.test.ts`（4 条）、`docs/shots/m1/11~13`（实测：32 点 1 面 → 30 点 0 面、边 32→29 → Ctrl+Z 复原） |
 
+### M1-05 / M1-06 前置口径（圆角）
+
+draw 的圆角是**带实时预览的状态机**：`sh.filletState = { mode, base, result, targets, liveTargets, pct, segs }`，拖动时从 `base` 重刷、`result` 记上一版结果用于判断"是否还在同一次圆角"。这套状态**只在内存里**（`normalize` 不落盘），但我们契约是 zod strict，不能往 `proto.json` 里塞临时字段。
+
+**决定：沿用 M1-01 细分那套"坞内记忆"**——`base` 快照 + 目标边 + 结果指纹放视图态（坞的 `useRef`），不进文件、不进契约。差别只在交互：draw 是拖动改 `pct` 实时刷，我们是「改数值 → 点应用」从 base 重刷；后续要做拖动实时，只换触发源，记忆协议不变。
+
+移植面（`apps/paint/src/doc/fillet.js` 486 行）：`filletCorner` 起圆弧（`pct` 取相邻较短边的一半以内）、纯 wire 链整链重写、含环边的链逐角判断（角点两条邻边必须同属一个环、顶点在环里只出现一次）、分支链拒绝、顶点用量为 1 时倒圆后把该点降级成不参与环。这些边界都要抄测试：`test_fillet_concave_shared.py`、`test_mesh_edit.py` 的圆角段。
+
