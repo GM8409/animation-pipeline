@@ -2091,3 +2091,11 @@
 - 实测：`part1` → 「绑定」→ 点 `bone1`，磁盘 `part1.bone === "bone1"`，几何不动；Esc 能退出拾取。截图 `docs/shots/2026-12-12-paint-bind-pick.png`、`docs/shots/2026-12-12-paint-bound.png`。
 - `npm run check`：80 文件 / 744 tests 全绿。
 
+
+## #136 · 2026-12-13 · draw 多选 D 阶段调查（组合 / 合并 / 布尔 / 重排 / 复制镜像）
+
+- 实机 `chair-1`（对象态选 2 件）：组合生成 `layer.groups[{id,name,shapeIds}]`、点任一成员扩成整组、解组收敛到第一成员；右键复制 / 镜像各 +1 件、置底移到层内数组头；布尔按钮状态与「不可裁剪：结果是多块」提示已留存截图。
+- 源码核对：`objects.js` 的 group/ungroup/reorder/duplicate、`edit.js` 的 merge、`objects.js + booleanOps.js + lib/geom/bool.js` 的 trim/trimIn/union；合并与布尔都**不清 `binds`**，换到 fig 会双重变换，需先拍板。
+- 调查文档：`docs/reviews/2026-12-13-draw-dphase.md`；截图 `docs/shots/draw/2026-12-13-draw-dphase-*.png`。
+- 数据事故：draw 自动保存把测试组合与两份副本写进 `data/projects/chair-1.json`，已按实测前状态还原为 9 件、无 groups；现场另存 `%TEMP%/chair-1-after-dphase.json`。后续实机先备份工程，不在 `chair-1` 上点会改数据的按钮。
+- 未写实现：等绑定件策略 / 骨树复制 / 组合同层三条拍板后，按“重排 + 复制镜像 → 组合 / 解组 → 合并 / 布尔”顺序做。
