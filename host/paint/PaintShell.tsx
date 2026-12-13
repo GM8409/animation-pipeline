@@ -133,11 +133,7 @@ function usePaintState() {
   }, setEditSub, () => { if (selParts.length + selBones.length > 0) void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); });
   const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
   const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode);
-  const undo = usePaintUndo(draft, () => {
-    setBone(null);
-    setPart(null);
-    setMode('object');
-  });
+  const undo = usePaintUndo(draft, () => { setBone(null); setPart(null); setMode('object'); });
   const weight = usePaintWeightFor(scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit);
   useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
     if (kind === 'point') {
@@ -355,6 +351,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onPick={setBone}
         onBone={(path, change) => { const before = change.k === 'delete' ? scene.tree.find((item) => item.id === change.bone) : null; void actions.onBone(path, change)?.then((ok) => { if (ok === true && change.k === 'delete') setBone(before?.parent ?? scene.tree.find((item) => item.id !== change.bone)?.id ?? null); }); }}
         onBindPart={actions.onBindPart}
+        onUnbind={(id) => { actions.onUnbind([id], []); }}
         onPickPart={setPart}
         onBox={actions.onBox}
         onRadius={actions.onRadius}

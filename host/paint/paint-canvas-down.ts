@@ -7,7 +7,7 @@ import type { Viewport } from '../app/canvas/view.ts';
 import type { Box } from '../../contract/types.ts';
 import type { Stick } from '../../runtime/bones.ts';
 import type { PaintWeightHandle } from './usePaintWeight.ts';
-import { angleAt, hitBone, partFrameOf, partHandlesOf } from './paint-geom.ts';
+import { angleAt, hitBone, partHandlesOf } from './paint-geom.ts';
 import { hitBoneJoint } from './paint-bone-hit.ts';
 import { addHitOf } from './paint-add.ts';
 import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
@@ -15,6 +15,7 @@ import { hitHandle, inBox } from './paint-canvas-geom.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
+import { downBones, singlePivotOf } from './paint-bone-down.ts';
 
 interface Point {
   readonly x: number;
@@ -356,61 +357,5 @@ function rotateDown(options: CanvasDownOptions): boolean {
   };
   options.capture();
   return true;
-}
-
-/** 单块的世界支点：显式 `pivot` 优先，否则盒中心；读不到帧就退回盒中心。 */
-function singlePivotOf(proto: CanvasProto, id: string): Point {
-  const part = proto.parts.find((item) => item.id === id);
-  if (part === undefined) return { x: 0, y: 0 };
-  const center = part.pivot ?? [part.box.x + part.box.w / 2, part.box.y + part.box.h / 2];
-  const frame = partFrameOf(proto, id);
-  return frame === null ? { x: center[0]!, y: center[1]! } : frame.toWorld({ x: center[0]!, y: center[1]! });
-}
-
-function downBones(options: CanvasDownOptions): void {
-  const { event, point, cam, proto, poseMode, boneEdit, sticks, panRef, dragRef, poseDragRef, ikRef, ikOnRef, poseRef } = options;
-  const joint = hitBoneJoint(sticks, point, 10 / cam.scale);
-  if (event.button === 1) {
-    panRef.current = { x: event.clientX, y: event.clientY };
-    options.capture();
-    return;
-  }
-  if (joint === null) {
-    const seg = hitBone(sticks, point, 7 / cam.scale);
-    if (seg !== null) {
-      options.onPick(seg, event.shiftKey);
-      return;
-    }
-    panRef.current = { x: event.clientX, y: event.clientY };
-    options.capture();
-    return;
-  }
-  if (event.shiftKey) {
-    options.onPick(joint.id, true);
-    return;
-  }
-  options.onPick(joint.id);
-  if (poseMode) {
-    let target = joint.id;
-    if (joint.which === 'origin') {
-      const owner = proto.bones.find((item) => item.id === joint.id);
-      if (owner?.parent === null || owner?.parent === undefined) return;
-      target = owner.parent;
-    }
-    const stick = sticks.find((item) => item.id === target);
-    if (stick === undefined) return;
-    const origin = { x: stick.x1, y: stick.y1 };
-    const chain = ikRef.current;
-    const tail = chain === null ? undefined : chain[chain.length - 1];
-    const ikDrag = joint.which === 'end' && ikOnRef.current && tail === target;
-    poseDragRef.current = { bone: target, joint: origin, a0: angleAt(origin, point), p0: poseRef.current[target] ?? 0, ik: ikDrag };
-    options.capture();
-    return;
-  }
-  if (!boneEdit) return;
-  const stick = sticks.find((item) => item.id === joint.id);
-  if (stick === undefined) return;
-  dragRef.current = { bone: joint.id, joint: { x: stick.x1, y: stick.y1 } };
-  options.capture();
 }
 

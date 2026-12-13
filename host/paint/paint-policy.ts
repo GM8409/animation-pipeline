@@ -136,6 +136,28 @@ export function paintLayerActions(
   };
 }
 
+/** 绑定 / 解绑两格：门槛都是"对象态 + 有工程 + 没锁"，只是文案侧重不同。 */
+function bindActions(input: PaintPolicyInput, caps: PaintCapabilities, selected: number) {
+  const noProject = input.hasProject ? '' : '当前没有工程';
+  const lockReason = input.partLocked ? '选中实例所在图层已锁定，请先解锁' : '';
+  return {
+    bind: act(
+      caps.bind,
+      input.hasProject && input.hasSkeleton && selected > 0 && !input.partLocked,
+      !caps.bind ? '绑定只在对象模式可用'
+        : (noProject !== '' ? noProject
+          : (lockReason !== '' ? lockReason
+            : (!input.hasSkeleton ? '工程还没有骨架，请先创建骨' : '先选骨或实例，再点「绑定」'))),
+    ),
+    unbind: act(
+      caps.bind,
+      input.hasProject && input.selection.shapes > 0 && !input.partLocked,
+      !caps.bind ? '解绑只在对象模式可用'
+        : (noProject !== '' ? noProject : (lockReason !== '' ? lockReason : '先选择要解绑的实例')),
+    ),
+  };
+}
+
 function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<PaintActionId, PaintActionState> {
   const object = caps.create;
   const editShape = caps.editGeometry;
@@ -147,22 +169,7 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
   return {
     createShape: act(object, input.hasProject && !input.layerLocked, createReason),
     createBoneChain: act(object, input.hasProject, noProject !== '' ? noProject : '创建只在对象模式可用'),
-    bind: act(
-      caps.bind,
-      input.hasProject && input.hasSkeleton && selected > 0 && !input.partLocked,
-      !caps.bind ? '绑定只在对象模式可用'
-        : (noProject !== '' ? noProject
-          : (input.partLocked ? '选中实例所在图层已锁定，请先解锁'
-            : (!input.hasSkeleton ? '工程还没有骨架，请先创建骨'
-              : '先选骨或实例，再点「绑定」'))),
-    ),
-    unbind: act(
-      caps.bind,
-      input.hasProject && input.selection.shapes > 0 && !input.partLocked,
-      !caps.bind ? '解绑只在对象模式可用'
-        : (noProject !== '' ? noProject
-          : (input.partLocked ? '选中实例所在图层已锁定，请先解锁' : '先选择要解绑的实例')),
-    ),
+    ...bindActions(input, caps, selected),
     editGeometry: act(
       editShape,
       editShape && input.selection.shapes > 0 && !input.partLocked,

@@ -5,6 +5,8 @@
 import { parentChoicesOf } from '../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../runtime/bones.ts';
 import { BonePanel } from '../app/docks/BonePanel.tsx';
+import { PartBinds } from '../app/docks/PartBinds.tsx';
+import type { PartRow } from '../app/docks/PartBinds.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 
 export function SkeletonTabs({
@@ -74,6 +76,10 @@ export function SkeletonPoseDock({
   onClearIk,
   onToggleIk,
   onEnterBone,
+  bone = null,
+  path = null,
+  parts = [],
+  onBindPart,
 }: {
   readonly tree: readonly BoneNode[];
   readonly node: BoneNode | null;
@@ -89,9 +95,16 @@ export function SkeletonPoseDock({
   readonly onClearIk: () => void;
   readonly onToggleIk: () => void;
   readonly onEnterBone: () => void;
+  /** 当前骨 id（部件列表要按它判断"这根骨绑了谁"）。 */
+  readonly bone?: string | null;
+  readonly path?: string | null;
+  /** 这份素材的部件与各自的骨；只列已绑的（draw K7 的「已绑定」）。 */
+  readonly parts?: readonly PartRow[];
+  readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
 }) {
   const delta = node === null ? 0 : pose[node.id] ?? 0;
   const posed = Object.values(pose).some((value) => Math.abs(value) > 0.0001);
+  const bound = bone === null ? [] : parts.filter((item) => item.bone === bone);
   return (
     <DockFrame id="pose" title="姿态">
       <p className="muted" style={{ marginTop: 0 }}>
@@ -133,6 +146,20 @@ export function SkeletonPoseDock({
       <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
         进入骨架编辑
       </button>
+      {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件，逐行解绑。
+          以前只能在骨架结构坞里翻列表（而且那条路径没接线），这里给的是同一份 `partBindsOf`。 */}
+      <div data-testid="paint-pose-binds" style={{ marginTop: 6 }}>
+        <p className="muted" style={{ margin: '0 0 2px' }}>
+          已绑定部件
+        </p>
+        {bound.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
+          </p>
+        ) : (
+          <PartBinds parts={bound} bone={bone} path={path} onBindPart={onBindPart} />
+        )}
+      </div>
     </DockFrame>
   );
 }
@@ -146,6 +173,8 @@ export function RigDock({
   addChildAction,
   deleteBoneAction,
   diag = null,
+  parts = [],
+  onBindPart,
 }: {
   readonly path: string;
   readonly tree: readonly BoneNode[];
@@ -156,6 +185,9 @@ export function RigDock({
   readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
   /** 只读诊断一行：`骨 · n 零件 · m 点`（draw 的 `#boneDiag`）。 */
   readonly diag?: string | null;
+  /** 这份素材的部件与各自的骨：给骨侧「绑定实例 / 逐行解绑」（draw J6 / J10）。 */
+  readonly parts?: readonly PartRow[];
+  readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
 }) {
   return (
     <DockFrame id="rig" title="骨架结构">
@@ -183,6 +215,8 @@ export function RigDock({
           addChildAction={addChildAction}
           deleteBoneAction={deleteBoneAction}
           diag={diag}
+          parts={parts}
+          onBindPart={onBindPart}
         />
       )}
     </DockFrame>

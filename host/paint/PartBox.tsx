@@ -35,6 +35,7 @@ export function PartBox({
   onStyle,
   onRename,
   onDelete,
+  onUnbind,
   deleteAction,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
@@ -44,6 +45,8 @@ export function PartBox({
   readonly onStyle: (part: string, style: PartStyle) => void;
   readonly onRename: (part: string, name: string | null) => void;
   readonly onDelete: (part: string) => void;
+  /** 解除这块实例的绑定（draw `#unbindBtn`）：几何停在原处，不再跟姿态。 */
+  readonly onUnbind?: (part: string) => void;
   readonly deleteAction?: { readonly enabled: boolean; readonly reason: string };
 }) {
   if (found.proto.engine !== 'fig') return null;
@@ -56,6 +59,9 @@ export function PartBox({
   const fill = parseColor(shape?.fill) ?? parseColor('#e8e8ef')!;
   const stroke = parseColor(shape?.stroke);
   const keys = ['x', 'y', 'w', 'h'] as const;
+  const binds = def.binds !== undefined && def.binds.length > 0
+    ? def.binds
+    : def.bone === undefined ? [] : [def.bone];
   const tension = shape?.tension ?? 0;
   const tensionPct = Math.round((tension / 1.6) * 50);
   const faceCount = shape === null ? 0 : (shape.faces?.length ?? (shape.points !== undefined && shape.wires === undefined ? 1 : 0));
@@ -87,6 +93,19 @@ export function PartBox({
           />
         </Field>
       ))}
+      {/* 绑定行（draw 的 `#bindInfo` + `#unbindBtn`）：这块实例挂在哪根骨上，能不能一键解除。
+          列表用 div 不用 Field——Field 是 label，里面放按钮会双触发。 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0' }}>
+        <span style={{ width: 56, flex: 'none', color: '#8a8a96' }}>绑定</span>
+        <span className="muted" data-testid="part-bind-status" style={{ flex: 1 }}>
+          {binds.length === 0 ? '未绑骨（不跟姿态）' : binds.join('、')}
+        </span>
+        {binds.length === 0 || onUnbind === undefined ? null : (
+          <button type="button" data-testid="part-unbind" title={`把 ${part} 解绑：几何停在原处，不再跟姿态`} onClick={() => onUnbind(part)}>
+            解除
+          </button>
+        )}
+      </div>
       {radius === undefined ? null : (
         <Field label="圆角">
           <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />

@@ -165,7 +165,9 @@ describe('绘画台', () => {
     );
     const dock = document.querySelector('[data-testid="paint-dock"]') as HTMLElement;
     expect(dock.getAttribute('data-mode')).toBe('edit');
-    expect(dock.textContent).toContain('4 个点 · 1 个面，已选第 1 个点');
+    expect(dock.textContent).toContain('4 个点 · 1 个面，第 1 个点');
+    // M0-09：抬头的"已选 n / 总数"与明细分开显示（draw 的点面板口径）
+    expect(document.querySelector('[data-testid="edit-selected-count"]')?.textContent).toContain('已选 1 / 4 点');
     expect(dock.textContent).not.toContain('骨架树');
     expect(document.querySelector('[data-dock="shape"]')).toBeNull();
     unmount();
