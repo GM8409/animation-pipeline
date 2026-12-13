@@ -1,0 +1,39 @@
+[
+  {
+    "open": "open",
+    "kind": "arm"
+  },
+  {
+    "bind-row": "bind-row",
+    "text": "upper",
+    "has-unbind": true
+  },
+  {
+    "pose-binds": "pose-binds",
+    "text": "已绑定部件\n\n部件\nupperArm\nupper\n解绑"
+  },
+  {
+    "edit-mode": "edit-mode",
+    "mode": "edit"
+  },
+  {
+    "after-edit": "after-edit",
+    "status": "编辑中 · 未保存（点「完成」才写盘）",
+    "done-enabled": true
+  },
+  {
+    "after-ctrl-z": "after-ctrl-z",
+    "mode": "edit",
+    "status": "已撤销一步（编辑会话）",
+    "redo-disabled": false
+  },
+  {
+    "after-ctrl-shift-z": "after-ctrl-shift-z",
+    "status": "编辑中 · 未保存（点「完成」才写盘）",
+    "redo-disabled": true
+  },
+  {
+    "object-undo": "object-undo",
+    "status": "还没有可撤销的写盘（工程层不进撤销，只有文档层有 .bak）"
+  }
+]
