@@ -1,7 +1,8 @@
-// 实例属性：名称、盒、填色 + 填充 α、描边、线宽、平滑、点状态、删除。
+// 实例属性：名称、盒、整体透明度、填色 + 填充 α、描边、线宽、平滑、点状态、删除。
 //
-// draw 的 `shape` 坞还多「透明度」和「拆分」：透明度在 arch-1.7 是剪辑侧 `InstanceView.alpha`
-// 的事，素材页不设第二个权威；拆分要先有“拆出选中面”的编辑子态，暂不在对象态给假按钮。
+// draw 的 `shape` 坞还多「拆分」：拆分要先有“拆出选中面”的编辑子态，暂不在对象态给假按钮。
+// 「透明度」（M3-07）已经补上：那是 draw 的 `shape.alpha`，素材自带的那种透，
+// 与剪辑侧的 `InstanceView.alpha` 相乘（arch-1.7 D2 的口径），两边都不改写对方。
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { Field } from '../components/atoms/Field.tsx';
@@ -40,12 +41,18 @@ export function PartBox({
   deleteAction,
   facePick = null,
   onSplitFacePick,
+  onAlpha,
+  onAlphaEnd,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  /** 素材自带透明度（M3-07）：拖动中只改本地预览（不写盘）。 */
+  readonly onAlpha?: (part: string, alpha: number) => void;
+  /** 松手：把最终值写一次盘（一次编辑 = 一步撤销）。 */
+  readonly onAlphaEnd?: (part: string, alpha: number) => void;
   readonly onRename: (part: string, name: string | null) => void;
   readonly onDelete: (part: string) => void;
   /** 解除这块实例的绑定（draw `#unbindBtn`）：几何停在原处，不再跟姿态。 */
@@ -85,6 +92,27 @@ export function PartBox({
           placeholder={part}
           onCommit={(next) => onRename(part, next === null || next.trim() === '' ? null : next.trim())}
         />
+      </Field>
+      <Field label="透明度">
+        <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input
+            type="range"
+            data-testid="part-alpha"
+            aria-label={`${part} 透明度`}
+            title="素材自带的整体透明度（draw `shape.alpha`）：与剪辑里的实例透明度相乘"
+            min={0}
+            max={100}
+            value={Math.round((def.alpha ?? 1) * 100)}
+            onChange={(event) => onAlpha?.(part, Number(event.target.value) / 100)}
+            onPointerUp={(event) => onAlphaEnd?.(part, Number(event.currentTarget.value) / 100)}
+            onKeyUp={(event) => onAlphaEnd?.(part, Number(event.currentTarget.value) / 100)}
+            onBlur={(event) => onAlphaEnd?.(part, Number(event.currentTarget.value) / 100)}
+            style={{ flex: 1 }}
+          />
+          <span className="muted" data-testid="part-alpha-value" style={{ width: 38, textAlign: 'right' }}>
+            {Math.round((def.alpha ?? 1) * 100)}%
+          </span>
+        </span>
       </Field>
       {keys.map((key) => (
         <Field key={key} label={key}>

@@ -3,7 +3,7 @@
 // 只做"层 → 盒"，视图 fit 交给画布（`PaintCanvas` 的 `focus`）：
 // 画布才知道自己的像素宽高与缩放。
 import type { Box } from '../../contract/types.ts';
-import type { FigProto } from '../../contract/schema/fig.ts';
+import type { FigProto } from '../../contract/fig-types.ts';
 import { figPartBoxes } from '../../runtime/interpreters/fig.ts';
 import type { Pose } from '../../runtime/interpreters/fig-frames.ts';
 import { partsOfLayer } from '../../runtime/interpreters/layers.ts';

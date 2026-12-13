@@ -140,6 +140,14 @@ function instanceActions(current: string | null, bones: ActionBones) {
       if (current === null) return Promise.resolve(false);
       return bones.edit(current, { k: 'partMove', part, layer, at });
     },
+    /** 素材自带透明度（M3-07）：拖动中同一块算一个撤销会话，松手收掉。 */
+    onPartAlpha: (part: string, alpha: number): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return (bones.editLive ?? bones.edit)(current, { k: 'partAlpha', part, alpha }, `alpha:${part}`);
+    },
+    onPartAlphaEnd: (): void => {
+      bones.endLive?.();
+    },
   };
 }
 

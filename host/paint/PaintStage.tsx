@@ -154,7 +154,7 @@ export function PaintStage({
   readonly fieldOn?: boolean;
   readonly fieldR?: number;
   readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
-  readonly previewPart?: import('../../contract/schema/fig.ts').Part | null;
+  readonly previewPart?: import('../../contract/fig-types.ts').Part | null;
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;

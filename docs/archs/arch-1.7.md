@@ -22,6 +22,11 @@
 
 这条对应 A6：**`InstanceView` 永远不是权威，它是 `render(t)` 的中间产物。**
 
+**两个 alpha 不打架（M3-07 定稿）**：素材里可以写 `Part.alpha`（draw 的 `shape.alpha`，素材自带多透），
+剪辑里还有 `InstanceView.alpha`（这个实例此刻多可见）。二者是**乘法**：`render.ts` 先把
+`view.alpha` 压进 `raster.alpha`，`drawFig` 再乘 `Part.alpha` × 层 `opacity` × 逐笔 `alpha`。
+素材页只写 `Part.alpha`，剪辑只写 `opacity` 行为，谁都不回写对方——不是两个权威，是两个因子。
+
 ---
 
 ## D3 · 形状

@@ -116,11 +116,11 @@
 | --- | --- | --- | --- | --- |
 | M3-01 | B6 视角锚定到图层 | ✅ 2026-12-13 | `paint-layer-focus.ts` 的 `layerBoxOf`（层内可见部件世界盒并集，空层/全隐层 → null）+ 图层行准星按钮 `paint-layer-focus-<id>`；画布新增 `focus {box,key}`（`useCanvasFocus` 换 key 就 `fitOf` 到这块盒）；顺带把画布 props 摊平抽到 `paint-stage-props.ts`，压回 400 行硬线 | `tests/unit/paint-layer-focus.test.ts`（3 条：并集 / 空层 null / 全隐层 null）、`docs/shots/m3/m3-layer-focus.py` + `01~04*.png`（两层各锚定一次、画面缩放明显变化；新增空图层后它的准星 `disabled`） |
 | M3-02 | B10/B11/B12 图层批量操作 | ✅ 2026-12-13 | 新增批量编辑 `layersVisible` / `layersLock`（一次改所有层、一次编辑一步撤销）；图层工具行加「↑ / ↓」（当前层上下移，顶/底自动禁用）、「全隐 / 全显 / 全锁 / 全解」 | `tests/unit/fig-layer-batch.test.ts`（5 条：全隐全显 / 全锁全解 / 上移对调 / 越界夹到顶 / 进 `isLayerEdit` 分派）、`docs/shots/m3/m3-layer-batch.py` + `05~07*.png`（全隐全显、全锁全解、撤销回全锁；底层选中时 `↓` 禁用、上移后层序 `layer2,layer1`） |
-| M3-03 | B16 图层不透明度 | ✅ 2026-12-13 | 层 schema 加 `opacity`（0–1，越界夹取）；`drawFig` 建层 alpha 表，按「拾取压暗 × 层透明度」相乘后统一发 `raster.alpha`（画布与产物同一份口径）；图层管理器加当前层 0–100 滑杆（`editLive` 同层一个会话 → 一次拖动一步撤销） | `tests/unit/fig-layer-opacity.test.ts`（5 条：只改目标层 / 夹取 / 缺层抛错 / schema 收 0–1 / 进 `isLayerEdit`）、`tests/unit/fig.test.ts` 加 3 条（0.5 逐件发 alpha、与 `alphaOf` 相乘、层 0 整层跳过）、`docs/shots/m3/m3-layer-opacity.py` + `08~10*.png`：图层 1 设 30% → 蓝面像素 143609→0、撤销回 100% |
+| M3-03 | B16 图层不透明度 | ✅ 2026-12-13 | 层 schema 加 `opacity`（0–1，越界夹取）；`drawFig` 建层 alpha 表，按「拾取压暗 × 层透明度」相乘后统一发 `raster.alpha`（画布与产物同一份口径）；图层管理器加当前层 0–100 滑杆。**M3-07 起改为对象态预览通道**：`input` 只改本地替身（`onLayerPreview`），`pointerup / keyup / blur` 才写一条（`onLayerCommit`），不再每帧 POST；滑杆另存本地 `draft` 值，否则受控值会被已提交值弹回去、松手提交的也是旧值 | `tests/unit/fig-layer-opacity.test.ts`（5 条：只改目标层 / 夹取 / 缺层抛错 / schema 收 0–1 / 进 `isLayerEdit`）、`tests/unit/fig.test.ts` 加 3 条（0.5 逐件发 alpha、与 `alphaOf` 相乘、层 0 整层跳过）、`docs/shots/m3/m3-layer-opacity.py` + `08~10*.png`：拖动中磁盘无 `opacity`、画面已变（中心像素 `122,162,255`→`49,63,95`），松手写 0.3，撤销一步回 100% |
 | M3-04 | B17 迁入实例 | ✅ 2026-12-13 | 新增 `partPull` 编辑（draw `pullShapeToLayer` 同口径：源 / 目标层都不能锁、组合按整组搬且组合记录跟着走、搬入件排到目标层最上面）；图层工具行「迁入」进拾取态，画布点一件即迁（`usePaintPull`，Esc / 切态 / 换素材退出） | `tests/unit/fig-part-pull.test.ts`（5 条：单件 / 整组 / 双锁拒绝 / 同层拒绝 / `isLayerEdit`）、`docs/shots/m3/m3-layer-pull.py` + `12-pulled.png`：board 从图层 1 迁进图层 2、拾取态自动退出、撤销回原层；当前层锁定时按钮禁用且 title 给原因 |
 | M3-05 | B18 实例行拖动换序 | ✅ 2026-12-13 | 新增 `partMove` 编辑（draw `moveShapeToLayer` 同口径：`at` 是**去掉自己之后**目标层 z 序下标、越界夹取；跨层搬走组合成员会让源层组合剩 <2 自动解组；按目标层原锚点槽位重排、剩余件接 `parts` 末尾）；实例行 `draggable` + `application/x-paint-part` 协议，拖行上/下半 = 插到该行上/下，拖到图层标题 = 搬到该层顶；锁层不可拖；行上有插入指示线 | `tests/unit/fig-part-move.test.ts`（8 条：同层上下换序 / 越界夹取 / 跨层插指定下标 / 搬走组合成员解组 / 搬进空层 / 双锁拒绝 / 缺件缺层报错 / `isLayerEdit`）、`docs/shots/m3/m3-part-move.py` + `13-part-moved-layer.png` / `14-part-reorder.png` / `15-part-drop-line.png`：手绘2 拖到图层1 标题 → 层归属变 layer1 且排最上、撤销还原；同层下移 `layer1=[part1,board]`、上移回 `[board,part1]`；锁层后行 `draggable=false` |
 | M3-06 | E2 色板 token | ✅ 2026-12-13 | 新增 `runtime/interpreters/fig-palette.ts`（draw `PALETTE` 十色 + `paletteOf` 默认打底/工程覆盖 + `colorOf` token→色值 + `paintedProto` 画前换色、WeakMap 按原型缓存、没人用 token 零拷贝）；schema 加可选 `palette`；`drawFig` 开头 `proto = paintedProto(proto)`，画布与产物同一份颜色；实例属性加「色板」下拉（`part-fill-token`，选中写回色值 + 保留 α，与 draw `#fillToken` 同口径；fill 本身是 token 时下拉显示它） | `tests/unit/fig-palette.test.ts`（5 条：默认十色 + 覆盖 / `colorOf` 三态 / 无 token 同对象 / fill+stroke+笔迹三处换色且缓存 / `drawFig` 画出的 fill 已是色值）、`docs/shots/m3/m3-palette.py` + `17-palette-before/navy.png` / `18-palette-token-file.png`：选 navy → fill `#2f4d6e`、蓝面像素 142926→0、撤销复原；文件里写 `"fill":"white"` → 下拉显示 white、画布全白 |
-| M3-07 | E7 素材页透明度 | 当前注释明确不做 | 先改注释/arch-1.7：素材默认 alpha vs 剪辑实例 alpha 的覆盖关系；再加整实例 0–100 滑杆 | 不影响 E3 填充 α；手绘实例也可调；与剪辑 alpha 不双写 |
+| M3-07 | E7 素材页透明度 | ✅ 2026-12-13 | schema 加 `PartShape.alpha`（0–1 可选）；编辑 `partAlpha`（1 / null 删键、越界抛错）；`drawFig` 按 `压暗 × 层opacity × part.alpha` 相乘（不改 `InstanceView.alpha`，不双写）；实例属性加「透明度」0–100 滑杆。**引出对象态预览通道**：`usePaintPreview` + `paint-live-edit.ts`（`shownSceneOf`：编辑草稿 > 预览 > 已提交；`objectLiveEditOf`：input 只改替身、松手写一条），M3-03 图层不透明度也迁过来；提交落地后才撤替身，画布不闪回旧值 | `tests/unit/fig-part-alpha.test.ts`（4 条）、`docs/shots/m3/m3-part-alpha.py` + `19-part-alpha-100/40.png` / `20-part-alpha-0.png`：拖动中磁盘 `alpha=null`、画面已 40%（蓝面 142926→31）、松手写 0.4、撤销**一步**回 100%、0 整件不画；回归 `m3-layer-opacity.py`（判据换成中心像素色 `122,162,255`→`49,63,95`）：拖动不写盘、松手写 0.3、撤销回 100% |
 | M3-08 | D9 方向键微移 | `nudge` 0 命中 | 选中实例/点时方向键微移；步长 0.1–40px 默认 1；右键面板打开时生效；无选择隐藏步长 | 对象态移实例、编辑态移点；步长生效；不误触画布平移 |
 | M3-09 | B13/M5 参考图 | `refImage` 0 命中 | `media/ref/<hash>.<ext>` + `project.json` 相对路径 + 定标元数据；ref 坞：选图/三线定标/移除/显示/透明度 45%；不参与导出 | 换工程路径可读；404 不发生；定标线跟随视图；截图 |
 | M3-10 | M6 日志 | 无 | 视图菜单勾“日志”；日志面板只读，不落工程 | 开关可见；日志不影响渲染/导出 |
@@ -230,4 +230,18 @@ draw 的圆角是**带实时预览的状态机**：`sh.filletState = { mode, bas
 - 实例态不参与：圆角是素材事实（改的是 `points`/环），实例态读的就是这份几何，不做第二次交互。
 
 移植面（`apps/paint/src/doc/fillet.js` 486 行）：`filletCorner` 起圆弧（`pct` 取相邻较短边的一半以内）、纯 wire 链整链重写、含环边的链逐角判断（角点两条邻边必须同属一个环、顶点在环里只出现一次）、分支链拒绝、顶点用量为 1 时倒圆后把该点降级成不参与环。这些边界都要抄测试：`test_fillet_concave_shared.py`、`test_mesh_edit.py` 的圆角段。
+
+### M3-07 追加：对象态的"拖动预览 / 松手写一次"
+
+M3-03（图层不透明度）原先每 `input` 就 `editLive` 一次，靠"同层一个会话 → 一步撤销"掩盖了写盘频率；M3-07（素材透明度）在对象态只有一级 `.bak`，一拖动就变成"撤销只回上一帧"。所以补一条通道，两处共用：
+
+- `host/paint/usePaintPreview.ts`：`{kind, proto, show, clear}` 的只读替身，不落盘、不进撤销；
+- `host/paint/paint-live-edit.ts`：`shownSceneOf`（编辑草稿 > 预览 > 已提交，画布与面板都读它）、`objectLiveEditOf`（`input` 只 `show`；`pointerup / keyup / blur` 才写**一条**编辑）。提交**落地后**才 `clear()`，否则松手瞬间画布会闪回旧值（POST 约 30–70 ms）。
+- 滑杆本身要记本地 `draft`：受控值挂在已提交字段上，不记 draft 会被旧值弹回去，松手提交的也还是旧值（M3-03 回归时实测踩到：拖动中标签一直是 100%、落盘写成 1）。
+
+**证据**：`docs/shots/m3/m3-part-alpha.py`（拖动中磁盘 `alpha=null`、画面已 40%、松手写 0.4、撤销**一步**回 100%、0 整件不画）、`docs/shots/m3/m3-layer-opacity.py`（拖动不写盘、松手写 0.3、撤销回 100%）。
+
+**顺手补的门禁账**：`check-layers` 报 6 条越界（`paint-brush-session` / `paint-canvas-props` / `paint-canvas-scene` / `paint-layer-focus` / `PaintStage` / `usePaintBrush` 直接读 `contract/schema/fig.ts`）。按门禁本意加 `contract/fig-types.ts` 只转 `FigProto` / `Part` 两个**类型**，这 6 处改读它；`npm run check` 恢复全绿（120 文件 / 1036 tests）。
+
+**测试账**：`tests/host/paint.test.tsx` 里"面板不出现透明度"的旧断言与 M3-07 冲突（原来用它保证不出现剪辑侧 alpha），改成"有 `part-alpha` 且 title 说明是素材属性、面板不出现『实例透明度』字样"。注意 `vitest.config.ts` 是 `isolate: false`（同一个 worker 跑完所有文件）：旧断言抛错时没走到 `unmount()`，残留 DOM 会把 `paint-bind` 的两条用例一起带挂——断言失败要顺手查有没有这种"没清理就抛"的路径。
 

@@ -3,7 +3,7 @@
 // 台面上只放 fig 素材（`Extract` 而不是 import `FigProto`：引擎私有类型不进 host）。
 import type { Box } from '../../contract/types.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
-import type { Part } from '../../contract/schema/fig.ts';
+import type { Part } from '../../contract/fig-types.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 import type { CreateSource } from './paint-pending.ts';

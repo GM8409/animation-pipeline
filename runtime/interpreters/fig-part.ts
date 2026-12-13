@@ -26,7 +26,7 @@ import { reboxPart } from './fig-part-box.ts';
 import { meltFaces } from './fig-face-melt.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
-import { styleOf } from './fig-part-style.ts';
+import { partAlphaOf, styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
 import { refitWts, trimDroppedWts } from './fig-weight-trim.ts';
@@ -157,6 +157,11 @@ export type PartEdit =
   /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
   | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
   /**
+   * 素材页整实例透明度（M3-07，draw `shapeAlpha`）：0–1，`null` = 删键回到 1。
+   * 与剪辑 `InstanceView.alpha` 相乘（见 schema `PartShape.alpha` 的注释），不是第二个权威。
+   */
+  | { readonly k: 'partAlpha'; readonly part: string; readonly alpha: number | null }
+  /**
    * 往已有部件上追加手绘笔迹（M2-02，draw `finishPaint` 的"追加 / 绑定"两支）：
    * 手绘实例合并后重算盒；几何实例挂 `paint.strokes`、几何盒不动。笔迹坐标与 `part.box` 同坐标系。
    */
@@ -175,6 +180,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd' || edit.k === 'strokeErase') return strokeEditOf(proto, edit);
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'rename') return renameOf(proto, edit);
+  if (edit.k === 'partAlpha') return partAlphaOf(proto, edit);
   if (edit.k === 'partDelete') return deletePartOf(proto, edit.part);
   if (edit.k === 'points') return setPointsOf(proto, edit);
   if (edit.k === 'rotate') return rotatePartOf(proto, edit.part, edit.deg, edit.origin);

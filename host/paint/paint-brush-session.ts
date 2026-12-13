@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Part } from '../../contract/schema/fig.ts';
+import type { Part } from '../../contract/fig-types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { freshPartId } from '../../runtime/interpreters/fig-order.ts';
 import { shiftStrokes } from '../../runtime/interpreters/fig-strokes.ts';

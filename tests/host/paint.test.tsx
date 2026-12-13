@@ -336,8 +336,12 @@ describe('绘画台', () => {
       (document.querySelector('[data-testid="part-delete"]') as HTMLButtonElement).click();
     });
     expect(deleted).toEqual(['body']);
-    // 整个面板没有「透明度」这个剪辑侧字段，避免两处 alpha 打架
-    expect(document.body.textContent).not.toContain('透明度');
+    // M3-07：坞里有「素材自带透明度」（draw `shape.alpha`），但它是素材属性、不是剪辑侧实例 alpha：
+    // 面板文案必须说清"与剪辑里的实例透明度相乘"，且不给实例 alpha 的入口。
+    const alpha = document.querySelector('[data-testid="part-alpha"]') as HTMLInputElement;
+    expect(alpha.value).toBe('100');
+    expect(alpha.title).toContain('素材');
+    expect(document.body.textContent).not.toContain('实例透明度');
     unmount();
   });
 

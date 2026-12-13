@@ -10,7 +10,7 @@ import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useProtoCreate } from './useProtoCreate.ts';
 import { findProto } from '../app/lookup.ts';
-import { boneTreeOf } from '../../runtime/bones.ts';
+import { boneTreeOf, editBoneOf } from '../../runtime/bones.ts';
 import { brushDockProps, usePaintBrushSession } from './paint-brush-session.ts';
 import { fieldDockProps } from './paint-field-props.ts';
 import { layerBoxOf } from './paint-layer-focus.ts';
@@ -19,6 +19,8 @@ import { usePaintFacePick } from './usePaintFacePick.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
 import { usePaintPull } from './usePaintPull.ts';
+import { usePaintPreview } from './usePaintPreview.ts';
+import { objectLiveEditOf, shownSceneOf } from './paint-live-edit.ts';
 import { usePaintUndo } from './usePaintUndo.ts';
 import { usePaintHistory } from './usePaintHistory.ts';
 import type { Box } from '../../contract/types.ts';
@@ -34,6 +36,8 @@ import type { PaintMode } from './paint-keys.ts';
 import { usePaintMode } from './usePaintMode.ts';
 import { hintOf, statusOf } from './paint-status.ts';
 import { paintPolicyFor } from './paint-policy-input.ts';
+import { layerEditOf } from '../../runtime/interpreters/layers.ts';
+import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import { nextEdges, nextFaces, paintActions, pointCountOf } from './paint-mutations.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
 import { usePaintBoneChain } from './usePaintBoneChain.ts';
@@ -126,9 +130,9 @@ function usePaintState() {
   const skeleton = mode === 'skeleton';
   const edit = mode === 'edit';
   const draft = usePaintDraft(pendingScene, mode, bones, () => setMode('object'));
-  const scene = draft.proto !== null && draft.dirty && pendingScene.found !== null
-    ? { ...pendingScene, found: { ...pendingScene.found, proto: draft.proto }, tree: boneTreeOf(draft.proto), node: boneTreeOf(draft.proto).find((item) => item.id === bone) ?? null }
-    : pendingScene;
+  // 对象态滑块的实时预览（M3-07）：拖动只改本地替身，松手才写一次盘（§6「不每帧 POST」）。
+  const preview = usePaintPreview();
+  const scene = shownSceneOf(draft, pendingScene, preview, bone);
   // 部件表以"当前可见的那份"为准（编辑态是草稿）：拆面会造出新部件，剪枝不能拿已提交版本当权威。
   // 写在渲染里只改 ref，紧接着的选择集剪枝 effect 就能读到。
   syncParts(scene.found?.proto.engine === 'fig' ? scene.found.proto.parts.map((item) => item.id) : null);
@@ -161,7 +165,7 @@ function usePaintState() {
     const box = layerBoxOf(proto, layerId, pose);
     if (box !== null) setFocus({ box, key: Date.now() });
   };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
 export type PaintState = ReturnType<typeof usePaintState>;
@@ -308,6 +312,8 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
         onBox={actions.onBox}
         onRadius={actions.onRadius}
         onStyle={actions.onStyle}
+        onAlpha={paint.liveEdit.onPartAlpha}
+        onAlphaEnd={paint.liveEdit.onPartAlphaCommit}
         onRename={actions.onRename}
         onDeletePart={(id) => {
           void actions.onDeletePart(id).then((ok) => {
@@ -329,8 +335,8 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           onLayerDup={(id) => { void actions.onLayer({ k: 'layerDup', layer: id }).then((next) => { if (next !== null) setLayer(next); }); }}
           onLayerDelete={(id) => { void actions.onLayer({ k: 'layerDelete', layer: id }).then(() => { setLayer(null); setPart(null); }); }}
           onLayerEdit={(change) => { void actions.onLayer(change); }}
-          onLayerLive={(change) => { void actions.onLayerLive(change); }}
-          onLayerLiveEnd={actions.onLayerLiveEnd}
+          onLayerPreview={paint.liveEdit.onLayerPreview}
+          onLayerCommit={paint.liveEdit.onLayerCommit}
           onFocusLayer={paint.focusLayer}
           mode={paint.mode}
           pull={paint.pull}

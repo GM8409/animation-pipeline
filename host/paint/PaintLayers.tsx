@@ -29,8 +29,8 @@ export function PaintLayers({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
-  onLayerLive,
-  onLayerLiveEnd,
+  onLayerPreview,
+  onLayerCommit,
   onFocusLayer,
   mode,
   pull,
@@ -47,8 +47,8 @@ export function PaintLayers({
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
   /** M3-03：整层不透明度的实时改动（同一层一次拖动只占一步撤销）。 */
-  readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
-  readonly onLayerLiveEnd: () => void;
+  readonly onLayerPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  readonly onLayerCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   /** M3-01：视角锚定到这一层（空层按钮禁用）。 */
   readonly onFocusLayer: (layer: string) => void;
   /** M3-04 迁入实例：只在对象模式 + 当前层未锁 + 图层数 > 1 时可用。 */
@@ -147,8 +147,8 @@ export function PaintLayers({
       <OpacitySlider
         layer={layers.find((item) => item.id === active) ?? null}
         locked={layers.find((item) => item.id === active)?.locked === true}
-        onLive={onLayerLive}
-        onEnd={onLayerLiveEnd}
+        onPreview={onLayerPreview}
+        onCommit={onLayerCommit}
       />
     </>
   );
@@ -159,15 +159,22 @@ export function PaintLayers({
 function OpacitySlider({
   layer,
   locked,
-  onLive,
-  onEnd,
+  onPreview,
+  onCommit,
 }: {
   readonly layer: Layer | null;
   readonly locked: boolean;
-  readonly onLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
-  readonly onEnd: () => void;
+  /** 拖动中：只改本地预览（不写盘）。 */
+  readonly onPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  /** 松手：把最终值写一次盘（一次编辑 = 一步撤销）。 */
+  readonly onCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
 }) {
-  const pct = Math.round((layer?.opacity ?? 1) * 100);
+  // 拖动中的值先落在本地：`layer.opacity` 是已提交值，不跟手，靠它会让滑块弹回去、
+  // 松手提交的也是旧值（§6：拖动只预览、松手才写一次）。
+  const [draft, setDraft] = useState<{ id: string; value: number } | null>(null);
+  const pct = draft !== null && draft.id === layer?.id ? draft.value : Math.round((layer?.opacity ?? 1) * 100);
+  const current = (): (LayerEdit & { readonly k: 'layerOpacity' }) | null =>
+    layer === null ? null : { k: 'layerOpacity', layer: layer.id, opacity: pct / 100 };
   return (
     <div className="layer-tools" data-testid="paint-layer-opacity-row">
       <span className="muted" style={{ whiteSpace: 'nowrap' }}>不透明度</span>
@@ -185,11 +192,12 @@ function OpacitySlider({
           if (layer === null) return;
           const next = Math.min(100, Math.max(0, Math.round(Number(event.target.value))));
           if (!Number.isFinite(next)) return;
-          onLive({ k: 'layerOpacity', layer: layer.id, opacity: next / 100 });
+          onPreview({ k: 'layerOpacity', layer: layer.id, opacity: next / 100 });
+          setDraft({ id: layer.id, value: next });
         }}
-        onPointerUp={onEnd}
-        onKeyUp={onEnd}
-        onBlur={onEnd}
+        onPointerUp={() => { const edit = current(); if (edit !== null) onCommit(edit); setDraft(null); }}
+        onKeyUp={() => { const edit = current(); if (edit !== null) onCommit(edit); setDraft(null); }}
+        onBlur={() => { const edit = current(); if (edit !== null) onCommit(edit); setDraft(null); }}
         style={{ width: 110 }}
       />
       <span className="muted" data-testid="paint-layer-opacity-value">{pct}%</span>

@@ -2,7 +2,7 @@
 //
 // 从 `PaintCanvas` 的 effect 里搬出来，只为让画布文件守 400 行；这里不持有状态，
 // 只按传入的 proto、视图与 hot 画一次，并把命中要用的骨段与部件盒交回调用方。
-import type { Part } from '../../contract/schema/fig.ts';
+import type { Part } from '../../contract/fig-types.ts';
 import type { Viewport } from '../app/canvas/view.ts';
 import type { Box } from '../../contract/types.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';

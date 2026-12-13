@@ -22,8 +22,8 @@ export function PaintSide({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
-  onLayerLive,
-  onLayerLiveEnd,
+  onLayerPreview,
+  onLayerCommit,
   onFocusLayer,
   mode,
   pull,
@@ -45,8 +45,8 @@ export function PaintSide({
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
   /** M3-03 整层不透明度：实时改动 + 松手收会话。 */
-  readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
-  readonly onLayerLiveEnd: () => void;
+  readonly onLayerPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  readonly onLayerCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   /** M3-04 迁入实例：`pull` 是要迁进的那一层（拾取态），`mode` 用来判对象态。 */
   readonly mode: string;
   readonly pull: string | null;
@@ -75,8 +75,8 @@ export function PaintSide({
           onLayerDup={onLayerDup}
           onLayerDelete={onLayerDelete}
           onLayerEdit={onLayerEdit}
-          onLayerLive={onLayerLive}
-          onLayerLiveEnd={onLayerLiveEnd}
+          onLayerPreview={onLayerPreview}
+          onLayerCommit={onLayerCommit}
           mode={mode}
           pull={pull}
           onPull={onPull}
@@ -138,4 +138,5 @@ function Assets({
     </>
   );
 }
+
 

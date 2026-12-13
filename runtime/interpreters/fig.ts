@@ -227,6 +227,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'box' ||
     edit.k === 'radius' ||
     edit.k === 'style' ||
+    edit.k === 'partAlpha' ||
     edit.k === 'rename' ||
     edit.k === 'partDelete' ||
     edit.k === 'points' ||
@@ -312,7 +313,8 @@ export function drawFig(
 
   for (const part of orderedPartsOf(proto)) {
     // 画布上的拾取预览按部件压暗；产物不传 opts，逐件 1.0，像素与原有输出一致。
-    const alpha = (opts?.alphaOf?.(part) ?? 1) * (layerAlpha.get(layerIdOf(proto, part)) ?? 1);
+    // M3-07：素材自带透明度（draw `shape.alpha`）与层透明度、压暗、剪辑 alpha 一律相乘。
+    const alpha = (opts?.alphaOf?.(part) ?? 1) * (layerAlpha.get(layerIdOf(proto, part)) ?? 1) * (part.alpha ?? 1);
     if (alpha <= 0) continue;
     // 只有出现逐点权重 / 多骨绑定才走蒙皮：单骨、无权重仍按旧的单帧变换画，
     // 栅格调用顺序与已有产物不变。

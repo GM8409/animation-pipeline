@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Part } from '../../contract/schema/fig.ts';
+import type { Part } from '../../contract/fig-types.ts';
 import { makeStrokePart } from '../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../runtime/interpreters/fig-strokes.ts';
 import { eraseStrokes } from '../../runtime/interpreters/fig-stroke-cut.ts';

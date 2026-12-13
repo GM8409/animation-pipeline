@@ -234,6 +234,14 @@ const PartShape = z
     /** 实例自身显隐；层可见时才轮到它。缺省 true；与 draw 的 `shape.visible` 同义。 */
     visible: z.boolean().optional(),
     /**
+     * 素材自带的整体透明度 0–1，缺省 1（draw 的 `shape.alpha`）。
+     *
+     * **与剪辑的 `InstanceView.alpha` 是乘法关系，不是双写**：这里写"这份素材本身多透"，
+     * 剪辑 alpha 写"这个实例此刻多可见"；`render.ts` 先把 view.alpha 压到 raster，
+     * `drawFig` 再乘 `part.alpha` × 层透明度 × 逐笔浓度。素材页只动这一个字段。
+     */
+    alpha: z.number().min(0).max(1).optional(),
+    /**
      * 别名（给人看的），抄 draw 的 `shape.name`（默认「矩形 1」这种带空格的标签）。
      * **id 才是引用键**：`part.bone`、撤销、测试都按 `id`；改名只写这里，不动 id。
      * 与 `Bone.name` 同一条：显示层优先用它，没有就退回 `id`。

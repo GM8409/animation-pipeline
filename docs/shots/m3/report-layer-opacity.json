@@ -3,46 +3,61 @@
     "start": "start",
     "layers": [
       [
-        "layer2",
-        0
+        "layer1",
+        null
       ],
       [
-        "layer1",
+        "layer2",
         null
       ]
     ],
     "slider": "100",
-    "blue_px": 143609
+    "center": "122,162,255"
+  },
+  {
+    "dragging-30": "dragging-30",
+    "on_disk": [
+      [
+        "layer1",
+        null
+      ],
+      [
+        "layer2",
+        null
+      ]
+    ],
+    "label": "30%",
+    "center": "49,63,95"
   },
   {
     "set-30": "set-30",
     "layers": [
       [
-        "layer2",
-        0
-      ],
-      [
         "layer1",
         0.3
+      ],
+      [
+        "layer2",
+        null
       ]
     ],
     "label": "30%",
-    "blue_px": 0,
-    "status": "已提交一次编辑（34.8 ms）"
+    "center": "49,63,95",
+    "status": "已提交一次编辑（41.3 ms）"
   },
   {
     "undo": "undo",
     "layers": [
       [
-        "layer2",
-        0
+        "layer1",
+        null
       ],
       [
-        "layer1",
+        "layer2",
         null
       ]
     ],
     "label": "100%",
-    "blue_px": 143609
+    "center": "122,162,255"
   }
 ]

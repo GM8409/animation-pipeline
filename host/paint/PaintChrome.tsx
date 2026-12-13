@@ -47,7 +47,7 @@ export function PaintDocks({
   onTool = () => undefined, onCreateOpt,
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onPickPart,
-  onBox, onRadius, onStyle, onAddRoot,
+  onBox, onRadius, onStyle, onAddRoot, onAlpha, onAlphaEnd,
   onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onEdgePointsDelete, onUnbind, onBindPart,
   onFilletEdges, onFilletFaces, onFilletEnd, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace, onSplitFace,
   facePick = null, onSplitFacePick,
@@ -136,6 +136,9 @@ export function PaintDocks({
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  /** 素材自带透明度（M3-07）：拖动只预览，松手写一次。 */
+  readonly onAlpha?: (part: string, alpha: number) => void;
+  readonly onAlphaEnd?: (part: string, alpha: number) => void;
   readonly onAddRoot?: () => void;
   readonly onRename?: (part: string, name: string | null) => void;
   readonly onDeletePart?: (part: string) => void;
@@ -195,7 +198,7 @@ export function PaintDocks({
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (
-            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onRename={onRename} onDelete={onDeletePart} onUnbind={onUnbind} deleteAction={actions.deleteSelection} facePick={facePick} onSplitFacePick={onSplitFacePick} />
+            <PartBox found={found} part={part} onBox={onBox} onRadius={onRadius} onStyle={onStyle} onAlpha={onAlpha} onAlphaEnd={onAlphaEnd} onRename={onRename} onDelete={onDeletePart} onUnbind={onUnbind} deleteAction={actions.deleteSelection} facePick={facePick} onSplitFacePick={onSplitFacePick} />
           )}
         </DockFrame>
       )}
