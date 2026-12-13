@@ -3,6 +3,7 @@
 // 剪辑从工程拿素材、按 `pose:<骨>` 编排，是另一页（用户第 4 次讲的职责线）。
 import { useEffect, useState } from 'react';
 import { useSnap } from '../store/useSnap.ts';
+import { edgeDockActions } from './paint-edge-actions.ts';
 import { sceneStore } from '../app/state.ts';
 import type { SceneState } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
@@ -361,12 +362,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
             if (ok) setPart(null);
           });
         }}
-        onHoleCut={() => {
-          if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
-          setEdges([]);
-        }}
-        onSubdivide={(used, n, from) => { if (part !== null) actions.onSubdivide(part, used, n, from); setEdges([]); }}
-        onFillEdges={() => { if (part !== null) actions.onFillEdges(part, edges); setEdges([]); }}
+        {...edgeDockActions(actions, part, edges, () => setEdges([]))}
       />      {open ? (
         <PaintSide
           state={state}
@@ -396,5 +392,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
     </>
   );
 }
+
+
 
 

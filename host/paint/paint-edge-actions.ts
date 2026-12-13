@@ -1,0 +1,39 @@
+// 线坞的四个拓扑动作接线（挖洞 / 细分 / 围面 / 融并）：从 `PaintShell.tsx` 切出来只为压 400 行硬线。
+// 每个动作都是"有选中部件才提交"，提交后清空线上选择（索引会变）。
+import type { paintActions } from './paint-mutations.ts';
+
+type Actions = ReturnType<typeof paintActions>;
+type Edge = readonly [number, number];
+type From = Parameters<Actions['onSubdivide']>[3];
+
+export function edgeDockActions(
+  actions: Actions,
+  part: string | null,
+  edges: readonly Edge[],
+  clear: () => void,
+): {
+  readonly onHoleCut: () => void;
+  readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
+  readonly onFillEdges: () => void;
+  readonly onDissolveEdges: () => void;
+} {
+  return {
+    onHoleCut: () => {
+      if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
+      clear();
+    },
+    onSubdivide: (used, n, from) => {
+      if (part !== null) actions.onSubdivide(part, used, n, from);
+      clear();
+    },
+    onFillEdges: () => {
+      if (part !== null) actions.onFillEdges(part, edges);
+      clear();
+    },
+    onDissolveEdges: () => {
+      if (part !== null) actions.onDissolveEdges(part, edges);
+      clear();
+    },
+  };
+}
+

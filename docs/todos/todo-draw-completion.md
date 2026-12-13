@@ -207,3 +207,6 @@
 **顺手修的账（M1-01）**：`fig-part.ts` 400 行硬线被编辑类型顶破，把 `styleOf` 切到 `fig-part-style.ts`（370 行）；`npm run check` 96 文件 / 899 tests 全绿。
 
 | M1-02 | ✅ | `fillFaceByEdges`（wire 围成单一环 → 收掉这些 wire、加一个面）+ `faceFill` 编辑 + 线坞「从选中边建面」 | 只吃独立边：选中里有面边就拒绝并说清"只能从独立边建面"（draw `meshFillFace` 同口径）；≥3 条、单环、无分叉；点表不动，只搬 wire → faces；成功后清空选择 | `tests/unit/fig-cut.test.ts`（4 条，含走 `editPartOf`）、`docs/shots/m1/06-fill-three-edges.png` `07-fill-reject.png`（实测：1 条边置灰 → Shift 到 3 条可点 → 面边报「选中的边里有面边：只能从独立边（wire）建面」，图没坏） |
+
+| M1-03 | ✅ | `dissolveEdges`（新文件 `fig-dissolve.ts`）+ `edgeDissolve` 编辑 + 线坞「融并边」 | 两侧面共用边 → 沿边合并成一个环（两环都躲不开就抛"融并后环会自交"）；边界边 / 独立线按删边；洞环边解除洞标记并把其余洞边落成 wire；**全有或全无**——draw 是"融并 N 条跳过 M 条"，这里任一条不合法就整体不动，状态栏才说得清 | `tests/unit/fig-dissolve.test.ts`（4 条）、`docs/shots/m1/08-dissolve-before.png` `09-dissolve-after.png` `10-dissolve-undo.png`（实测：选 1 条边界边 → 融并 → 32→31 边、面 1→0 → Ctrl+Z 复原） |
+

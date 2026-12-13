@@ -13,6 +13,7 @@ import { meshBoxOf } from './fig-shape.ts';
 import { partPointsInSpaceOf, skinFramesOf } from './fig-skin.ts';
 import type { Weight } from './fig-skin.ts';
 import { connectAndSplit, cutByEdges, fillFaceByEdges } from './fig-cut.ts';
+import { dissolveEdges } from './fig-dissolve.ts';
 import { addPoint, connectPoints, deleteEdges, deleteFaces, deletePoint, insertPointOnEdge, subdivideEdges } from './fig-topo.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { styleOf } from './fig-part-style.ts';
@@ -105,6 +106,8 @@ export type PartEdit =
   | { readonly k: 'edgeSubdivide'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly n: number; readonly from?: ShapePaint }
   /** 从选中独立边建面（M1-02）：wire 围成闭合环 → 收进面环。 */
   | { readonly k: 'faceFill'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+  /** 融并边（M1-03）：两侧面沿边合并；边界边按删除。 */
+  | { readonly k: 'edgeDissolve'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删边：面退化为 wire，点保留；洞环边只解除洞标记。 */
   | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
   /** 删面：只移除面，边界边保留成 wire；点不动。 */
@@ -141,7 +144,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
   if (edit.k === 'style') return styleOf(proto, edit);
-  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill') {
+  if (edit.k === 'pointAdd' || edit.k === 'pointConnect' || edit.k === 'pointInsert' || edit.k === 'pointDelete' || edit.k === 'edgeDelete' || edit.k === 'edgeSubdivide' || edit.k === 'faceDelete' || edit.k === 'holeCut' || edit.k === 'faceFill' || edit.k === 'edgeDissolve') {
     return topoOf(proto, edit);
   }
   const index = proto.parts.findIndex((part) => part.id === edit.part);
@@ -284,6 +287,7 @@ function topoOf(
     | { readonly k: 'edgeDelete'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
     | { readonly k: 'edgeSubdivide'; readonly part: string; readonly edges: readonly (readonly [number, number])[]; readonly n: number; readonly from?: ShapePaint }
     | { readonly k: 'faceFill'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
+    | { readonly k: 'edgeDissolve'; readonly part: string; readonly edges: readonly (readonly [number, number])[] }
     | { readonly k: 'faceDelete'; readonly part: string; readonly faces: readonly number[] }
     | { readonly k: 'holeCut'; readonly part: string; readonly edges: readonly (readonly [number, number])[] },
 ): FigProto {
@@ -305,6 +309,8 @@ function topoOf(
               ? deleteFaces(paint, edit.faces)
               : edit.k === 'faceFill'
                 ? fillFaceByEdges(paint, edit.edges)
+                : edit.k === 'edgeDissolve'
+                  ? dissolveEdges(paint, edit.edges).paint
                 : cutByEdges(paint, edit.edges);
   return withShapeOf(proto, index, next);
 }
@@ -372,6 +378,7 @@ function addPartOf(
   };
   return { ...proto, layers: seed.layers, parts: [...seed.parts, part] };
 }
+
 
 
 

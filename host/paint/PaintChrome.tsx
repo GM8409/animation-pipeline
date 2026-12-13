@@ -47,7 +47,7 @@ export function PaintDocks({
   hasPending = false, bonePending = false, pendingName = null, onFinishCreate = () => undefined, onCancelCreate = () => undefined,
   onAddMode, onConnect, onPick, onBone, onPickPart,
   onBox, onRadius, onStyle, onAddRoot,
-  onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onUnbind, onBindPart,
+  onRename = () => undefined, onDeletePart = () => undefined, onHoleCut, onSubdivide, onFillEdges, onDissolveEdges, onUnbind, onBindPart,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
   readonly node: BoneNode | null;
@@ -100,6 +100,8 @@ export function PaintDocks({
   readonly onSubdivide?: PaintSubdivide;
   /** 从选中独立边围面（M1-02）。 */
   readonly onFillEdges?: () => void;
+  /** 融并选中边（M1-03）。 */
+  readonly onDissolveEdges?: () => void;
   /** 在骨架树里点一根骨（与画布上点骨同一条：只改选中，不写盘）。 */
   readonly onPick: (bone: string) => void;
   readonly onBone: (path: string, change: BoneEdit) => void;
@@ -131,7 +133,7 @@ export function PaintDocks({
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
-        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} />
+        <EditPointDock found={found} part={part} point={point} point2={point2} editSub={editSub} edges={edges} face={face} addMode={addMode} onAddMode={onAddMode ?? (() => undefined)} onConnect={onConnect} onHoleCut={onHoleCut} onSubdivide={onSubdivide} onFillEdges={onFillEdges} onDissolveEdges={onDissolveEdges} />
       ) : null}
       {selectionDock}
       {skeleton || edit || hasPending || selectionDock !== null ? null : (
@@ -201,6 +203,7 @@ export function PaintDocks({
     </aside>
   );
 }
+
 
 
 

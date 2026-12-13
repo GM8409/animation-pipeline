@@ -2,7 +2,7 @@
 // 返回 `null` = 不是这一类，交回 `describe` 继续分派。
 import type { BoneEdit } from '../../../runtime/bones.ts';
 
-type ShapeEdit = Extract<BoneEdit, { k: 'points' | 'weights' | 'weightsAll' | 'pointAdd' | 'pointConnect' | 'holeCut' | 'pointInsert' | 'pointDelete' | 'edgeDelete' | 'edgeSubdivide' | 'faceDelete' | 'faceFill' }>;
+type ShapeEdit = Extract<BoneEdit, { k: 'points' | 'weights' | 'weightsAll' | 'pointAdd' | 'pointConnect' | 'holeCut' | 'pointInsert' | 'pointDelete' | 'edgeDelete' | 'edgeSubdivide' | 'faceDelete' | 'faceFill' | 'edgeDissolve' }>;
 
 export function describeShapeEdit(change: ShapeEdit, ms: number): string {
   switch (change.k) {
@@ -30,5 +30,8 @@ export function describeShapeEdit(change: ShapeEdit, ms: number): string {
       return `已删部件 ${change.part} 的 ${change.faces.length} 个面（${ms} ms）`;
     case 'faceFill':
       return `已用部件 ${change.part} 的 ${change.edges.length} 条独立边围成一个面（${ms} ms）`;
+    case 'edgeDissolve':
+      return `已融并部件 ${change.part} 的 ${change.edges.length} 条边（两侧面合并，${ms} ms）`;
   }
 }
+

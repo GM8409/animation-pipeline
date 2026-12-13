@@ -22,6 +22,7 @@ export function EditPointDock({
   onHoleCut,
   onSubdivide,
   onFillEdges,
+  onDissolveEdges,
 }: {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
@@ -39,6 +40,8 @@ export function EditPointDock({
   readonly onSubdivide?: PaintSubdivide;
   /** 从选中独立边围面（M1-02）：只吃 wire 边。 */
   readonly onFillEdges?: () => void;
+  /** 融并选中边（M1-03）：两侧面沿边合并；边界边按删边。 */
+  readonly onDissolveEdges?: () => void;
 }) {
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
   const shape = target?.paint.type === 'shape' ? target.paint : undefined;
@@ -96,6 +99,9 @@ export function EditPointDock({
                   删除内面
                 </button>
                 {shape === undefined ? null : <EdgeSubdivide shape={shape} edges={edges} onSubdivide={onSubdivide} />}
+                <button type="button" data-testid="paint-dissolve-edges" disabled={edges.length === 0} title="把选中边化掉：两侧面合成一个面；边界边按删边处理" onClick={() => onDissolveEdges?.()}>
+                  融并边
+                </button>
                 <button type="button" data-testid="paint-fill-edges" disabled={edges.length < 3} title="选中的独立边围成闭合环 → 围出一个面（面边不能围面）" onClick={() => onFillEdges?.()}>
                   从选中边建面
                 </button>
@@ -112,7 +118,7 @@ export function EditPointDock({
               : editSub === 'point'
                 ? '拖点移动；Shift 点第二个点后可「连接两点」；双击边加中点；Delete 删选中点。'
                 : editSub === 'edge'
-                  ? '点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。'
+                  ? '点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。'
                   : '点面内选中；Delete 只删面，边界留成 wire。'}
           </p>
         </>
@@ -171,3 +177,4 @@ function EdgeSubdivide({ shape, edges, onSubdivide }: {
     </>
   );
 }
+
