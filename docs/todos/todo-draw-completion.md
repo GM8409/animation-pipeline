@@ -133,7 +133,7 @@
 | M4-02 | A3 删除工程 → **删除素材** | ✅ 2026-12-14 | `deleteProto`（至少留一份否则 409 -> 先写摘掉该项的登记表 -> `rm` 目录，`rm` 失败把原登记表写回）+ `POST /proto/delete` + `usePaintProject.deleteProto`（`window.confirm` 后整份重读、选中落第一份剩下）+ 按钮 `paint-proto-delete`（只剩一份时禁用，`title` 说明） | 不做"删完自动新建"：draw 删的是角色列表里的一项，本工程的空工程由「新建工程」负责，删到只剩一份直接拦住（空画布没有意义，还会让 `/scene` 与登记表打架）。确认文案写"素材"而不是"工程"，避免和 `project.json` 混淆 | 同上脚本：删 `limb` 后列表 0 行、目录消失、选中回 `arm`、日志「删除素材完成：limb」；单测覆盖"最后一份删不掉"与登记表原样 |
 | M4-03 | A4 重命名工程 → **重命名素材** | ✅ 2026-12-14 | `renameProto`（校验 source 在、target 没占 → `rename` 目录 → 写新 `proto.json`（`kind=next`）→ 登记表替换路径；失败 `rename` 回来）+ `POST /proto/rename` + `usePaintProject.renameProto`（`window.prompt` 预填旧名，trim 后空 / 同名直接返回）+ 按钮 `paint-proto-rename` | 三处同名（目录 / `proto.json.kind` / 登记表）才算改完；用 `window.prompt` 与 draw 一致，不新造弹窗组件 | 同上脚本：`arm 副本`→`limb` 后登记表 `["arm","twoquad","limb"]`、旧目录不在、`proto.json.kind=limb`、选中跟走、日志「重命名素材完成：limb」 |
 | M4-04 | P2 `socket` / 骨 `mirror` 导入兼容 | `socket` 只在 schema；无 `mirror` 字段 | 只做导入保留 / 镜像骨展开 / 限制取反；不做画布/坞 UI；用 draw 工程 fixture 验 | 导入 draw 工程不丢字段；对象态镜像含骨仍禁用 |
-| M4-05 | 工具链 `--fs-root` | writer 只认 `--project`，`--fs-root` 静默忽略 | 修 `tools/project.mjs` 的 `fs-root` / `fsRoot` 键名；补一条外部工程根测试 | `--project` 与 `--fs-root` 两种启动都能读同一工程 |
+| M4-05 | P3 工具链 `--fs-root` | ✅ 2026-12-14 | `tools/project.mjs`：读 `flags['fs-root'] ?? flags.fsRoot`（`parseArgs` 存的是命令行原名），并把 `--fsRoot` 加进 `FLAG_WITH_VALUE` | 两处都是**静默失败**：kebab 时 flag 被忽略、边界退回工程根父目录；camel 时值被当成位置参数、`flags.fsRoot === true` → `path.resolve(true)` 直接抛 | `tests/integration/fs-root.test.ts`（5 条：kebab 生效 / camel 也认 / 缺省是父目录 / 不动 root 与 out / 一个 writer 开两个临时目录下的 `demo`，带 `x-project-root` 读到边界内的那份、边界外 400） |
 
 ---
 

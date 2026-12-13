@@ -9,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const FLAG_WITH_VALUE = new Set(['--project', '--out', '--fs-root']);
+// 带值的长选项。camel 也要收：`--fsRoot` 若不在表里，`flags.fsRoot` 会被当成 `true`，
+// 而它的**值**变成位置参数——工程根就悄悄被读成那个目录（比"忽略 flag"更糟）。
+const FLAG_WITH_VALUE = new Set(['--project', '--out', '--fs-root', '--fsRoot']);
 
 /** 从 argv 里剥掉 node 与脚本路径，再把 --flag value 收成对象 */
 function parseArgs(argv) {
@@ -57,8 +59,12 @@ export function resolveProject(argv = process.argv, opts = {}) {
   const out = realpathOr(flags.out ?? path.join(root, 'dist'));
   // fsRoot 的缺省：显式点名了工程 → 它的父目录（点名即授权到这一层，`--project projects/demo` 不用再带第二个 flag）；
   // 什么都没点 → HOME。两种都不允许随后用软链跳出这个边界（paths.mjs 负责判）。
+  // 键名有坑：`parseArgs` 存的是命令行原名（`--fs-root` → `flags['fs-root']`），
+  // 早先这里只读 `flags.fsRoot`，于是 `--fs-root` 被静默忽略、边界悄悄退回父目录。
+  // 两种写法都收：文档写 kebab，个别调用方/老脚本用 camel。
+  const fsFlag = flags['fs-root'] ?? flags.fsRoot;
   const fsRoot = realpathOr(
-    flags.fsRoot ?? (named ? path.dirname(root) : process.env.HOME ?? process.env.USERPROFILE ?? root),
+    fsFlag ?? (named ? path.dirname(root) : process.env.HOME ?? process.env.USERPROFILE ?? root),
   );
   const allow = [...new Set([root, out, path.dirname(root)])];
   return { root, out, allow, fsRoot };
