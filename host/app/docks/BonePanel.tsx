@@ -38,6 +38,7 @@ export function BonePanel({
   onClearPose,
   addChildAction,
   deleteBoneAction,
+  diag = null,
 }: {
   readonly clip: Clip | null;
   readonly bone: string;
@@ -65,6 +66,8 @@ export function BonePanel({
   /** 加子骨 / 删骨的可做性与原因；绘画台读状态策略，剪辑页可不传。 */
   readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
   readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
+  /** 只读诊断一行（骨 id · 绑定零件数 · 点数），draw 的 `#boneDiag`。不新增写接口。 */
+  readonly diag?: string | null;
 }) {
   const action = `pose:${bone}`;
   const behavior = clip?.behaviors.find((item) => item.action === action);
@@ -98,6 +101,11 @@ export function BonePanel({
             </>
           )}
         </>
+      )}
+      {diag === null || many ? null : (
+        <p data-testid="bone-diag" style={{ color: '#6f6f7a', margin: '2px 0' }}>
+          {diag}
+        </p>
       )}
       {onClearPose === undefined ? null : (
         <div style={{ margin: '4px 0' }}>

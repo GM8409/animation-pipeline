@@ -8,6 +8,7 @@ import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './SkeletonDocks.tsx';
+import { boneDiagOf } from '../../runtime/interpreters/fig-bind.ts';
 import { DEFAULT_WEIGHT_MARKS } from './paint-weight-marks.ts';
 import type { PaintWeightMarks } from './paint-weight-marks.ts';
 import { ProjectModal } from '../app/ProjectModal.tsx';
@@ -344,6 +345,8 @@ export function PaintDocks({
     );
   }
   const actions = policy.actions;
+  // 骨诊断：选中一根骨时算"挂了几块零件、共多少点"（draw 的 `#boneDiag`，只读）。
+  const boneDiag = node === null || found.proto.engine !== 'fig' ? null : boneDiagOf(found.proto, node.id).text;
   return (
     <aside className="docks" data-testid="paint-dock" data-mode={skeleton ? 'skeleton' : edit ? 'edit' : 'object'}>
       {edit && editSub !== 'bone' ? (
@@ -392,6 +395,7 @@ export function PaintDocks({
           onAddRoot={onAddRoot}
           addChildAction={actions.addChild}
           deleteBoneAction={actions.deleteBone}
+          diag={boneDiag}
         />
       ) : null}
       {edit && editSub === 'bone' ? weightDock : null}

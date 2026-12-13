@@ -145,3 +145,21 @@ function unbindFromPart(part: Part, boneIds: readonly string[]): Part {
     ...(nextWts === undefined || nextWts.every((row) => row === null) ? {} : { wts: nextWts }),
   };
 }
+
+/**
+ * 骨的只读诊断（draw 的 `#boneDiag`）：这根骨挂了哪些零件、一共多少点。
+ *
+ * 只读、不写盘：排查"绑了却不动"时先看这里——0 零件就是没绑上，
+ * 有零件但 0 点是零件没有点集（紧凑矩形 / path）。
+ */
+export function boneDiagOf(
+  proto: FigProto,
+  bone: string,
+): { readonly id: string; readonly parts: number; readonly points: number; readonly text: string } {
+  const bound = proto.parts.filter((part) => part.bone === bone || part.binds?.includes(bone) === true);
+  const points = bound.reduce(
+    (sum, part) => sum + (part.paint.type === 'shape' ? (part.paint.points?.length ?? 0) : 0),
+    0,
+  );
+  return { id: bone, parts: bound.length, points, text: `${bone} · ${bound.length} 零件 · ${points} 点` };
+}

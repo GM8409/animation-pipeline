@@ -145,6 +145,7 @@ export function RigDock({
   onAddRoot,
   addChildAction,
   deleteBoneAction,
+  diag = null,
 }: {
   readonly path: string;
   readonly tree: readonly BoneNode[];
@@ -153,6 +154,8 @@ export function RigDock({
   readonly onAddRoot?: () => void;
   readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
   readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
+  /** 只读诊断一行：`骨 · n 零件 · m 点`（draw 的 `#boneDiag`）。 */
+  readonly diag?: string | null;
 }) {
   return (
     <DockFrame id="rig" title="骨架结构">
@@ -179,6 +182,7 @@ export function RigDock({
           onDeleteBone={(p, id) => onBone(p, { k: 'delete', bone: id })}
           addChildAction={addChildAction}
           deleteBoneAction={deleteBoneAction}
+          diag={diag}
         />
       )}
     </DockFrame>

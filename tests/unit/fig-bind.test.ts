@@ -12,7 +12,7 @@ import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schem
 import { AppearParamsSchema } from '../../contract/schema/verbs';
 import type { Prototype } from '../../contract/schema/prototype';
 import { measureFig } from '../../runtime/interpreters/fig';
-import { unbindBonesOf } from '../../runtime/interpreters/fig-bind';
+import { boneDiagOf, unbindBonesOf } from '../../runtime/interpreters/fig-bind';
 import { buildStage, frameAt } from '../../runtime/render';
 
 /** a(0,0,len 1) → b(parent a, x 1, len 1)，unit 10：两根 10px 的直臂。 */
@@ -146,3 +146,30 @@ describe('数据层：`appear.params.binds` 不再存在（schema 直接拒）',
     expect(view.box).toEqual(measureFig(chain(), { b: 90 }));
   });
 });
+
+describe('骨的只读诊断（draw 的 #boneDiag）', () => {
+  const withParts = (): FigProto =>
+    proto({
+      kind: 'diag',
+      engine: 'fig',
+      unit: 1,
+      bones: [{ id: 'a', parent: null, x: 0, y: 0, len: 100, ang: 0 }],
+      layers: [{ id: 'l1', name: '图层 1' }],
+      parts: [
+        { id: 'p1', layer: 'l1', bone: 'a', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 10]] } },
+        { id: 'p2', layer: 'l1', binds: ['a'], box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 10]] } },
+        { id: 'p3', layer: 'l1', box: { x: 0, y: 0, w: 10, h: 10 }, paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 10]] } },
+      ],
+    });
+
+  it('数挂在这根骨上的零件与点集，未绑的不算', () => {
+    const diag = boneDiagOf(withParts(), 'a');
+    expect(diag).toMatchObject({ id: 'a', parts: 2, points: 6 });
+    expect(diag.text).toBe('a · 2 零件 · 6 点');
+  });
+
+  it('一根都没挂时是 0 零件 0 点，不抛', () => {
+    expect(boneDiagOf(withParts(), 'nobody')).toMatchObject({ id: 'nobody', parts: 0, points: 0 });
+  });
+});
+
