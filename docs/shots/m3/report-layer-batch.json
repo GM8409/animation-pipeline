@@ -1,0 +1,123 @@
+[
+  {
+    "start": "start",
+    "layers": [
+      [
+        "layer1",
+        null,
+        null
+      ],
+      [
+        "layer2",
+        null,
+        null
+      ]
+    ]
+  },
+  {
+    "hide": "hide",
+    "layers": [
+      [
+        "layer1",
+        false,
+        null
+      ],
+      [
+        "layer2",
+        false,
+        null
+      ]
+    ],
+    "status": "已提交一次编辑（36.7 ms）"
+  },
+  {
+    "show": "show",
+    "layers": [
+      [
+        "layer1",
+        true,
+        null
+      ],
+      [
+        "layer2",
+        true,
+        null
+      ]
+    ]
+  },
+  {
+    "lock": "lock",
+    "layers": [
+      [
+        "layer1",
+        true,
+        true
+      ],
+      [
+        "layer2",
+        true,
+        true
+      ]
+    ],
+    "status": "已提交一次编辑（41.4 ms）"
+  },
+  {
+    "unlock": "unlock",
+    "layers": [
+      [
+        "layer1",
+        true,
+        false
+      ],
+      [
+        "layer2",
+        true,
+        false
+      ]
+    ]
+  },
+  {
+    "undo-unlock": "undo-unlock",
+    "layers": [
+      [
+        "layer1",
+        true,
+        true
+      ],
+      [
+        "layer2",
+        true,
+        true
+      ]
+    ]
+  },
+  {
+    "redo-unlock": "redo-unlock",
+    "redo_disabled": true,
+    "layers": [
+      [
+        "layer1",
+        true,
+        true
+      ],
+      [
+        "layer2",
+        true,
+        true
+      ]
+    ]
+  },
+  {
+    "before-move": "before-move",
+    "up_disabled": false,
+    "down_disabled": true
+  },
+  {
+    "moved": "moved",
+    "layers": [
+      "layer2",
+      "layer1"
+    ],
+    "status": "已撤销上一版（77 ms）"
+  }
+]

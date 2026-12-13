@@ -52,6 +52,7 @@ export function PaintLayers({
   const shown = query === '' ? layers : layers.filter((layer) => (layer.name ?? layer.id).toLowerCase().includes(query));
   const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
   const active = currentLayer ?? layers[0]?.id ?? null;
+  const activeIndex = layers.findIndex((layer) => layer.id === active);
   const layerActions = paintLayerActions({ hasProject: proto !== null, layerCount: layers.length, hasActiveLayer: active !== null });
   const moveLayer = (source: string, target: string, above: boolean): void => {
     if (source === target) return;
@@ -95,6 +96,24 @@ export function PaintLayers({
           if (target !== undefined && confirm(`删除图层「${target.name ?? target.id}」及其里的部件？`)) onLayerDelete(target.id);
         }}>
           删除
+        </button>
+        <button type="button" data-testid="paint-layer-up" title={activeIndex >= layers.length - 1 ? '已经在最上层' : '当前图层上移一层'} disabled={activeIndex < 0 || activeIndex >= layers.length - 1} onClick={() => onLayerEdit({ k: 'layerMove', layer: active!, to: activeIndex + 1 })}>
+          ↑
+        </button>
+        <button type="button" data-testid="paint-layer-down" title={activeIndex <= 0 ? '已经在最下层' : '当前图层下移一层'} disabled={activeIndex <= 0} onClick={() => onLayerEdit({ k: 'layerMove', layer: active!, to: activeIndex - 1 })}>
+          ↓
+        </button>
+        <button type="button" data-testid="paint-layers-hide" title="所有图层都隐藏（一次编辑，一步撤销）" disabled={layers.length === 0} onClick={() => onLayerEdit({ k: 'layersVisible', visible: false })}>
+          全隐
+        </button>
+        <button type="button" data-testid="paint-layers-show" title="所有图层都显示" disabled={layers.length === 0} onClick={() => onLayerEdit({ k: 'layersVisible', visible: true })}>
+          全显
+        </button>
+        <button type="button" data-testid="paint-layers-lock" title="锁定所有图层" disabled={layers.length === 0} onClick={() => onLayerEdit({ k: 'layersLock', locked: true })}>
+          全锁
+        </button>
+        <button type="button" data-testid="paint-layers-unlock" title="解锁所有图层" disabled={layers.length === 0} onClick={() => onLayerEdit({ k: 'layersLock', locked: false })}>
+          全解
         </button>
       </div>
     </>

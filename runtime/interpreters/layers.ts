@@ -51,6 +51,9 @@ export type LayerEdit =
   | { readonly k: 'layerMove'; readonly layer: string; readonly to: number }
   | { readonly k: 'layerVisible'; readonly layer: string; readonly visible: boolean }
   | { readonly k: 'layerLock'; readonly layer: string; readonly locked: boolean }
+  /** 整层批量（M3-02）：一次改所有层，一次编辑一步撤销。 */
+  | { readonly k: 'layersVisible'; readonly visible: boolean }
+  | { readonly k: 'layersLock'; readonly locked: boolean }
   | { readonly k: 'layerRename'; readonly layer: string; readonly name: string }
   | { readonly k: 'partLayer'; readonly part: string; readonly layer: string }
   | { readonly k: 'partVisible'; readonly part: string; readonly visible: boolean };
@@ -70,6 +73,8 @@ export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
     case 'layerMove':
     case 'layerVisible':
     case 'layerLock':
+    case 'layersVisible':
+    case 'layersLock':
     case 'layerRename':
     case 'partLayer':
     case 'partVisible':
@@ -188,6 +193,11 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
       proto: { ...proto, layers, parts: base.parts.map((item) => (item.id === edit.part ? { ...item, visible: edit.visible } : item)) },
       layer: part.layer ?? layers[0]!.id,
     };
+  }
+
+  if (edit.k === 'layersVisible' || edit.k === 'layersLock') {
+    const next = layers.map((layer) => (edit.k === 'layersVisible' ? { ...layer, visible: edit.visible } : { ...layer, locked: edit.locked }));
+    return { proto: { ...proto, layers: next, parts: [...base.parts] }, layer: null };
   }
 
   const at = layers.findIndex((layer) => layer.id === edit.layer);
