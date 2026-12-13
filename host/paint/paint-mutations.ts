@@ -67,6 +67,15 @@ export function paintActions(current: string | null, bones: ActionBones) {
       const result = await bones.editResult(current, change);
       return result.ok ? (result.bone === '' ? null : result.bone) : null;
     },
+    /** 整层不透明度（M3-03）：拖动滑块的连续改动只占一步撤销（同一层算一个会话）。 */
+    onLayerLive: (change: LayerEdit & { readonly k: 'layerOpacity' }): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return (bones.editLive ?? bones.edit)(current, change, `opacity:${change.layer}`);
+    },
+    /** 松手：结束本次实时会话，下一次拖动另起一步。 */
+    onLayerLiveEnd: (): void => {
+      bones.endLive?.();
+    },
     onBindPart: (part: string, next: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
     },

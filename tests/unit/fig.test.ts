@@ -376,6 +376,28 @@ describe('画布拾取 · 按部件给透明度', () => {
     drawFig(two(), undefined, raster, world(0, 0));
     expect(ops.filter((op) => op.startsWith('alpha '))).toEqual([]);
   });
+
+  it('M3-03 整层不透明度：整层 0.5 逐件发 alpha 0.5（产物同口径）', () => {
+    const { raster, ops } = recorder();
+    const proto = two();
+    drawFig({ ...proto, layers: [{ id: 'layer1', name: '图层 1', opacity: 0.5 }] }, undefined, raster, world(0, 0));
+    expect(ops.filter((op) => op.startsWith('alpha '))).toEqual(['alpha 0.5', 'alpha 0.5']);
+  });
+
+  it('M3-03 与拾取压暗相乘，不是互相覆盖', () => {
+    const { raster, ops } = recorder();
+    const proto = two();
+    drawFig({ ...proto, layers: [{ id: 'layer1', name: '图层 1', opacity: 0.5 }] }, undefined, raster, world(0, 0), undefined,
+      { alphaOf: (part) => (part.id === 'a' ? 1 : 0.2) });
+    expect(ops.filter((op) => op.startsWith('alpha '))).toEqual(['alpha 0.5', 'alpha 0.1']);
+  });
+
+  it('M3-03 整层 0：整层跳过（一件都不画）', () => {
+    const { raster, ops } = recorder();
+    const proto = two();
+    drawFig({ ...proto, layers: [{ id: 'layer1', name: '图层 1', opacity: 0 }] }, undefined, raster, world(0, 0));
+    expect(ops.filter((op) => op.startsWith('mesh '))).toEqual([]);
+  });
 });
 
 describe('能力表 · 由骨头派生', () => {

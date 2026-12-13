@@ -22,6 +22,8 @@ export function PaintSide({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
+  onLayerLive,
+  onLayerLiveEnd,
   onFocusLayer,
   onNewProto,
   onNewProject,
@@ -39,6 +41,9 @@ export function PaintSide({
   readonly onLayerDup: (layer: string) => void;
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
+  /** M3-03 整层不透明度：实时改动 + 松手收会话。 */
+  readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  readonly onLayerLiveEnd: () => void;
   /** M3-01 视角锚定：把画布 fit 到这一层的包围盒。 */
   readonly onFocusLayer: (layer: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
@@ -63,6 +68,8 @@ export function PaintSide({
           onLayerDup={onLayerDup}
           onLayerDelete={onLayerDelete}
           onLayerEdit={onLayerEdit}
+          onLayerLive={onLayerLive}
+          onLayerLiveEnd={onLayerLiveEnd}
           onFocusLayer={onFocusLayer}
         />
       )}

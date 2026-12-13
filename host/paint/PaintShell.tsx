@@ -326,6 +326,8 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           onLayerDup={(id) => { void actions.onLayer({ k: 'layerDup', layer: id }).then((next) => { if (next !== null) setLayer(next); }); }}
           onLayerDelete={(id) => { void actions.onLayer({ k: 'layerDelete', layer: id }).then(() => { setLayer(null); setPart(null); }); }}
           onLayerEdit={(change) => { void actions.onLayer(change); }}
+          onLayerLive={(change) => { void actions.onLayerLive(change); }}
+          onLayerLiveEnd={actions.onLayerLiveEnd}
           onFocusLayer={paint.focusLayer}
           onPick={(next) => {
             setKind(next);

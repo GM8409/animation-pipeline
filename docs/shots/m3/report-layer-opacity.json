@@ -1,0 +1,48 @@
+[
+  {
+    "start": "start",
+    "layers": [
+      [
+        "layer2",
+        0
+      ],
+      [
+        "layer1",
+        null
+      ]
+    ],
+    "slider": "100",
+    "blue_px": 143609
+  },
+  {
+    "set-30": "set-30",
+    "layers": [
+      [
+        "layer2",
+        0
+      ],
+      [
+        "layer1",
+        0.3
+      ]
+    ],
+    "label": "30%",
+    "blue_px": 0,
+    "status": "已提交一次编辑（34.8 ms）"
+  },
+  {
+    "undo": "undo",
+    "layers": [
+      [
+        "layer2",
+        0
+      ],
+      [
+        "layer1",
+        null
+      ]
+    ],
+    "label": "100%",
+    "blue_px": 143609
+  }
+]

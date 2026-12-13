@@ -29,6 +29,8 @@ export function PaintLayers({
   onLayerDup,
   onLayerDelete,
   onLayerEdit,
+  onLayerLive,
+  onLayerLiveEnd,
   onFocusLayer,
 }: {
   readonly state: SceneState;
@@ -41,6 +43,9 @@ export function PaintLayers({
   readonly onLayerDup: (layer: string) => void;
   readonly onLayerDelete: (layer: string) => void;
   readonly onLayerEdit: (edit: LayerEdit) => void;
+  /** M3-03：整层不透明度的实时改动（同一层一次拖动只占一步撤销）。 */
+  readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  readonly onLayerLiveEnd: () => void;
   /** M3-01：视角锚定到这一层（空层按钮禁用）。 */
   readonly onFocusLayer: (layer: string) => void;
 }) {
@@ -116,7 +121,56 @@ export function PaintLayers({
           全解
         </button>
       </div>
+      <OpacitySlider
+        layer={layers.find((item) => item.id === active) ?? null}
+        locked={layers.find((item) => item.id === active)?.locked === true}
+        onLive={onLayerLive}
+        onEnd={onLayerLiveEnd}
+      />
     </>
+  );
+}
+
+/** 整层不透明度（M3-03，抄 draw 的 `layerOpacity` 0–100 滑杆）：
+ *  拖动中实时改画布（`editLive` 同层一个会话 → 一步撤销），松手收掉会话。 */
+function OpacitySlider({
+  layer,
+  locked,
+  onLive,
+  onEnd,
+}: {
+  readonly layer: Layer | null;
+  readonly locked: boolean;
+  readonly onLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  readonly onEnd: () => void;
+}) {
+  const pct = Math.round((layer?.opacity ?? 1) * 100);
+  return (
+    <div className="layer-tools" data-testid="paint-layer-opacity-row">
+      <span className="muted" style={{ whiteSpace: 'nowrap' }}>不透明度</span>
+      <input
+        type="range"
+        data-testid="paint-layer-opacity"
+        aria-label="当前图层不透明度"
+        min={0}
+        max={100}
+        step={1}
+        value={pct}
+        disabled={layer === null}
+        title={layer === null ? '先选一层' : locked ? '图层已锁定（仍可调，draw 同口径）' : '整层不透明度：只影响渲染权重，不改部件颜色'}
+        onChange={(event) => {
+          if (layer === null) return;
+          const next = Math.min(100, Math.max(0, Math.round(Number(event.target.value))));
+          if (!Number.isFinite(next)) return;
+          onLive({ k: 'layerOpacity', layer: layer.id, opacity: next / 100 });
+        }}
+        onPointerUp={onEnd}
+        onKeyUp={onEnd}
+        onBlur={onEnd}
+        style={{ width: 110 }}
+      />
+      <span className="muted" data-testid="paint-layer-opacity-value">{pct}%</span>
+    </div>
   );
 }
 

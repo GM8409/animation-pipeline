@@ -10,7 +10,7 @@ import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
-import { isLayerEdit, layerEditOf, orderedPartsOf } from './layers.ts';
+import { isLayerEdit, layerEditOf, layerIdOf, layersOf, orderedPartsOf } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
@@ -302,13 +302,15 @@ export function drawFig(
   const unit = proto.unit ?? 1;
   const frames = framesOf(proto, pose);
   const skin = skinFramesOf(proto, pose);
+  // M3-03 整层不透明度：画布与产物同一份口径（draw 的 `l.opacity`），层查表只建一次。
+  const layerAlpha = new Map(layersOf(proto).map((layer) => [layer.id, layer.opacity ?? 1] as const));
 
   raster.save();
   raster.translate(at.x, at.y);
 
   for (const part of orderedPartsOf(proto)) {
-    // 画布上的拾取预览按部件压暗；产物不传 opts，仍逐件 1.0，像素与原有输出一致。
-    const alpha = opts?.alphaOf?.(part) ?? 1;
+    // 画布上的拾取预览按部件压暗；产物不传 opts，逐件 1.0，像素与原有输出一致。
+    const alpha = (opts?.alphaOf?.(part) ?? 1) * (layerAlpha.get(layerIdOf(proto, part)) ?? 1);
     if (alpha <= 0) continue;
     // 只有出现逐点权重 / 多骨绑定才走蒙皮：单骨、无权重仍按旧的单帧变换画，
     // 栅格调用顺序与已有产物不变。
@@ -395,6 +397,3 @@ export function createFig(proto: FigProto): Material {
     },
   };
 }
-
-
-

@@ -116,7 +116,7 @@
 | --- | --- | --- | --- | --- |
 | M3-01 | B6 视角锚定到图层 | ✅ 2026-12-13 | `paint-layer-focus.ts` 的 `layerBoxOf`（层内可见部件世界盒并集，空层/全隐层 → null）+ 图层行准星按钮 `paint-layer-focus-<id>`；画布新增 `focus {box,key}`（`useCanvasFocus` 换 key 就 `fitOf` 到这块盒）；顺带把画布 props 摊平抽到 `paint-stage-props.ts`，压回 400 行硬线 | `tests/unit/paint-layer-focus.test.ts`（3 条：并集 / 空层 null / 全隐层 null）、`docs/shots/m3/m3-layer-focus.py` + `01~04*.png`（两层各锚定一次、画面缩放明显变化；新增空图层后它的准星 `disabled`） |
 | M3-02 | B10/B11/B12 图层批量操作 | ✅ 2026-12-13 | 新增批量编辑 `layersVisible` / `layersLock`（一次改所有层、一次编辑一步撤销）；图层工具行加「↑ / ↓」（当前层上下移，顶/底自动禁用）、「全隐 / 全显 / 全锁 / 全解」 | `tests/unit/fig-layer-batch.test.ts`（5 条：全隐全显 / 全锁全解 / 上移对调 / 越界夹到顶 / 进 `isLayerEdit` 分派）、`docs/shots/m3/m3-layer-batch.py` + `05~07*.png`（全隐全显、全锁全解、撤销回全锁；底层选中时 `↓` 禁用、上移后层序 `layer2,layer1`） |
-| M3-03 | B16 图层不透明度 | 无 | 图层 schema 加 `opacity`；渲染整层乘 alpha；0–100 滑杆 | 与部件 alpha 叠加顺序明确；截图/hash |
+| M3-03 | B16 图层不透明度 | ✅ 2026-12-13 | 层 schema 加 `opacity`（0–1，越界夹取）；`drawFig` 建层 alpha 表，按「拾取压暗 × 层透明度」相乘后统一发 `raster.alpha`（画布与产物同一份口径）；图层管理器加当前层 0–100 滑杆（`editLive` 同层一个会话 → 一次拖动一步撤销） | `tests/unit/fig-layer-opacity.test.ts`（5 条：只改目标层 / 夹取 / 缺层抛错 / schema 收 0–1 / 进 `isLayerEdit`）、`tests/unit/fig.test.ts` 加 3 条（0.5 逐件发 alpha、与 `alphaOf` 相乘、层 0 整层跳过）、`docs/shots/m3/m3-layer-opacity.py` + `08~10*.png`：图层 1 设 30% → 蓝面像素 143609→0、撤销回 100% |
 | M3-04 | B17 迁入实例 | 无 | 对象态 + 当前层未锁 + 图层数 >1；画布点选目标实例迁入当前层 | 单层时禁用并给原因；迁移后层序/选择正确 |
 | M3-05 | B18 实例行拖动换序 | 只有选中/隐藏，拖行无 | 实例行拖拽改层内顺序；落盘 `layerMove` 或等价 op | 拖动后渲染 z 顺序变化；重开工程保持 |
 | M3-06 | E2 色板 token | 只有取色器，无 `colorTokens` | 加 draw 的色板 token 下拉 + 取色器；token 落到现有颜色字段 | 选 token / 手调色都能写回；主题 token 可读 |

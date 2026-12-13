@@ -54,6 +54,8 @@ export type LayerEdit =
   /** 整层批量（M3-02）：一次改所有层，一次编辑一步撤销。 */
   | { readonly k: 'layersVisible'; readonly visible: boolean }
   | { readonly k: 'layersLock'; readonly locked: boolean }
+  /** 整层不透明度（M3-03）：0–1，越界夹取；只乘渲染 alpha。 */
+  | { readonly k: 'layerOpacity'; readonly layer: string; readonly opacity: number }
   | { readonly k: 'layerRename'; readonly layer: string; readonly name: string }
   | { readonly k: 'partLayer'; readonly part: string; readonly layer: string }
   | { readonly k: 'partVisible'; readonly part: string; readonly visible: boolean };
@@ -75,6 +77,7 @@ export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
     case 'layerLock':
     case 'layersVisible':
     case 'layersLock':
+    case 'layerOpacity':
     case 'layerRename':
     case 'partLayer':
     case 'partVisible':
@@ -202,6 +205,10 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
 
   const at = layers.findIndex((layer) => layer.id === edit.layer);
   if (at < 0) throw new Error(`没有图层 "${edit.layer}"`);
+  if (edit.k === 'layerOpacity') {
+    layers[at] = { ...layers[at]!, opacity: Math.min(1, Math.max(0, edit.opacity)) };
+    return { proto: { ...proto, layers, parts: [...base.parts] }, layer: edit.layer };
+  }
   if (edit.k === 'layerRename') {
     const name = edit.name.trim();
     if (name === '') throw new Error('图层名不能为空');

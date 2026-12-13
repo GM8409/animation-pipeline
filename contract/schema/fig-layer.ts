@@ -24,6 +24,9 @@ export const LayerShape = z
     name: z.string().min(1).max(24).optional(),
     visible: z.boolean().optional(),
     locked: z.boolean().optional(),
+    /** 整层不透明度 0–1（M3-03，抄 draw 的 `layer.opacity`）；缺省 1。
+     *  只乘渲染 alpha，不动部件自己的颜色。 */
+    opacity: z.number().min(0).max(1).optional(),
     /** 对象态组合：同层成员的集合；选择任一成员时由界面扩成整组。 */
     groups: z.array(LayerGroupShape).optional(),
   })
