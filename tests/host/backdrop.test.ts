@@ -1,6 +1,6 @@
 // B8i · 视口网格：两档 5 倍关系 + 主格约 44 px（draw 的 0.02 / 0.1 在它单位制下的屏幕密度）
 import { describe, expect, it } from 'vitest';
-import { gridSteps } from '../../host/paint/backdrop';
+import { gridSteps } from '../../host/paint/canvas/backdrop';
 
 describe('gridSteps', () => {
   it('draw 的单位制（440 px/单位）下就是 0.02 / 0.1', () => {

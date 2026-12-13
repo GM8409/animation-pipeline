@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype';
 import { boneSticksOf } from '../../runtime/bones';
-import { ikChainFrom, poseAfterDrag, solvePoseTo } from '../../host/paint/paint-pose';
+import { ikChainFrom, poseAfterDrag, solvePoseTo } from '../../host/paint/ops/paint-pose';
 
 function node(id: string, parent: string | null, len = 1) {
   return { id, parent, depth: parent === null ? 0 : 1, len, ang: 0, name: null };

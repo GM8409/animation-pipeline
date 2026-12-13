@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { EditPointDock } from '../../host/paint/EditPointDock.tsx';
+import { EditPointDock } from '../../host/paint/docks/EditPointDock.tsx';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { subdivideEdges } from '../../runtime/interpreters/fig-topo.ts';
 

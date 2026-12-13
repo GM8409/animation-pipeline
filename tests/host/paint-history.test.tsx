@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { PaintToolbar } from '../../host/paint/PaintRailBar.tsx';
-import { usePaintKeys } from '../../host/paint/paint-keys.ts';
-import { usePaintHistory } from '../../host/paint/usePaintHistory.ts';
-import type { PaintDraftHandle } from '../../host/paint/usePaintDraft.ts';
+import { PaintToolbar } from '../../host/paint/docks/PaintRailBar.tsx';
+import { usePaintKeys } from '../../host/paint/hooks/paint-keys.ts';
+import { usePaintHistory } from '../../host/paint/hooks/usePaintHistory.ts';
+import type { PaintDraftHandle } from '../../host/paint/hooks/usePaintDraft.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

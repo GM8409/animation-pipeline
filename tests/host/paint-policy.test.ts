@@ -1,7 +1,7 @@
 // 绘画台状态策略：只测面、能力与动作，不测 UI，不用坐标夹具。
 import { describe, expect, it } from 'vitest';
-import { paintPolicy, paintSurfaceOf } from '../../host/paint/paint-policy.ts';
-import type { PaintPolicyInput } from '../../host/paint/paint-policy.ts';
+import { paintPolicy, paintSurfaceOf } from '../../host/paint/ops/paint-policy.ts';
+import type { PaintPolicyInput } from '../../host/paint/ops/paint-policy.ts';
 
 function input(overrides: Partial<PaintPolicyInput> = {}): PaintPolicyInput {
   return {

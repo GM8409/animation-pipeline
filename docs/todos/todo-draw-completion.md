@@ -243,8 +243,8 @@ draw 的圆角是**带实时预览的状态机**：`sh.filletState = { mode, bas
 
 M3-03（图层不透明度）原先每 `input` 就 `editLive` 一次，靠"同层一个会话 → 一步撤销"掩盖了写盘频率；M3-07（素材透明度）在对象态只有一级 `.bak`，一拖动就变成"撤销只回上一帧"。所以补一条通道，两处共用：
 
-- `host/paint/usePaintPreview.ts`：`{kind, proto, show, clear}` 的只读替身，不落盘、不进撤销；
-- `host/paint/paint-live-edit.ts`：`shownSceneOf`（编辑草稿 > 预览 > 已提交，画布与面板都读它）、`objectLiveEditOf`（`input` 只 `show`；`pointerup / keyup / blur` 才写**一条**编辑）。提交**落地后**才 `clear()`，否则松手瞬间画布会闪回旧值（POST 约 30–70 ms）。
+- `host/paint/hooks/usePaintPreview.ts`：`{kind, proto, show, clear}` 的只读替身，不落盘、不进撤销；
+- `host/paint/ops/paint-live-edit.ts`：`shownSceneOf`（编辑草稿 > 预览 > 已提交，画布与面板都读它）、`objectLiveEditOf`（`input` 只 `show`；`pointerup / keyup / blur` 才写**一条**编辑）。提交**落地后**才 `clear()`，否则松手瞬间画布会闪回旧值（POST 约 30–70 ms）。
 - 滑杆本身要记本地 `draft`：受控值挂在已提交字段上，不记 draft 会被旧值弹回去，松手提交的也还是旧值（M3-03 回归时实测踩到：拖动中标签一直是 100%、落盘写成 1）。
 
 **证据**：`docs/shots/m3/m3-part-alpha.py`（拖动中磁盘 `alpha=null`、画面已 40%、松手写 0.4、撤销**一步**回 100%、0 整件不画）、`docs/shots/m3/m3-layer-opacity.py`（拖动不写盘、松手写 0.3、撤销回 100%）。

@@ -8,30 +8,30 @@ import type { ReactNode } from 'react';
 import type { Box } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
-import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './SkeletonDocks.tsx';
+import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './docks/SkeletonDocks.tsx';
 import { boneDiagOf } from '../../runtime/interpreters/fig-bind.ts';
-import { DEFAULT_WEIGHT_MARKS } from './paint-weight-marks.ts';
-import type { PaintWeightMarks } from './paint-weight-marks.ts';
+import { DEFAULT_WEIGHT_MARKS } from './canvas/paint-weight-marks.ts';
+import type { PaintWeightMarks } from './canvas/paint-weight-marks.ts';
 import { ProjectModal } from '../app/ProjectModal.tsx';
-import { PaintCanvas } from './PaintCanvas.tsx';
-import { PartBox } from './PartBox.tsx';
-import type { PartStyle } from './PartBox.tsx';
-import { EditPointDock } from './EditPointDock.tsx';
-import { isPaintPart } from './paint-scene.ts';
-import type { PaintSubdivide, Shape } from './EditPointDock.tsx';
-import { CreateDock, BrushPanel } from './CreateDock.tsx';
-import { ViewDock } from './ViewDock.tsx';
-import type { PaintShow } from './ViewDock.tsx';
-import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
-import type { CreateOptions, PaintCreateTool } from './paint-create.ts';
-import type { PaintPolicy } from './paint-policy.ts';
+import { PaintCanvas } from './canvas/PaintCanvas.tsx';
+import { PartBox } from './canvas/PartBox.tsx';
+import type { PartStyle } from './canvas/PartBox.tsx';
+import { EditPointDock } from './docks/EditPointDock.tsx';
+import { isPaintPart } from './canvas/paint-scene.ts';
+import type { PaintSubdivide, Shape } from './docks/EditPointDock.tsx';
+import { CreateDock, BrushPanel } from './docks/CreateDock.tsx';
+import { ViewDock } from './docks/ViewDock.tsx';
+import type { PaintShow } from './docks/ViewDock.tsx';
+import type { PaintAddMode, PaintEditSub } from './canvas/paint-points.ts';
+import type { CreateOptions, PaintCreateTool } from './ops/paint-create.ts';
+import type { PaintPolicy } from './ops/paint-policy.ts';
 
 
 export type PaintView = 'assets' | 'layers';
 
-export { PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './PaintRailBar.tsx';
+export { PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
 
-export { PaintStage } from './PaintStage.tsx';
+export { PaintStage } from './canvas/PaintStage.tsx';
 
 export function PaintDocks({
   found, node, tree, bone, part, skeleton, policy,
@@ -130,7 +130,7 @@ export function PaintDocks({
   readonly facePick?: string | null;
   readonly onSplitFacePick?: (part: string) => void;
   /** 手绘会话（M2-01）：转给创建坞的画笔按钮组。 */
-  readonly brush?: import('./CreateDock.tsx').BrushDock;
+  readonly brush?: import('./docks/CreateDock.tsx').BrushDock;
   readonly onBrushFinish?: () => void;
   /** 引力场（M2-04）：坞里的开关与半径。 */
   readonly field?: { readonly on: boolean; readonly r: number; readonly toggle: () => void; readonly setR: (next: number) => void } | null;

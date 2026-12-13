@@ -37,7 +37,7 @@
 
 ### 1.1 现状
 
-- 坞控件：`host/paint/EditPointDock.tsx:60-95` 只有点态「面内加点 / 连接两点」、边态「增加中点 / 自由加点 / 删除内面」。
+- 坞控件：`host/paint/docks/EditPointDock.tsx:60-95` 只有点态「面内加点 / 连接两点」、边态「增加中点 / 自由加点 / 删除内面」。
 - 数据操作：`runtime/interpreters/fig-part.ts:92-106` 的 `PartEdit` 只有 `pointAdd / pointConnect / pointInsert / pointDelete / edgeDelete / faceDelete / holeCut`。
 - 拓扑底座：`runtime/interpreters/fig-topo.ts`、`fig-cut.ts` 已有环、面、wire、切面的一部分能力，可在其上扩展。
 

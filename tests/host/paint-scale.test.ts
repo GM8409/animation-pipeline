@@ -3,9 +3,9 @@
 // 与 `paint-rotate.test.ts` 同一套断言风格：只验比例关系，不钉具体屏幕像素。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
-import { groupObbOf } from '../../host/paint/paint-canvas-rotate';
-import { obbScaleHandlesOf, scaleEditsOf, scaleFactorAt, scaledPreviewOf } from '../../host/paint/paint-canvas-scale';
-import { partFrameOf } from '../../host/paint/paint-geom';
+import { groupObbOf } from '../../host/paint/canvas/paint-canvas-rotate';
+import { obbScaleHandlesOf, scaleEditsOf, scaleFactorAt, scaledPreviewOf } from '../../host/paint/canvas/paint-canvas-scale';
+import { partFrameOf } from '../../host/paint/canvas/paint-geom';
 import { pivotOf } from '../../runtime/interpreters/fig-frames';
 import type { Part } from '../../contract/schema/fig';
 

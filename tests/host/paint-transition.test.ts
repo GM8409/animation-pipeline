@@ -1,7 +1,7 @@
 // 状态迁移表：面变化、默认姿态、tab 切换与清场动作；不测 React。
 import { describe, expect, it } from 'vitest';
-import { paintStateAfter, paintTransition } from '../../host/paint/paint-transition.ts';
-import type { PaintState } from '../../host/paint/paint-transition.ts';
+import { paintStateAfter, paintTransition } from '../../host/paint/ops/paint-transition.ts';
+import type { PaintState } from '../../host/paint/ops/paint-transition.ts';
 
 const object: PaintState = { mode: 'object', editSub: 'point', skeletonTab: 'tree' };
 const shape: PaintState = { mode: 'edit', editSub: 'point', skeletonTab: 'tree' };

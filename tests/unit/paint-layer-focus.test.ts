@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layerBoxOf } from '../../host/paint/paint-layer-focus.ts';
+import { layerBoxOf } from '../../host/paint/canvas/paint-layer-focus.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 
 type CanvasProto = Extract<Prototype, { engine: 'fig' }>;

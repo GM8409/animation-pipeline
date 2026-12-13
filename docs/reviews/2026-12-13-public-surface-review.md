@@ -19,7 +19,7 @@
 | `host/cam` | 12 | 797 | 66 |
 | `host/app/docks` | 7 | 754 | 108 |
 
-**没有源码文件超过 400 行。** 当前最大的源码文件是 `host/paint/PaintCanvas.tsx` 389 行、`host/paint/PaintShell.tsx` 389 行；超过 400 的只有测试（`paint.test.tsx` 534、`inspector.test.ts` 464），而 `check-size` 本来就跳过 `tests/`。
+**没有源码文件超过 400 行。** 当前最大的源码文件是 `host/paint/canvas/PaintCanvas.tsx` 389 行、`host/paint/PaintShell.tsx` 389 行；超过 400 的只有测试（`paint.test.tsx` 534、`inspector.test.ts` 464），而 `check-size` 本来就跳过 `tests/`。
 
 所以“400 行门径”不是这轮散装的直接原因。真正的原因是另外两条限制和拆分习惯：
 
@@ -46,13 +46,13 @@
 | --- | --- |
 | `host/app/canvas/view.ts`（`applyView` / `unapplyPoint` / `zoomAt`） | 这是**编辑器视口**：人此刻怎么缩放/平移画布，不落盘、不进 frame |
 | `host/cam/world.ts`（`worldOf` / `handleAt` / `resizeRect`） | 这是**片子里的镜头**：写进 clip、进基线、影响输出。两者语义相反，合并会把“看”与“拍”混成一条链 |
-| `host/paint/paint-geom.ts` | 文件头自己写了“只有绘画台用它，剪辑台不 import”；它做的是素材局部 ↔ 画布像素，含骨静息角与 `unit` |
-| `host/paint/paint-canvas-geom.ts` | 文件头同样写明“不是共享层”；`inBox` / `hitHandle` / `withBox` 都依赖绘画台的 `editPartOf` 预览语义 |
-| `host/paint/paint-color.ts` | 只解析字面量颜色给属性坞；剪辑侧的颜色来源和透明度落点还没定，先不抽 |
+| `host/paint/canvas/paint-geom.ts` | 文件头自己写了“只有绘画台用它，剪辑台不 import”；它做的是素材局部 ↔ 画布像素，含骨静息角与 `unit` |
+| `host/paint/canvas/paint-canvas-geom.ts` | 文件头同样写明“不是共享层”；`inBox` / `hitHandle` / `withBox` 都依赖绘画台的 `editPartOf` 预览语义 |
+| `host/paint/ops/paint-color.ts` | 只解析字面量颜色给属性坞；剪辑侧的颜色来源和透明度落点还没定，先不抽 |
 
 ### 2.3 小重复，不值得开层
 
-- `round4` 在 `runtime/round.ts`，`round1` 在 `host/paint/paint-canvas-geom.ts`。两者精度不同，合并成一个 `round(value, digits)` 只会让调用方多传一个常量，收益很小。
+- `round4` 在 `runtime/round.ts`，`round1` 在 `host/paint/canvas/paint-canvas-geom.ts`。两者精度不同，合并成一个 `round(value, digits)` 只会让调用方多传一个常量，收益很小。
 - `hitHandle` / `hitPoint` / `hitBone` 都是“最近点/最近角”，但容差空间不同（画布像素、素材局部、世界单位）。抽成通用命中库会迫使我们把“容差属于哪个坐标系”藏进参数，反而更容易错。
 
 **结论：公共面不是“很多算法重复”，而是“少量纯算法 + 大量语义不同的页面代码”。** 抽 `lib/` 不会减少多少重复，只会多一层“这个函数到底属于 lib 还是 runtime”的判断。
@@ -75,10 +75,10 @@
 
 | 文件 | 行数 | 判断 |
 | --- | ---: | --- |
-| `host/paint/PaintCanvas.tsx` | 389 | 画布协调器：ref、事件顺序、各 hook 接线。再切会把“谁先处理 pointerdown”拆到两个文件，读的顺序成本更高 |
+| `host/paint/canvas/PaintCanvas.tsx` | 389 | 画布协调器：ref、事件顺序、各 hook 接线。再切会把“谁先处理 pointerdown”拆到两个文件，读的顺序成本更高 |
 | `host/paint/PaintShell.tsx` | 389 | 页面壳：状态、坞、画布、快捷键的组合。它本来就是“组合根”，不是算法堆 |
-| `host/paint/usePaintWeight.ts` | 352 | 归点笔刷会话：一笔的状态机在这里完整；切开会把 `WorkingStroke` 的提交时机拆散 |
-| `host/paint/paint-canvas-down.ts` | 344 | 按下分支策略：归点 → 绑定 → 非骨架 → 骨架，顺序就是语义；切开后分支顺序不再一眼可见 |
+| `host/paint/hooks/usePaintWeight.ts` | 352 | 归点笔刷会话：一笔的状态机在这里完整；切开会把 `WorkingStroke` 的提交时机拆散 |
+| `host/paint/canvas/paint-canvas-down.ts` | 344 | 按下分支策略：归点 → 绑定 → 非骨架 → 骨架，顺序就是语义；切开后分支顺序不再一眼可见 |
 
 这四份都接近 400，但它们是**协调器/状态机**，不是“把五个无关函数塞在一起”。继续按行数切，会得到更多跨文件跳转，而不是更清楚的责任边界。
 

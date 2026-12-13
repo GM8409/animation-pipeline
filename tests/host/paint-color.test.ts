@@ -1,7 +1,7 @@
 // 颜色只做 UI 需要的两件事：拆出 alpha、按 alpha 写回字面量。
 // 认不出的串不写进文档，避免“面板看起来改了、渲染还是旧色”。
 import { describe, expect, it } from 'vitest';
-import { parseColor, toHex6, withAlpha } from '../../host/paint/paint-color.ts';
+import { parseColor, toHex6, withAlpha } from '../../host/paint/ops/paint-color.ts';
 
 describe('实例属性颜色', () => {
   it('hex / 短 hex / rgba / transparent 都认', () => {

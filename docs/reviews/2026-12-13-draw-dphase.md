@@ -91,7 +91,7 @@
 
 - `runtime/interpreters/fig-order.ts`（新）：`reorder` 按图层分组，把选中件移到层内头（底）/ 尾（顶），层内与跨层其他件的相对顺序不动；`duplicate` 原位插到源件后一位，id 为 `partN`、名称按 draw 的 `freshName` 递增；`mirror` 只翻几何点并按新点重算 `box`，绑定件 / 非几何实例 / path 画法直接拒绝。
 - `figEdit` 返回值增加可选 `select`，复制成功后把副本 id 交给宿主换选中；`useBoneEdit.editResult` 透传。
-- 对象态右键菜单 `host/paint/PaintOpsMenu.tsx`（新）：置于顶层 / 置于底层 / 复制实例 / 镜像复制 / 删除实例；`PaintStage` 只在对象态、有选中件时打开，右键不再触发画布清空选择。按钮样式补在 `host/paint/index.html`。
+- 对象态右键菜单 `host/paint/docks/PaintOpsMenu.tsx`（新）：置于顶层 / 置于底层 / 复制实例 / 镜像复制 / 删除实例；`PaintStage` 只在对象态、有选中件时打开，右键不再触发画布清空选择。按钮样式补在 `host/paint/index.html`。
 - 测试：`tests/unit/fig-order.test.ts` 8 条（层内重排、锁定层拒绝、副本落点 / 深拷贝 / 绑定保留、镜像翻点、绑定件拒镜像、文字实例拒镜像）。
 - 实机（`projects/_dphase-test`）：选中无绑定「散件」→ 右键复制，选中变「散件2」且新件插在原件后；镜像复制得「散件3」，落盘点序 `[40,-80],[0,-80],[0,-60],[40,-60]`；置顶 / 置底后层内顺序变化；选中已绑定 `upperArm` 镜像，落盘不动，状态行报「部件 "upperArm" 已绑定骨，镜像复制暂不支持：先解绑再镜像」。截图 `docs/shots/2026-12-13-paint-dphase-menu.png`、`...-paint-dphase-dup.png`、`...-paint-dphase-mirror.png`、`...-paint-dphase-bound-reject.png`。
 

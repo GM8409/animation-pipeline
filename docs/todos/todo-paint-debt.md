@@ -24,7 +24,7 @@
 | id | 记的数 | 复核结果（2026-12-14） | 结论 | 建议 |
 | --- | --- | --- | --- | --- |
 | `render-exports` | `runtime/render.ts` 值导出 **8** | 仍是 8（`buildStage / clipAt / ledgerOf / frameAt / camOf / layoutFor / render / screenBoxOf`），仍顶在 `check-size` 的 8 上限 | 成立 | 其中 **`ledgerOf` 全仓只在定义处出现一次**（`runtime/render.ts:130`，测试也没用）——先把它内部化，立即降到 7，给后面留一格 |
-| `output-reads` | `project.output` 被 **11** 处各读一次 | **14 处**：`render.ts:240,289,304` / `host/film/main.ts:65,66,98,99` / `host/paint/paint-scene.ts:21,22` / `host/app/CanvasArea.tsx:105,117,118` / `host/cam/CamShell.tsx:84` / `host/cam/WorldView.tsx:43` | **恶化（+3）** | 新增的是绘画台画布尺寸（`paint-scene` 2 处）。`layoutOfStage(project)` 收敛这条仍然值得做，但先把这个数改对，别让它继续悄悄涨 |
+| `output-reads` | `project.output` 被 **11** 处各读一次 | **14 处**：`render.ts:240,289,304` / `host/film/main.ts:65,66,98,99` / `host/paint/canvas/paint-scene.ts:21,22` / `host/app/CanvasArea.tsx:105,117,118` / `host/cam/CamShell.tsx:84` / `host/cam/WorldView.tsx:43` | **恶化（+3）** | 新增的是绘画台画布尺寸（`paint-scene` 2 处）。`layoutOfStage(project)` 收敛这条仍然值得做，但先把这个数改对，别让它继续悄悄涨 |
 | `keys0-nonframing` | `keys[0]` 非取景用途 **2** | 只剩 **1** 处：`host/cam/patchCam.ts:75` | 好转一半 | 下一次动 cam 时顺手换成 `camAt(keys, local)`；同步把数字改成 1 |
 | `point-no-paint` | `point` 只进账本 / hash，画面无消费 | 仍成立：`render.ts:161` 与 `:219` 只是把 `relation` 透进 `InstanceView` / 账本，没有指针、连线或高亮 | 成立 | 要么补消费面，要么在 arch-1.7 写明"point 是语义标注，不画"（一句话就能结案） |
 | `carry-missing` | 跨段 carry 未实现 | 仍成立：`evaluate.ts:297-298` 注释明说"接续上一段的末态要 B8 的 carry 表，这里不假装知道" | 成立 | 等 clip 多段实际编排时再做，别提前实现 |
@@ -40,15 +40,15 @@
 **① HTTP 信封 5 处（4 种形状）。** 都是"拼 headers + fetch + 读 `{ok, errors}` + 抛/返回一句人话"：
 
 - `host/store/dispatch.ts:111` `postDoc`、`:142` `createProto`
-- `host/paint/paint-ref-apply.ts:30-44` `uploadRef`（二进制）、`:47-55` `deleteRef`（DELETE）
-- `host/paint/usePaintProject.ts:47-63` `run`（本轮新增，**和 `createProto` 几乎同构**）
+- `host/paint/ops/paint-ref-apply.ts:30-44` `uploadRef`（二进制）、`:47-55` `deleteRef`（DELETE）
+- `host/paint/hooks/usePaintProject.ts:47-63` `run`（本轮新增，**和 `createProto` 几乎同构**）
 
 → 收敛成 `postJson(target, route, body)`（文件上传另开一个 `postBinary`），4 处调用点各减 10 行左右。风险低，现有 1085 tests 能覆盖。
 
 **② "命令 + 整份重读 + `sceneStore.set`" 3 份。**
 
-- `host/paint/useProtoCreate.ts:22-50`（建素材）
-- `host/paint/usePaintProject.ts:45-63`（本轮：复制 / 改名 / 删除）
+- `host/paint/hooks/useProtoCreate.ts:22-50`（建素材）
+- `host/paint/hooks/usePaintProject.ts:45-63`（本轮：复制 / 改名 / 删除）
 - `writer` 侧返回整份 scene 的其它命令（`/op` 走 `postDoc` + 调用方局部更新，是另一条路）
 
 三处的差别只在"成功之后选中谁、状态栏说什么"。→ 抽一个 `useSceneCommand`（`target → 命令 → loadScene → store.set`），各调用方只留"成功回调"。**这是我这轮最该重写的一段**：当时明明有 `useProtoCreate` 的模板，却又手写了一遍。
@@ -62,8 +62,8 @@
 | `runtime/render.ts` | `ledgerOf` |
 | `runtime/interpreters/fig-bool-kernel.ts` | `BOOL_EPS` |
 | `runtime/interpreters/fig-strokes.ts` | `strokePointsOf` |
-| `host/paint/paint-overlay.ts` | `drawPartBox` |
-| `host/paint/paint-canvas-rotate.ts` | `obbCornersOf` |
+| `host/paint/canvas/paint-overlay.ts` | `drawPartBox` |
+| `host/paint/canvas/paint-canvas-rotate.ts` | `obbCornersOf` |
 | `host/commands.ts` | `Command` |
 | `contract/types.ts` | `ClipId` |
 | `contract/schema/fig.ts` | `FigSpec`、`PoseSchema` |
@@ -83,7 +83,7 @@
 - 问题不是"文件多"，是**一层平铺之后找东西只能靠记名字**：`paint-canvas-*` 8 个、`paint-*-dock` 混在 hooks 里。建议按职责分四层：`canvas/`（画布与命中）、`docks/`（右坞 / 左栏）、`hooks/`（会话状态）、`ops/`（纯函数编辑操作）。
 - 风险明确：这是一次**纯移动 + 改 import**，必须单独一批、不和任何行为改动混；`check-layers` 只管 import 方向，不管目录，搬完应该零判据变化。
 
-**⑦ 两个文件顶死 400 行硬线**：`host/paint/PaintCanvas.tsx` 400、`runtime/interpreters/fig.ts` 400。再加任何一行就红。另有 6 个 ≥370：`PaintShell` 378、`PaintLayers` 377、`paint-canvas-down` 374、`usePaintWeight` 372、`fig-struct` 395、`fig-part` 391、`fig-weight` 389。
+**⑦ 两个文件顶死 400 行硬线**：`host/paint/canvas/PaintCanvas.tsx` 400、`runtime/interpreters/fig.ts` 400。再加任何一行就红。另有 6 个 ≥370：`PaintShell` 378、`PaintLayers` 377、`paint-canvas-down` 374、`usePaintWeight` 372、`fig-struct` 395、`fig-part` 391、`fig-weight` 389。
 
 **⑧ writer 的"目录 + 登记表"纪律写了 5 遍**：`writer/projectops.mjs` 的 `createProto`，和 `writer/proto-ops.mjs` 的 `duplicateProto` / `renameProto` / `deleteProto` / `importDrawProto`。每份都在做"校验 → 建/删目录 → 写 `proto.json` → 改登记表 → 失败回滚"。→ 抽 `registerProto(root, {kind, doc})` 与 `withDirRollback(dir, fn)` 两个小函数，能把 184 行的 `proto-ops.mjs` 收到 120 行以内。
 
@@ -139,7 +139,7 @@
 | id | 现在记的 | 建议改成 |
 | --- | --- | --- |
 | `render-exports` | 8 | 7（摘掉 `ledgerOf` 之后）；未摘前仍 8 |
-| `output-reads` | 11 | 14（`where` 补 `host/paint/paint-scene.ts:21,22`） |
+| `output-reads` | 11 | 14（`where` 补 `host/paint/canvas/paint-scene.ts:21,22`） |
 | `keys0-nonframing` | 2 | 1（`where` 只留 `host/cam/patchCam.ts:75`） |
 | 新增 `http-envelopes` | — | 5（`dispatch.ts` ×2、`paint-ref-apply.ts` ×2、`usePaintProject.ts` ×1） |
 | 新增 `paint-flat-files` | — | 101 个模块 / 0 个子目录（`host/paint`） |
@@ -158,7 +158,7 @@
 | --- | --- | --- |
 | ④ 死导出 | ✅ 7 删 6 留 | **删**：`render.ts` 的 `ledgerOf`（`frameAt` 自己 `buildLedger`，这个包装没人用；顺带删掉 `Ledger` 类型导入）、`fig-bool-kernel.ts` 的 `BOOL_EPS`（文件内一直用 `EPS`，导出没人用）、`fig-strokes.ts` 的 `strokePointsOf`、`paint-overlay.ts` 的 `drawPartBox`（对象态已走 `drawHandles`）、`paint-canvas-rotate.ts` 的 `obbCornersOf`、`host/app/canvas/bones.ts` 的 `tipOf` / `drawAim`（2026-12-14 用户定：**删**，"后面哪天想要会专门做的"——change-log-b5 那条 aim 在 B8d3 重写拖拽时就没接回，留墓碑不如空出来；`jointOf` 仍在用）。**留**：`ClipId` / `FigSpec` / `PoseSchema` / `SeedGroup` / `PoseParams` / `Command` 六个类型导出——它们是词汇表，删了对体积无收益、对后来人反而少一个名字。 |
 | ① HTTP 信封 | ✅ 收成 1 个 | `dispatch.ts` 新增 `postJson(target, route, payload)`：一处判 `response.ok && body.ok === true`、一处抛 `SceneError(\`${route} ${status}\`, errors)`、一处取回包。`postDoc` 改叫它（`/op` 的耗时仍由 `postDoc` 计，`ms` 语义不变），`createProto` 一度也改叫它，但在 ② 里随"只留一条命令路"一起删掉了——它唯一的调用方 `useProtoCreate` 改走 `sceneCommand`，留着就是一条没人走的第二路。回包字段校验（`kind`/`file` 是不是字符串）随 `createProto` 一起消失：`useProtoCreate` 现在只取 `kind`，`sceneCommand` 统一 `typeof === 'string' ? … : null`。 |
-| ② 命令 + 重读 + set | ✅ 3 份 → 1 份 | 新增 `host/paint/paint-command.ts` 的 `sceneCommand(route, body)`：判 `root` / `target` → `postJson` → `loadScene` → `sceneStore.set`，成功只回 `{ok:true, kind}`，失败回 `{ok:false, error}`。`useProtoCreate` 整份改走它（`create` 只剩"说什么话、返回谁"，39 行 → 30 行）；`usePaintProject.run` 从"自己 fetch + 自己解析 errors + 自己重读"改成"调 `sceneCommand` + 包一句 `复制素材完成：…`"（16 行 → 6 行）。第三份（参考图 `commitProject`）这轮没动：它写的是 `project.json` 的 `ref` 字段、要处理"删字段"，与"整份重读 scene"不同源，硬合会把两种语义搅在一起，留到 P1 再看。 |
+| ② 命令 + 重读 + set | ✅ 3 份 → 1 份 | 新增 `host/paint/ops/paint-command.ts` 的 `sceneCommand(route, body)`：判 `root` / `target` → `postJson` → `loadScene` → `sceneStore.set`，成功只回 `{ok:true, kind}`，失败回 `{ok:false, error}`。`useProtoCreate` 整份改走它（`create` 只剩"说什么话、返回谁"，39 行 → 30 行）；`usePaintProject.run` 从"自己 fetch + 自己解析 errors + 自己重读"改成"调 `sceneCommand` + 包一句 `复制素材完成：…`"（16 行 → 6 行）。第三份（参考图 `commitProject`）这轮没动：它写的是 `project.json` 的 `ref` 字段、要处理"删字段"，与"整份重读 scene"不同源，硬合会把两种语义搅在一起，留到 P1 再看。 |
 | ③ 错误文案 | ✅ 2 口径 → 1 口径 | `reasonOf(error)` 放在 `paint-command.ts`：`SceneError.issues` 全 join（`路由 状态码：path msg；path msg`），`usePaintProject` 删掉 `lastText`（只取第一条那版），失败文案统一为 `{动作}失败：{reasonOf}`。新增 `tests/unit/paint-command.test.ts` 3 条钉住：无 issues 只报路由、3 个字段全带上、`Error`/字符串都能说人话。 |
 | ⑤ 测试类型收口 | ✅ 两处 `as` 清零 | `tests/unit/draw-import.test.ts` 的 `figOf` 不再 `result.data as Prototype`，改成 `PrototypeSchema.safeParse` 再收窄——顺带把"回包真的是 Prototype"从口头断言变成校验（schema 挂了会先在这里响）。`tests/integration/proto-ops.test.ts` 的 3 处 `JSON.parse(...) as { kind: string }` 收成一个 `fieldOf(file, key)`（`Reflect.get` 取、判字符串），`registry()` 改 `ProjectSchema.safeParse` 取 `prototypes`。两个文件里已无 ` as `。 |
 | ⑥ 验收 | ✅ | `npm run check` 全绿（**127 文件 / 1088 tests**，比基线 126/1085 多 3 条：`paint-command` 3 条；`draw-import`/`proto-ops` 两个原有文件只改写法没加条数）；`docs/shots/m4/m4-proto.py` 8 项全 `true`（`logged` 里三条命令的话术已是新口径）；`docs/shots/m3/m3-ref.py` 9 项全 `true`；`render.ts` 值导出 7。 |

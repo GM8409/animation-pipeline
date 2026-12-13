@@ -1,7 +1,7 @@
 // 创建多边形的点吸附：候选只取有显式点集的几何实例；最近点按骨局部容差。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
-import { nearestSnap, snapPointsOf } from '../../host/paint/paint-snap.ts';
+import { nearestSnap, snapPointsOf } from '../../host/paint/canvas/paint-snap.ts';
 
 const proto = PrototypeSchema.parse({
   kind: 'card',

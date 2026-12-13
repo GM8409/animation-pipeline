@@ -3,8 +3,8 @@
 // 不断言具体屏幕像素：柄偏移与命中半径都按 `cam.scale` 折回世界单位，只验证比例关系。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
-import { groupObbOf, obbHandleOf, rotatableOf, rotateEditsOf, rotatedPreviewOf } from '../../host/paint/paint-canvas-rotate';
-import { partFrameOf } from '../../host/paint/paint-geom';
+import { groupObbOf, obbHandleOf, rotatableOf, rotateEditsOf, rotatedPreviewOf } from '../../host/paint/canvas/paint-canvas-rotate';
+import { partFrameOf } from '../../host/paint/canvas/paint-geom';
 import { pivotOf } from '../../runtime/interpreters/fig-frames';
 import type { Part } from '../../contract/schema/fig';
 

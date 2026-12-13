@@ -3,7 +3,7 @@
 // 收敛前两处各写一套：一处全 join（建素材）、一处只报 `issues[0]`（素材三动作）——
 // 同一个 schema 报 3 个字段，两个按钮说的话不一样。
 import { describe, expect, it } from 'vitest';
-import { reasonOf } from '../../host/paint/paint-command.ts';
+import { reasonOf } from '../../host/paint/ops/paint-command.ts';
 import { SceneError } from '../../host/store/dispatch.ts';
 
 describe('reasonOf', () => {

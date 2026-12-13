@@ -14,7 +14,7 @@
 
 1. 纯算法已经在 `runtime/`（尤其 `runtime/interpreters/*`），而且 writer / compile / tests / host 都在吃这一层。再提 `lib/` 会变成第四层，归属和层门禁都要重写。
 2. 绘画台反向依赖剪辑页的 39 条 import 里，**33 条是 host 级基础设施**（画布视图、sceneStore、lookup、openProject、ProjectModal、useSceneLoad、useUndo），**6 条是绘画台自己的骨编辑**（useBoneEdit、BonePanel）。这些应该分别搬去 `host/components` / `host/store` / `host/paint`，不是搬进 `lib`。
-3. 圆角这类算法**已经单独写成 TS** 了：`runtime/interpreters/fig-shape.ts` 的 `fillet` / `smoothMesh`。真正的问题是 `host/paint/paint-create.ts` 又抄了一份 `filletPoints`，属于**重复实现**，先合并这一份，比新开 `lib` 收益大。
+3. 圆角这类算法**已经单独写成 TS** 了：`runtime/interpreters/fig-shape.ts` 的 `fillet` / `smoothMesh`。真正的问题是 `host/paint/ops/paint-create.ts` 又抄了一份 `filletPoints`，属于**重复实现**，先合并这一份，比新开 `lib` 收益大。
 
 一句话：**先消灭重复和反向依赖，再判断要不要 `lib`；现在提 `lib` 只是给已有的 `runtime` 和 `host/components` 再套一层。**
 
@@ -86,7 +86,7 @@
 | 位置 | 函数 | 用途 |
 | --- | --- | --- |
 | `runtime/interpreters/fig-shape.ts` | `fillet`（私有） | 矩形 `radius` 展开、`tension` 平滑 |
-| `host/paint/paint-create.ts` | `filletPoints`（私有） | 创建矩形时的倒角 |
+| `host/paint/ops/paint-create.ts` | `filletPoints`（私有） | 创建矩形时的倒角 |
 
 两份的数学是同一套：去重、沿邻边内收、角平分线求圆心、圆弧采样、闭合去尾点；只是参数名和 `skip` 支持不同。`fig-shape` 的 `fillet` 多一个 `skip`（保留尖角），`paint-create` 的 `filletPoints` 没有。
 

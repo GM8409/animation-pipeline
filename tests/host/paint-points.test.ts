@@ -1,6 +1,6 @@
 // B8k · 编辑态的点命中：屏幕 8px 内取最近的点；拖动只改被选中的那个
 import { describe, expect, it } from 'vitest';
-import { hitEdge, hitFace, hitPoint, movedPoint } from '../../host/paint/paint-points.ts';
+import { hitEdge, hitFace, hitPoint, movedPoint } from '../../host/paint/canvas/paint-points.ts';
 
 const square = [
   { x: 0, y: 0 },

@@ -3,7 +3,7 @@
 // 这些数最终会过 PrototypeSchema，所以水平线也要给正高（0.01 的厚度），
 // 矩形 / 圆形 / 多边形必须留下可直接渲染的 `faces`，线只留 `wires`。
 import { describe, expect, it } from 'vitest';
-import { boxOfPoints, dragBoxOf, partFromDrag, partFromPoints } from '../../host/paint/paint-create.ts';
+import { boxOfPoints, dragBoxOf, partFromDrag, partFromPoints } from '../../host/paint/ops/paint-create.ts';
 
 describe('创建几何', () => {
   it('矩形：四角一面，盒就是拖框', () => {

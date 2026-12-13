@@ -5,7 +5,7 @@
 // 拖角时对角固定且宽高至少 1。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
-import { partHandlesOf } from '../../host/paint/paint-geom';
+import { partHandlesOf } from '../../host/paint/canvas/paint-geom';
 
 const parse = (raw: unknown) => {
   const result = PrototypeSchema.safeParse(raw);

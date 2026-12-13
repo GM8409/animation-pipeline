@@ -3,7 +3,7 @@
 //
 // 抄 draw `history.js` 的 `d.undo` / `d.redo` 语义（`test_edit_session.py:357-583`）。
 import { describe, expect, it } from 'vitest';
-import { UNDO_MAX, isDirty, newDraft, pushStep, replaceStep, stepBack, stepForward } from '../../host/paint/paint-draft-stack.ts';
+import { UNDO_MAX, isDirty, newDraft, pushStep, replaceStep, stepBack, stepForward } from '../../host/paint/ops/paint-draft-stack.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 
 /** 只为测栈：原型内容拿 `kind` 当标签，别的字段一概不填。 */

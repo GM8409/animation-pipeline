@@ -77,7 +77,7 @@
 ## 7. 分阶段落点（建议）
 
 **A. 选择集与交互（先把“状态”做对）**
-- 新 `host/paint/usePaintSelection.ts`：`{ parts, bones, active }` + `replace / toggle / add / remove / clear / reconcile`；`part` / `bone` 改成派生投影，保证现有坞与画布不用大改。
+- 新 `host/paint/hooks/usePaintSelection.ts`：`{ parts, bones, active }` + `replace / toggle / add / remove / clear / reconcile`；`part` / `bone` 改成派生投影，保证现有坞与画布不用大改。
 - 画布：对象态 Shift 点选切换；空白拖框；多选中按已选项走整组平移；单件行为不变。
 - 策略：`paintPolicy` 的 `selections` 计数从选择集算；单选时行为与现在逐项一致（回归靠现有 15 条 paint 测试 + 新加多选用例）。
 

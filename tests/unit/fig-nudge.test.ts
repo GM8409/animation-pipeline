@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
 import type { FigProto } from '../../contract/fig-types.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
-import { nudgeBoxesOf, nudgeDeltaOf, nudgePointsOf, nudgeStepOf } from '../../host/paint/paint-nudge.ts';
+import { nudgeBoxesOf, nudgeDeltaOf, nudgePointsOf, nudgeStepOf } from '../../host/paint/ops/paint-nudge.ts';
 
 function protoOf(extra: Record<string, unknown> = {}): FigProto {
   return PrototypeSchema.parse({

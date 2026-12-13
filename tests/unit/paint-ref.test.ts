@@ -1,6 +1,6 @@
 // M3-09 参考图的换算（纯函数）：定标要能"验算"，不靠截图猜位置。
 import { describe, expect, it } from 'vitest';
-import { calFromClicks, imagePxOf, imageToScreen, nextCalStep, refFitRect, refWorldRect } from '../../host/paint/paint-ref.ts';
+import { calFromClicks, imagePxOf, imageToScreen, nextCalStep, refFitRect, refWorldRect } from '../../host/paint/canvas/paint-ref.ts';
 
 const cam = { scale: 2, ox: 100, oy: 50 };
 const size = { iw: 400, ih: 600, width: 800, height: 836 };

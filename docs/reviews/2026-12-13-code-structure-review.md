@@ -23,8 +23,8 @@
 
 - `host/paint/PaintShell.tsx:207`：`PaintStageBlock` 的注释直接写“从 `PaintBody` 切出来只为压 80 行，取数与回调仍全从 `paint` 来”。
 - `host/paint/PaintShell.tsx:284`：`PaintRight` 的注释写“单独成函数只是为了把 `PaintBody` 压回 80 行硬线”。
-- `host/paint/usePaintWeightFor.ts:1`：注释写“参数打包：把 `usePaintState` 里的 7 个值收成一行调用，避免主 hook 超行”。
-- `host/paint/paint-add.ts:3`：注释写“从 `paint-geom.ts` 分出来只为把导出压回 8 个”。
+- `host/paint/hooks/usePaintWeightFor.ts:1`：注释写“参数打包：把 `usePaintState` 里的 7 个值收成一行调用，避免主 hook 超行”。
+- `host/paint/ops/paint-add.ts:3`：注释写“从 `paint-geom.ts` 分出来只为把导出压回 8 个”。
 - `runtime/interpreters/fig-paint.ts:3`、`fig-part-rotate.ts:1`、`fig-part-scale.ts:1`、`fig-frames.ts:1-3`、`fig-struct.ts:1` 都写明“从 X 切出来只为压 400 行”。
 
 这些文件里，有些拆分是合理的（旋转、缩放、落笔本来就是独立操作）；有些是纯胶水（`usePaintWeightFor`、`PaintStageBlock` 的大段 prop 转发）。**前者保留，后者要合并或重构。**
@@ -59,8 +59,8 @@
 | `host/paint/PaintChrome.tsx` | 400 | 6 | 竖条 / 工具条 / 坞 / 状态条 / 路径面板 |
 | `runtime/interpreters/fig-part.ts` | 399 | 2 | 部件盒 / 圆角 / 点 / 拓扑 / 权重 / 切面 |
 | `runtime/interpreters/fig-struct.ts` | 395 | 8 | 骨结构变换 |
-| `host/paint/paint-canvas-down.ts` | 393 | 3 | 画布按下分流 |
-| `host/paint/PaintCanvas.tsx` | 391 | 1 | 画布主体 |
+| `host/paint/canvas/paint-canvas-down.ts` | 393 | 3 | 画布按下分流 |
+| `host/paint/canvas/PaintCanvas.tsx` | 391 | 1 | 画布主体 |
 | `runtime/interpreters/fig-weight.ts` | 370 | 7 | 权重笔刷与权重行 |
 | `runtime/interpreters/fig.ts` | 358 | 8 | fig 解释器门面 |
 
@@ -94,7 +94,7 @@
 
 ### F1 · `PaintStage` 的 55 个 prop 是比 400 行更贵的问题
 
-`host/paint/PaintStage.tsx` 有 **55 个 `readonly` prop**。`PaintStageBlock` 的 75 行里绝大部分只是把 `paint` 里的字段逐项转发：
+`host/paint/canvas/PaintStage.tsx` 有 **55 个 `readonly` prop**。`PaintStageBlock` 的 75 行里绝大部分只是把 `paint` 里的字段逐项转发：
 
 - `host/paint/PaintShell.tsx:208-282`：`PaintStageBlock` 解构约 40 个字段，再逐个传给 `PaintStage`。
 - 新增一个画布能力，要同时改 `usePaintState` 的返回、`PaintStageBlock` 的解构、`PaintStage` 的 props、`PaintCanvas` 的消费点。

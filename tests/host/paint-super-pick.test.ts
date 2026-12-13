@@ -2,8 +2,8 @@
 //
 // 和普通对象选择的“最上层优先”刻意相反——超级选择的用途就是透过上面的件点到底下那件。
 import { describe, expect, it } from 'vitest';
-import type { CanvasProto } from '../../host/paint/paint-canvas-geom';
-import { superHitOf } from '../../host/paint/paint-super-pick';
+import type { CanvasProto } from '../../host/paint/canvas/paint-canvas-geom';
+import { superHitOf } from '../../host/paint/canvas/paint-super-pick';
 
 function protoOf(locked = false): CanvasProto {
   return {

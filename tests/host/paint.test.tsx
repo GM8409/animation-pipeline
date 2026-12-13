@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { PaintDocks, PaintRail, PaintStage, PaintToolbar } from '../../host/paint/PaintChrome.tsx';
 import { PrototypeSchema } from '../../contract/schema/index';
-import { paintPolicy } from '../../host/paint/paint-policy.ts';
+import { paintPolicy } from '../../host/paint/ops/paint-policy.ts';
 
 const dockPolicy = paintPolicy({
   mode: 'object', editSub: 'point', skeletonTab: 'tree', tool: 'select',

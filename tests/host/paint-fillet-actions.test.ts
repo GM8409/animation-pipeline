@@ -1,6 +1,6 @@
 // M1-05 · 丸角动作接线：同一组边 / 面的连续改动必须落进同一个会话（撤销只一步）。
 import { describe, expect, it, vi } from 'vitest';
-import { paintActions } from '../../host/paint/paint-mutations';
+import { paintActions } from '../../host/paint/ops/paint-mutations';
 
 const fakeBones = () => ({
   edit: vi.fn(async (..._args: unknown[]) => true),

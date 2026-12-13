@@ -1,6 +1,6 @@
 // B8l · 「加点」工具的命中分流：面内 / 边中点 / 边自由点
 import { describe, expect, it } from 'vitest';
-import { addHitOf } from '../../host/paint/paint-add.ts';
+import { addHitOf } from '../../host/paint/ops/paint-add.ts';
 
 const square: [number, number][] = [[0, 0], [20, 0], [20, 20], [0, 20]];
 const handles = {

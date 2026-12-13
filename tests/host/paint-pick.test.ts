@@ -3,8 +3,8 @@
 // 这里只测“指针是否压在部件上”这一层判断；真正的分支在 `canvasPointerDown`，
 // 它先用这个函数决定走对象路由还是骨路由，所以只要这一层对，顺序就对。
 import { describe, expect, it } from 'vitest';
-import type { CanvasProto } from '../../host/paint/paint-canvas-geom';
-import { partUnderPointer } from '../../host/paint/paint-canvas-down';
+import type { CanvasProto } from '../../host/paint/canvas/paint-canvas-geom';
+import { partUnderPointer } from '../../host/paint/canvas/paint-canvas-down';
 
 function protoOf(locked = false, visible = true): CanvasProto {
   return {

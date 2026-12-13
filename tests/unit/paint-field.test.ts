@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldRadiusPx, fieldStep } from '../../host/paint/paint-canvas-field.ts';
+import { fieldRadiusPx, fieldStep } from '../../host/paint/canvas/paint-canvas-field.ts';
 
 const fit = { scale: 1, ox: 0, oy: 0 };
 

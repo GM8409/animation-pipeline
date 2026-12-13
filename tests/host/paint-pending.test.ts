@@ -1,8 +1,8 @@
 // 待定实例：只在宿主里存在，合进当前原型给画布 / 侧栏看；并不写盘。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
-import { partFromDrag } from '../../host/paint/paint-create.ts';
-import { nextNameOf, nextPartIdOf, partOfPending, rebuildPending, withPendingPart } from '../../host/paint/paint-pending.ts';
+import { partFromDrag } from '../../host/paint/ops/paint-create.ts';
+import { nextNameOf, nextPartIdOf, partOfPending, rebuildPending, withPendingPart } from '../../host/paint/ops/paint-pending.ts';
 
 const proto = PrototypeSchema.parse({
   kind: 'card',
