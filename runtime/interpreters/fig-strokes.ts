@@ -36,6 +36,23 @@ export function shiftStrokes(strokes: readonly Stroke[], dx: number, dy: number)
   }));
 }
 
+/**
+ * 笔迹按盒变化做仿射重映射（M2-05）：旧盒 → 新盒，点按轴缩放、线宽按等比缩放。
+ * draw 的 `applySimilarityToInstance` 是同一支（`st.points = rawPt`、`width *= scale`），
+ * 它只支持等比相似变换；这里盒可以非等比拉，线宽取几何平均，避免横拉时线粗到溢出。
+ */
+export function fitStrokes(strokes: readonly Stroke[], from: Box, to: Box): Stroke[] {
+  const sx = to.w / from.w;
+  const sy = to.h / from.h;
+  const sw = Math.sqrt(Math.abs(sx * sy));
+  if (sx === 1 && sy === 1 && from.x === to.x && from.y === to.y) return [...strokes];
+  return strokes.map((stroke) => ({
+    ...stroke,
+    width: stroke.width * sw,
+    points: stroke.points.map(([x, y]) => [to.x + (x - from.x) * sx, to.y + (y - from.y) * sy] as const),
+  }));
+}
+
 /** 造一块手绘部件：`strokes` 以自身包围盒左上为原点，`box` 就是它的包围盒。 */
 export function makeStrokePart(
   id: string,

@@ -1,0 +1,42 @@
+[
+  {
+    "start": "start",
+    "strokes": 3
+  },
+  {
+    "draft": "draft",
+    "disk": 3
+  },
+  {
+    "committed": "committed",
+    "strokes": 5
+  },
+  {
+    "undo-commit": "undo-commit",
+    "strokes": 3,
+    "status": "已撤销上一版（62 ms）"
+  },
+  {
+    "erased": "erased",
+    "before": 3,
+    "after": 2
+  },
+  {
+    "undo-erase": "undo-erase",
+    "strokes": 3
+  },
+  {
+    "batch": "batch",
+    "before": 2,
+    "after": 3,
+    "status": "已撤销上一版（108 ms）"
+  },
+  {
+    "undo-batch": "undo-batch",
+    "ids": [
+      "upperArm",
+      "foreArm"
+    ],
+    "status": "已撤销上一版（85 ms）"
+  }
+]

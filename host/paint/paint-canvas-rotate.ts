@@ -119,11 +119,11 @@ export function obbHandleOf(obb: Obb, cam: Viewport): { readonly top: RotatePoin
   return { top, knob: { x: top.x - v.x * out, y: top.y - v.y * out }, radius: 7 / cam.scale };
 }
 
-/** 组旋转只对这些部件成立：点集/盒几何才能平移局部几何；path / 文字 / 媒体没有可平移的局部坐标。 */
+/** 组旋转只对这些部件成立：点集/盒几何、手绘实例才能平移局部几何；path / 文字 / 媒体没有可平移的局部坐标。 */
 export function rotatableOf(proto: CanvasProto, ids: readonly string[]): boolean {
   return ids.every((id) => {
     const part = proto.parts.find((item) => item.id === id);
-    return part !== undefined && part.paint.type === 'shape' && part.paint.path === undefined;
+    return part !== undefined && (part.paint.type === 'paint' || (part.paint.type === 'shape' && part.paint.path === undefined));
   });
 }
 

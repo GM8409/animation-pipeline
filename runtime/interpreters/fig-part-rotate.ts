@@ -34,8 +34,11 @@ export function rotatePartOf(
   const angle = round4(normDeg(deg));
   if (angle === 0) return proto;
   const part = proto.parts[index]!;
-  if (part.paint.type !== 'shape' || part.paint.path !== undefined) {
+  if (part.paint.type !== 'shape' && part.paint.type !== 'paint') {
     throw new Error(`部件 "${partId}" 是 path / 文字 / 媒体画法：组旋转没有可平移的局部点集`);
+  }
+  if (part.paint.type === 'shape' && part.paint.path !== undefined) {
+    throw new Error(`部件 "${partId}" 是 path 画法：组旋转没有可平移的局部点集`);
   }
   const [px, py] = pivotOf(part);
   const rad = (angle * Math.PI) / 180;
@@ -48,10 +51,13 @@ export function rotatePartOf(
   const dx = nx - px;
   const dy = ny - py;
   const rot = round4(normDeg((part.rot ?? 0) + angle));
-  const points = part.paint.points;
+  const points = part.paint.type === 'shape' ? part.paint.points : undefined;
   let paint = part.paint;
   let box = part.box;
-  if (points === undefined) {
+  if (part.paint.type === 'paint') {
+    // 手绘笔迹是盒局部坐标：搬盒就等于搬整片笔迹（draw 那边是直接平移 strokes，等价）。
+    box = { ...part.box, x: round4(part.box.x + dx), y: round4(part.box.y + dy) };
+  } else if (points === undefined) {
     box = { ...part.box, x: round4(part.box.x + dx), y: round4(part.box.y + dy) };
   } else {
     const moved = points.map(([x, y]): [number, number] => [round4(x + dx), round4(y + dy)]);

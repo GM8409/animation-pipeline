@@ -22,6 +22,7 @@ import { dissolveFaces } from './fig-face-dissolve.ts';
 import { splitFacesOf } from './fig-face-split.ts';
 import { strokeEditOf } from './fig-stroke-edit.ts';
 import type { Stroke } from './fig-strokes.ts';
+import { reboxPart } from './fig-part-box.ts';
 import { meltFaces } from './fig-face-melt.ts';
 import { filletEdges, filletFaces } from './fig-fillet.ts';
 import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
@@ -205,29 +206,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
     if (target.paint.type === 'shape' && target.paint.path !== undefined) {
       throw new Error(`部件 "${edit.part}" 是 path 画法：改盒不知道该怎么改路径，先不给这个入口`);
     }
-    const parts = proto.parts.map((part, i) => {
-      if (i !== index) return part;
-      const old = part.box;
-      // 平移（宽高不变）必须把支点一起搬：draw 的 `instMove` 就是 `pivot += d`。
-      // 缩放（宽高变了）支点不动：draw 的 `instScale` 明确保留 pivot，换中心会让已转的实例漂移。
-      const sameSize = Math.abs(old.w - edit.box.w) < 1e-6 && Math.abs(old.h - edit.box.h) < 1e-6;
-      const dx = edit.box.x + edit.box.w / 2 - (old.x + old.w / 2);
-      const dy = edit.box.y + edit.box.h / 2 - (old.y + old.h / 2);
-      const moved: { pivot?: [number, number] } =
-        part.pivot !== undefined && sameSize ? { pivot: [round4(part.pivot[0] + dx), round4(part.pivot[1] + dy)] } : {};
-      // 有显式点集：整组点按旧盒 → 新盒做一次仿射缩放，形状（含圆角）保持不变。
-      // 只改 box 不改点，会立刻变成"画在这里、选中框在那里"。
-      if (part.paint.type === 'shape' && part.paint.points !== undefined) {
-        const sx = edit.box.w / old.w;
-        const sy = edit.box.h / old.h;
-        const points = part.paint.points.map(([px, py]): [number, number] => [
-          edit.box.x + (px - old.x) * sx,
-          edit.box.y + (py - old.y) * sy,
-        ]);
-        return { ...part, box: edit.box, ...moved, paint: { ...part.paint, points } };
-      }
-      return { ...part, box: edit.box, ...moved };
-    });
+    const parts = proto.parts.map((part, i) => (i === index ? reboxPart(part, edit.box) : part));
     return { ...proto, parts };
   }
   if (!Number.isFinite(edit.radius) || edit.radius < 0) {

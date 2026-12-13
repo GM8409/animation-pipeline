@@ -1,0 +1,48 @@
+[
+  {
+    "before": "before",
+    "box": {
+      "x": 0,
+      "y": 0,
+      "w": 76,
+      "h": 90.4
+    },
+    "rot": null,
+    "pivot": null
+  },
+  {
+    "selected": "selected",
+    "data_part": "part1"
+  },
+  {
+    "after": "after",
+    "snap": {
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 76,
+        "h": 90.4
+      },
+      "rot": 40.4197,
+      "pivot": [
+        38,
+        45.2
+      ]
+    },
+    "status": "已提交一次编辑（42.9 ms）"
+  },
+  {
+    "undo": "undo",
+    "snap": {
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 76,
+        "h": 90.4
+      },
+      "rot": null,
+      "pivot": null
+    },
+    "status": "已撤销上一版（113 ms）"
+  }
+]
