@@ -5,7 +5,8 @@
 import { useEffect } from 'react';
 import { measureFig } from '../../../runtime/interpreters/fig.ts';
 import { fitOf, withAng } from './paint-geom.ts';
-import { exposeFit } from './paint-test-hook.ts';
+import { exposeFit, exposePartFinder } from './paint-test-hook.ts';
+import { testPartCenterOf } from './paint-test-part.ts';
 import { withBox, withPoints } from './paint-canvas-geom.ts';
 import { movedProto } from './paint-canvas-move.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
@@ -77,6 +78,7 @@ export function usePaintScene(v: PaintSceneIo): void {
     const box = measureFig(view, {});
     const fit = fitOf(box, w, h); fitRef.current = fit;
     exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
+    exposePartFinder(testPartCenterOf(view));
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
