@@ -8,7 +8,27 @@
 
 ---
 
-## 1. 一句话结论
+## 0. 补正（2026-12-14 晚，基线 `0937ada`）
+
+写完本文后又有两批提交，**§1 与 §4 关于契约的部分已过时**，其余结论仍成立：
+
+1. **`3d564a2` 已把 `cam` 降成 channel**：`Clip = { id, duration, entry, exit, channels, behaviors, groups }`，
+   `channel.ts` 的块是 `{ bid, at, rect }`。所以现在准确的说法是"**cam 已经是 channel，字幕 / 音频 / 标注还不是**"，
+   不是本文 §4 写的"没有 channel 概念"。
+2. **这带来一个本文没看见的新风险**：`channels[].blocks` 与 `behaviors[]` 是**两套并行的时间块**
+   （两套 bid 空间、两套撤销粒度、时间轴两种行）。而 playbook §4.3 拍板的是"字幕/音频是非舞台实例，
+   用 appear/vanish 管生命周期、不进 `Clip.subs/audio`"——按那条字幕根本不需要轨。
+   两条路都被文档授权过，必须先拍板走哪条（见 handoff §0.1）。
+3. **`SCHEMA_VERSION` 仍是 1**，但删 `Clip.cam`、`channels` 必填是破坏性变更。仓库内 8 个工程已迁干净
+   （`tools/migrate/cam-to-channels.mjs`），本机不疼；`--root` 指到仓库外时报的是 schema 错，不是"请跑迁移"。
+4. **剪辑页没有"新建行为块"的入口**：`patch.ts::addInstance` 是一条 `appear`，此外没有任何 UI 能加块，
+   `projects/demo/clips/body.json` 里 8 条行为全是手写 JSON。这比"缺六个能力"更靠前（见 handoff §0.1 第 3 条）。
+5. **`fn-over-80` 的冻结档是单向的**：`tools/check-size.mjs:249` 是 `quota.has(key) → continue`，
+   在名单里的函数涨多大都不报。`initProject` 89 → 93 就是这么静默过去的。
+
+---
+
+## 1. 一句话结论（**契约部分见 §0 补正**）
 
 **"剥离"已经落地，"能力"还是空的。**
 

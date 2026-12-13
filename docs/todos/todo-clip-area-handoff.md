@@ -18,6 +18,28 @@
 
 ---
 
+## 0.1 先拍这三条口径（否则后面必返工）
+
+1. **`channel` 一个词现在指两件事，必须先改名。**
+   `contract/schema/channel.ts` 的 `channel` 是**轨的种类**（`'cam'`，将来 text / audio / mark）；
+   `contract/inspector.ts:9` 的 `InspectorChannel` 是**实例的渲染类别**（stage / overlay / audio），
+   而 `host/app/instance-template.ts` 已经按后者写好了音频字段（src / gain / fadeIn / fadeOut / loop）。
+   `'audio'` 两边都用、含义不同。
+   **建议**：轨叫 `lane`（`lanes[] { lane: 'cam', blocks[] }`，块叫 `laneBlock`），实例那侧继续叫 `channel`。
+   现在只有一支分支，改名成本近乎 0；先做，再谈音频。
+2. **字幕 / 标注走实例，不走轨。**
+   playbook §4.3 已拍板"非舞台实例用 appear / vanish 管生命周期、不进 `Clip.subs`"。
+   所以 `lanes` 只留给"整段一个值序列"的轨（cam，将来调色 / 滤镜），
+   字幕 / 标注 / 遮罩按实例 + 行为块处理，共用一套 bid、一套撤销。
+   反过来说：现在 `channels[].blocks` 与 `behaviors[]` 两套并行块，长期只应保留 latter 一种落点。
+3. **先有"新建行为块"的入口，再谈新动词。**
+   `patch.ts::addInstance` 是一条 `appear`；除此之外没有任何 UI 能加块，
+   `projects/demo/clips/body.json` 的 8 条行为全是手写 JSON。
+   没有 `add.behavior`（选实例 → 选动词 → 给 at / dur → 落盘），
+   `scale` / `rotate` / `alpha` 做出来也没地方落。字幕实例也复用它。
+
+---
+
 ## 1. 开工前先做这三件事
 
 ```powershell
@@ -34,12 +56,14 @@ npm run check                 # 确认 132 文件 / 1105 tests 绿，再动手
 
 ## 2. 现状一句话
 
-剥离结束、能力为零：
+**channel 已经开了一条缝，其余仍是空的**（基线 `0937ada`）：
 
-- `host/app` 已无三态 / 骨树 / 绑定 / 拖骨 / 权重，命令表只剩 `drag.edge`，`state.ts` 只剩 `sceneStore` + `timelineStore`；
-- `Clip` 契约只有 `{ id, duration, entry, exit, cam, behaviors, groups }`，**cam 是必填专用轨，不是 channel**；
-- 字幕 / 音频 / 标注 / 遮罩 / 开窗 在 `contract` / `runtime` / `host` 三层都没有痕迹；
-- `emphasize` 只有参数字段、没有画面；`hold` / `callout` / `curtain` / enter-exit 五阶段没有设施；
+- 剥离结束：`host/app` 已无三态 / 骨树 / 绑定 / 拖骨 / 权重，命令表只剩 `drag.edge`，`state.ts` 只剩 `sceneStore` + `timelineStore`；
+- `3d564a2` 之后 `Clip = { id, duration, entry, exit, channels, behaviors, groups }`，
+  **cam 已是 `channels` 里的一条**（块 `{ bid, at, rect }`），字幕 / 音频 / 标注还没有；
+- 但"新建行为块"没有入口，8 条示例行为全是手写 JSON（见 §0.1 第 3 条）；
+- `emphasize`（`runtime/evaluate.ts:174` 自注"画面上暂时看不出差别"）与 `point`（`debt.json` 的 `point-no-paint`）
+  在检查器里**能点、能改、画面不动**——按 `params.ts` 的 `IMPLEMENTED_VERBS` 全量生控件，这两种要先返回空 + 一句"暂无画面"；
 - 剪辑页**没有 Playwright 脚本**，P3 那条"实机能拖动能播放"目前无法重复验证。
 
 细节与逐条证据见 status 文档 §2–§5，这里不重复。
