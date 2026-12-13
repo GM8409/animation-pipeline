@@ -2154,3 +2154,10 @@
 - 测试：`fig-bind.test.ts` 3 条解绑（选骨只断选中骨 / 未选骨整件 / 无关系拒绝）；`paint-super-pick.test.ts` 断言补指针坐标。`npm run check` 91 文件 / 867 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
 - 实机 `_superpick-test`：悬停底层件显示「底层A」，空白处显示绿色十字丝。截图 `docs/shots/2026-12-13-paint-super-label.png`、`...-super-cross.png`。
 - 备注：合并 / 布尔遇多面实例已核 draw 也拒绝（`booleanOps.js` 要求各 1 面、无 wire），不是我们的缺口。
+
+## #143 · 2026-12-13 · 绘画台缺口交接 / 剪辑区调查与设计
+
+- `docs/todos/todo-paint-gap-handoff.md`：按 draw 源码与 `tests/studio/*` 列绘画台缺口：编辑态边 / 面拓扑、引力场（独立点位移，不是权重笔刷）、手绘笔刷 / 笔迹、对象态拆分 / 拆面、参考图、方向键微移、`socket` / `mirror` 数据兼容；标出“连接两点已含切面、边加点已覆盖”等不要重做的部分。
+- `docs/reviews/2026-12-13-clip-area-investigation.md`：核对 `arch-4` 的剪辑页职责，列出 `host/app` 仍混入的三态、骨树、加删换父、绑定、权重、骨架可见性、组展开、绘画 store，以及 `vite.config.ts` 缺 `paint` 入口。
+- `docs/reviews/2026-12-13-clip-area-design.md`：一个 Vite app 多 HTML entry；剪辑页只做实例摆位 / 时间轴 / 行为 / 播放；`pose:<骨>` 只作为只读通道保留（待拍板）；不抽 `lib/`，跨页只 import 纯函数 / 纯渲染 / 类型。
+- 本轮只写文档，未改 `host/app` / `host/paint` 代码。
