@@ -158,13 +158,36 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
     downNoBones(options);
     return;
   }
-  // 对象态骨和部件同屏（draw 的 objectView）：骨段 / 关节优先，空白与部件照旧走对象路由。
+  // 对象态骨和部件同屏（draw 的 objectView）：**实例优先**，实例没挡住才轮到骨；
+  // 都没中再走对象路由（框选 / 平移 / 四角柄）。
   if (!boneEdit && !options.poseMode) {
+    if (partUnderPointer(options, point)) {
+      downNoBones(options);
+      return;
+    }
     if (downObjectBone(options)) return;
     downNoBones(options);
     return;
   }
   downBones(options);
+}
+
+/**
+ * 指针是否压在部件上（draw 的拾取顺序：实例优先，其次骨）。
+ *
+ * 只看"看得见且没锁"的部件：压在盒里算，压在当前部件露在盒外的角 / 边柄上也算
+ * （否则拖角会被骨抢走）。多选时单块柄本来就不画，直接看盒。
+ */
+export function partUnderPointer(
+  options: Pick<CanvasDownOptions, 'proto' | 'part' | 'multi' | 'boxes' | 'cam'>,
+  point: Point,
+): boolean {
+  const { proto, part, multi, boxes, cam } = options;
+  if (!multi && part !== null && !lockedPart(proto, part) && !hiddenPart(proto, part)) {
+    const handles = partHandlesOf(proto, part);
+    if (handles !== null && hitHandle([...handles.corners, ...handles.sides], point, 12 / cam.scale) >= 0) return true;
+  }
+  return boxes.some((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box));
 }
 
 /** 对象态点骨：骨树框的柄 → 骨骼 → 没中再落回对象路由（部件 / 框选 / 平移）。 */
