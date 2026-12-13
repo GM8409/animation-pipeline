@@ -2182,3 +2182,13 @@
 - 测试：`check:types` 0；`npm run build` 0（四个 HTML）；`check-layers / check-size / check-migrate` 0；`fig.test.ts` 27 条含新“隔很远部件仍一个盒”用例。全量 91 文件 / 869 条中仅 `dispatch.test.ts` 两条往返耗时门限受本机负载影响红（热往返 149.6ms / 首取 372.9ms，非剪辑页逻辑），其余全绿。
 - 实机：内置浏览器打开 `_rig-test` 剪辑页，确认无三态 / 骨树 / 绑定；实例列表、实例选中、`pose:fore` 通道与已有 `b2` 块可见；播放 / 暂停可切。截图 `docs/shots/2026-12-13-clip-boundary.png`。
 - 架构口径追加：绘画台与剪辑页已是一个 app 多页，后续可抽 `lib/` 共享层（优先圆角 / 实例渲染等纯逻辑）；本批不混做，避免职责剥离与共享层搬迁同刀。
+
+## #146 · 2026-12-13 · 剪辑侧基础层：实例检查器模板 / 文字排版
+
+- `contract/inspector.ts`：检查器只描述字段（channel / group / field / control），不返回 React；`Material` 增加可选 `inspect?(view)`，素材只自述，不把 UI 塞进 `draw`。
+- `host/app/instance-template.ts`：按 `stage / overlay / audio` 给公共组；stage 是身份 + 变换，overlay 是身份 + 布局（anchor，无 depth），audio 是身份 + 音频（无 x/y/w/h）；素材组追加在后，group id / 字段 key 冲突直接抛。
+- `runtime/interpreters/text-layout.ts`：文本框与字号分离；`breakText / layoutText` 只吃 box、fontSize、measure，支持 left/center/right、top/middle/bottom、clip/autoHeight；字号不因 box 缩放而变。
+- `fig-paint.ts`：文本部件改为先排版再逐行画；单行仍保持原来的垂直居中；`Raster` 增加可选 `measureText`，浏览器适配器走 `ctx.measureText`，记录器没有时退回宽字符 1em / 窄字符 0.5em 的估算。
+- 测试：`text-layout` 8 条、`fig-text` 2 条、`instance-template` 7 条；连同 `fig.test.ts` 27 条共 44 条通过。`tsc -p tsconfig.json` 通过；`check-size` / `check-layers` 通过。全量 `check:types` 仍被另一侧未提交的 `EditPointDock.tsx`（`onEdgePointsDelete` 未定义）挡住，不是本轮改动。
+- `docs/reviews/2026-12-13-public-surface-review.md`：公共面调查。结论是不建 `lib/`：`text-layout / fig-frames / runtime/fit` 已在 `runtime/`；`host/app/canvas/view` 是编辑器视口、`host/cam/world` 是片子镜头，语义相反不能并；`host/paint` 79 文件 / 8452 行，问题在平铺而非 400 行超限。
+- 未做：`Inspector.tsx` 尚未消费 `Material.inspect`；`fig` / `code` 素材尚未实现 `inspect`；文字实例的 `fontSize` 仍写在 fig 部件 `paint` 里，还没提升为实例 spec 字段；`rotation` 在公共模板里有、`InstanceView` 里还没有对应真源。
