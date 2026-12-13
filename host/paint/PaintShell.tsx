@@ -299,7 +299,7 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
       onRemovePart={removePart} onRemoveBone={removeBone} unbindReason={policy.actions.unbind.reason}
       onDeleteSelected={() => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); }}
       onUnbind={() => { void actions.onBindParts(selParts, null); }} onGroup={() => { void actions.onGroup(selParts); }}
-      onUngroup={() => { void actions.onUngroup(selParts).then((ids) => { if (ids.length > 0) pickPartsRaw(ids, false); }); }} />
+      onUngroup={() => { void actions.onUngroup(selParts).then((ids) => { if (ids.length > 0) pickPartsRaw(ids, false); }); }} onArea={(op, ids) => { void actions.onArea(op, ids).then((next) => { if (next.length > 0) pickPartsRaw(next, false); }); }} />
   ) : null;
   return (
     <>

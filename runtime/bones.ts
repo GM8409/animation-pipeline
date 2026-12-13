@@ -6,6 +6,23 @@
 import type { Prototype } from '../contract/schema/prototype.ts';
 import { figEdit, figPartBinds, figSticks, figTree } from './interpreters/fig.ts';
 import type { BoneEdit } from './interpreters/fig.ts';
+import { areaAvailability } from './interpreters/fig-area.ts';
+import type { AreaOp } from './interpreters/fig-area.ts';
+
+export type { AreaOp };
+
+/**
+ * 对象态合并 / 布尔的按钮原因：与真正执行共用 `areaAvailability`，UI 不另写一套守卫。
+ * `''` = 可用；其余是禁用原因（直接放按钮 title）。
+ */
+export function areaReasonOf(proto: Prototype, op: AreaOp, parts: readonly string[]): string {
+  if (proto.engine !== 'fig') return '只支持几何实例';
+  try {
+    return areaAvailability(proto, op, parts).reason;
+  } catch (error) {
+    return error instanceof Error ? error.message : '当前选择不可用';
+  }
+}
 
 /** 一段骨：关节 → 末端，坐标相对实例原点（世界量）。零长的骨两端相同，画布层画成圆点。 */
 export interface Stick {

@@ -385,3 +385,12 @@ interface PaintPolicy {
 - 不改 `projects/`，实测仍用临时工程。
 - 侧栏“图层树”与 `arch-1.6` 的扁平 `parts` 存在未决冲突；本清单只把它标成 G10，不在状态策略里顺手造 `layers`。
 - 每个新测试只测状态 / 策略，不用固定坐标或夹具几何反推需求。
+
+---
+
+## 9. 绘画台 D 阶段：对象态组合 / 合并 / 布尔（2026-12-13）
+
+- 组合 / 解组：`Layer.groups` + `fig-group.ts`；同层至少 2 件、旧组摘出、解组收敛第一成员；选择点成员自动扩组。见 `change.log #138`。
+- 合并 / 布尔：`fig-bool-kernel.ts` + `fig-area.ts`；合并世界烘焙、目标继承样式、删 `rot / pivot`；布尔恰好 2 件、同层、单面、无 wire、真有面积相交，结果多块拒绝；绑定件整批拒绝。见 `change.log #139`。
+- UI：`PaintSelectionDock` 四按钮与 `title` 原因；`PaintShell` 成功后用返回选择集换选。实机 `_area-test` 四操作通过，截图 `docs/shots/2026-12-13-paint-area-*.png`。
+- 尚未做：合并后多面实例再做布尔（当前布尔要求单面）；组内成员批量绑定 / 解绑与 draw 按钮状态逐项对齐；程序化实例与 path 画法的布尔（按现口径拒绝）。

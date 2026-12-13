@@ -228,6 +228,14 @@ function describeLayer(change: BoneEdit, bone: string, ms: number): string {
       return `已把 ${change.parts.length} 个实例组合（${ms} ms）`;
     case 'ungroup':
       return `已解组 ${change.parts.length} 个选中实例所在的组合（${ms} ms）`;
+    case 'merge':
+      return `已合并 ${change.parts.length} 个几何实例（${ms} ms）`;
+    case 'trim':
+      return `外裁剪完成：下层已裁掉重叠部分（${ms} ms）`;
+    case 'trimIn':
+      return `内裁剪完成：只保留下层被上层盖住的部分（${ms} ms）`;
+    case 'union':
+      return `求并完成：已容并成一个外轮廓（${ms} ms）`;
     default:
       return `已提交一次编辑（${ms} ms）`;
   }

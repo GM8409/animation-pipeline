@@ -6,6 +6,7 @@ import type { RigSim } from './fig-rig.ts';
 import type { PartEdit } from './fig-part.ts';
 import type { OrderEdit } from './fig-order.ts';
 import type { GroupEdit } from './fig-group.ts';
+import type { AreaEdit } from './fig-area.ts';
 import type { Pose } from './fig-frames.ts';
 
 /** 改骨长 / 加子骨 / 换父骨 / 拖末端：四条都是"结构"，落 proto.json，不落 clip。 */
@@ -78,6 +79,8 @@ export type BoneEdit =
   | OrderEdit
   /** 对象态组合 / 解组（draw 的 `groupSelection` / `ungroupSelection`）。 */
   | GroupEdit
+  /** 对象态合并 / 外裁剪 / 内裁剪 / 求并（draw 的 `mergeSelectedShapes` / `trimSelection` 等）。 */
+  | AreaEdit
   /**
    * 改部件"形"（B8h/B8k，draw 对象态的 `shape` 面板与编辑态拖点）：
    * 盒 `box` 是**骨局部**坐标，`w/h` 必须为正（退化成线的盒子量出来是 0，看着像部件消失）；

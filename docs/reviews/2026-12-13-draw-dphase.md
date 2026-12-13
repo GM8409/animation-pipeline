@@ -113,4 +113,18 @@
 - 测试：`tests/unit/fig-group.test.ts` 10 条（同层成组与成员顺序、跨层 / 锁定拒绝、旧组摘出、删件解散、解组选择收敛、未成组解组拒绝、选择展开、schema 四项守卫、组合件拒换层）。
 - 实机 `_dphase-test`：选「散件 + upperArm」→ 组合，`arm` 层落 `groups:[{id:"group1",name:"组合 1",shapeIds:[...]}]`；点任一成员自动选中 2 件；解组后选择收敛到 1 件、`groups` 键被清掉。截图 `docs/shots/2026-12-13-paint-grouped.png`、`...-group-expand.png`、`...-ungrouped.png`。
 - 门禁：`npm run check` 88 文件 / 838 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
-- 未做：合并 / 布尔；组内成员的批量绑定 / 解绑目前仍按普通多选件处理，draw 的组合成员按钮状态还未逐项对齐（下一段随合并 / 布尔一起收）。
+- 未做：组内成员的批量绑定 / 解绑目前仍按普通多选件处理，draw 的组合成员按钮状态还未逐项对齐；合并 / 布尔见第 7 节。
+
+## 7. 第三段实现：合并 / 布尔（2026-12-13）
+
+- 内核：`runtime/interpreters/fig-bool-kernel.ts`（新）逐字移植 draw `lib/geom/bool.js` 的 `normalize / orient / splitRing / chain / segInt / boolRings`；只复用 `fig-poly.ts` 的 `pointInPoly`，不抽 `lib/`。4 条单测覆盖相交 / 不相交 / 包含差集 / 反向环。
+- 编辑层：`runtime/interpreters/fig-area.ts`（新）：
+  - `merge`：只取几何实例、至少 2 件；逐个用 `restPointsOf(part, framesOf(proto, undefined), unit)` 烘到世界，点 / 面 / wire 拼到第一件，索引按累计点数重映射；目标保留样式与 id，删 `rot / pivot`，重算 `box`；源件删除并 `pruneGroupsOf`。
+  - `trim / trimIn / union`：恰好 2 件、同层、未锁定、各 1 面、无 wire、闭合 ≥3 点、真有面积相交；层序靠后的当下层。外裁剪做 `A−B`，刀自带洞时按 draw 的 `A−B外环` + `B洞∩A` 分解；内裁剪 `A∩B`；求并 `A∪B`，删上层、选择收敛到下层。结果外环 >1 时拒绝“结果是多块，当前只支持单一外轮廓”。
+  - 绑定件（`bone / binds / wts`）整批拒绝，提示先解绑；不做静默解绑。
+- 出口：`figEdit` 分派 `merge / trim / trimIn / union`；`runtime/bones.ts` 导出 `areaReasonOf`，按钮原因与执行共用同一份 `areaAvailability`，UI 不另写守卫。
+- UI：`PaintSelectionDock` 在组合行下加「合并 / 外裁剪 / 内裁剪 / 求并」四按钮，`title` 直接显示原因，`PaintShell` 成功后用返回的选择集换选；`useBoneEdit` 补四种落盘提示。
+- 测试：`tests/unit/fig-bool-kernel.test.ts` 4 条、`tests/unit/fig-area.test.ts` 12 条（世界烘焙 / 跨层合并 / 绑定拒绝 / 外裁剪 / 内裁剪 / 求并 / 刀洞 / 多块拒绝 / 跨层拒绝 / 空相交 / 锁定层）。
+- 实机（`projects/_area-test`，两个 100×100 未绑定矩形，重叠 40×40）：四按钮全可用；合并后 1 件、`8 点 / 2 面`；外裁剪后 A 变 L 形、两层仍选中；内裁剪后 A 只剩 40×40 交集；求并后 1 件、`8 点 / 1 面`。截图 `docs/shots/2026-12-13-paint-area-merge.png`、`...-trim.png`、`...-trimIn.png`、`...-union.png`。
+- 门禁：`npm run check` 90 文件 / 854 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
+- 已知风险：布尔内核与 draw 一样不保证重合边稳定；合并 / 布尔只支持几何实例，程序化实例与 path 画法走拒绝；合并后的多面实例暂时不能直接再做布尔（布尔仍要求单面）。

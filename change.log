@@ -2118,3 +2118,13 @@
 - 测试：`tests/unit/fig-group.test.ts` 10 条；`npm run check` 88 文件 / 838 tests 全绿。
 - 实机 `_dphase-test`：组合落 `group1 / 组合 1`，点成员扩选 2 件；解组后 1 件且 `groups` 清掉。截图 `docs/shots/2026-12-13-paint-grouped.png`、`...-group-expand.png`、`...-ungrouped.png`。
 - 下一步：合并 / 布尔（布尔内核移植 + 合并 / 外裁剪 / 内裁剪 / 求并入口）。
+
+## #139 · 2026-12-13 · 对象态合并 / 布尔（外裁剪 / 内裁剪 / 求并）
+
+- 内核：`runtime/interpreters/fig-bool-kernel.ts`（新）逐字移植 draw `lib/geom/bool.js`；只复用 `fig-poly.ts` 的 `pointInPoly`，不抽 `lib/`。`tests/unit/fig-bool-kernel.test.ts` 4 条覆盖相交 / 不相交 / 包含差集 / 反向环。
+- 编辑层：`runtime/interpreters/fig-area.ts`（新）`merge / trim / trimIn / union`。合并至少 2 件几何实例、世界烘焙后拼点 / 面 / wire、目标继承样式与 id、删 `rot / pivot`、重算 `box`；布尔恰好 2 件、同层、未锁定、各 1 面、无 wire、真有面积相交，外环多块拒绝。绑定件（`bone / binds / wts`）整批拒绝，不做静默解绑。
+- 出口：`figEdit` 分派四种编辑；`runtime/bones.ts` 导出 `areaReasonOf`，按钮原因与执行共用 `areaAvailability`，UI 不另写守卫。
+- UI：`PaintSelectionDock` 加「合并 / 外裁剪 / 内裁剪 / 求并」，`title` 给原因；`PaintShell` / `paint-mutations` 接 `onArea` 并用返回选择集换选；`useBoneEdit` 补落盘提示。
+- 测试：`tests/unit/fig-area.test.ts` 12 条；`npm run check` 90 文件 / 854 tests 全绿；`check-layers / check-size / check-migrate` 全绿。
+- 实机 `_area-test`（两个 100×100 未绑定矩形）：合并 8 点 / 2 面、外裁剪 A 变 L 形且仍选 2 件、内裁剪 A 剩 40×40 交集、求并 8 点 / 1 面。截图 `docs/shots/2026-12-13-paint-area-merge.png`、`...-trim.png`、`...-trimIn.png`、`...-union.png`。
+- 已知风险：布尔内核与 draw 一样不保证重合边稳定；只支持几何实例，程序化实例 / path 画法拒绝；合并后的多面实例暂不能再做布尔。

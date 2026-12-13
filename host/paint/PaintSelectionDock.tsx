@@ -3,6 +3,8 @@
 // 批量绑定 / 解绑 / 删除选中对象都在这里；组合等仍是下一阶段，不放灰按钮占位。
 import type { ReactNode } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import { areaReasonOf } from '../../runtime/bones.ts';
+import type { AreaOp } from '../../runtime/bones.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
 
 type Found = { readonly proto: Prototype } | null;
@@ -18,6 +20,7 @@ export function PaintSelectionDock({
   unbindReason,
   onGroup,
   onUngroup,
+  onArea,
   onClear,
   boneBatch = null,
 }: {
@@ -34,6 +37,8 @@ export function PaintSelectionDock({
   /** 组合 / 解组：组是同层成员集合，不碰几何。 */
   readonly onGroup: () => void;
   readonly onUngroup: () => void;
+  /** 合并 / 外裁剪 / 内裁剪 / 求并：成功时选择集可能收敛（合并 / 求并）。 */
+  readonly onArea: (op: AreaOp, parts: readonly string[]) => void;
   readonly onClear: () => void;
   /** 编辑 · 骨架的「骨架共同能力」：影响半径 / 应用 / 缓冲区。 */
   readonly boneBatch?: ReactNode;
@@ -65,6 +70,11 @@ export function PaintSelectionDock({
         : locked
           ? '所在图层已锁定'
           : '';
+  const areaReason = (op: AreaOp): string => {
+    if (proto === null) return '只支持 fig 素材';
+    if (bones.length > 0) return '先只选实例';
+    return areaReasonOf(proto, op, parts);
+  };
   return (
     <DockFrame id="selection" title="选中">
       <p className="muted" data-testid="paint-selection-count" style={{ margin: '0 0 6px' }}>
@@ -114,6 +124,24 @@ export function PaintSelectionDock({
         >
           解组
         </button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 4 }}>
+        {(['merge', 'trim', 'trimIn', 'union'] as const).map((op) => {
+          const labels = { merge: '合并', trim: '外裁剪', trimIn: '内裁剪', union: '求并' } as const;
+          const reason = areaReason(op);
+          return (
+            <button
+              key={op}
+              type="button"
+              data-testid={`paint-selection-${op}`}
+              title={reason === '' ? labels[op] : reason}
+              disabled={reason !== ''}
+              onClick={() => onArea(op, parts)}
+            >
+              {labels[op]}
+            </button>
+          );
+        })}
       </div>
       {boneBatch}
       <button type="button" data-testid="paint-selection-clear" style={{ marginTop: 8, width: '100%' }} onClick={onClear}>

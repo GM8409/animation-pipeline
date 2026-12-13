@@ -5,6 +5,7 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { LayerEdit } from '../../runtime/interpreters/layers.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
+import type { AreaOp } from '../../runtime/bones.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
 import type { RigSim } from '../../runtime/interpreters/fig-rig.ts';
@@ -80,6 +81,12 @@ export function paintActions(current: string | null, bones: BoneEditHandle) {
     onUngroup: async (parts: readonly string[]): Promise<readonly string[]> => {
       if (current === null || parts.length === 0) return [];
       const out = await bones.editResult(current, { k: 'ungroup', parts });
+      return out.ok ? (out.select ?? []) : [];
+    },
+    /** 合并 / 外裁剪 / 内裁剪 / 求并；成功返回新的选择集（合并 / 求并会缩成一件）。 */
+    onArea: async (op: AreaOp, parts: readonly string[]): Promise<readonly string[]> => {
+      if (current === null || parts.length === 0) return [];
+      const out = await bones.editResult(current, { k: op, parts });
       return out.ok ? (out.select ?? []) : [];
     },
     ...partActions(current, bones),
