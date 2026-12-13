@@ -10,6 +10,7 @@ import { commitProto } from '../commit-proto.ts';
 import { findProto } from '../lookup.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
+import { describeShapeEdit } from './bone-edit-text-shape.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 
 export interface BoneEditHandle {
@@ -161,27 +162,18 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     case 'radius':
       return `已改部件 ${change.part} 圆角 → ${change.radius}（${ms} ms）`;
     case 'points':
-      return `已改部件 ${change.part} 的 ${change.points.length} 个点（${ms} ms）`;
     case 'weights':
-      return `已改部件 ${change.part} 的逐点权重（${ms} ms）`;
     case 'weightsAll':
-      return `已按范围写入 ${change.edits.length} 个部件的逐点权重（${ms} ms）`;
     case 'pointAdd':
-      return `已在部件 ${change.part} 内加一个点（${ms} ms）`;
     case 'pointConnect':
-      return `已连接部件 ${change.part} 的点 ${change.a + 1} 与 ${change.b + 1}（${ms} ms）`;
     case 'holeCut':
-      return `已把部件 ${change.part} 的闭合环从面上减掉（${ms} ms）`;
     case 'pointInsert':
-      return `已在边 ${change.a}-${change.b} 上加点（${ms} ms）`;
     case 'pointDelete':
-      return `已删部件 ${change.part} 的第 ${change.index + 1} 个点（${ms} ms）`;
     case 'edgeDelete':
-      return `已删部件 ${change.part} 的 ${change.edges.length} 条边（${ms} ms）`;
     case 'edgeSubdivide':
-      return `已把部件 ${change.part} 的 ${change.edges.length} 条边各分 ${change.n} 段（${ms} ms）`;
     case 'faceDelete':
-      return `已删部件 ${change.part} 的 ${change.faces.length} 个面（${ms} ms）`;
+    case 'faceFill':
+      return describeShapeEdit(change, ms);
     case 'partAdd':
       return `已加部件 ${change.id} → ${change.box.w}×${change.box.h}（${ms} ms）`;
     case 'rename':

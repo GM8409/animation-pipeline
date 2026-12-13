@@ -1,0 +1,42 @@
+[
+  {
+    "idle": "idle",
+    "count": "已选 0 / 32 边",
+    "disabled": true
+  },
+  {
+    "subdivided": "subdivided",
+    "count": "已选 0 / 39 边"
+  },
+  {
+    "hits": "hits",
+    "pairs": [
+      [
+        698.0,
+        420
+      ],
+      [
+        726.0,
+        420
+      ],
+      [
+        754.0,
+        420
+      ]
+    ]
+  },
+  {
+    "one-edge": "one-edge",
+    "disabled": true
+  },
+  {
+    "three-edges": "three-edges",
+    "count": "已选 3 / 39 边",
+    "disabled": false
+  },
+  {
+    "reject": "reject",
+    "status": "选中的边里有面边：只能从独立边（wire）建面",
+    "count": "已选 0 / 39 边"
+  }
+]

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
-import { cutByEdges, splitFaceByChord } from '../../runtime/interpreters/fig-cut';
+import { cutByEdges, fillFaceByEdges, splitFaceByChord } from '../../runtime/interpreters/fig-cut';
 import { editPartOf } from '../../runtime/interpreters/fig-part';
 
 const parse = (raw: unknown): Extract<Prototype, { engine: 'fig' }> => {
@@ -185,3 +185,37 @@ describe('cutFaceByLoop · 洞', () => {
     expect(() => cutByEdges(shapeOf(before), [[4, 5], [5, 6], [6, 4]])).toThrow(/没有圈住任何面/);
   });
 });
+
+describe('fillFaceByEdges · 独立边围面', () => {
+  const tri = (wires: readonly (readonly [number, number])[]) => square([[100, 50]], wires);
+
+  it('三条 wire 围成三角：wire 收掉、加一个面，点表不动', () => {
+    const paint = shapeOf(tri([[0, 4], [4, 1], [1, 0]]));
+    const next = fillFaceByEdges(paint, [[0, 4], [4, 1], [1, 0]]);
+    expect(next.faces).toHaveLength(2);
+    expect(next.faces?.[1]?.loop.length).toBe(3);
+    expect(next.wires).toBeUndefined();
+    expect(next.points).toEqual(paint.points);
+  });
+
+  it('只收选中的那几条：没选中的 wire 留着', () => {
+    const paint = shapeOf(tri([[0, 4], [4, 1], [1, 0], [2, 3]]));
+    const next = fillFaceByEdges(paint, [[0, 4], [4, 1], [1, 0]]);
+    expect(next.wires).toEqual([[2, 3]]);
+  });
+
+  it('不够三条 / 含面边 / 开口 / 分叉都拒绝', () => {
+    const paint = shapeOf(tri([[0, 4], [4, 1], [1, 0]]));
+    expect(() => fillFaceByEdges(paint, [[0, 4], [4, 1]])).toThrow('至少需要 3 条边');
+    expect(() => fillFaceByEdges(paint, [[2, 3], [0, 4], [4, 1]])).toThrow('只能从独立边');
+    expect(() => fillFaceByEdges(paint, [[0, 4], [4, 1], [1, 2]])).toThrow();
+  });
+
+  it('走编辑接口：faceFill 改完 faces +1', () => {
+    const proto = tri([[0, 4], [4, 1], [1, 0]]);
+    const next = editPartOf(proto, { k: 'faceFill', part: 'p', edges: [[0, 4], [4, 1], [1, 0]] });
+    expect(shapeOf(next).faces).toHaveLength(2);
+  });
+});
+
+

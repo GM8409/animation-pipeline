@@ -265,6 +265,32 @@ export function cutByEdges(paint: ShapePaint, edges: readonly (readonly [number,
   return cutFaceByLoop(paint, rings[0]!);
 }
 
+/**
+ * 从选中的独立边建面（draw `meshFillFace`）：只吃 wire，围成单一闭合环就
+ * 把这些 wire 收进面环、删掉 wire；面边 / 开口 / 分叉 / 多环都拒绝。
+ */
+export function fillFaceByEdges(paint: ShapePaint, edges: readonly (readonly [number, number])[]): ShapePaint {
+  if (edges.length < 3) throw new Error('至少需要 3 条边才能围成面');
+  const wires = paint.wires ?? [];
+  const wireKeys = new Set(wires.map(([a, b]) => keyOf(a, b)));
+  const uniq = new Map<string, Edge>();
+  for (const [a, b] of edges) {
+    const key = keyOf(a, b);
+    if (a === b) throw new Error(`边 (${a},${b}) 两端相同，围不成面`);
+    if (!wireKeys.has(key)) throw new Error('选中的边里有面边：只能从独立边（wire）建面');
+    uniq.set(key, [a, b]);
+  }
+  const links = [...uniq.values()];
+  const rings = chainRings(links);
+  if (rings === null) throw new Error('选中的边没有围成闭合环（有分叉或开口）');
+  if (rings.length !== 1) throw new Error('选中的边围成了多个环，一次只能建一个面');
+  const loop = rings[0]!;
+  if (loop.length < 3) throw new Error('至少需要 3 条边才能围成面');
+  const { wires: _dropped, ...base } = paint;
+  const rest = wires.filter(([a, b]) => !uniq.has(keyOf(a, b)));
+  return { ...base, faces: [...(paint.faces ?? []), { loop: [...loop] }], ...(rest.length > 0 ? { wires: rest } : {}) };
+}
+
 /** 闭合环 `cycle` 圈住的区域从面里减掉；返回新 paint。不合法直接抛理由。 */
 export function cutFaceByLoop(paint: ShapePaint, cycle: readonly number[]): ShapePaint {
   const ctx = contextOf(paint, cycle);

@@ -366,8 +366,8 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
           setEdges([]);
         }}
         onSubdivide={(used, n, from) => { if (part !== null) actions.onSubdivide(part, used, n, from); setEdges([]); }}
-      />
-      {open ? (
+        onFillEdges={() => { if (part !== null) actions.onFillEdges(part, edges); setEdges([]); }}
+      />      {open ? (
         <PaintSide
           state={state}
           kind={kind}

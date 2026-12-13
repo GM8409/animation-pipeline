@@ -205,3 +205,5 @@
 | M1-01 | ✅ | `subdivideEdges`（多选边各均分 n 段，共享边两侧面环同步插点、wire 折线跟着拆）+ `edgeSubdivide` 编辑类型 + 线坞「段数 N / 细分边」 | 段数夹在 2–32；改 N 时坞内记"基准快照 + 结果指纹"，从**原边**重刷而不是在细分结果上层层再分；细分后清空画布选择，靠记忆仍可改 N；没选边且无记忆时按钮置灰；坐标用原始两点线性插值，反复插不积累误差 | `tests/unit/fig-topo.test.ts`（5 条）、`tests/host/paint-subdivide.test.tsx`（3 条）、`docs/shots/m1/02-edge-selected.png` `03-after-8.png` `04-after-4-rerun.png` `05-after-undo2.png`（实测 32 边 → 8 段 39 边 → 改 4 段 35 边 → Ctrl+Z 39 → 再退 32） |
 
 **顺手修的账（M1-01）**：`fig-part.ts` 400 行硬线被编辑类型顶破，把 `styleOf` 切到 `fig-part-style.ts`（370 行）；`npm run check` 96 文件 / 899 tests 全绿。
+
+| M1-02 | ✅ | `fillFaceByEdges`（wire 围成单一环 → 收掉这些 wire、加一个面）+ `faceFill` 编辑 + 线坞「从选中边建面」 | 只吃独立边：选中里有面边就拒绝并说清"只能从独立边建面"（draw `meshFillFace` 同口径）；≥3 条、单环、无分叉；点表不动，只搬 wire → faces；成功后清空选择 | `tests/unit/fig-cut.test.ts`（4 条，含走 `editPartOf`）、`docs/shots/m1/06-fill-three-edges.png` `07-fill-reject.png`（实测：1 条边置灰 → Shift 到 3 条可点 → 面边报「选中的边里有面边：只能从独立边（wire）建面」，图没坏） |

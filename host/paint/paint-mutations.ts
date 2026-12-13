@@ -159,6 +159,9 @@ function partActions(current: string | null, bones: BoneEditHandle) {
     onSubdivide: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): void => {
       if (current !== null) void bones.edit(current, { k: 'edgeSubdivide', part, edges, n, ...(from === undefined ? {} : { from }) });
     },
+    onFillEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceFill', part, edges });
+    },
     onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
       if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
     },
