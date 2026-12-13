@@ -157,6 +157,8 @@ shape.wts[i]    结果：[{ bone, w }]，已归一；null = 无权重（点静�
 
 **骨架多选的共同能力（2026-12-13）。** 编辑 · 骨架里选中多根骨时，选中坞给 draw 的 `selBoneTools`：影响半径多值输入（一次 `wtRAll` 写全部选中骨）、半径内点数（`rangeCountOfMany` 按 `part:index` 去重）、应用（`rangePatchesAllOf` 逐骨在已套上一笔补丁的原型上算，最终仍是一次 `weightsAll` / 一次撤销）、显示缓冲区（按选中骨各画一圈）。只改 `wts / binds`，点集与盒不动；只有显式点集且有绑定目标的骨才开放半径。与 draw 的差别只在草稿制：这批写入落在编辑草稿里，点「完成」才写盘。
 
+**对象态删除选择集（2026-12-13）。** 照 draw 的 `selection.delete`：部件直接删，骨按整棵子树删（`deleteBoneTrees`），被删骨上的 `bone / binds / wts / wtR` 一并摘掉，部件几何保留。整批走一条 `figEdit({k:'selectionDelete', parts, bones})`，一次撤销；对象态 `Delete / Backspace` 与选中坞按钮同源。编辑 · 骨架里的单骨删除仍是有子骨即拒的 `deleteBoneOf`，两条语义不混。
+
 ### H2.2 四条校验（不是约定，是 superRefine）
 
 以下四条在 B0 只是注释或没写，B1 落进 schema。理由统一：这些数据一旦合法，B4 的骨链变换与 B5 的编译会拿到无法解释的输入。

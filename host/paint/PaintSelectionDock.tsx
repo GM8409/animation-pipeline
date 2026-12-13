@@ -1,6 +1,6 @@
-// 选中坞：选择集 >1 时代替「实例属性」，逐项列实例 / 骨、可单删、可清空（draw 的 `选中` 面板）。
+// 选中坞：选择集出现时替代「实例属性」，逐项列实例 / 骨、可单删、可清空（draw 的 `选中` 面板）。
 //
-// 批量操作（绑定 / 组合 / 删除选中对象…）是下一阶段，这里不放灰按钮占位。
+// 批量绑定 / 解绑 / 删除选中对象都在这里；组合等仍是下一阶段，不放灰按钮占位。
 import type { ReactNode } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
@@ -24,7 +24,7 @@ export function PaintSelectionDock({
   readonly bones: readonly string[];
   readonly onRemovePart: (id: string) => void;
   readonly onRemoveBone: (id: string) => void;
-  /** 删除选中的实例（逐块提交；骨不在这里删，删骨走骨架结构）。 */
+  /** 删除选择集（部件直接删、骨按整棵子树删；一次编辑）。 */
   readonly onDeleteSelected: () => void;
   /** 解绑选中实例（一次 `boneAll` 原子提交）。 */
   readonly onUnbind: () => void;
@@ -72,9 +72,9 @@ export function PaintSelectionDock({
       <button type="button" data-testid="paint-selection-clear" style={{ marginTop: 8, width: '100%' }} onClick={onClear}>
         清空选择
       </button>
-      {parts.length === 0 ? null : (
+      {parts.length + bones.length === 0 ? null : (
         <button type="button" data-testid="paint-selection-delete" style={{ marginTop: 6, width: '100%' }} onClick={onDeleteSelected}>
-          删除选中实例（{parts.length}）
+          删除选中（{parts.length} 实例 / {bones.length} 骨）
         </button>
       )}
       {parts.length === 0 ? null : (

@@ -19,6 +19,28 @@
 
 ---
 
+## #135 · 2026-12-13 · 对象态删除选择集：部件直删、骨删整棵子树、Delete 键同源
+
+**做了什么**
+- `BoneEdit` 加 `selectionDelete { parts, bones }`：先删部件，再把选中骨展开成整棵子树，按“先叶子后根”逆序走 `deleteBoneOf`；被删骨上的绑定 / 权重一并摘掉，部件几何保留。整批一次编辑 / 一次撤销。
+- 新增 `runtime/interpreters/fig-delete.ts`（子树展开 + 逆序删除）；`fig-edit.ts` 单独放 `BoneEdit` 类型，`fig.ts` 只留分派（顺手把两处文件压回 400 行硬线以下）。
+- 宿主：`onDeleteParts` 换成 `onDeleteSelection(parts, bones)`，选中坞按钮文案「删除选中（N 实例 / M 骨）」；对象态 `Delete / Backspace` 与按钮同源。
+- 选中坞在对象态单选骨也出现（draw 的 `selectionPanelView` 是 `count > 0`）；实机点 `upper` 后坞显示「已选 1 项」「删除选中（0 实例 / 1 骨）」，截图 `docs/shots/2026-12-13-selection-single-bone.png`。
+
+**为什么这么做**
+- draw 的 `edit.js:244-283` `selection.delete`：实例从图层摘掉，骨走 `deleteBoneTrees`（`rig/bone.js:186-208`）——后代一起删、`unbindShape` 摘绑定、几何实例保留；`deleteBone` 单删仍拒有子骨，是编辑态骨架的规则，两条不是一回事。
+- 我们之前选中坞只把 `selParts` 交给 `onDeleteParts`，选骨按删除完全无反应，和 draw 差一条路由。
+
+**怎么验的**
+- 单测 `fig-struct-extra.test.ts` 新增 3 条：选根骨删整棵子树且部件解绑、几何保留；部件与骨同选一次全删；根与子骨同选不重复删、不存在的骨抛错。
+- 实机 `_rig-test`：对象态点 `upper`（615,460）→ Delete → 状态「已提交一次编辑（40.1 ms）」，磁盘 `bones=[root]`、`upperArm/foreArm` 的 `bone` 均消失；截图 `docs/shots/2026-12-13-selection-delete-bone.png`；测完已还原临时工程。
+- `npm run check` 全绿（86 文件 / 820 tests）。
+
+**下一步**
+- 选中坞仍是 D 阶段剩余项：组合 / 合并 / 布尔 / 层级重排 / 复制镜像；骨架态批量删骨已由这条 `selectionDelete` 覆盖（对象态）。
+
+---
+
 ## #134 · 2026-12-13 · 骨架多选共同能力（影响半径 / 应用 / 缓冲区）
 
 **做了什么**

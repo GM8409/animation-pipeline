@@ -138,3 +138,40 @@ describe('批量换父（F7，draw 的 `reparentChildren`）', () => {
     expect(out.proto.bones.filter((bone) => bone.parent === null)).toHaveLength(3);
   });
 });
+
+describe('对象态删除选择集（draw 的 `selection.delete`）', () => {
+  const bound = (): FigProto => {
+    const result = FigProtoShape.safeParse({
+      kind: 'arm',
+      engine: 'fig',
+      bones: [
+        { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
+        { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
+      ],
+      parts: [{ id: 'hand', bone: 'arm', box: { x: 0, y: -5, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } }],
+    });
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+    return result.data;
+  };
+
+  it('选根骨：整棵子树删掉，部件解绑但几何保留', () => {
+    const out = figEdit(bound(), { k: 'selectionDelete', parts: [], bones: ['root'] }).proto;
+    expect(out.bones).toEqual([]);
+    expect(out.parts).toHaveLength(1);
+    expect(out.parts[0]?.bone).toBeUndefined();
+    expect(FigProtoShape.safeParse(out).success).toBe(true);
+  });
+
+  it('部件与骨同选：一次编辑全删，不剩半批', () => {
+    const out = figEdit(bound(), { k: 'selectionDelete', parts: ['hand'], bones: ['root', 'arm'] }).proto;
+    expect(out.bones).toEqual([]);
+    expect(out.parts).toEqual([]);
+    expect(FigProtoShape.safeParse(out).success).toBe(true);
+  });
+
+  it('根与子骨同选不会重复删，未选中的枝不动', () => {
+    const out = figEdit(bound(), { k: 'selectionDelete', parts: [], bones: ['root', 'arm'] }).proto;
+    expect(out.bones).toEqual([]);
+    expect(() => figEdit(bound(), { k: 'selectionDelete', parts: [], bones: ['missing'] })).toThrow(/没有骨/);
+  });
+});

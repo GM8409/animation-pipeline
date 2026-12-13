@@ -11,7 +11,6 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { FigSpecSchema } from '../../contract/schema/fig.ts';
 import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 import { isLayerEdit, layerEditOf, orderedPartsOf } from './layers.ts';
-import type { LayerEdit } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
 import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
@@ -19,11 +18,12 @@ import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf } from './fig-bind.ts';
+import { deleteSelectionOf } from './fig-delete.ts';
 import { rigTransformOf } from './fig-rig.ts';
-import type { RigSim } from './fig-rig.ts';
+import type { BoneEdit } from './fig-edit.ts';
+export type { BoneEdit };
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
-import type { PartEdit } from './fig-part.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
 /**
@@ -125,73 +125,6 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
   return proto.parts.map((part) => ({ id: part.id, bone: part.bone ?? null }));
 }
 
-/** 改骨长 / 加子骨 / 换父骨 / 拖末端：四条都是"结构"，落 proto.json，不落 clip。 */export type BoneEdit =
-  | { readonly k: 'len'; readonly bone: string; readonly len: number }
-  | { readonly k: 'add'; readonly parent: string; readonly len?: number }
-  /**
-   * 一次建一整条骨链（draw `createBoneChain`）：点是**原型局部**折点，首点起点、
-   * 后续每段成为上一段的子骨；整条链一次校验、一次落盘，避免写一半。
-   */
-  | { readonly k: 'chain'; readonly points: readonly (readonly [number, number])[] }
-  | { readonly k: 'parent'; readonly bone: string; readonly parent: string | null }
-  /**
-   * 拖末端（B8d3，draw 的 `test_drag_bone_end_changes_length_and_undo`）：
-   * `worldAng` 是**画布上看到的**世界角（含当前姿态），`pose` 是此刻该实例的姿态增量——
-   * 结构存的是静息角，所以这里把姿态那一段减掉再落盘，免得"带着 pose 拖一次，静息角就被写歪"。
-   */
-  | { readonly k: 'end'; readonly bone: string; readonly worldAng: number; readonly len: number; readonly pose?: Pose }
-  /**
-   * 删骨（B8d4，draw 的 `deleteBone`）：有子骨时**抛**，理由写在 `deleteBoneOf` 里；
-   * 骨上的部件由它解绑成无骨（几何保持）。绑定是原型事实（`part.bone`），所以删骨是
-   * **一份文件**的编辑——剪辑侧只剩"清掉指向这根骨的姿态轨道"，那是调用方的事。
-   */
-  | { readonly k: 'delete'; readonly bone: string }
-  /**
-   * 绑 / 解绑部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`bone` 为 null = 解绑。
-   * 几何**一格不动**——`bindPartOf` 把 box 从旧骨的静息局部换算到新骨的静息局部、
-   * 朝向差额记进 `part.rot`，世界位置与朝向都保持原样（draw 的 bind 不改变外观）。
-   *
-   * 这是**素材**的编辑：写 `proto.json`，剪辑侧不参与、也读不到。
-   */
-  | { readonly k: 'bone'; readonly part: string; readonly bone: string | null }
-  /**
-   * 批量绑 / 解绑（对象多选）：一次 `boneAll`，逐块 `bindPartOf`，任何一块失败整批不写
-   * （例如其中一块已绑在别的骨上 —— 单骨绑定规则见 `bindPartOf`）。
-   */
-  | { readonly k: 'boneAll'; readonly parts: readonly string[]; readonly bone: string | null }
-  /**
-   * 多骨绑定（对象态同时选中实例与一条骨链）：`bones` 必须互为祖先/后代，混入无关骨整批抛；
-   * 基准骨不换（已绑的骨在链里就沿用），已有 `wts` 一个数不动、只追加 `binds`（draw 的 `bindShape`）。
-   */
-  | { readonly k: 'bones'; readonly parts: readonly string[]; readonly bones: readonly string[] }
-  /** 对象态骨树变换：`bones` 是选中骨（runtime 会展开子树），`sim` 是绕点的一次相似变换。 */
-  | { readonly k: 'rig'; readonly bones: readonly string[]; readonly sim: RigSim }
-  /**
-   * 加一根根骨（F6，draw 的 `#skAddRoot`）：`bones: []` 是合法态，但"显式创建第一根骨"这条路
-   * 之前没有入口——删光骨之后这份素材就永远是空骨架。
-   */
-  | { readonly k: 'root' }
-  /**
-   * 改静息角 / 骨名（F7，draw 的 `#skAng` 与 `boneNameInp`）。
-   * `ang` 是**静息**相对角，不是姿态：坞里的 `deg` 读 `pose:<骨>`，两件事。`name: null` = 删名。
-   */
-  | { readonly k: 'ang'; readonly bone: string; readonly ang: number }
-  | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
-  /** 范围归点半径（draw 的 `bone.wtR`）：0 = 不参与范围归点。 */
-  | { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }
-  /** 一批骨统一写范围半径（draw 的「骨架共同能力」·影响半径，多值一次落盘）。 */
-  | { readonly k: 'wtRAll'; readonly bones: readonly string[]; readonly wtR: number }
-  /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */
-  | { readonly k: 'parentAll'; readonly bones: readonly string[]; readonly parent: string | null }
-  /** 图层增删 / 排序 / 显隐 / 锁定 / 改名，以及把部件移入另一层。 */
-  | LayerEdit
-  /**
-   * 改部件"形"（B8h/B8k，draw 对象态的 `shape` 面板与编辑态拖点）：
-   * 盒 `box` 是**骨局部**坐标，`w/h` 必须为正（退化成线的盒子量出来是 0，看着像部件消失）；
-   * `radius` 只对"矩形 + 圆角"的画法有意义；`points` 是显式点集的同数量替换，`box` 由它重算。
-   * 三支都落在 `Part` 上，实现在 `fig-part.ts`。
-   */
-  | PartEdit;
 
 
 /** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
@@ -242,6 +175,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   }
   if (edit.k === 'bones') return bindChainOf(proto, edit.parts, edit.bones);
   if (edit.k === 'rig') return { proto: rigTransformOf(proto, edit.bones, edit.sim), bone: edit.bones[0] ?? '' };
+  if (edit.k === 'selectionDelete') return { proto: deleteSelectionOf(proto, edit), bone: '' };
   if (edit.k === 'root') return addRootOf(proto);
   if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });

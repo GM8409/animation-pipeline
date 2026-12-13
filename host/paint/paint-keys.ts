@@ -13,11 +13,17 @@ export function usePaintKeys(
   setBone: (bone: string | null) => void,
   onEscape?: () => void,
   setSub?: (next: PaintEditSub) => void,
+  onDelete?: () => void,
 ): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (mode === 'object' && (event.code === 'Delete' || event.code === 'Backspace')) {
+        onDelete?.();
+        event.preventDefault();
+        return;
+      }
       if (event.code === 'Tab') {
         event.preventDefault();
         setMode(mode === 'object' ? 'edit' : 'object');
@@ -40,5 +46,5 @@ export function usePaintKeys(
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [mode, setMode, setBone, onEscape, setSub]);
+  }, [mode, setMode, setBone, onEscape, setSub, onDelete]);
 }

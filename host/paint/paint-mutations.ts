@@ -102,14 +102,10 @@ function partActions(current: string | null, bones: BoneEditHandle) {
       if (current === null) return Promise.resolve(false);
       return bones.edit(current, { k: 'partDelete', part });
     },
-    /** 批量删实例（选中坞）：逐块提交，失败就停。 */
-    onDeleteParts: async (parts: readonly string[]): Promise<boolean> => {
-      if (current === null) return false;
-      for (const part of parts) {
-        const ok = await bones.edit(current, { k: 'partDelete', part });
-        if (!ok) return false;
-      }
-      return true;
+    /** 对象态删除选择集（选中坞 / Delete）：部件直接删、骨按整棵子树删，整批一次编辑。 */
+    onDeleteSelection: (partIds: readonly string[], boneIds: readonly string[]): Promise<boolean> => {
+      if (current === null || (partIds.length === 0 && boneIds.length === 0)) return Promise.resolve(false);
+      return bones.edit(current, { k: 'selectionDelete', parts: partIds, bones: boneIds });
     },
     onPoints: (part: string, points: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'points', part, points });
