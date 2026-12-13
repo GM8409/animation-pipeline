@@ -54,6 +54,7 @@ export function PaintStage({
   onPickPart,
   onAng,
   onPose,
+  onPoseBegin,
   onBox,
   onBoxes = () => undefined,
   onRotates = () => undefined,
@@ -115,6 +116,8 @@ export function PaintStage({
   readonly onRigs?: (bones: readonly string[], sim: RigSim) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
+  /** 姿态拖拽按下：一次拖拽记一步撤销（M0-02）。 */
+  readonly onPoseBegin?: () => void;
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   readonly onBoneDraft?: (count: number) => void;
@@ -231,6 +234,7 @@ export function PaintStage({
         onPick={onPick}
         onAng={onAng}
         onPose={onPose}
+          onPoseBegin={onPoseBegin}
         onPickPart={onPickPart}
         onPickParts={onPickParts}
         onBox={onBox}
@@ -293,4 +297,5 @@ export function PaintStage({
     </main>
   );
 }
+
 

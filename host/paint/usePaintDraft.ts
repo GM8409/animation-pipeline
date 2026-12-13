@@ -1,24 +1,24 @@
 // 绘画台的编辑事务：进编辑备草稿，完成才写盘，取消回滚；离开编辑不丢草稿。
 //
-// 语义对齐 draw 的 `draft.js:32-85` / `edit.js:50-112`：
+// 语义对齐 draw 的 `draft.js:32-85` / `edit.js:50-112` / `history.js`：
 // - 编辑态的点 / 边 / 面改动只落这份草稿，`proto.json` 一个字节都不动；
 // - `完成` 把整份草稿交给 `useBoneEdit.write` 一次提交；`取消` 丢草稿回已提交版本；
 // - 切到对象 / 骨架不清草稿，再回同一份素材接着改（draw 的 `work`）。
+//
+// 会话内撤销 / 重做（M0-02）：栈的搬运在 `paint-draft-stack.ts`（纯函数），这里只管
+// 哪个素材的草稿、什么时候落 / 提交 / 丢。编辑态 Ctrl+Z 只退一步，**不退出编辑**。
 import { useEffect, useState } from 'react';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { editBoneOf } from '../../runtime/bones.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { BoneEditHandle } from '../app/hooks/useBoneEdit.ts';
+import { isDirty, newDraft, pushStep, stepBack, stepForward } from './paint-draft-stack.ts';
+import type { PaintDraft } from './paint-draft-stack.ts';
 
 /** 编辑事务只认当前素材与它的已提交版本；骨树 / 尺寸仍归 `paintScene`。 */
 interface DraftBase {
   readonly current: string | null;
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
-}
-
-interface PaintDraft {
-  readonly proto: Prototype;
-  readonly dirty: boolean;
 }
 
 export interface PaintDraftHandle {
@@ -31,6 +31,66 @@ export interface PaintDraftHandle {
   readonly cancel: () => void;
   /** 丢掉当前素材的未提交草稿（例如骨架态刚写了一条根骨，草稿已过期）。 */
   readonly reset: () => void;
+  /** 会话内退一步；编辑态之外或没得退返回 `false`。 */
+  readonly undoStep: () => boolean;
+  readonly redoStep: () => boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
+/** 草稿的四处写入：落一步 / 提交 / 取消 / 丢弃。抽出来只为压 80 行的函数硬线。 */
+function useDraftWrites(
+  id: string | null,
+  drafts: Record<string, PaintDraft>,
+  replace: (target: string, next: PaintDraft | null) => void,
+  mode: 'object' | 'edit' | 'skeleton',
+  bones: BoneEditHandle,
+  onExit: () => void,
+  setStatus: (next: string | undefined) => void,
+): Pick<PaintDraftHandle, 'edit' | 'commit' | 'cancel' | 'reset'> {
+  /** 编辑态的改动只落草稿；对象 / 骨架态照旧一步一写。 */
+  const edit = (target: string, change: BoneEdit): Promise<boolean> => {
+    if (mode !== 'edit') return bones.edit(target, change);
+    const heldNow = drafts[target];
+    if (heldNow === undefined) return Promise.resolve(false);
+    try {
+      const out = editBoneOf(heldNow.proto, change);
+      if (out === null) return Promise.resolve(false);
+      setStatus(undefined);
+      replace(target, pushStep(heldNow, out.proto));
+      return Promise.resolve(true);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+      return Promise.resolve(false);
+    }
+  };
+
+  const commit = (): void => {
+    if (id === null) return;
+    const heldNow = drafts[id];
+    if (heldNow === undefined) return;
+    void bones.write(id, heldNow.proto).then((ok) => {
+      if (!ok) return;
+      setStatus(undefined);
+      replace(id, null);
+      onExit();
+    });
+  };
+
+  const cancel = (): void => {
+    if (id === null) return;
+    setStatus(undefined);
+    replace(id, null);
+    onExit();
+  };
+
+  const reset = (): void => {
+    if (id === null) return;
+    setStatus(undefined);
+    replace(id, null);
+  };
+
+  return { edit, commit, cancel, reset };
 }
 
 export function usePaintDraft(
@@ -48,68 +108,48 @@ export function usePaintDraft(
   useEffect(() => {
     const found = base.found;
     if (mode !== 'edit' || id === null || found === null) return;
-    setDrafts((prev) => {
-      if (prev[id] !== undefined) return prev;
-      return { ...prev, [id]: { proto: JSON.parse(JSON.stringify(found.proto)) as Prototype, dirty: false } };
-    });
+    setDrafts((prev) => (prev[id] !== undefined ? prev : { ...prev, [id]: newDraft(found.proto) }));
   }, [mode, id, base.found]);
 
-  /** 编辑态的改动只落草稿；对象 / 骨架态照旧一步一写。 */
-  const edit = (target: string, change: BoneEdit): Promise<boolean> => {
-    if (mode !== 'edit') return bones.edit(target, change);
-    const heldNow = drafts[target];
-    if (heldNow === undefined) return Promise.resolve(false);
-    try {
-      const out = editBoneOf(heldNow.proto, change);
-      if (out === null) return Promise.resolve(false);
-      setStatus(undefined);
-      setDrafts((prev) => {
-        const item = prev[target];
-        if (item === undefined) return prev;
-        return { ...prev, [target]: { proto: out.proto, dirty: true } };
-      });
-      return Promise.resolve(true);
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
-      return Promise.resolve(false);
-    }
-  };
-
-  const commit = (): void => {
-    if (id === null) return;
-    const heldNow = drafts[id];
-    if (heldNow === undefined) return;
-    void bones.write(id, heldNow.proto).then((ok) => {
-      if (!ok) return;
-      setStatus(undefined);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-      onExit();
+  /** 只替换某个素材的草稿：`null` = 把这格删掉（提交 / 取消 / 过期）。 */
+  const replace = (target: string, next: PaintDraft | null): void => {
+    setDrafts((prev) => {
+      const out = { ...prev };
+      if (next === null) delete out[target];
+      else out[target] = next;
+      return out;
     });
   };
 
-  const cancel = (): void => {
-    if (id === null) return;
+  const writes = useDraftWrites(id, drafts, replace, mode, bones, onExit, setStatus);
+
+  /** 退一步：当前草稿进 `redo`，上一份回到 `proto`；不清草稿、不离开编辑。 */
+  const undoStep = (): boolean => {
+    if (id === null || held === undefined) return false;
+    const next = stepBack(held);
+    if (next === null) return false;
     setStatus(undefined);
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
-    onExit();
+    replace(id, next);
+    return true;
   };
 
-  const reset = (): void => {
-    if (id === null) return; setStatus(undefined);
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
+  const redoStep = (): boolean => {
+    if (id === null || held === undefined) return false;
+    const next = stepForward(held);
+    if (next === null) return false;
+    setStatus(undefined);
+    replace(id, next);
+    return true;
   };
 
-  return { proto: held?.proto ?? null, edit, dirty: held?.dirty ?? false, status, commit, cancel, reset };
+  return {
+    proto: held?.proto ?? null,
+    ...writes,
+    dirty: held !== undefined && isDirty(held),
+    status,
+    undoStep,
+    redoStep,
+    canUndo: held !== undefined && held.undo.length > 0,
+    canRedo: held !== undefined && held.redo.length > 0,
+  };
 }

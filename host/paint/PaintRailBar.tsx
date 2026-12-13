@@ -124,6 +124,9 @@ export function PaintToolbar({
   onDone,
   onCancel,
   onUndo,
+  onRedo = () => undefined,
+  canUndo = true,
+  canRedo = false,
   undoBusy,
 }: {
   readonly skeleton: boolean;
@@ -149,6 +152,10 @@ export function PaintToolbar({
   readonly onCancel: () => void;
   /** 撤销上一次写盘（文档层 `.bak`，一级；多级留给 git，architecture arch-1.7 D9）。 */
   readonly onUndo: () => void;
+  readonly onRedo?: () => void;
+  /** 当前平面有没有可退的（编辑会话 / 姿态栈 / 对象态 .bak）。 */
+  readonly canUndo?: boolean;
+  readonly canRedo?: boolean;
   readonly undoBusy: boolean;
 }) {
   return (
@@ -224,8 +231,11 @@ export function PaintToolbar({
       <span className="muted" data-testid="paint-selected">
         已选 {selected} 项
       </span>
-      <button type="button" data-testid="paint-undo" disabled={undoBusy} title="撤销上一次写盘（文档层 .bak，一级）" onClick={onUndo}>
+      <button type="button" data-testid="paint-undo" disabled={undoBusy || !canUndo} title={edit ? '撤销一步（只退当前编辑会话，不出编辑）' : canUndo ? '撤销上一步（Ctrl+Z）' : '没有可撤销的步骤（Ctrl+Z）'} onClick={onUndo}>
         撤销
+      </button>
+      <button type="button" data-testid="paint-redo" disabled={!canRedo} title={canRedo ? '重做一步（Ctrl+Shift+Z / Ctrl+Y）' : '没有可重做的步骤'} onClick={onRedo}>
+        重做
       </button>
       <button type="button" data-testid="paint-fit" title="适配素材（双击画布同一条）" onClick={onFit}>
         适配
@@ -257,4 +267,5 @@ export function PaintStatusBar({ hint, status }: { readonly hint: string; readon
  *   · 编辑·骨架 → `rig`（骨架结构；添加根骨只在空骨架这里）
  * 时间轴、属性（实例）这些是剪辑页的坞，**不在这页出现**。
  */
+
 

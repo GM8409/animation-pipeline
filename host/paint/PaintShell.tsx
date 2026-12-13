@@ -13,6 +13,7 @@ import { boneTreeOf } from '../../runtime/bones.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
 import { usePaintUndo } from './usePaintUndo.ts';
+import { usePaintHistory } from './usePaintHistory.ts';
 import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
@@ -85,14 +86,10 @@ function usePaintState() {
   const [face, setFace] = useState<number | null>(null);
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null); const [superPick, setSuperPick] = useState(false);
   const clearEditSelection = (): void => {
-    setPoint(null);
-    setPoint2(null);
-    setEdges([]);
-    setFace(null);
-    setAddMode(null);
+    setPoint(null); setPoint2(null); setEdges([]); setFace(null); setAddMode(null);
   };
   const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
-  const { pose, setPose, resetPose } = usePaintPose(kind);
+  const { pose, setPose, resetPose, beginPose, undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo } = usePaintPose(kind);
   const display = usePaintDisplay();
   const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const [layer, setLayer] = useState<string | null>(null);
@@ -126,24 +123,22 @@ function usePaintState() {
     : pendingScene;
   const actionBones = { ...bones, edit: draft.edit };
   const actions = paintActions(scene.current, actionBones);
+  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
+  const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode);
+  const undo = usePaintUndo(draft, () => { setBone(null); setPart(null); setMode('object'); });
+  const history = usePaintHistory(mode, draft, { undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo }, undo);
   usePaintKeys(mode, setMode, setBone, () => {
     setCreateTool(null);
     cancelPending();
     setAddMode(null);
-  }, setEditSub, () => { if (selParts.length + selBones.length > 0) void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); });
-  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1));
-  const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode);
-  const undo = usePaintUndo(draft, () => { setBone(null); setPart(null); setMode('object'); });
+  }, setEditSub, () => { if (selParts.length + selBones.length > 0) void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); }, history.undo, history.redo);
   const weight = usePaintWeightFor(scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit);
   useEditDelete({ mode, part, point, edges, face, editSub }, actions, (kind) => {
-    if (kind === 'point') {
-      setPoint(null);
-      setPoint2(null);
-    } else if (kind === 'edge') setEdges([]);
+    if (kind === 'point') { setPoint(null); setPoint2(null); } else if (kind === 'edge') setEdges([]);
     else setFace(null);
   });
   const { newProto, openProject } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: undo.run, undoStatus: undo.status, undoBusy: undo.busy, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, face, setFace, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
@@ -192,6 +187,9 @@ function PaintBody() {
         onDone={commitDraft}
         onCancel={cancelDraft}
         onUndo={undo}
+        onRedo={paint.redo}
+        canUndo={paint.canUndo}
+        canRedo={paint.canRedo}
         undoBusy={undoBusy}
       />
       <PaintStageBlock paint={paint} />
@@ -249,6 +247,7 @@ function PaintStageBlock({ paint }: { readonly paint: ReturnType<typeof usePaint
       onPickPart={setPart}
       onAng={actions.onAng}
       onPose={(_boneId, next) => setPose(next)}
+      onPoseBegin={paint.beginPose}
       onBox={actions.onBox} onBoxes={actions.onBoxes} onRotates={actions.onRotates} onScales={actions.onScales} onRigs={actions.onRigs}
       onDraftPart={beginPending}
       onDraftBone={boneChain.draft}
@@ -396,3 +395,5 @@ function PaintRight({ paint }: { readonly paint: ReturnType<typeof usePaintState
     </>
   );
 }
+
+

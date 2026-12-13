@@ -33,7 +33,7 @@ import { usePaintMarquee } from './usePaintMarquee.ts';
 import { usePaintMoveDrag } from './usePaintMoveDrag.ts';
 import { usePaintRotate } from './usePaintRotate.ts';
 import { usePaintScales } from './usePaintScales.ts';
-export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
+export function PaintCanvas({ proto, width, height, bone, selBones = [], part, parts = [], showBones, objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {}, ik = null, ikOn = true, bindPick = false, superPick = false, onSuperPick = () => undefined, edit = false, editSub = 'point', addMode = null, point = null, point2 = null, edges = null, face = null, createTool, createOpts = {}, showGrid = true, showAxes = true, fitKey = 0, finishKey = 0, cancelKey = 0, onPick, onAng, onPose, onPoseBegin = () => undefined, onPickPart, onPickParts = () => undefined, onPickPoint, onPickSecond, onAddPoint, onPickEdge, onPickFace, onPoints, onInsertPoint, onBox, onBoxes = () => undefined, onRotates = () => undefined, onScales = () => undefined, onRigs = () => undefined, onDraftPart, onDraftBone, onBoneDraft, onBindPart = () => undefined }: PaintCanvasProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [cursor, setCursor] = useState('grab');
   const overrideRef = useRef<{ bone: string; ang: number } | null>(null);
@@ -177,6 +177,7 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
       marqueeRef,      ikRef,
       ikOnRef,
       poseRef,
+      onPoseBegin,
       createDown: (next, tolerance) => create.down(next, tolerance),
       capture: () => event.currentTarget.setPointerCapture(event.pointerId),
       onBind: (id) => onBindRef.current(id),
@@ -388,4 +389,5 @@ export function PaintCanvas({ proto, width, height, bone, selBones = [], part, p
     />
   );
 }
+
 

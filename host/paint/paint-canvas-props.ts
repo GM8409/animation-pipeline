@@ -67,6 +67,8 @@ export interface PaintCanvasProps {
   readonly onBindPart?: (bone: string) => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
+  /** 姿态拖拽按下：一次拖拽只记一步撤销（M0-02，draw 的骨架平面栈）。 */
+  readonly onPoseBegin?: () => void;
   /** 对象态点中一块部件（点空白 = null）；`additive` = Shift 加减选。 */
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   /** 框选抬手：整组 id 与是否追加（Shift）。 */

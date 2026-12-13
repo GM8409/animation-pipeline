@@ -1,4 +1,5 @@
-// 绘画台的键盘：Tab 对象↔编辑、Esc 逐级退、1/2/3 切点/边/面（draw 的键位）。
+// 绘画台的键盘：Tab 对象↔编辑、Esc 逐级退、1/2/3 切点/边/面（draw 的键位），
+// Ctrl/⌘+Z 撤销、Ctrl/⌘+Shift+Z 与 Ctrl+Y 重做（draw `keys.js` 的 UNDO / REDO）。
 //
 // 从 `PaintShell.tsx` 切出来，只为压 400 行硬线；它只吃回调，不读 store。
 import { useEffect } from 'react';
@@ -14,11 +15,24 @@ export function usePaintKeys(
   onEscape?: () => void,
   setSub?: (next: PaintEditSub) => void,
   onDelete?: () => void,
+  onUndo?: () => void,
+  onRedo?: () => void,
 ): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.code === 'KeyZ') {
+        event.preventDefault();
+        (event.shiftKey ? onRedo : onUndo)?.();
+        return;
+      }
+      if (mod && event.code === 'KeyY') {
+        event.preventDefault();
+        onRedo?.();
+        return;
+      }
       if (mode === 'object' && (event.code === 'Delete' || event.code === 'Backspace')) {
         onDelete?.();
         event.preventDefault();
@@ -46,5 +60,5 @@ export function usePaintKeys(
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [mode, setMode, setBone, onEscape, setSub, onDelete]);
+  }, [mode, setMode, setBone, onEscape, setSub, onDelete, onUndo, onRedo]);
 }

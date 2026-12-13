@@ -57,6 +57,8 @@ export function downBones(options: CanvasDownOptions): void {
     const chain = ikRef.current;
     const tail = chain === null ? undefined : chain[chain.length - 1];
     const ikDrag = joint.which === 'end' && ikOnRef.current && tail === target;
+    // 姿态拖拽按下：先把当前表记成一步撤销（一次拖拽只压一次，M0-02）
+    options.onPoseBegin?.();
     poseDragRef.current = { bone: target, joint: origin, a0: angleAt(origin, point), p0: poseRef.current[target] ?? 0, ik: ikDrag };
     options.capture();
     return;

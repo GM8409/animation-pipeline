@@ -118,6 +118,8 @@ export interface CanvasDownOptions {
   readonly scaleRef: { current: ScaleDrag | null };
   /** 框选：起手点在素材局部坐标，抬手按实例任一角是否落在框内选。 */
   readonly marqueeRef: { current: { a: Point; b: Point; add: boolean; moved: boolean } | null };
+  /** 姿态拖拽按下：一次拖拽只记一步撤销（M0-02）。 */
+  readonly onPoseBegin?: () => void;
   readonly ikRef: { current: readonly string[] | null };
   readonly ikOnRef: { current: boolean };
   readonly poseRef: { current: Readonly<Record<string, number>> };
