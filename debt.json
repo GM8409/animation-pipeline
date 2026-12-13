@@ -85,7 +85,7 @@
         "host/app/SidePanel.tsx::SidePanel",
         "host/cam/CamShell.tsx::CamBody",
         "host/paint/canvas/paint-canvas-create.ts::usePaintCreate",
-        "host/paint/canvas/PaintStage.tsx::PaintStage",
+        "host/paint/canvas/PaintStageCanvas.tsx::PaintStageCanvas",
         "host/paint/canvas/PartBox.tsx::PartBox",
         "host/paint/docks/CreateDock.tsx::BrushPanel",
         "host/paint/docks/EditPointDock.tsx::EditPointDock",

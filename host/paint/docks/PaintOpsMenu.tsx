@@ -2,7 +2,7 @@
 //
 // 只负责摆按钮和把点击转给 `PaintStage`；可用性由调用方按选择集 / 图层锁判断。
 // 坐标相对 stage，菜单本身不读选择集。
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
 
 export function PaintOpsMenu({
@@ -39,13 +39,21 @@ export function PaintOpsMenu({
   readonly onStep: (next: number) => void;
   readonly onClose: () => void;
 }) {
+  // Esc 关菜单：**监听只挂一次**，回调走 ref。
+  //
+  // 为什么不用 `[onClose]` 依赖：`onClose` 每次渲染都是新函数，effect 就每次卸载重挂；
+  // 而 Esc 同时会触发上层（`paint-keys`）转对象态 → 一次状态更新 → 重渲染。
+  // 浏览器派发时会快照监听器列表，**派发中被摘掉的监听器不会再被调用**，
+  // 于是"Esc 关菜单"在真键盘下永远命中不了（合成事件能过，实测踩过这个坑）。
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
   const item = (label: string, run: () => void, disabled = false, reason = ''): ReactElement => (
     <button
