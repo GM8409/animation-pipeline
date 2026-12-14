@@ -4,8 +4,8 @@
 //   · `Scene.prototypes` 只有内容、没有路径；路径在 `project.prototypes` 里，**两者同序**
 //     （`writer/read.mjs` 按那张表逐份读、逐一 push）；
 //   · `Scene.clips` 与 `project.clips` 也同序，clip 的文件名只能从 project 那张表查。
-import type { Clip } from '../../contract/schema/clip.ts';
-import type { Prototype } from '../../contract/schema/prototype.ts';
+import type { Clip } from '../contract/schema/clip.ts';
+import type { Prototype } from '../contract/schema/prototype.ts';
 
 /**
  * 按原型 kind 找它的文件与原文。

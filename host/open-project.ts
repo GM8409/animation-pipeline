@@ -5,7 +5,7 @@
 //
 // 只走 URL / writer 的 `/fs`，**绝不碰浏览器的目录选择框**：远程 Linux 上
 // `showDirectoryPicker` 选的是客户端磁盘，路径在服务器上不存在（已知坑 5）。
-import type { WriterTarget } from '../store/dispatch.ts';
+import type { WriterTarget } from './store/dispatch.ts';
 
 const ROOT_KEY = 'anim:project-root';
 const WRITER_KEY = 'anim:writer';

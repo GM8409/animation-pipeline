@@ -10,7 +10,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { Scene, WriterTarget } from '../../host/store/dispatch';
 import { commitCreate, commitRemove } from '../../host/app/commit';
-import { findClip } from '../../host/app/lookup';
+import { findClip } from '../../host/lookup';
 import { EditError } from '../../host/app/patch';
 import { buildStage, frameAt } from '../../runtime/render';
 import type { MaterialDeps } from '../../runtime/interpreters/registry';

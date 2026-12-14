@@ -9,7 +9,7 @@ import type { SceneState } from '../scene-store.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
 import { useProtoCreate } from './hooks/useProtoCreate.ts';
-import { findProto } from '../app/lookup.ts';
+import { findProto } from '../lookup.ts';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones.ts';
 import { brushDockProps, usePaintBrushSession } from './hooks/paint-brush-session.ts';
 import { fieldDockProps } from './canvas/paint-field-props.ts';

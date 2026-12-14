@@ -7,7 +7,7 @@
 // 为什么必须**整份重读**而不是把回包拼进内存：登记表（`project.json.prototypes`）与素材目录是一起变的，
 // 只补一半就是第二个真理（`useProtoCreate` 的老注释写的就是这条）。
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../../app/openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { SceneError, loadScene, postJson } from '../../store/dispatch.ts';
 
 export type CommandOutcome =

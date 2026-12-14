@@ -8,7 +8,7 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
 import { timelineStore } from '../state.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { dispatchSession } from '../commands.ts';
 import { commitAddSegment, commitRemoveSegment } from '../commit-segment.ts';
 import { makeSegment, nextSegmentId } from '../patch-segment.ts';

@@ -7,7 +7,7 @@
 import { createRoot } from 'react-dom/client';
 import { AppShell } from './AppShell.tsx';
 import { installPerf, noteError } from '../perf.ts';
-import { readRoot } from './openProject.ts';
+import { readRoot } from '../open-project.ts';
 import { sceneStore } from '../scene-store.ts';
 import { timelineStore } from './state.ts';
 

@@ -13,7 +13,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { Scene, WriterTarget } from '../../host/store/dispatch';
 import { commitPose } from '../../host/app/commit';
-import { findClip } from '../../host/app/lookup';
+import { findClip } from '../../host/lookup';
 import { buildStage, frameAt } from '../../runtime/render';
 import { boneSticksOf } from '../../runtime/bones';
 import type { MaterialDeps } from '../../runtime/interpreters/registry';

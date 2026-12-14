@@ -5,9 +5,9 @@
 // 一起打回起点，改一根骨长不该有这种副作用。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { commitProto } from '../commit-proto.ts';
-import { findProto } from '../lookup.ts';
+import { findProto } from '../../lookup.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 import { describeShapeEdit } from './bone-edit-text-shape.ts';

@@ -2,7 +2,7 @@
 //
 // `PaintShell` 只把这份数据交给四个块；这里不碰交互状态，也不写盘。
 import type { SceneState } from '../../scene-store.ts';
-import { findProto } from '../../app/lookup.ts';
+import { findProto } from '../../lookup.ts';
 import { boneTreeOf } from '../../../runtime/bones.ts';
 
 /** 取数：当前素材、它的骨树、选中的骨、画布尺寸。 */

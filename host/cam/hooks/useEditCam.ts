@@ -9,7 +9,7 @@
 // 摄像区的会话（t / 选中 key / 拖动）在自己那棵树里，互不可见。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../../app/openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import type { CamEdit } from '../commands.ts';
 import { camFileOf, commitCam } from '../commit.ts';
 

@@ -18,7 +18,7 @@ import { ProjectModal } from '../../host/app/ProjectModal';
 import { useSceneLoad } from '../../host/app/hooks/useSceneLoad';
 import { useSnap } from '../../host/store/useSnap';
 import { sceneStore } from '../../host/scene-store';
-import { saveWriter } from '../../host/app/openProject';
+import { saveWriter } from '../../host/open-project';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

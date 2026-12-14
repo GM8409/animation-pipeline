@@ -4,9 +4,9 @@
 // 坞那条路只改已有块。两种写入的失败文案与撤销边界不同，混在一个出口里日后分不清。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { commitPose } from '../commit.ts';
-import { findClip } from '../lookup.ts';
+import { findClip } from '../../lookup.ts';
 import type { PoseSet } from '../patch.ts';
 import { useSay } from '../status.ts';
 

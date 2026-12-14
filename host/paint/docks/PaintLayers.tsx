@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { partBindsOf } from '../../../runtime/bones.ts';
 import { layersOf, partsOfLayer } from '../../../runtime/interpreters/layers.ts';
 import { paintLayerActions } from '../ops/paint-policy.ts';
-import { findProto } from '../../app/lookup.ts';
+import { findProto } from '../../lookup.ts';
 import { LayerRow } from './LayerRow.tsx';
 import { LayerTools } from './LayerTools.tsx';
 import { LayerOpacity } from './LayerOpacity.tsx';

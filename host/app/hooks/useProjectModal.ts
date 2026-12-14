@@ -3,7 +3,7 @@
 // 列目录失败不当成致命：面板还要显示"上一级"和模式切换，错误单独一格，列表退化成"空"（见 useListing）。
 import { useState } from 'react';
 import { exportAt, initProject } from '../../store/fsClient.ts';
-import { readWriter, saveRoot } from '../openProject.ts';
+import { readWriter, saveRoot } from '../../open-project.ts';
 import { useListing } from './useListing.ts';
 import type { Mode } from '../modal/modes.ts';
 import { exportFromOf, exportModeOf, sayError, shownErrorOf, type ProjectModalProps } from '../modal/project-modal-model.ts';

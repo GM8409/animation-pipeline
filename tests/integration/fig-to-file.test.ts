@@ -10,7 +10,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitProto } from '../../host/app/commit-proto';
-import { findProto } from '../../host/app/lookup';
+import { findProto } from '../../host/lookup';
 import { boneSticksOf, boneTreeOf, editBoneOf } from '../../runtime/bones';
 
 const bonesRoot = new URL('../../projects/bones/', import.meta.url);

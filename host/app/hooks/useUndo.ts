@@ -5,7 +5,7 @@
 // `withSelection` 会自己收敛到"没了"。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { UndoError, undoLast } from '../undo.ts';
 import { useSay } from '../status.ts';
 

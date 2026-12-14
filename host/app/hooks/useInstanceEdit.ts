@@ -5,9 +5,9 @@
 import { useCallback, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { commitCreate, commitGroup, commitRemove } from '../commit.ts';
-import { findClip } from '../lookup.ts';
+import { findClip } from '../../lookup.ts';
 import type { CommitResult } from '../commit.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import type { NewInstance } from '../patch.ts';

@@ -11,7 +11,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitDropBone } from '../../host/app/commit';
-import { clipsWithFiles, findProto } from '../../host/app/lookup';
+import { clipsWithFiles, findProto } from '../../host/lookup';
 import { boneTreeOf, partBindsOf } from '../../runtime/bones';
 
 const bonesRoot = new URL('../../projects/bones/', import.meta.url);

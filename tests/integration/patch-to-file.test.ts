@@ -15,7 +15,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitBehavior } from '../../host/app/commit';
-import { findClip } from '../../host/app/lookup';
+import { findClip } from '../../host/lookup';
 import { EditError } from '../../host/app/patch';
 import { ConflictError } from '../../runtime/conflict';
 import { buildStage, frameAt } from '../../runtime/render';

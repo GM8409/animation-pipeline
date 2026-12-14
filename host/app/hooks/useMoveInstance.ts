@@ -5,9 +5,9 @@
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
 import { setMoveStatus } from '../state.ts';
-import { targetOf } from '../openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import { commitInstance } from '../commit.ts';
-import { findClip } from '../lookup.ts';
+import { findClip } from '../../lookup.ts';
 import type { MoveDelta } from '../patch.ts';
 
 export interface MoveHandle {

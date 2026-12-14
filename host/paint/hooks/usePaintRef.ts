@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
 import { useSnap } from '../../store/useSnap.ts';
-import { targetOf } from '../../app/openProject.ts';
+import { targetOf } from '../../open-project.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { ProjectRef } from '../../../contract/schema/index.ts';
 import type { PaintCal } from '../canvas/paint-ref-types.ts';

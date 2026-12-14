@@ -8,7 +8,7 @@
 import { useEffect } from 'react';
 import { loadScene, SceneError } from '../../store/dispatch.ts';
 import { noteError } from '../../perf.ts';
-import { saveRoot, targetOf } from '../openProject.ts';
+import { saveRoot, targetOf } from '../../open-project.ts';
 import { sceneStore } from '../../scene-store.ts';
 import { clearHistory } from '../history.ts';
 

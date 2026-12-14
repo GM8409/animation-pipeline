@@ -14,7 +14,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { commitDropBone } from '../../host/app/commit';
-import { clipsWithFiles, findProto } from '../../host/app/lookup';
+import { clipsWithFiles, findProto } from '../../host/lookup';
 import { forgetWritten } from '../../host/app/last-write';
 import { undoLast } from '../../host/app/undo';
 import { buildStage } from '../../runtime/render';

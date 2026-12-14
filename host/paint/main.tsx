@@ -4,7 +4,7 @@
 import { createRoot } from 'react-dom/client';
 import { PaintShell } from './PaintShell.tsx';
 import { installPerf, noteError } from '../perf.ts';
-import { readRoot } from '../app/openProject.ts';
+import { readRoot } from '../open-project.ts';
 import { sceneStore } from '../scene-store.ts';
 
 installPerf();
