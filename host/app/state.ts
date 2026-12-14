@@ -49,3 +49,11 @@ export const timelineStore = createStore<TimelineState>({
   t: 0,
   playing: false,
 });
+
+/** 画布拖动那一支的回执：拖动发生在 `CanvasArea` 里的钩子上，工具栏在 `Editor` 里，
+ *  两者不是同一份 hook 实例——把最后一句写进这个小 store，工具栏才看得到（否则拖失败是静默的）。 */
+export const moveStatusStore = createStore<{ readonly text: string | undefined }>({ text: undefined });
+
+export function setMoveStatus(text: string): void {
+  moveStatusStore.set(() => ({ text }));
+}

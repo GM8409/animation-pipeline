@@ -13,7 +13,7 @@ import type { useEditClip } from './hooks/useEditClip.ts';
 import type { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Shell } from './hooks/useShell.ts';
 import { CanvasArea } from './CanvasArea.tsx';
-import { DockFrame } from '../components/dock/DockFrame.tsx';
+
 import { PropsDock } from './docks/PropsDock.tsx';
 import { PoseDock } from './docks/PoseDock.tsx';
 import { SidePanel } from './SidePanel.tsx';
@@ -22,7 +22,7 @@ import { ToolBar } from './ToolBar.tsx';
 import { clearRoot } from './openProject.ts';
 import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
-import { TimelineDock } from './docks/TimelineDock.tsx';
+import { TimelineFrame } from './docks/TimelineFrame.tsx';
 import { useAddBlock } from './hooks/useAddBlock.ts';
 import { spansOf } from './spans.ts';
 
@@ -151,6 +151,9 @@ function Docks({
   const onAdd = useAddBlock(clip, at, picked, onAddBlock);
   return (
     <div className="docks" data-testid="docks">
+      {/* 时间轴排第一：剪辑页的主线是"看到块 → 拖块 → 播"，坞区又是竖排滚动，
+          排在属性下面时它会被推到视野外（2026-12-15 手测发现：得滚动才能看见时间轴）。 */}
+      <TimelineFrame clip={clip} instanceId={selectedId} beats={beats} bid={bid} onSelectBid={onSelectBid} onEdit={edit} at={at} clipStart={clipStart} spans={spans} />
       <PropsDock
         clip={clip}
         instanceId={selectedId}
@@ -162,21 +165,6 @@ function Docks({
         status={status}
         onDelete={onDelete}
       />
-      <DockFrame id="timeline" title="时间轴">
-        <TimelineDock
-          clip={clip}
-          instanceId={selectedId}
-          beats={beats}
-          selectedBid={bid}
-          onSelectBid={onSelectBid}
-          onEdit={edit}
-          local={at}
-          onSeek={(next) => dispatchSession({ k: 'seek', t: clipStart + next })}
-          spans={spans}
-          onSeekGlobal={(next) => dispatchSession({ k: 'seek', t: next })}
-          clipStart={clipStart}
-        />
-      </DockFrame>
       <PoseDock
         clip={clip}
         instanceId={selectedId}
@@ -191,6 +179,7 @@ function Docks({
     </div>
   );
 }
+
 
 
 

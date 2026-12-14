@@ -3,7 +3,7 @@
 // 顺序照抄 B3c 的三条（写盘成功才更新 store、用后端写回的那份替换内存）：
 // 反过来做会留下一份"看起来刚拖过"的假文档。
 import { useCallback, useState } from 'react';
-import { sceneStore } from '../state.ts';
+import { sceneStore, setMoveStatus } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { commitInstance } from '../commit.ts';
 import { findClip } from '../lookup.ts';
@@ -37,9 +37,14 @@ export function useMoveInstance(): MoveHandle {
         return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
       });
       setStatus(`已平移 ${ids.length} 个 · 写入 ${file}（${result.ms} ms）`);
+      setMoveStatus(`已平移 ${ids.length} 个（${result.ms} ms）`);
       return true;
     } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      const why = `没写进去：${error instanceof Error ? error.message : String(error)}`;
+      setStatus(why);
+      // 工具栏在另一个组件里，看不到这份 hook 的 status：拖失败必须也落到小 store，
+      // 否则"拖了一下没反应"就成了静默失败（本段没块的实例、0 位移都会走到这里）。
+      setMoveStatus(why);
       return false;
     } finally {
       setBusy(false);
@@ -48,3 +53,4 @@ export function useMoveInstance(): MoveHandle {
 
   return { move, status, busy };
 }
+

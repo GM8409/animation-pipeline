@@ -1,0 +1,46 @@
+// 时间轴坞（外面那层 DockFrame + 两次 seek 的换算）。
+//
+// 为什么单独一个文件：① `Docks` 会被尺寸门禁盯上；② 这里有一处**只有这个坞知道**的换算——
+// 播放头拖出来的是"段内时刻"，而 `seek` 收的是"全片世界时刻"，加减 `clipStart` 得贴着坞做。
+import type { Clip } from '../../../contract/schema/clip.ts';
+import type { Secs } from '../../../contract/types.ts';
+import { DockFrame } from '../../components/dock/DockFrame.tsx';
+import { dispatchSession } from '../commands.ts';
+import type { BehaviorPatch } from '../patch.ts';
+import type { ClipSpan } from '../spans.ts';
+import { TimelineDock } from './TimelineDock.tsx';
+
+export interface TimelineFrameProps {
+  readonly clip: Clip | null;
+  readonly instanceId: string | null;
+  readonly beats: readonly { at: Secs; intent?: string }[];
+  readonly bid: string | null;
+  readonly onSelectBid: (bid: string | null) => void;
+  readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
+  /** 播放头在本段内的时刻。 */
+  readonly at: number;
+  /** 这一段在全片里的起点。 */
+  readonly clipStart: number;
+  readonly spans: readonly ClipSpan[];
+}
+
+export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdit, at, clipStart, spans }: TimelineFrameProps) {
+  return (
+    <DockFrame id="timeline" title="时间轴">
+      <TimelineDock
+        clip={clip}
+        instanceId={instanceId}
+        beats={beats}
+        selectedBid={bid}
+        onSelectBid={onSelectBid}
+        onEdit={onEdit}
+        local={at}
+        // 坞里拖出来的是段内时刻，`seek` 要的是全片时刻：在这里加回段起点。
+        onSeek={(local) => dispatchSession({ k: 'seek', t: clipStart + local })}
+        spans={spans}
+        onSeekGlobal={(global) => dispatchSession({ k: 'seek', t: global })}
+        clipStart={clipStart}
+      />
+    </DockFrame>
+  );
+}

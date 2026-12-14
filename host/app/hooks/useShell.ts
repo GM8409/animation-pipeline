@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useSnap } from '../../store/useSnap.ts';
 import { perf } from '../../perf.ts';
-import { sceneStore, timelineStore } from '../state.ts';
+import { moveStatusStore, sceneStore, timelineStore } from '../state.ts';
 import { totalDuration } from '../commands.ts';
 import { useSceneLoad } from './useSceneLoad.ts';
 import { useStage } from './useStage.ts';
@@ -23,6 +23,7 @@ export function useShell() {
   const selectedId = useSnap(timelineStore, (snapshot) => snapshot.selectedId);
   const selection = useSnap(timelineStore, (snapshot) => snapshot.selection);
   const bid = useSnap(timelineStore, (snapshot) => snapshot.bid);
+  const moveStatus = useSnap(moveStatusStore, (snapshot) => snapshot.text);
   const stage = useStage(state.scene, state.root);
   const edits = useEditClip();
   const poses = usePoseEdit();
@@ -40,6 +41,7 @@ export function useShell() {
     selectedId,
     selection,
     bid,
+    moveStatus,
     stage,
     edits,
     poses,
@@ -54,3 +56,4 @@ export function useShell() {
 }
 
 export type Shell = ReturnType<typeof useShell>;
+

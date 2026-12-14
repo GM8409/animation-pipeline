@@ -48,7 +48,8 @@ export function ToolBar({
         data-testid="undo-status"
         title={status}
         style={{
-          color: status === undefined ? '#8a8a96' : status.startsWith('已撤销') ? '#7fb069' : '#d16a6a',
+          // 只按“成功 / 失败”分色：回执以“已”开头就是成功（已撤销 / 已平移 / 已写入 / 已删一块）。
+          color: status === undefined ? '#8a8a96' : status.startsWith('已') ? '#7fb069' : '#d16a6a',
           fontSize: 11,
           overflow: 'hidden',
           whiteSpace: 'nowrap',
