@@ -57,12 +57,25 @@ export function blankBlockOf(action: AddableVerb, id: string, at: number, seed: 
 
 export const isAddableVerb = (value: string): value is AddableVerb => (ADDABLE_VERBS as readonly string[]).includes(value);
 
+/** 这个实例在段内的"故事讲到哪了"：最后一块的末尾（没有块就是 0）。 */
+function tailOf(clip: Clip, id: string): number {
+  let tail = 0;
+  for (const behavior of clip.behaviors) {
+    if (behavior.id === id) tail = Math.max(tail, behavior.at + behavior.dur);
+  }
+  return tail;
+}
+
 /**
  * 一趟到底：默认值 + 顺延，交出一条可以直接落盘的块。
  * 拆成两句让调用方自己拼，等于让每个入口都记一遍"先 blank 再 free"这个顺序。
+ *
+ * **默认起点取 `max(播放头, 这个实例最后一块的末尾)`**（2026-12-15 夜）：手测时连点四个动词，
+ * 播放头还在 0，四条块全叠在 0 秒那一格里——时间轴上看起来像只有一块，画面上也分不清谁在先。
+ * 追加到"故事讲到哪"之后，连点就是一串；想并行仍然把 `at` 改回去。
  */
 export function newBlockFor(clip: Clip, id: string, action: AddableVerb, at: number, seed: BlockSeed): NewBehavior {
-  const blank = blankBlockOf(action, id, at, seed);
+  const blank = blankBlockOf(action, id, Math.max(at, tailOf(clip, id)), seed);
   const spot = freeStartOf(clip, id, action, blank.at, blank.dur);
   return { ...blank, at: spot.at, dur: spot.dur };
 }

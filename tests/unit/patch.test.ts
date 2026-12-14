@@ -230,4 +230,24 @@ describe('加一块的落点（freeStartOf / newBlockFor）', () => {
     expect(block.action).toBe('move');
     expect(block.params).toEqual({ to: { x: -280, y: -50 } });
   });
+
+  it('连点几个动词：一块接一块往后追加，不叠在播放头那一格', () => {
+    // 手测路径：播放头还在 0.58，连点 morph / type / emphasize。
+    // 三条块写的键互不相干，只按"撞键才顺延"会全落在 0.58 —— 时间轴上像只有一块。
+    let clip = intro();
+    const seed = { x: 0, y: 0, w: 320, h: 200 };
+    const ats: number[] = [];
+    for (const verb of ['morph', 'type', 'emphasize'] as const) {
+      const block = newBlockFor(clip, 'A', verb, 0.58, seed);
+      ats.push(block.at);
+      clip = addBehavior(clip, { id: 'A', action: verb, at: block.at, dur: block.dur, params: block.params });
+    }
+    // A 已有块停在 1.2，之后每块默认 0.6 长
+    expect(ats).toEqual([1.2, 1.8, 2.4]);
+  });
+
+  it('播放头在末尾之后：用播放头，不往回退到已讲完的地方', () => {
+    const block = newBlockFor(intro(), 'A', 'morph', 3, { x: 0, y: 0, w: 320, h: 200 });
+    expect(block.at).toBe(3);
+  });
 });
