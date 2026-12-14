@@ -8,6 +8,7 @@ import { targetOf } from '../openProject.ts';
 import { commitPose } from '../commit.ts';
 import { findClip } from '../lookup.ts';
 import type { PoseSet } from '../patch.ts';
+import { useSay } from '../status.ts';
 
 export interface PoseHandle {
   /** 一次拖动 = 一条 `/op`：覆盖当前时刻就改块，没有就新建块。失败写进 `status`，不抛。 */
@@ -17,7 +18,7 @@ export interface PoseHandle {
 }
 
 export function usePoseEdit(): PoseHandle {
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [say, status] = useSay();
   const [busy, setBusy] = useState(false);
 
   const pose = useCallback(async (clipId: string, set: PoseSet): Promise<boolean> => {
@@ -35,10 +36,10 @@ export function usePoseEdit(): PoseHandle {
         const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
         return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
       });
-      setStatus(`已写入 ${set.bone} ${Math.round(set.deg)}°（${result.ms} ms）`);
+      say(`已写入 ${set.bone} ${Math.round(set.deg)}°（${result.ms} ms）`);
       return true;
     } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      say(`没写进去：${error instanceof Error ? error.message : String(error)}`);
       return false;
     } finally {
       setBusy(false);

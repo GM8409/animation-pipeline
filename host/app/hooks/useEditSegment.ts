@@ -12,6 +12,7 @@ import { dispatchSession } from '../commands.ts';
 import { commitAddSegment, commitRemoveSegment } from '../commit-segment.ts';
 import { makeSegment, nextSegmentId } from '../patch-segment.ts';
 import { landSegments } from './land-segment.ts';
+import { useSay } from '../status.ts';
 
 export interface SegmentHandle {
   /** 在末尾加一段，并把播放头跳到它的起点。 */
@@ -22,7 +23,7 @@ export interface SegmentHandle {
 }
 
 export function useEditSegment(): SegmentHandle {
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [say, status] = useSay();
   const [busy, setBusy] = useState(false);
 
   const add = useCallback(async (): Promise<void> => {
@@ -41,11 +42,11 @@ export function useEditSegment(): SegmentHandle {
       // 新段的起点 = 加之前所有段的时长之和（它接在最后）。
       const start = clips.reduce((sum, item) => sum + item.duration, 0);
       dispatchSession({ k: 'seek', t: start });
-      setStatus(`已加一段 ${id} · ${clip.duration}s（${result.ms} ms）`);
+      say(`已加一段 ${id} · ${clip.duration}s（${result.ms} ms）`);
     } catch (error) {
       // 失败可能只写成了前半截（clip 文件落了、登记没落）：磁盘上会留一个孤儿文件，
       // 不影响工程可读，但要说出来，不然"重试"看起来像什么都没发生。
-      setStatus(`没加进去：${error instanceof Error ? error.message : String(error)}`);
+      say(`没加进去：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -62,9 +63,9 @@ export function useEditSegment(): SegmentHandle {
       landSegments(result);
       // 删掉的可能是播放头所在的那段：原地 seek 一次，`clampT` 会按新的总长把它夹回去。
       dispatchSession({ k: 'seek', t: timelineStore.get().t });
-      setStatus(`已删一段 ${id}（${result.ms} ms）· Ctrl+Z 可还原`);
+      say(`已删一段 ${id}（${result.ms} ms）· Ctrl+Z 可还原`);
     } catch (error) {
-      setStatus(`没删掉：${error instanceof Error ? error.message : String(error)}`);
+      say(`没删掉：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }

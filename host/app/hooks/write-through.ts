@@ -11,6 +11,7 @@ import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { findClip } from '../lookup.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
+import { useSay } from '../status.ts';
 
 type Clip = Exclude<ReturnType<typeof findClip>['clip'], null>;
 
@@ -30,7 +31,7 @@ export interface WriteThrough {
 }
 
 export function useWriteThrough(): WriteThrough {
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [say, status] = useSay();
   const [busy, setBusy] = useState(false);
 
   const run = useCallback(async (clipId: string, task: Task): Promise<void> => {
@@ -41,9 +42,9 @@ export function useWriteThrough(): WriteThrough {
     setBusy(true);
     try {
       const { clip, file } = findClip(state.scene, clipId);
-      setStatus(await task({ clip, file, target, base: state.hashes[file] }));
+      say(await task({ clip, file, target, base: state.hashes[file] }));
     } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+      say(`没写进去：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { UndoError, undoLast } from '../undo.ts';
+import { useSay } from '../status.ts';
 
 export interface UndoHandle {
   /** 撤上一次写盘。没有可撤的、后端 400、读回失败都写进 `status`，不抛。 */
@@ -16,7 +17,7 @@ export interface UndoHandle {
 }
 
 export function useUndo(): UndoHandle {
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [say, status] = useSay();
   const [busy, setBusy] = useState(false);
 
   const undo = useCallback(async (): Promise<boolean> => {
@@ -29,10 +30,10 @@ export function useUndo(): UndoHandle {
     try {
       const loaded = await undoLast(target);
       sceneStore.set((prev) => ({ ...prev, scene: loaded.scene, hashes: loaded.hashes }));
-      setStatus(`已撤销上一版（${Date.now() - started} ms）`);
+      say(`已撤销上一版（${Date.now() - started} ms）`);
       return true;
     } catch (error) {
-      setStatus(
+      say(
         error instanceof UndoError ? error.message : `没撤成：${error instanceof Error ? error.message : String(error)}`,
       );
       return false;

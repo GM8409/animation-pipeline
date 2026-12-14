@@ -30,6 +30,7 @@ import { useSubEdit } from './hooks/useSubEdit.ts';
 import { useEditSegment } from './hooks/useEditSegment.ts';
 import { subCallbacks } from './docks/sub-callbacks.ts';
 import { spansOf } from './spans.ts';
+import { useStatus } from './status.ts';
 import { textBlocksOf } from '../../runtime/channels.ts';
 
 /** 空段提示的样式：压在画布中央、不挡命中（画布上的点击仍要落到岛上）。 */
@@ -53,6 +54,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
   // 段表的两件编辑（加 / 删）不依赖"当前是哪一段"，所以在 `Editor` 里就地取，
   // 不进 `useShell`——那个钩子是"当前段里的事"，段表本身是它上一层。
   const segments = useEditSegment();
+  const status = useStatus();
   const cut = cutOf(stage, t);
   const blankCut = isBlankCut(cut.clip);
   return (
@@ -86,7 +88,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         t={t}
         total={total}
         onUndo={() => void undo.undo()}
-        status={undo.status}
+        status={status}
       />
       <main className="stage" style={{ position: 'relative' }}>
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
@@ -102,7 +104,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
           selectedIds={selection.shapes}
           onCreate={instances.create}
           // 段长写失败的回执也在这条（不然"改段长报错"没人显示）。
-          status={instances.status ?? edits.status ?? segments.status}
+          status={status}
           onDuration={edits.setDuration}
           onAddSegment={() => void segments.add()}
           onRemoveSegment={(clipId) => void segments.remove(clipId)}
@@ -121,7 +123,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         clearPose={(clipId) => void edits.clearPose(clipId)}
         onPose={poses.pose}
         poseStatus={poses.status}
-        status={undo.status ?? edits.status}
+        status={status}
         onDelete={instances.remove}
       />
     </div>
@@ -194,7 +196,8 @@ function Docks({
   const subEdit = useSubEdit(clipStart);
   const subs = subCallbacks(clip, subEdit);
   // 字幕的回执与行为块的回执同一个位置显示；两边都有话时，先来的（行为块 / 撤销）优先。
-  const shown = status ?? subEdit.status;
+  // 回执只有一份（host/app/status.ts）：字幕、行为块、段、撤销都往那一份里说话。
+  const shown = status;
   return (
     <div className="docks" data-testid="docks">
       {/* 时间轴排第一：剪辑页的主线是"看到块 → 拖块 → 播"，坞区又是竖排滚动，

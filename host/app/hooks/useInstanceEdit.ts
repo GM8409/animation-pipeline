@@ -11,6 +11,7 @@ import { findClip } from '../lookup.ts';
 import type { CommitResult } from '../commit.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import type { NewInstance } from '../patch.ts';
+import { useSay } from '../status.ts';
 
 export interface InstanceHandle {
   /** 造一个实例；`id` 不给就用 `proto` 名（重名会被 `freshId` 顺延成 `A-2`）。 */
@@ -23,7 +24,7 @@ export interface InstanceHandle {
 }
 
 export function useInstanceEdit(): InstanceHandle {
-  const [status, setStatus] = useState<string | undefined>(undefined);
+  const [say, status] = useSay();
   const [busy, setBusy] = useState(false);
 
   /** 三条入口共用的壳：找文件 → 写 → 用写回的那份替换内存 → 记一句状态。`base` 一并透传给 `/op`。 */
@@ -47,10 +48,10 @@ export function useInstanceEdit(): InstanceHandle {
           const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
           return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
         });
-        setStatus(`${ok}（${result.ms} ms）`);
+        say(`${ok}（${result.ms} ms）`);
         return true;
       } catch (error) {
-        setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
+        say(`没写进去：${error instanceof Error ? error.message : String(error)}`);
         return false;
       } finally {
         setBusy(false);

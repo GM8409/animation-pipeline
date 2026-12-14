@@ -82,6 +82,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(1000)
     subs_after = sum(len(channel["blocks"]) for channel in intro()["channels"] if channel["channel"] == "text")
     check("还能加字幕", subs_after == subs_before + 1, f"{subs_before} → {subs_after}")
+    # 回执只有一份（host/app/status.ts）：撤销那句话说出去之后，加字幕这句必须能盖住它。
+    # 否则手测看到的是"我加了字幕，右栏还在说已撤销上一版"，以为没加进去。
+    receipt = page.inner_text('[data-testid="props-status"]')
+    check("加字幕的回执盖住了撤销那句", "字幕" in receipt and "撤销" not in receipt, receipt)
 
     page.locator('[data-testid="rail-projects"]').click()
     page.wait_for_timeout(300)
