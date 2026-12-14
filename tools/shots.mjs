@@ -171,10 +171,12 @@ async function runScript() {
 }
 
 async function main() {
-  if (script === undefined && !snapshot) throw new Error('缺脚本路径：node tools/shots.mjs docs/shots/m0/m0-check.py');
-  if (script !== undefined || reset) handleSnapshot();
-  else if (snapshot) console.log('[shots] --snapshot 只存快照，不跑脚本');
-  if (script === undefined) return;
+  if (script === undefined && !snapshot && !reset) throw new Error('缺脚本路径：node tools/shots.mjs docs/shots/m0/m0-check.py');
+  if (snapshot || reset) handleSnapshot();
+  if (script === undefined) {
+    console.log('[shots] 只动夹具，没跑脚本（--snapshot 存基线 / --reset 复位）');
+    return;
+  }
   await ensureServices();
   const code = await runScript();
   if (keep) console.log('[shots] --keep：服务留着');
