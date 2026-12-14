@@ -226,6 +226,7 @@ function Docks({
         onPose={onPose}
         onClearPose={clearPose}
         onSelectBid={onSelectBid}
+        onSeekLocal={(local) => dispatchSession({ k: 'seek', t: clipStart + local })}
         status={poseStatus}
       />
     </div>

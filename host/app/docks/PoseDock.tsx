@@ -16,6 +16,8 @@ export interface PoseDockProps {
   readonly onPose: (clipId: string, set: { readonly instance: string; readonly bone: string; readonly deg: number; readonly at: number; readonly dur?: number }) => Promise<boolean>;
   readonly onClearPose: (clipId: string) => void;
   readonly onSelectBid: (bid: string | null) => void;
+  /** 把播放头挪到本段内的某一时刻（逐帧按钮用）。 */
+  readonly onSeekLocal: (local: number) => void;
   readonly status?: string;
 }
 
