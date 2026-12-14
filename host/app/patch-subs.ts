@@ -24,11 +24,14 @@ export interface NewSub {
   readonly text?: string;
 }
 
-/** 改一块字幕：只给要改的字段，其余原样。 */
+/** 改一块字幕：只给要改的字段，其余原样。`size` / `color` 给 0 / 空串 = 删掉这个字段（回缺省）。 */
 export interface SubPatch {
   readonly at?: number;
   readonly dur?: number;
   readonly text?: string;
+  readonly size?: number;
+  readonly color?: string;
+  readonly place?: 'bottom' | 'middle' | 'top';
 }
 
 const DEFAULT_DUR = 1.5;
@@ -59,6 +62,25 @@ export function addSub(clip: Clip, sub: NewSub): Clip {
   return withTextBlocks(clip, [...textBlocksOf(clip), block]);
 }
 
+/**
+ * 套样式。空值走 `delete` 而不是写成 `undefined`：文件里留一个 `"size": null` 只会让
+ * zod 拒掉整份文档（`.strict()` + 数值），而"清空回缺省"是合法的编辑动作。
+ */
+function styled(block: TextBlock, patch: SubPatch): TextBlock {
+  const next: TextBlock = { ...block };
+  if (patch.text !== undefined) next.text = patch.text;
+  if (patch.size !== undefined) {
+    if (patch.size > 0) next.size = patch.size;
+    else delete next.size;
+  }
+  if (patch.color !== undefined) {
+    if (patch.color.trim() !== '') next.color = patch.color;
+    else delete next.color;
+  }
+  if (patch.place !== undefined) next.place = patch.place;
+  return next;
+}
+
 /** 改一块字幕。`text` 原样写（允许清空——空的字幕块在画面上不占位，但时间点还在）。 */
 export function patchSub(clip: Clip, bid: string, patch: SubPatch): Clip {
   const blocks = textBlocksOf(clip);
@@ -72,7 +94,7 @@ export function patchSub(clip: Clip, bid: string, patch: SubPatch): Clip {
   const span = fit(clip, at, dur);
 
   const next = blocks.map((block, i) =>
-    i === index ? { ...block, at: span.at, dur: span.dur, text: patch.text === undefined ? block.text : patch.text } : block,
+    i === index ? { ...styled(block, patch), at: span.at, dur: span.dur } : block,
   );
   return withTextBlocks(clip, next);
 }

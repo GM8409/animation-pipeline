@@ -9,6 +9,7 @@ import { useRef } from 'react';
 import type { TextBlock } from '../../../contract/schema/channel.ts';
 import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { SubStyleFields } from './SubStyleFields.tsx';
 import type { SubPatch } from '../patch-subs.ts';
 
 export interface SubPanelProps {
@@ -75,6 +76,7 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
       <Field label="dur">
         <NumberInput label={`${block.bid} dur`} testId={`sub-dur-${block.bid}`} value={block.dur} min={0.05} onCommit={(dur) => onPatch({ dur })} />
       </Field>
+      <SubStyleFields block={block} onPatch={onPatch} />
       <p style={{ color: '#4f4f58', margin: '2px 0', fontSize: 11 }}>改文字按回车或点空白处生效（不会每敲一个字写一次盘）。</p>
       {status === undefined ? null : (
         <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
