@@ -13,6 +13,7 @@ import type { PointerEvent } from 'react';
 import type { DragCommand } from '../../commands';
 import { applyPreview, beginDrag, clearDrag, commandOf, readDrag } from './track-drag.ts';
 import type { DragMode, TrackBehavior } from './track-drag.ts';
+import { BLOCK_H, blockStyle } from './block-look.ts';
 
 export type { TrackBehavior } from './track-drag.ts';
 
@@ -60,7 +61,8 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
   };
 
   return (
-    <div className="behavior-track" data-testid="behavior-track" style={{ position: 'relative' }}>
+    // 块是绝对定位的，容器自己得有高度——否则块压到下面那个坞上去（截图里"属性"标题被块盖住）。
+    <div className="behavior-track" data-testid="behavior-track" style={{ position: 'relative', height: behaviors.length === 0 ? 0 : BLOCK_H }}>
       {behaviors.map((behavior) => (
         <div
           key={behavior.bid}
@@ -68,15 +70,7 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
           data-bid={behavior.bid}
           data-action={behavior.action}
           data-selected={selectedBid === behavior.bid ? '1' : '0'}
-          style={{
-            position: 'absolute',
-            left: behavior.at * pxPerSec,
-            width: behavior.dur * pxPerSec,
-            height: 18,
-            cursor: 'grab',
-            outline: selectedBid === behavior.bid ? '2px solid #6ea8fe' : undefined,
-            outlineOffset: selectedBid === behavior.bid ? 1 : undefined,
-          }}
+          style={blockStyle(behavior.at, behavior.dur, pxPerSec, behavior.action, selectedBid === behavior.bid)}
           onPointerDown={(event) => {
             onSelect?.(behavior.bid);
             start(event, behavior, 'body');
@@ -89,7 +83,7 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
           <span
             className="behavior-edge"
             data-testid={`edge-${behavior.bid}`}
-            style={{ position: 'absolute', right: -3, top: 0, width: 6, height: 18, cursor: 'ew-resize' }}
+            style={{ position: 'absolute', right: -3, top: 0, width: 6, height: BLOCK_H, cursor: 'ew-resize' }}
             onPointerDown={(event) => {
               event.stopPropagation();
               start(event, behavior, 'edge');
@@ -103,3 +97,4 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
     </div>
   );
 }
+

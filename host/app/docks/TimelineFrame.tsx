@@ -27,6 +27,10 @@ export interface TimelineFrameProps {
 export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdit, at, clipStart, spans }: TimelineFrameProps) {
   return (
     <DockFrame id="timeline" title="时间轴">
+      {/* 一行操作提示：手测第一次进来时，没人知道块能拖、空白能点、空格能播。 */}
+      <p data-testid="timeline-hint" style={{ margin: '0 0 4px', color: '#6f6f7a', fontSize: 11 }}>
+        拖块改起点 · 拖右端改时长 · 点空白跳播放头 · 空格播放/停 · Delete 删选中的块
+      </p>
       <TimelineDock
         clip={clip}
         instanceId={instanceId}

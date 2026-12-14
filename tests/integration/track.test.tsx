@@ -165,6 +165,20 @@ describe('BehaviorTrack · 拖右端', () => {
     const { container } = mount(<BehaviorTrack behaviors={three} pxPerSec={100} />);
     expect(() => drag(container, 'b1', 40, 90)).not.toThrow();
   });
+
+  it('拖完以后块上的 data-bid 还在（会话不能占用 React 管的那几个属性）', () => {
+    // 会话键名曾经是 `dataset.bid`，松手时 `clearDrag` 一删就把 React 写的 `data-bid` 抹了：
+    // 之后再点这块，轨道以为点在空白上、把播放头挪走。
+    const { container } = mount(<BehaviorTrack behaviors={three} pxPerSec={100} onCommand={() => {}} />);
+    const block = container.querySelectorAll<HTMLElement>('.behavior-block')[1];
+    if (block === undefined) throw new Error('没有块');
+    act(() => {
+      block.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, pointerId: 1, bubbles: true }));
+      block.dispatchEvent(new PointerEvent('pointermove', { clientX: 160, pointerId: 1, bubbles: true }));
+      block.dispatchEvent(new PointerEvent('pointerup', { clientX: 160, pointerId: 1, bubbles: true }));
+    });
+    expect(block.dataset.bid).toBe('b2');
+  });
 });
 
 describe('Scale · 刻度与拍子', () => {
