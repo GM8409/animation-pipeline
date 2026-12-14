@@ -54,17 +54,19 @@ npm run check                 # 确认 132 文件 / 1105 tests 绿，再动手
 
 ---
 
-## 2. 现状一句话
+## 2. 现状一句话（2026-12-16 更新）
 
-**channel 已经开了一条缝，其余仍是空的**（基线 `0937ada`）：
+**手测链路已经通了**：开工程 → 造实例 → 加/改行为块 → 加段删段 → 加字幕改样式 → 播放 / seek / 撤销。
+剩下的大口子是**跨段承接**（段与段之间实例不接力）与**音频**。
 
-- 剥离结束：`host/app` 已无三态 / 骨树 / 绑定 / 拖骨 / 权重，命令表只剩 `drag.edge`，`state.ts` 只剩 `sceneStore` + `timelineStore`；
-- `3d564a2` 之后 `Clip = { id, duration, entry, exit, channels, behaviors, groups }`，
-  **cam 已是 `channels` 里的一条**（块 `{ bid, at, rect }`），字幕 / 音频 / 标注还没有；
-- 但"新建行为块"没有入口，8 条示例行为全是手写 JSON（见 §0.1 第 3 条）；
+- 剥离结束：`host/app` 已无三态 / 骨树 / 绑定 / 拖骨 / 权重，命令表只剩 `drag.edge`；
+- `Clip = { id, duration, entry, exit, channels, behaviors, groups }`；
+  `channels` 里 **恰好一条 `cam`（块 `{ bid, at, rect }`）、至多一条 `text`（字幕块 `{ bid, at, dur, text, size?/color?/place? }`）**；
+- 段表可加可删（§4 第 5 步），段长在右栏直接改，缩段夹住块、拉长不动块；
+- 字幕 at **允许重叠**（对白压旁白），渲染顺序 = 文件顺序；取景块仍严格递增；
 - `emphasize`（`runtime/evaluate.ts:174` 自注"画面上暂时看不出差别"）与 `point`（`debt.json` 的 `point-no-paint`）
   在检查器里**能点、能改、画面不动**——按 `params.ts` 的 `IMPLEMENTED_VERBS` 全量生控件，这两种要先返回空 + 一句"暂无画面"；
-- 剪辑页**没有 Playwright 脚本**，P3 那条"实机能拖动能播放"目前无法重复验证。
+- 冒烟**已有七套**（`tools/smoke/run.ps1`），不再"无法重复验证"。
 
 细节与逐条证据见 status 文档 §2–§5，这里不重复。
 
@@ -145,14 +147,49 @@ B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
 - 本质是笔法：旧 player 的 `spotlight` / `ring` / `ghostValue` 可直接借形；
 - 等 channel 稳定后再数据化；顺带兑现 `emphasize` 的画面表现（现在只有账本值）。
 
+### 第 5 步 · 段表（加段 / 删段）—— 已完成（2026-12-16）
+
+- 侧栏段列表末尾有「＋ 段」，每行有 ×；段列表从 101 行的 `SidePanel` 抽成 `docks/SegmentList.tsx`。
+- `patch-segment.ts`（纯函数）：`nextSegmentId` 取 seg 号最大值 +1 再避撞名；
+  `makeSegment` 造一个**本身合法**的空段（满画幅取景块 + `cut` 出口 + 空 behaviors）；
+  `dropSegment` 至少留一段，否则 throw。
+- `commit-segment.ts`：加段是**两次 `/op`，先落 `clips/<id>.json` 再改 `project.json`**。
+  顺序反了的话，登记了但文件不在 → 下一次 `/scene` 整个工程读不出来。
+  删段只摘登记、文件留磁盘（撤销栈只写文档，不认"把文件变出来/变没"）。
+- 加完把播放头跳到新段起点（与"加块之后播放头跟着块走"同一条纪律）；删完原地 seek 一次，
+  `clampT` 按新总长夹回去。
+- 负债：`output-reads` 14 → 15（满画幅取景块要读 `project.output`），已写进 `debt.json`。
+
+**没做的**：段之间还没有承接（`entry` / carry 只在账本里认，`evaluateAt` 给 `exists: true`
+但没有姿态，画不出来）。这条要动"单段独立求值"，风险大，等手测提了再做。
+
+---
+
+### 4.1 手测前实测扫到的四个真 bug（2026-12-16）
+
+都是"看着通了、点下去没反应"那一类，共同点是**根因不在算法，在命中与 DOM 归属**：
+
+1. **行为块右端手柄一半抓不住**：`right:-3 / width:6`，溢出块外的那 3px 在 `elementFromPoint`
+   眼里是轨道本身。改成 `right:0 / width:8`（全在块内），并在拖边缘时也选中这块。
+2. **播放过一次之后，seek 后时钟数字不动**：时钟既由 React 渲染 children、又被 `onLiveT`
+   旁路写 `el.textContent`，而 textContent 会换掉 Text 节点 → React 之后一直往孤儿节点里写。
+   新件 `host/components/dom-text.ts`（`writeText` / `useDomText` / `useDomClock`）只改
+   `nodeValue`。摄像页 `cam-clock` 同一个病，一起修了。
+3. **框选把看不见的实例框进来**：`selectBand` 少了一道 `alpha <= 0.01` 过滤，
+   而 `island.hitAll` / `pickAt` 都有——三处判据现在一致。
+4. **坞里的按钮点不动**（第 2 步记过的 `setPointerCapture` 坑）：别的坞以后还会踩，抬头写在 §4 第 2 步。
+
+回归：`tools/smoke/` 已经七套（`run.ps1` 一键）：流程 / 定位与末尾 / 删块 / 段条与播放头 /
+字幕 / 段表 / **播后操作**。最后一套是新加的，专门盯"播放过一次之后核心操作还在不在"——
+那类 bug 单独测每个功能（没播过）全绿，只有连起来才露头。
+
 ---
 
 ## 5. 验收与脚本规范
 
-- 每条能力都要配一份 `docs/shots/m5/clip-*.py`，一条命令跑完，输出 JSON 断言而不是只看截图：
-  `node tools/shots.mjs docs/shots/m5/<脚本>.py [--project projects/_m0check]`，跑完 `git checkout -- docs/shots`。
-- 第一份建议 `m5/clip-basic.py`，六步：打开工程 → 选素材建实例 → 拖动落盘 → 拖行为块改 `dur` →
-  播放 1s 播放头推进 → `Ctrl+Z` 回上一版。
+- 每条能力都要配一份 `tools/smoke/*.py`（`run.ps1` 一键七套，自带复位与起服务），
+  断言写进脚本输出，别只看截图。七套的覆盖面见 §4.1 末尾；**新加交互先问"播过之后再点还灵吗"**，
+  灵不灵就补一条进 `m7-postplay.py`。
 - 包围盒三例必须单独断言：同一素材**部件隔很远** / **有骨** / **绑了骨**，都只出一个盒（设计 §10.4）。
 - 门禁：`npm run check` = `tsc` ×2 + `check-layers` + `check-size` + `check-migrate` + `check-debt` + `vitest run`。
 
@@ -165,5 +202,8 @@ B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
 3. 不加平行数组：字幕 / 音频 / 标注 / 遮罩都走 channel。
 4. 不放宽断言、不加 `retry`、不开 `isolate:true`（实测 9 倍慢）。
 5. `projects/`、`docs/shots/**/*.png` 不进提交；端口 vite **5199** / writer **5180**。
-6. 用户并行在改的三个文件不许碰：`host/components/canvas/raster2d.ts`、
-   `runtime/interpreters/fig-paint.ts`、`text-layout.ts`（做字幕要改 `text-layout` 时先说一声）。
+6. ~~三个并行文件不许碰~~ **已解冻**（2026-12-16 用户确认"另一边早就没改了，直接做"）：
+   `host/components/canvas/raster2d.ts`、`runtime/interpreters/fig-paint.ts`、`text-layout.ts`。
+   动之前照老规矩先 `grep` 定位链路、改完跑 `npm run check`。
+7. **改夹具数据要谨慎**：demo 是别人做的，动任何一条行为块之前先说清"它是为测什么存在的"。
+   现在唯一挂着的是"文字卡被压住"（§4 第 2 步末），那是数据重叠，不是排版错。
