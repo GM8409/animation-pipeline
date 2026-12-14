@@ -55,6 +55,8 @@ def main():
         page.screenshot(path=str(OUT / "31-log-panel.png"))
 
         # 选 board 再删（对象态 Delete），然后 Ctrl+Z 撤回
+        # 件数从现场读，不写死：夹具从 3 件变成 4 件时，写死的 `len == 3` 会把"撤销成功"报成红。
+        before_ids = part_ids()
         page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.keyboard.press("Delete")
@@ -81,7 +83,7 @@ def main():
             "shown_after_check": before_entries >= 1,
             "delete_logged": ("已删" in entries_after_delete) or ("已提交" in entries_after_delete),
             "delete_changed_fixture": "board" not in after_delete,
-            "undo_restored": "board" in restored and len(restored) == 3,
+            "undo_restored": sorted(restored) == sorted(before_ids) and "board" in restored,
             "undo_logged": "撤销" in entries_after_undo or "已撤销" in entries_after_undo,
             "hidden_again": page.locator('[data-testid="paint-log"]').count() == 0,
         }
