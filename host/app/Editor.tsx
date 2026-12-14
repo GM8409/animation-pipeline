@@ -14,8 +14,8 @@ import type { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Shell } from './hooks/useShell.ts';
 import { CanvasArea } from './CanvasArea.tsx';
 import { DockFrame } from '../components/dock/DockFrame.tsx';
-import { Inspector } from './docks/Inspector.tsx';
-import { PoseChannels } from './docks/PoseChannels.tsx';
+import { PropsDock } from './docks/PropsDock.tsx';
+import { PoseDock } from './docks/PoseDock.tsx';
 import { SidePanel } from './SidePanel.tsx';
 import { Rail } from './Rail.tsx';
 import { ToolBar } from './ToolBar.tsx';
@@ -24,6 +24,7 @@ import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
 import { useAddBlock } from './hooks/useAddBlock.ts';
+import { spansOf } from './spans.ts';
 
 export function Editor({ shell }: { readonly shell: Shell }) {
   const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
@@ -84,6 +85,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
         onAddBlock={edits.add}
+        removeBlock={edits.remove}
         clearPose={(clipId) => void edits.clearPose(clipId)}
         onPose={poses.pose}
         poseStatus={poses.status}
@@ -92,6 +94,16 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       />
     </div>
   );
+}
+
+/**
+ * 取这一段的相关量：段内时刻 `at`、段本身 `clip`、这一段在全片里的起点 `clipStart`。
+ * 三处（播放头 / 段条 / 姿态坞）都要用，分开各算一次就会各差一个累加误差。
+ */
+function cutOf(stage: ReturnType<typeof useStage>, t: number) {
+  const at = stage === null ? 0 : clipAt(stage, t).local;
+  const clip = stage === null ? null : clipAt(stage, t).clip;
+  return { clip, at, clipStart: t - at };
 }
 
 /**
@@ -108,6 +120,7 @@ function Docks({
   onSelectBid,
   edit,
   onAddBlock,
+  removeBlock,
   clearPose,
   onPose,
   poseStatus,
@@ -122,14 +135,15 @@ function Docks({
   onSelectBid: (bid: string | null) => void;
   edit: ReturnType<typeof useEditClip>['edit'];
   onAddBlock: ReturnType<typeof useEditClip>['add'];
+  removeBlock: ReturnType<typeof useEditClip>['remove'];
   clearPose: (clipId: string) => void;
   onPose: ReturnType<typeof usePoseEdit>['pose'];
   poseStatus: string | undefined;
   status: string | undefined;
   onDelete: (id: string) => void;
 }) {
-  const clip = stage === null ? null : clipAt(stage, t).clip;
-  const at = stage === null ? 0 : clipAt(stage, t).local;
+  const { clip, at, clipStart } = cutOf(stage, t);
+  const spans = spansOf(scene?.clips ?? []);
   const beats = stage?.project.beats?.beats ?? [];
   const picked = selectedId === null || stage === null ? undefined : frameAt(stage, t).instances.find((view) => view.id === selectedId);
   const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
@@ -137,34 +151,50 @@ function Docks({
   const onAdd = useAddBlock(clip, at, picked, onAddBlock);
   return (
     <div className="docks" data-testid="docks">
-      <DockFrame id="props" title="属性">
-        <Inspector
+      <PropsDock
+        clip={clip}
+        instanceId={selectedId}
+        bid={bid}
+        onSelectBid={onSelectBid}
+        onEdit={edit}
+        onAdd={onAdd}
+        onRemove={(next) => { if (clip !== null) void removeBlock(clip.id, next); }}
+        status={status}
+        onDelete={onDelete}
+      />
+      <DockFrame id="timeline" title="时间轴">
+        <TimelineDock
           clip={clip}
           instanceId={selectedId}
-          bid={bid}
+          beats={beats}
+          selectedBid={bid}
           onSelectBid={onSelectBid}
           onEdit={edit}
-          onAdd={onAdd}
-          status={status}
-          onDelete={onDelete}
+          local={at}
+          onSeek={(next) => dispatchSession({ k: 'seek', t: clipStart + next })}
+          spans={spans}
+          onSeekGlobal={(next) => dispatchSession({ k: 'seek', t: next })}
+          clipStart={clipStart}
         />
       </DockFrame>
-      <DockFrame id="timeline" title="时间轴">
-        <TimelineDock clip={clip} instanceId={selectedId} beats={beats} selectedBid={bid} onSelectBid={onSelectBid} onEdit={edit} />
-      </DockFrame>
-      <DockFrame id="pose" title="姿态通道">
-        <PoseChannels
-          clip={clip}
-          instanceId={selectedId}
-          proto={found?.proto ?? null}
-          bones={bones}
-          at={at}
-          onPose={onPose}
-          onClearPose={clearPose}
-          onSelectBid={onSelectBid}
-          status={poseStatus}
-        />
-      </DockFrame>
+      <PoseDock
+        clip={clip}
+        instanceId={selectedId}
+        proto={found?.proto ?? null}
+        bones={bones}
+        at={at}
+        onPose={onPose}
+        onClearPose={clearPose}
+        onSelectBid={onSelectBid}
+        status={poseStatus}
+      />
     </div>
   );
 }
+
+
+
+
+
+
+

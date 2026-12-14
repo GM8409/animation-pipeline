@@ -17,6 +17,11 @@ export interface ClockOptions {
   readonly requestFrame?: (callback: (time: number) => void) => number;
   readonly cancelFrame?: (handle: number) => void;
   readonly loop?: boolean;
+  /**
+   * 从第几秒开始（缺省 0）。剪辑页要"从播放头那里开始播"：在 2.0s 处按播放
+   * 却从头放，是最容易被当成 bug 的手感问题。
+   */
+  readonly from?: Secs;
 }
 
 export interface Clock {
@@ -35,7 +40,7 @@ export function createClock(options: ClockOptions): Clock {
   const cancel = options.cancelFrame ?? ((handle) => cancelAnimationFrame(handle));
   const loop = options.loop ?? true;
 
-  let t = 0;
+  let t = Math.min(Math.max(options.from ?? 0, 0), options.duration);
   let last = now();
   let handle: number | null = null;
   let running = false;

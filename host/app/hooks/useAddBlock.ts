@@ -7,6 +7,8 @@ import { useCallback } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import { newBlockFor } from '../add-block.ts';
 import type { AddableVerb } from '../add-block.ts';
+import { nextBid } from '../bid.ts';
+import { dispatchSession } from '../commands.ts';
 import type { NewBehavior } from '../patch-add.ts';
 
 /** 只取用得上的三个量：不绑 `InstanceView` 整个类型，免得钩子跟着渲染层漂。 */
@@ -26,6 +28,10 @@ export function useAddBlock(
     (action: AddableVerb): void => {
       if (clip === null || view === undefined) return;
       void add(clip.id, newBlockFor(clip, view.id, action, at, { x: view.at.x, y: view.at.y, w: view.box.w, h: view.box.h }));
+      // 加完就选中它：检查器只展开选中的那一块，不选的话"加了一块"在右栏看不出变化，
+      // 人还得自己去列表里找刚加的那条。`nextBid(clip)` 与 `addBehavior` 内部算的是同一个值
+      // （同一份 clip、同一套顺延规则），所以这里不用等写盘回执。
+      dispatchSession({ k: 'select.bid', bid: nextBid(clip) });
     },
     [clip, at, view, add],
   );

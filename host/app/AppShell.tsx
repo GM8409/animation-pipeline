@@ -3,22 +3,30 @@
 // 2026-12-13：剪辑页只保留“空格播放/暂停”。Tab / Esc / 1/2/3 是绘画台的三态与编辑子面，
 // 不属于剪辑页；这里不再转发模式快捷键。
 import { useEffect } from 'react';
+import { clipAt } from '../../runtime/render.ts';
 import { dispatchSession } from './commands.ts';
 import { EarlyShell } from './EarlyShell.tsx';
 import { Editor } from './Editor.tsx';
 import { useShell } from './hooks/useShell.ts';
+import type { Shell } from './hooks/useShell.ts';
 
 export function AppShell() {
   const shell = useShell();
-  useKeys(shell.playing, () => void shell.undo.undo());
+  useKeys(shell, () => void shell.undo.undo());
   if (shell.state.root === null || shell.state.loading || shell.state.error !== null) {
     return <EarlyShell state={shell.state} />;
   }
   return <Editor shell={shell} />;
 }
 
-/** 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘；与按钮同源，都走 `dispatchSession` / 同一个 undo。 */
-function useKeys(playing: boolean, onUndo: () => void): void {
+/**
+ * 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘、Delete/Backspace 删掉选中的那一块。
+ *
+ * 三条都与按钮同源：播放走 `dispatchSession`、撤销走同一个 `undo`、删块走 `edits.remove`。
+ * 删块只在"选中了一块"时生效——没选中时按 Delete 不该动任何东西（画布上的实例删除走属性坞的按钮）。
+ */
+function useKeys(shell: Shell, onUndo: () => void): void {
+  const { playing, bid, stage, t, edits } = shell;
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -28,11 +36,21 @@ function useKeys(playing: boolean, onUndo: () => void): void {
         onUndo();
         return;
       }
+      if ((event.code === 'Delete' || event.code === 'Backspace') && bid !== null) {
+        event.preventDefault();
+        if (stage !== null) {
+          const clipId = clipAt(stage, t).clip.id;
+          void edits.remove(clipId, bid);
+          dispatchSession({ k: 'select.bid', bid: null });
+        }
+        return;
+      }
       if (event.code !== 'Space') return;
       event.preventDefault();
       dispatchSession({ k: playing ? 'pause' : 'play' });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [playing, onUndo]);
+  }, [playing, bid, stage, t, edits, onUndo]);
 }
+

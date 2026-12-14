@@ -31,6 +31,8 @@ export interface InspectorProps {
   readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
   /** 加一条行为块；不给就不显示入口（绘画台里没有这个概念）。 */
   readonly onAdd?: (action: AddableVerb) => void;
+  /** 删掉选中的这条块（删错 Ctrl+Z 能还原）。 */
+  readonly onRemove?: (bid: string) => void;
   readonly onDelete?: (id: string) => void;
   readonly status?: string;
 }
@@ -175,7 +177,7 @@ function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void 
 }
 
 /** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRemove, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -217,6 +219,16 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDe
                 <NumberInput label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
               </Field>
               <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
+              {onRemove === undefined ? null : (
+                <button
+                  type="button"
+                  data-testid={`del-${behavior.bid}`}
+                  onClick={() => onRemove(behavior.bid)}
+                  style={{ fontSize: 11, color: '#d16a6a', background: 'transparent', border: '1px solid #3a2a2a', borderRadius: 3, padding: '0 6px', cursor: 'pointer', marginTop: 4 }}
+                >
+                  删除这块
+                </button>
+              )}
             </div>
           ) : null}
         </div>
@@ -229,3 +241,4 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDe
     </div>
   );
 }
+
