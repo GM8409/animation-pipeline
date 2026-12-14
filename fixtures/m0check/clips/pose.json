@@ -1,0 +1,31 @@
+{
+  "id": "pose",
+  "duration": 3,
+  "entry": [],
+  "exit": { "kind": "cut" },
+  "channels": [
+    {
+      "id": "cam",
+      "channel": "cam",
+      "blocks": [{ "bid": "k0", "at": 0, "rect": { "x": -960, "y": -540, "w": 1920, "h": 1080 } }]
+    }
+  ],
+  "behaviors": [
+    {
+      "bid": "b1",
+      "id": "A",
+      "action": "appear",
+      "at": 0,
+      "dur": 0.4,
+      "params": { "proto": "arm", "x": -200, "y": -20 }
+    },
+    {
+      "bid": "b2",
+      "id": "A",
+      "action": "pose:fore",
+      "at": 0.6,
+      "dur": 0.8,
+      "params": { "deg": -45 }
+    }
+  ]
+}

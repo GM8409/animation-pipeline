@@ -93,16 +93,20 @@ function pythonOf() {
 const started = [];
 
 /**
- * 夹具快照 / 复位（2026-12-15 加）。
+ * 夹具快照 / 复位（2026-12-15 加；口径见 `docs/reviews/2026-12-15-fixture-spec.md`）。
  *
- * 30 条脚本共用 `projects/_m0check` 这一份可变夹具：前一条把部件画上去、把面删掉、把图层锁上，
- * 后一条就在另一个世界里跑。全跑一遍 7 条红，全是这一类（笔落不到部件上 → `paint-done` 一直是禁用态），
- * 但"红"和"真回归"从输出上分不开。所以：
- *   - `--snapshot`：把当前夹具存成 `projects/.m0check-base`（一次，手工确认它干净时拍）；
- *   - `--reset`：跑之前从快照恢复，让每条脚本面对同一个世界。
- * 脚本里的路径是写死的（`E:/.../projects/_m0check`），所以复位必须在这里做，而不是换 --project。
+ * 29 条脚本共用 `projects/_m0check` 这一份可变夹具，而它**不入库**（`.gitignore` 的 `/projects/*`）：
+ * 前一条把部件画上去、把面删掉、把图层锁上，后一条就在另一个世界里跑；谁在一台机器上把夹具弄脏了，
+ * 别人的"红"就再也解释不清。所以定成：
+ *   - **基线入库**：`fixtures/m0check/`（`.bak` 不入），可 review、谁拉下来都一样；
+ *   - `--reset`：跑前从基线恢复，让每条脚本面对同一个世界；
+ *   - `--snapshot`：用工作副本**覆盖**基线——这是显式动作，做完要跟一次全量复跑。
+ * 为什么必须字节冻结、不按语义重建：画布是 `fitOf(内容包围盒)` 居中等比（`paint-geom.ts:21`），
+ * 夹具里多一条残留笔迹都会改掉所有点击的落点（实测见 spec 文档 §4）。
+ * 脚本里的路径是写死的（`E:/.../projects/_m0check`），所以复位只能在这里做，不是换 --project。
  */
-const BASE_BACKUP = path.join(ROOT, 'projects', '.m0check-base');
+const FIXTURE = path.join(ROOT, 'fixtures', 'm0check');
+const LEGACY_BACKUP = path.join(ROOT, 'projects', '.m0check-base');
 
 function copyDir(from, to) {
   rmSync(to, { recursive: true, force: true });
@@ -111,14 +115,17 @@ function copyDir(from, to) {
 
 function handleSnapshot() {
   const live = path.resolve(ROOT, project);
+  const base = existsSync(FIXTURE) ? FIXTURE : LEGACY_BACKUP;
   if (snapshot) {
-    copyDir(live, BASE_BACKUP);
-    console.log(`[shots] 夹具快照：${project} → projects/.m0check-base`);
+    copyDir(live, FIXTURE);
+    console.log(`[shots] 夹具基线更新：${project} → fixtures/m0check（记得全量复跑一遍再提交）`);
   }
   if (reset) {
-    if (!existsSync(BASE_BACKUP)) throw new Error('没有快照可复位：先手工把夹具弄干净，再跑一次 --snapshot');
-    copyDir(BASE_BACKUP, live);
-    console.log(`[shots] 夹具复位：projects/.m0check-base → ${project}`);
+    if (!existsSync(base)) {
+      throw new Error('没有基线可复位：先把夹具弄成想要的样子，跑一次 `--snapshot`（会写 fixtures/m0check）');
+    }
+    copyDir(base, live);
+    console.log(`[shots] 夹具复位：${path.relative(ROOT, base)} → ${project}`);
   }
 }
 

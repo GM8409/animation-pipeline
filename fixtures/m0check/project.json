@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "bones",
+  "title": "bones · 骨架态手测",
+  "clips": [
+    {
+      "clip": "pose",
+      "file": "clips/pose.json"
+    }
+  ],
+  "output": {
+    "w": 1920,
+    "h": 1080
+  },
+  "framing": {
+    "aspect": 1.7777777777777777,
+    "lock": true
+  },
+  "beats": {
+    "bpm": 120,
+    "beats": [
+      {
+        "at": 0,
+        "intent": "gap"
+      },
+      {
+        "at": 1,
+        "intent": "contrast",
+        "note": "前臂抬起"
+      }
+    ]
+  },
+  "background": "#101014",
+  "prototypes": [
+    "prototypes/arm/proto.json",
+    "prototypes/twoquad/proto.json"
+  ]
+}
