@@ -254,6 +254,13 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRe
                 <NumberInput label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
               </Field>
               <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
+              {behavior.action === 'emphasize' || behavior.action === 'point' ? (
+                // 这两种动作只进账本（`runtime/evaluate.ts` 有自注），参数改了画面也不动。
+                // demo 的 body 段就有一条 `point`、outro 段有一条 `emphasize`：不点明就是"改了没反应"。
+                <p data-testid={`no-picture-${behavior.bid}`} style={{ color: '#8a8a96', fontSize: 11, margin: '2px 0' }}>
+                  这个动作只记进账本，画面上暂时看不出来
+                </p>
+              ) : null}
               {onRemove === undefined ? null : (
                 <button
                   type="button"

@@ -123,6 +123,23 @@ describe('Inspector · 改值', () => {
     expect(document.querySelector('[data-testid="dur-b2"]')).toBeNull();
   });
 
+  it('点开 emphasize / point 的块：明说"画面上看不出来"', async () => {
+    // demo 的 outro 有 emphasize、body 有 point，两种都只进账本。不说一句，人改完参数看画面纹丝不动。
+    const quiet = clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'emphasize', at: 1, dur: 0.4, params: {} },
+    ]);
+    await act(async () => {
+      root.render(<Inspector {...opened('b2')} clip={quiet} instanceId="A" onEdit={() => {}} />);
+    });
+    expect(document.querySelector('[data-testid="no-picture-b2"]')).not.toBeNull();
+    // 有画面的块不该挂这条
+    await act(async () => {
+      root.render(<Inspector {...opened('b1')} clip={quiet} instanceId="A" onEdit={() => {}} />);
+    });
+    expect(document.querySelector('[data-testid="no-picture-b1"]')).toBeNull();
+  });
+
   it('改 dur 并离开输入框：回调带 clipId + bid + 只含改动的 patch', async () => {
     const calls: [string, string, BehaviorPatch][] = [];
     await act(async () => {
