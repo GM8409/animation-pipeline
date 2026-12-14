@@ -7,7 +7,7 @@ import type { sceneStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { SideView } from './Rail.tsx';
-import { SegmentRow } from './docks/SegmentRow.tsx';
+import { SegmentList } from './docks/SegmentList.tsx';
 import { ProtoPicker } from './docks/ProtoPicker.tsx';
 
 export function SidePanel({
@@ -20,6 +20,8 @@ export function SidePanel({
   onCreate,
   status,
   onDuration,
+  onAddSegment,
+  onRemoveSegment,
 }: {
   readonly state: ReturnType<typeof sceneStore.get>;
   readonly stage: ReturnType<typeof useStage>;
@@ -32,6 +34,9 @@ export function SidePanel({
   readonly status: string | undefined;
   /** 改段长（剪辑页才有）；不给就把段长当只读显示（绘画台没有段）。 */
   readonly onDuration?: (clipId: string, duration: number) => void;
+  /** 加一段 / 删一段（剪辑页才有）。 */
+  readonly onAddSegment?: () => void;
+  readonly onRemoveSegment?: (clipId: string) => void;
 }) {
   const scene = state.scene;
   // 后画的在上层：列表倒序，与画布的点选优先级一致。
@@ -47,20 +52,14 @@ export function SidePanel({
           </div>
 
           <h2>段</h2>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {(scene?.clips ?? []).map((clip, index) => {
-              const start = (scene?.clips ?? []).slice(0, index).reduce((sum, item) => sum + item.duration, 0);
-              return (
-                <SegmentRow
-                  key={clip.id}
-                  id={clip.id}
-                  duration={clip.duration}
-                  onJump={() => dispatchSession({ k: 'seek', t: start })}
-                  onDuration={onDuration === undefined ? undefined : (next) => onDuration(clip.id, next)}
-                />
-              );
-            })}
-          </ul>
+          <SegmentList
+            clips={scene?.clips ?? []}
+            onJump={(start) => dispatchSession({ k: 'seek', t: start })}
+            onDuration={onDuration}
+            onAdd={onAddSegment}
+            onRemove={onRemoveSegment}
+            canRemove={(scene?.clips.length ?? 0) > 1}
+          />
 
           <ProtoPicker prototypes={scene?.prototypes ?? []} disabled={stage === null} onCreate={onCreate} />
           {status === undefined ? null : (

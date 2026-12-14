@@ -13,10 +13,10 @@
     },
     {
       "id": "output-reads",
-      "where": "runtime/render.ts×3 / host/app/canvas/canvas-viewport.ts×1 / host/app/hooks/useCanvasIsland.ts×2 / host/cam/CamShell.tsx×1 / host/cam/WorldView.tsx×1 / host/film/main.ts×2 / host/paint/canvas/paint-scene.ts×2 / host/play/main.ts×2（`node tools/check-debt.mjs --show` 随时重列）",
-      "count": 14,
-      "what": "`project.output` 被 14 处（按行）各读一次（B4 复盘时 5 处；B5b/B5c 加 film 入口与画布挂载，M0–M4 的绘画台又加了 paint-scene 2 处）",
-      "impact": "改输出尺寸要改 14 处，漏一处就是两套尺寸。行号已漂过一轮（原记的 film 98,99 实际是 play），故改为记\"文件×处数\"，不记行号",
+      "where": "runtime/render.ts×3 / host/app/canvas/canvas-viewport.ts×1 / host/app/hooks/useCanvasIsland.ts×2 / host/app/hooks/useEditSegment.ts×1 / host/cam/CamShell.tsx×1 / host/cam/WorldView.tsx×1 / host/film/main.ts×2 / host/paint/canvas/paint-scene.ts×2 / host/play/main.ts×2（`node tools/check-debt.mjs --show` 随时重列）",
+      "count": 15,
+      "what": "`project.output` 被 15 处（按行）各读一次（B4 复盘时 5 处；B5b/B5c 加 film 入口与画布挂载，M0–M4 的绘画台又加了 paint-scene 2 处；2026-12-16 加段要造满画幅取景块，useEditSegment 读了 1 处）",
+      "impact": "改输出尺寸要改 15 处，漏一处就是两套尺寸。行号已漂过一轮（原记的 film 98,99 实际是 play），故改为记\"文件×处数\"，不记行号",
       "plan": "收敛成 runtime/framing.ts 的 layoutOfStage(project)，host 只读 layout；见 todo-paint-debt.md §1"
     },
     {

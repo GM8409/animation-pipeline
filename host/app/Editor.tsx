@@ -25,11 +25,15 @@ import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineFrame } from './docks/TimelineFrame.tsx';
 import { useAddBlock } from './hooks/useAddBlock.ts';
 import { useSubEdit } from './hooks/useSubEdit.ts';
+import { useEditSegment } from './hooks/useEditSegment.ts';
 import { subCallbacks } from './docks/sub-callbacks.ts';
 import { spansOf } from './spans.ts';
 
 export function Editor({ shell }: { readonly shell: Shell }) {
   const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
+  // 段表的两件编辑（加 / 删）不依赖"当前是哪一段"，所以在 `Editor` 里就地取，
+  // 不进 `useShell`——那个钩子是"当前段里的事"，段表本身是它上一层。
+  const segments = useEditSegment();
   return (
     <div
       className="shell"
@@ -76,8 +80,10 @@ export function Editor({ shell }: { readonly shell: Shell }) {
           selectedIds={selection.shapes}
           onCreate={instances.create}
           // 段长写失败的回执也在这条（不然"改段长报错"没人显示）。
-          status={instances.status ?? edits.status}
+          status={instances.status ?? edits.status ?? segments.status}
           onDuration={edits.setDuration}
+          onAddSegment={() => void segments.add()}
+          onRemoveSegment={(clipId) => void segments.remove(clipId)}
         />
       ) : null}
       <Docks

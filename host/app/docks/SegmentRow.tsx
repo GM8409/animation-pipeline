@@ -13,9 +13,11 @@ export interface SegmentRowProps {
   readonly duration: number;
   readonly onJump: () => void;
   readonly onDuration?: (duration: number) => void;
+  /** 删这一段（只摘登记，文件留在磁盘）。不给就不显示删除按钮（绘画台没有段）。 */
+  readonly onDelete?: () => void;
 }
 
-export function SegmentRow({ id, duration, onJump, onDuration }: SegmentRowProps) {
+export function SegmentRow({ id, duration, onJump, onDuration, onDelete }: SegmentRowProps) {
   const draft = useRef<string | null>(null);
   const commit = (input: HTMLInputElement): void => {
     const raw = draft.current;
@@ -67,6 +69,17 @@ export function SegmentRow({ id, duration, onJump, onDuration }: SegmentRowProps
         />
       )}
       <span className="muted">s</span>
+      {onDelete === undefined ? null : (
+        <button
+          type="button"
+          data-testid={`del-segment-${id}`}
+          title="删掉这一段（文件留在磁盘，Ctrl+Z 可还原登记）"
+          onClick={onDelete}
+          style={{ marginLeft: 6, background: 'transparent', border: '1px solid #2c2c36', borderRadius: 4, color: '#c8c8d0', cursor: 'pointer', padding: '0 5px' }}
+        >
+          ×
+        </button>
+      )}
     </li>
   );
 }
