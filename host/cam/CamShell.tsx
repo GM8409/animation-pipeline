@@ -19,6 +19,8 @@ import { sceneStore } from '../app/state.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useStage } from '../app/hooks/useStage.ts';
 import { createClock } from '../components/clock/clock.ts';
+import { useDomClock } from '../components/dom-text.ts';
+import { useCamClock } from './useCamClock.ts';
 import { KeyTrack } from '../components/widgets/KeyTrack.tsx';
 import { CamDock } from './CamDock.tsx';
 import { WorldView } from './WorldView.tsx';
@@ -70,7 +72,7 @@ function CamBody({ stage }: { stage: Stage }) {
   const selected = useSnap(camStoreT, (snapshot) => snapshot.keyAt);
   const drag = useSnap(camStoreT, (snapshot) => snapshot.drag);
   const viewRef = useRef<WorldViewHandle | null>(null);
-  const clockText = useRef<HTMLSpanElement | null>(null);
+  const clock = useDomClock(t.toFixed(2));
   const { edit, status, busy } = useEditCam();
 
   const { clip, local } = clipAt(stage, t);
@@ -92,24 +94,8 @@ function CamBody({ stage }: { stage: Stage }) {
     perf().mounts += 1;
   }, [stage]);
 
-  // 播放：时钟直写世界层，不经 React、不写 store；暂停才把播放头交回。
-  useEffect(() => {
-    if (!playing || total <= 0) return;
-    let lastT = 0;
-    const clock = createClock({
-      duration: total,
-      onFrame: (frameT) => {
-        lastT = frameT;
-        viewRef.current?.draw(frameT);
-        if (clockText.current !== null) clockText.current.textContent = frameT.toFixed(2);
-      },
-    });
-    clock.start();
-    return () => {
-      clock.stop();
-      if (lastT > 0) camStoreT.set((prev) => ({ ...prev, t: lastT }));
-    };
-  }, [playing, total, stage]);
+  // 播放：时钟直写世界层与那串数字，不经 React、不写 store；暂停才把播放头交回。
+  useCamClock({ playing, total, stage, view: viewRef, writeClock: clock.write });
 
   const patch = (rect: Box): void => {
     void edit(clip.id, { kind: 'rect', at: keyAt, rect });
@@ -135,9 +121,7 @@ function CamBody({ stage }: { stage: Stage }) {
             {playing ? '暂停' : '播放'}
           </button>
           <span className="muted">
-            <span ref={clockText} data-testid="cam-clock">
-              {t.toFixed(2)}
-            </span>{' '}
+            <span ref={clock.attach} data-testid="cam-clock" />{' '}
             / {total.toFixed(2)} s
           </span>
         </div>

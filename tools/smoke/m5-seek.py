@@ -78,6 +78,14 @@ with sync_playwright() as p:
         back = pg.locator('[data-testid^="instance-"]').count()
         check("撤销把它加回来", back == before, f"{back}")
 
+    # 回归（2026-12-16）：播放过一次之后，时钟还得跟着 seek 走。
+    # 当时的 bug 是 `el.textContent = ...` 把 React 的 Text 节点换掉了——之后 React 把新数字写进
+    # 已经脱离文档的旧节点，画面跟着 seek 动、数字冻在暂停那一刻，看起来像"seek 坏了"。
+    pg.locator('[data-testid="clip-bar"] button').first.click()
+    pg.wait_for_timeout(600)
+    clock = pg.locator('[data-testid="clock"]').inner_text()
+    check("播过之后点段条回 0.00，时钟得跟着走", clock.strip().startswith("0.00"), clock)
+
     check("无页面报错", errs == [], str(errs[:2]))
     pg.screenshot(path=str(REPO / "docs" / "shots" / "m5") + "/32-seek.png")
     b.close()

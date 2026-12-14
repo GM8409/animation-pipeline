@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { dispatchSession } from './commands.ts';
 import { onLiveT } from './live-t.ts';
 import { playUrl } from './play-url.ts';
+import { writeText } from '../components/dom-text.ts';
 
 export function ToolBar({
   playing,
@@ -22,14 +23,19 @@ export function ToolBar({
   readonly status?: string;
 }) {
   // 播放中每帧只改这一个 span 的文字（不经过 store、不重渲染整棵树）；暂停后 store 回写同一帧，
-  // React 渲染出来的字与这里最后写的完全一致，不会跳一下。
+// React 渲染出来的字与这里最后写的完全一致，不会跳一下。
+  //
+  // 2026-12-16：span 里**不再有 children**。曾经它既是 React 的子节点、又被 `textContent` 旁路改，
+  // 而 `textContent` 会换掉 Text 节点——播放过一次之后 React 就开始往孤儿节点里写，
+  // 时钟冻在暂停那一刻（症状：seek 之后画布动了、数字不动）。改走 `writeText` 的固定节点。
   const clockRef = useRef<HTMLSpanElement | null>(null);
+  const clockNode = useRef<Text | null>(null);
+  const writeClock = (text: string): void => writeText(clockRef.current, clockNode, text);
+  // 每次渲染后校正一次（关掉播放、seek、换段都靠它），与旁路写的是同一个节点。
+  useEffect(() => writeClock(`${t.toFixed(2)} / ${total.toFixed(2)} s`));
   useEffect(
-    () =>
-      onLiveT((live) => {
-        const el = clockRef.current;
-        if (el !== null) el.textContent = `${live.toFixed(2)} / ${total.toFixed(2)} s`;
-      }),
+    () => onLiveT((live) => writeClock(`${live.toFixed(2)} / ${total.toFixed(2)} s`)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- writeClock 每次渲染都是新函数，但它只碰 ref
     [total],
   );
   return (
@@ -37,9 +43,7 @@ export function ToolBar({
       <button type="button" data-testid="play" onClick={() => dispatchSession({ k: playing ? 'pause' : 'play' })}>
         {playing ? '暂停' : '播放'}
       </button>
-      <span className="muted" data-testid="clock" ref={clockRef}>
-        {t.toFixed(2)} / {total.toFixed(2)} s
-      </span>
+      <span className="muted" data-testid="clock" ref={clockRef} />
       <span className="toolbar-gap" />
       {/* 放映：新标签打开 play 页。剪辑页的播放是"看着块走"，放映是"看成品"——同一个工程、同一份 render。 */}
       <button
