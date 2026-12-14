@@ -20,13 +20,15 @@ export function AppShell() {
 }
 
 /**
- * 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘、Delete/Backspace 删掉选中的那一块。
+ * 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘、Delete/Backspace 删掉选中的那一块、
+ * 方向键微移选中的实例（Shift = 10 像素）。
  *
- * 三条都与按钮同源：播放走 `dispatchSession`、撤销走同一个 `undo`、删块走 `edits.remove`。
- * 删块只在"选中了一块"时生效——没选中时按 Delete 不该动任何东西（画布上的实例删除走属性坞的按钮）。
+ * 都与按钮同源：播放走 `dispatchSession`、撤销走同一个 `undo`、删块走 `edits.remove`、
+ * 位移走拖动那条 `commitInstance`。删块只在"选中了一块"时生效——没选中时按 Delete 不该动任何东西
+ * （画布上的实例删除走属性坞的按钮）。
  */
 function useKeys(shell: Shell, onUndo: () => void): void {
-  const { playing, bid, stage, t, edits } = shell;
+  const { playing, bid, stage, t, edits, nudge } = shell;
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -45,12 +47,26 @@ function useKeys(shell: Shell, onUndo: () => void): void {
         }
         return;
       }
+      // 方向键微移：画布上小实例很难一次拖准，键盘一步一次写盘、一层撤销。
+      const step = event.shiftKey ? 10 : 1;
+      const arrows: Readonly<Record<string, readonly [number, number]>> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      const delta = arrows[event.code];
+      if (delta !== undefined) {
+        event.preventDefault();
+        nudge(delta[0], delta[1]);
+        return;
+      }
       if (event.code !== 'Space') return;
       event.preventDefault();
       dispatchSession({ k: playing ? 'pause' : 'play' });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [playing, bid, stage, t, edits, onUndo]);
+  }, [playing, bid, stage, t, edits, onUndo, nudge]);
 }
 
