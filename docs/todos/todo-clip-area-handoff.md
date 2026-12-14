@@ -218,9 +218,15 @@ B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
    目标不在场就不画），画在实例之上、字幕之下，不进 `callHash`。
 4. **`emphasize` 仍然没有画面**：账本里 `focus` 初值 1、`level` 上限也是 1，demo 那句 `level:1`
    等于原地不动。要画"强调"得先定 focus → 像素的映射（压暗别人还是抬亮自己），那是取舍。
+5. **段尾淡出真画了**：`runtime/seam.ts::seamFadeOf`，`cut` 恒 1、`fade` 在最后 `dur` 秒线性降到 0，
+   只乘像素（实例 / 箭头 / 字幕），不进 `callHash`；淡到工程底色而不是黑。
+6. **删掉死件 `host/app/docks/BoneTree.tsx`**（唯一引用是它自己的测试，绘画台的骨树在
+   `host/paint/docks/SkeletonDocks.tsx`），连带删 `tests/host/bonetree.test.tsx`。
 
-**没做的**：`exit.kind='fade'` 仍未实现（demo intro 就是 `fade 0.3`），段尾一律按"还在、还亮着"算；
-`spotlight` / `ring` 这类标注笔法只有箭头一支；开窗（画中画）没做。
+**没做的**：`host/app/session.ts` 还活着（`host/app/canvas/bones.ts`、`BonePanel` 一族、
+`BatchParent` 都在读 `BoneRef` / `Selection`），要搬去 `host/paint` 得连同这几个文件一起动，
+是 §4「第 0 步 · 清残留」那件半天活；`spotlight` / `ring` 这类标注笔法只有箭头一支；
+开窗（画中画）没做。音频按用户指示推迟。
 
 ---
 
