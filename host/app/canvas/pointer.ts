@@ -13,8 +13,8 @@ import { toCanvasPoint } from './interact.ts';
 import type { Pt } from './interact.ts';
 import { DRAG_MIN_PX, dragStart, dragTo, dragPx, isDrag, worldDeltaOf } from './drag.ts';
 import type { DragState } from './drag.ts';
-import type { Viewport } from './view.ts';
-import { panBy } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
+import { panBy } from '../../viewport.ts';
 
 /** 一个可写的槽。用结构类型而不是 React 的 `MutableRefObject`：这一层不认 React。 */
 export interface Slot<T> {

@@ -10,7 +10,7 @@ import type { Island, RenderOpts } from './island.ts';
 import { drawOverlay } from './overlay.ts';
 import { dragPx, isDrag } from './drag.ts';
 import type { DragState } from './drag.ts';
-import type { Viewport } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
 
 export interface ChromeSlots {
   readonly island: () => Island | null;

@@ -2,7 +2,7 @@
 // 只读传进来的 proto / view，不持有画布状态；画布只负责把当前值递进来。
 import type { MouseEvent } from 'react';
 import type { CanvasProto } from './paint-canvas-geom.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { BoneNode, Stick } from '../../../runtime/bones.ts';
 import type { WeightView } from '../../../runtime/weights.ts';
 import type { PaintCreateTool } from '../ops/paint-create.ts';

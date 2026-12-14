@@ -4,7 +4,7 @@
 import { useEffect, type RefObject } from 'react';
 import type { Box } from '../../../contract/types.ts';
 import { fitOf } from './paint-geom.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 
 export function useCanvasFocus(
   ref: RefObject<HTMLCanvasElement | null>,

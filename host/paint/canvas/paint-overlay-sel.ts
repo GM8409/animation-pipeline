@@ -1,7 +1,7 @@
 // 多选 / 框选的两块"选择观感"：整组 OBB + 旋转柄、空白拖出来的虚线框。
 //
 // 与 `paint-overlay.ts` 分开只为把导出数压回 8 以内；同样只吃世界坐标与视图。
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { drawHandles, drawRotateHandle } from './paint-overlay.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';

@@ -5,7 +5,7 @@
 import { useEffect, useRef } from 'react';
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { Fit } from './paint-geom.ts';
 import { canvasDoubleClick } from './paint-canvas-draw.ts';
 import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';

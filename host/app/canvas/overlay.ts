@@ -7,8 +7,8 @@
 import type { Box, FrameInfo, Raster } from '../../../contract/types.ts';
 import type { Stage } from '../../../runtime/render.ts';
 import { screenBoxOf } from '../../../runtime/render.ts';
-import type { Viewport } from './view.ts';
-import { applyView } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
+import { applyView } from '../../viewport.ts';
 
 const SELECT = '#79b8ff';
 const HANDLE = '#ffffff';

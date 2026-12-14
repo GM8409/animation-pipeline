@@ -1,7 +1,7 @@
 // 画布的滚轮缩放 / 双击适配：挂原生监听，`passive:false` 才能拦住页面滚动。
 import { useEffect, type RefObject } from 'react';
-import { zoomAt } from '../../app/canvas/view.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import { zoomAt } from '../../viewport.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { Fit } from './paint-geom.ts';
 
 export function useCanvasZoom(

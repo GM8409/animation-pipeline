@@ -3,7 +3,7 @@
 // 与 `backdrop.ts` 的分工：那里是网格/坐标轴（纯装饰），这里是作者放进工程的图；
 // 两者都在"实例之前"画，所以都只被绘画台调用，剪辑页不共享。
 import type { ProjectRef } from '../../../contract/schema/index.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import { imageToScreen, refFitRect, refWorldRect } from './paint-ref.ts';
 import type { PaintCal } from './paint-ref-types.ts';
 

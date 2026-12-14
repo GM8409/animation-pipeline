@@ -5,7 +5,7 @@
 //   2. `applyView` / `unapplyPoint` 互逆（命中与浮层共用同一条链）；
 //   3. `fitTo` 不放大超过 1（小输出放大只会糊），且居中。
 import { describe, expect, it } from 'vitest';
-import { IDENTITY, MAX_SCALE, MIN_SCALE, applyView, fitTo, panBy, unapplyPoint, zoomAt } from '../../host/app/canvas/view';
+import { IDENTITY, MAX_SCALE, MIN_SCALE, applyView, fitTo, panBy, unapplyPoint, zoomAt } from '../../host/viewport';
 
 const box = { x: 100, y: 50, w: 200, h: 100 };
 

@@ -6,7 +6,7 @@
 // `world = (imagePx - (x0, y0)) * scale`。
 import type { Box } from '../../../contract/types.ts';
 import type { ProjectRef } from '../../../contract/schema/index.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { PaintCal, PaintRefView } from './paint-ref-types.ts';
 
 /** draw `refFitRect`：未定标时按视口 86% 居中预览。 */

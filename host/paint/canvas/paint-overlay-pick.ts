@@ -1,7 +1,7 @@
 // 超级选择的悬停框：部件按整组 OBB 画绿色虚线；骨按段画粗虚线 + 两端关节。
 //
 // 只吃世界几何与视图，不读选择集；画布决定 hot 是谁，这里只负责"看起来能点"。
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { Stick } from '../../../runtime/bones.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 

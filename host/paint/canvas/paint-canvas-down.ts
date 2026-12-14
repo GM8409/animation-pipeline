@@ -3,7 +3,7 @@
 import type { PointerEvent } from 'react';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';

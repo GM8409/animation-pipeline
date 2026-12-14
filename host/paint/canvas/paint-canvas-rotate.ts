@@ -1,6 +1,6 @@
 // 组旋转：控件几何 + 一次刚性变换的换算。预览与落盘走同一个 runtime 编辑（`editPartOf`），
 // 不允许画布自己再算一套旋转公式——那会和 `drawFig` 的"骨帧 → 缩放 → 绕支点转"分叉。
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { editPartOf } from '../../../runtime/interpreters/fig-part.ts';
 import { partFrameOf } from './paint-geom.ts';

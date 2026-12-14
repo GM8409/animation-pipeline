@@ -11,7 +11,7 @@ import { createIsland } from '../canvas/island.ts';
 import type { Island, RenderOpts } from '../canvas/island.ts';
 import type { Pt } from '../canvas/interact.ts';
 import type { DragState } from '../canvas/drag.ts';
-import type { Viewport } from '../canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { PointerHandlers } from '../canvas/pointer.ts';
 
 export interface CanvasIslandSlots {

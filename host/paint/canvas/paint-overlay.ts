@@ -4,7 +4,7 @@
 // 不读 proto、不写盘。画布继续管命中与拖拽，文件也不会顶到 400 行。
 import type { Stick } from '../../../runtime/bones.ts';
 import type { Box } from '../../../contract/types.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 
 /** 骨链叠在素材上：选中的骨（多选时全部）加粗变亮（draw 骨架态里"选中的骨"就是这个观感）。 */
 export function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam: Viewport, bones: readonly string[]): void {

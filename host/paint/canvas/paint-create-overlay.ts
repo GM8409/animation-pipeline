@@ -1,6 +1,6 @@
 // 创建几何的预览层：圆形拖框的虚线椭圆、线 / 多边形的折线（多边形轻填）。
 // 与 `paint-overlay.ts` 分开只为导出数不超 8；都只吃世界坐标与视图，不读 proto。
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 
 export function drawEllipsePreview(
   ctx: CanvasRenderingContext2D,

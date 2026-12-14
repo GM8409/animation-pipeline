@@ -2,7 +2,7 @@
 //
 // 分支只有"现在有没有草稿、草稿属于哪种工具"，形状本身仍由 `paint-create-overlay.ts`
 // 的画法负责；这里不读 proto，也不改状态。
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import { drawRectPreview } from './paint-overlay.ts';
 import { drawBonePreview, drawEllipsePreview, drawPolyPreview, drawSnapMark } from './paint-create-overlay.ts';
 import type { PaintCreateTool } from '../ops/paint-create.ts';

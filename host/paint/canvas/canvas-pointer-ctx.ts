@@ -4,7 +4,7 @@
 // 落在 80 行以内（check-size 的单函数硬线）。
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { Fit } from './paint-geom.ts';
 import type { SuperHot } from './paint-super-pick.ts';
 import type { BrushDrag } from './paint-canvas-brush.ts';

@@ -4,7 +4,7 @@
 // 颜色与半径照 draw 的 `drawWeightOverlay` / `drawBoneBuffer` / `drawPreOutlines`。
 import type { Stick, BoneNode } from '../../../runtime/bones.ts';
 import type { WeightView } from '../../../runtime/weights.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import { brushIndicesAt } from '../../../runtime/weights.ts';
 
 const BONE_PALETTE = ['#f6c177', '#7ec8e3', '#c3a6ff', '#8fe3a2', '#ff9f9f', '#ffd97a', '#9fb8ff'];

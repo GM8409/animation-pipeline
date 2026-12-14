@@ -4,8 +4,8 @@
 import type { Stage } from '../../../runtime/render.ts';
 import type { Island, RenderOpts } from './island.ts';
 import { toCanvasPoint } from './interact.ts';
-import type { Viewport } from './view.ts';
-import { fitTo, zoomAt } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
+import { fitTo, zoomAt } from '../../viewport.ts';
 
 export interface ViewportSlots {
   readonly island: () => Island | null;

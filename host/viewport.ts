@@ -5,7 +5,11 @@
 //
 // 坐标系只有一套：画布像素。世界 → 画布由 `screenBoxOf` 给出，视图变换在它之后再乘一次，
 // 所以命中与浮层用的是同一条链（分开算就会"框在这儿、点不中"）。
-import type { Box } from '../../../contract/types.ts';
+//
+// 为什么在 host 根而不是某一页的 canvas/ 下：剪辑页与绘画台都要缩放/平移/适配，
+// 放在 app 里就等于让 paint 反过来 import app（同级的两个页面之间不该有方向）。
+// 这里是"两页共用的看法"，不归任何一页——所以它在 host 根，跟 commands / perf 并列。
+import type { Box } from '../contract/types.ts';
 
 export interface Viewport {
   /** 1 = 画布像素与输出像素 1:1。 */

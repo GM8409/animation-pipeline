@@ -12,8 +12,8 @@ import { render as renderFrame, screenBoxOf } from '../../../runtime/render.ts';
 import type { Raster } from '../../../contract/types.ts';
 import { contextRaster } from '../../components/canvas/raster2d.ts';
 import { perf } from '../../perf.ts';
-import type { Viewport } from './view.ts';
-import { IDENTITY, unapplyPoint } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
+import { IDENTITY, unapplyPoint } from '../../viewport.ts';
 
 export interface IslandOptions {
   readonly container: HTMLElement;

@@ -9,7 +9,7 @@ import type { Raster } from '../../contract/types';
 import { boneSticksOf, boneTreeOf } from '../../runtime/bones';
 import { buildStage, frameAt } from '../../runtime/render';
 import { boneFocus, drawBones, focusOf, hitBone } from '../../host/app/canvas/bones';
-import { IDENTITY } from '../../host/app/canvas/view';
+import { IDENTITY } from '../../host/viewport';
 
 const arm = (bones: unknown[], unit?: number): Prototype => {
   const result = PrototypeSchema.safeParse({

@@ -2,7 +2,7 @@
 //
 // 从 `PaintCanvas.tsx` 按"数据面"切出来：画布只留 ref 与事件顺序，算式都在这里。
 import type { Box } from '../../../contract/types.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { offsetBox, withBoxes } from './paint-canvas-geom.ts';
 import { toLocal } from './paint-geom.ts';

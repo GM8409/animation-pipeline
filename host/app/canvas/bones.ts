@@ -11,8 +11,8 @@ import type { Stage } from '../../../runtime/render.ts';
 import { screenBoxOf } from '../../../runtime/render.ts';
 import { boneSticksOf } from '../../../runtime/bones.ts';
 import type { BoneRef, Selection } from '../session.ts';
-import type { Viewport } from './view.ts';
-import { applyView } from './view.ts';
+import type { Viewport } from '../../viewport.ts';
+import { applyView } from '../../viewport.ts';
 
 const BONE = '#ff9f43';
 const BONE_ON = '#ffd166';

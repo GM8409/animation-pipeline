@@ -3,7 +3,7 @@
 // 顺序就是 draw 的优先级，别在拆段时打乱：手绘 / 橡皮 → 创建 → 超级选择 → 归点 → 框选 /
 // 组变换 → 平移 → 姿态 / 字段 / 拖点 / 改盒 → 悬停光标 → 骨拖。
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { panBy } from '../../app/canvas/view.ts';
+import { panBy } from '../../viewport.ts';
 import { angleAt, partHandlesOf } from './paint-geom.ts';
 import { parentWorldAng } from './paint-bone-hit.ts';
 import { hitHandle, round1 } from './paint-canvas-geom.ts';

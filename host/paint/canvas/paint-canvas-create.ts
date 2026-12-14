@@ -5,7 +5,7 @@
 // 创建状态（已点下的点）与选择 / 拖点 / 拖骨分开，换工具时能整块丢掉。
 import { useRef } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
-import type { Viewport } from '../../app/canvas/view.ts';
+import type { Viewport } from '../../viewport.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
 import { appendPointOf, commitDraftOf, hoverOf, rectDownOf, rectMoveOf, rectPartOf } from './paint-create-draft.ts';
