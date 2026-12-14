@@ -75,7 +75,9 @@ export function Editor({ shell }: { readonly shell: Shell }) {
           selectedId={selectedId}
           selectedIds={selection.shapes}
           onCreate={instances.create}
-          status={instances.status}
+          // 段长写失败的回执也在这条（不然"改段长报错"没人显示）。
+          status={instances.status ?? edits.status}
+          onDuration={edits.setDuration}
         />
       ) : null}
       <Docks

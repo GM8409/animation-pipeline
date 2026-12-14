@@ -7,6 +7,8 @@ import type { sceneStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { SideView } from './Rail.tsx';
+import { SegmentRow } from './docks/SegmentRow.tsx';
+import { ProtoPicker } from './docks/ProtoPicker.tsx';
 
 export function SidePanel({
   state,
@@ -17,6 +19,7 @@ export function SidePanel({
   selectedIds,
   onCreate,
   status,
+  onDuration,
 }: {
   readonly state: ReturnType<typeof sceneStore.get>;
   readonly stage: ReturnType<typeof useStage>;
@@ -27,6 +30,8 @@ export function SidePanel({
   readonly selectedIds: readonly string[];
   readonly onCreate: (proto: string) => void;
   readonly status: string | undefined;
+  /** 改段长（剪辑页才有）；不给就把段长当只读显示（绘画台没有段）。 */
+  readonly onDuration?: (clipId: string, duration: number) => void;
 }) {
   const scene = state.scene;
   // 后画的在上层：列表倒序，与画布的点选优先级一致。
@@ -46,30 +51,18 @@ export function SidePanel({
             {(scene?.clips ?? []).map((clip, index) => {
               const start = (scene?.clips ?? []).slice(0, index).reduce((sum, item) => sum + item.duration, 0);
               return (
-                <li key={clip.id}>
-                  <button type="button" onClick={() => dispatchSession({ k: 'seek', t: start })}>
-                    {clip.id}
-                  </button>{' '}
-                  <span className="muted">{clip.duration}s</span>
-                </li>
+                <SegmentRow
+                  key={clip.id}
+                  id={clip.id}
+                  duration={clip.duration}
+                  onJump={() => dispatchSession({ k: 'seek', t: start })}
+                  onDuration={onDuration === undefined ? undefined : (next) => onDuration(clip.id, next)}
+                />
               );
             })}
           </ul>
 
-          <h2>从工程引入素材（点一下 = 在本段造一个实例）</h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} data-testid="proto-list">
-            {(scene?.prototypes ?? []).map((proto) => (
-              <button
-                key={proto.kind}
-                type="button"
-                data-testid={`create-${proto.kind}`}
-                disabled={stage === null}
-                onClick={() => onCreate(proto.kind)}
-              >
-                ＋ {proto.kind}
-              </button>
-            ))}
-          </div>
+          <ProtoPicker prototypes={scene?.prototypes ?? []} disabled={stage === null} onCreate={onCreate} />
           {status === undefined ? null : (
             <p className="muted" data-testid="instance-status">
               {status}

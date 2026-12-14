@@ -13,6 +13,7 @@ import { useWriteThrough } from './write-through.ts';
 import { commitBehavior, commitClearPose } from '../commit.ts';
 import { commitAddBlock } from '../commit-add.ts';
 import { commitRemoveBlock } from '../commit-remove.ts';
+import { commitClipDuration } from '../commit-duration.ts';
 import type { BehaviorPatch } from '../patch.ts';
 import type { NewBehavior } from '../patch-add.ts';
 
@@ -25,6 +26,8 @@ export interface EditHandle {
   readonly remove: (clipId: string, bid: string) => Promise<void>;
   /** 复位姿态（F7）：删掉这一段全部 `pose:<骨>`。返回删了几块（0 = 没写盘）。 */
   readonly clearPose: (clipId: string) => Promise<number>;
+  /** 改段长：缩段会夹住越界的块（`patch-duration`），拉长不动块。 */
+  readonly setDuration: (clipId: string, duration: number) => Promise<void>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -85,6 +88,20 @@ export function useEditClip(): EditHandle {
     [writeThrough],
   );
 
-  return { edit, add, remove, clearPose, status, busy };
+  // 改段长：缩段会连带夹住块，所以回执要说"改成了几秒"，人才能对上时间轴上段条的宽度。
+  const setDuration = useCallback(
+    (clipId: string, duration: number) =>
+      writeThrough(clipId, async ({ clip, file, target, base }) => {
+        const result = await commitClipDuration(target, file, clip, duration, base);
+        landClip(file, result.clip, result.hash);
+        // 夹了几块必须说出来：缩段把三块挤到段尾，不说的话人只会看到"画面变了但没道理"。
+        // 拉长也要说一句"块不动"——不然改回原长度却没恢复，人以为坏了（只有 Ctrl+Z 能回）。
+        const tail = result.squeezed > 0 ? `，夹住 ${result.squeezed} 块` : clip.duration > result.clip.duration ? '' : '，块不跟着变';
+        return `段 ${result.clip.id} 改成 ${result.clip.duration}s${tail}（${result.ms} ms）`;
+      }),
+    [writeThrough],
+  );
+
+  return { edit, add, remove, clearPose, setDuration, status, busy };
 }
 
