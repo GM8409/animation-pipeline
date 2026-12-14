@@ -14,7 +14,7 @@
 //   3. 传 `SHOTS_VITE` / `SHOTS_WRITER` 给脚本（新脚本按环境变量拼 URL，老脚本写死端口也照样能跑）；
 //   4. 跑完只收自己起的进程；`--keep` 留着自己看。
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,8 @@ const reset = process.argv.includes('--reset');
 const vitePort = Number(flag('vite-port', process.env.SHOTS_VITE_PORT ?? '5199'));
 const writerPort = Number(flag('writer-port', process.env.SHOTS_WRITER_PORT ?? '5180'));
 const project = flag('project', 'projects/_m0check');
+const all = process.argv.includes('--all');
+const timeoutSec = Number(flag('timeout', '240'));
 const script = process.argv.slice(2).find((arg) => arg.endsWith('.py'));
 const restartWriter = !process.argv.includes('--no-restart');
 
@@ -107,6 +109,7 @@ const started = [];
  */
 const FIXTURE = path.join(ROOT, 'fixtures', 'm0check');
 const LEGACY_BACKUP = path.join(ROOT, 'projects', '.m0check-base');
+const KNOWN_RED = path.join(ROOT, 'fixtures', 'known-red.json');
 
 function copyDir(from, to) {
   rmSync(to, { recursive: true, force: true });
@@ -157,11 +160,11 @@ async function ensureServices() {
   }
 }
 
-async function runScript() {
+async function runScript(target = script) {
   const py = pythonOf();
-  console.log(`[shots] ${path.relative(ROOT, script)} ← ${py}`);
+  console.log(`[shots] ${path.relative(ROOT, target)} ← ${py}`);
   const code = await new Promise((resolve) => {
-    const child = spawn(py, [script], {
+    const child = spawn(py, [target], {
       cwd: ROOT,
       stdio: 'inherit',
       env: {
@@ -177,7 +180,109 @@ async function runScript() {
   return code ?? 1;
 }
 
+/** 带单条超时的跑法：`--all` 用，避免一条挂住把整批拖死。 */
+async function runScriptWithTimeout(target, seconds) {
+  const py = pythonOf();
+  const child = spawn(py, [target], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      SHOTS_VITE: `http://localhost:${vitePort}`,
+      SHOTS_WRITER: `http://127.0.0.1:${writerPort}`,
+      SHOTS_PROJECT: project,
+    },
+    windowsHide: true,
+  });
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // 已经退了就算了
+      }
+      resolve('timeout');
+    }, seconds * 1000);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(code === 0 ? 'green' : 'red');
+    });
+  });
+}
+
+function scriptList() {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.py') && !entry.name.startsWith('_')) found.push(full);
+    }
+  };
+  walk(path.join(ROOT, 'docs', 'shots'));
+  return found.sort();
+}
+
+function loadKnownRed() {
+  if (!existsSync(KNOWN_RED)) return new Map();
+  const parsed = JSON.parse(readFileSync(KNOWN_RED, 'utf8'));
+  return new Map((parsed.reds ?? []).map((item) => [item.script, item.reason]));
+}
+
+/**
+ * `--all`：整批跑，逐条跟前一条的结论对账。
+ *
+ * 只"能跑"不算门禁，能**判**才算：`fixtures/m0check/known-red.json` 记着"这份基线上本来就红、
+ * 且已定性为脚本侧硬编码"的那几条；跑完分三档——绿 / 已知红 / 意外红。
+ * 意外红（或已知红悄悄变绿）才需要人看，其余不必逐条读输出。
+ */
+async function runAll() {
+  const py = pythonOf();
+  await ensureServices();
+  const known = loadKnownRed();
+  const results = [];
+  for (const target of scriptList()) {
+    const rel = path.relative(ROOT, target).replaceAll('\\', '/');
+    if (reset) handleSnapshot();
+    process.stdout.write(`\n[shots] ${rel} … `);
+    const began = Date.now();
+    const verdict = await runScriptWithTimeout(target, timeoutSec);
+    const seconds = Math.round((Date.now() - began) / 1000);
+    const isKnown = known.has(rel);
+    const state = verdict === 'green' ? (isKnown ? 'now-green' : 'green') : isKnown ? 'known-red' : 'unexpected';
+    process.stdout.write(`${state}（${seconds}s）\n`);
+    results.push({ script: rel, state, seconds, known: isKnown ? known.get(rel) : null });
+  }
+  const count = (state) => results.filter((item) => item.state === state).length;
+  const summary = {
+    ranAt: new Date().toISOString(),
+    python: py,
+    total: results.length,
+    green: count('green'),
+    knownRed: count('known-red'),
+    unexpected: count('unexpected'),
+    nowGreen: count('now-green'),
+    results,
+  };
+  const out = path.join(process.env.TEMP ?? ROOT, 'shots-last-run.json');
+  writeFileSync(out, JSON.stringify(summary, null, 2), 'utf8');
+  console.log(
+    `\n[shots] ${summary.total} 条：绿 ${summary.green} / 已知红 ${summary.knownRed} / 意外 ${summary.unexpected} / 已知红转绿 ${summary.nowGreen}`,
+  );
+  console.log(`[shots] 明细：${out}`);
+  for (const item of results.filter((entry) => entry.state === 'unexpected')) console.log(`[shots] 意外红：${item.script}`);
+  for (const item of results.filter((entry) => entry.state === 'now-green')) console.log(`[shots] 已知红转绿（该从 known-red.json 删掉）：${item.script}`);
+  if (summary.unexpected > 0) process.exitCode = 1;
+}
+
 async function main() {
+  if (all) {
+    const code = await runAll();
+    if (!keep) for (const child of started) child.kill();
+    console.log('[shots] 跑完记得 `git checkout -- docs/shots` 并清掉脚本副产物 png');
+    process.exitCode = process.exitCode ?? code ?? 0;
+    return;
+  }
   if (script === undefined && !snapshot && !reset) throw new Error('缺脚本路径：node tools/shots.mjs docs/shots/m0/m0-check.py');
   if (snapshot || reset) handleSnapshot();
   if (script === undefined) {
