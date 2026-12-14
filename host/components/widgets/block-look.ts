@@ -13,6 +13,8 @@ const TINT: Readonly<Record<string, string>> = {
   morph: '#4a3b68',
   type: '#3d5340',
   emphasize: '#5a4a2f',
+  /** 字幕块：青灰，与"在动的实例"那一族区分开（它不是实例）。 */
+  text: '#2c4a4a',
 };
 
 /**
@@ -20,10 +22,11 @@ const TINT: Readonly<Record<string, string>> = {
  *
  * 一定要有底色：只画文字时整条轨道像散落的标签，人看不出块从哪到哪、也不敢按下去拖。
  */
-export function blockStyle(at: number, dur: number, pxPerSec: number, action: string, selected: boolean): CSSProperties {
+export function blockStyle(at: number, dur: number, pxPerSec: number, action: string, selected: boolean, lane = 0): CSSProperties {
   return {
     position: 'absolute',
     left: at * pxPerSec,
+    top: lane * BLOCK_H,
     width: dur * pxPerSec,
     height: BLOCK_H,
     cursor: 'grab',

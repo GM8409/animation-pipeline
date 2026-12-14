@@ -16,13 +16,14 @@ import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
-import { camBlocksOf } from './channels.ts';
+import { camBlocksOf, textBlocksOf } from './channels.ts';
 import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
 import { createMaterial } from './interpreters/registry.ts';
 import type { MaterialDeps } from './interpreters/registry.ts';
 import { assertNoConflicts } from './conflict.ts';
 import { assertMarks, marksOf } from './marks.ts';
+import { drawSubs } from './subs.ts';
 import round4 from './round.ts';
 
 export interface Stage {
@@ -287,6 +288,11 @@ export function render(
     material.draw(raster, view);
     raster.restore();
   }
+
+  // 字幕最后画：它是"片子的话"，压在所有实例之上（同 player 的旧口径）。
+  // `only` 不管它——那是"只画这些实例"的编辑三态，字幕不属于实例；`dim` 仍要跟着压淡。
+  const subClip = clipAt(stage, t);
+  drawSubs(raster, textBlocksOf(subClip.clip), layout.out, subClip.local, { alpha: opts.dim ?? 1 });
 
   return frame;
 }

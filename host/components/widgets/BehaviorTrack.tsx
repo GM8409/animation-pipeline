@@ -31,9 +31,34 @@ export interface BehaviorTrackProps {
   readonly selectedBid?: string | null;
   /** 时长下限：拖到 0 或负数没有意义（schema 也要求 > 0）。 */
   readonly minDur?: number;
+  /**
+   * 块上写什么。缺省写 `action`；字幕轨传文本内容（写 "text" 的话每条都一样，看不出是哪句）。
+   */
+  readonly labelOf?: (behavior: TrackBehavior) => string;
+  /** 只给测试认：字幕块要能与行为块分开找（`sub-block`）。 */
+  readonly kind?: string;
+  /**
+   * 块排在第几行（0 起）。缺省全在第 0 行。
+   * 字幕轨用它把**时间上重叠**的两句错开——否则后写的那块盖住前一块，轨上看着像少了一句。
+   */
+  readonly laneOf?: (behavior: TrackBehavior) => number;
+  /** 一共几行：容器高度按它算，不然第二行会压到下面的坞上。 */
+  readonly lanes?: number;
 }
 
-export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSelect, selectedBid = null, minDur }: BehaviorTrackProps) {
+export function BehaviorTrack({
+  behaviors,
+  pxPerSec,
+  onCommand,
+  onPreview,
+  onSelect,
+  selectedBid = null,
+  minDur,
+  labelOf,
+  kind,
+  laneOf,
+  lanes = 1,
+}: BehaviorTrackProps) {
   const start = (event: PointerEvent<HTMLElement>, behavior: TrackBehavior, mode: DragMode): void => {
     beginDrag(event.currentTarget, behavior, mode, event.clientX);
     // happy-dom 里可能没有指针捕获；有就捕获（拖出边界也收得到 move），没有就照常冒泡。
@@ -62,15 +87,16 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
 
   return (
     // 块是绝对定位的，容器自己得有高度——否则块压到下面那个坞上去（截图里"属性"标题被块盖住）。
-    <div className="behavior-track" data-testid="behavior-track" style={{ position: 'relative', height: behaviors.length === 0 ? 0 : BLOCK_H }}>
+    <div className="behavior-track" data-testid="behavior-track" style={{ position: 'relative', height: behaviors.length === 0 ? 0 : BLOCK_H * lanes }}>
       {behaviors.map((behavior) => (
         <div
           key={behavior.bid}
           className="behavior-block"
           data-bid={behavior.bid}
           data-action={behavior.action}
+          data-kind={kind}
           data-selected={selectedBid === behavior.bid ? '1' : '0'}
-          style={blockStyle(behavior.at, behavior.dur, pxPerSec, behavior.action, selectedBid === behavior.bid)}
+          style={blockStyle(behavior.at, behavior.dur, pxPerSec, behavior.action, selectedBid === behavior.bid, laneOf?.(behavior) ?? 0)}
           onPointerDown={(event) => {
             onSelect?.(behavior.bid);
             start(event, behavior, 'body');
@@ -79,7 +105,7 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSel
           onPointerUp={end}
           onPointerCancel={end}
         >
-          <span className="behavior-label">{behavior.action}</span>
+          <span className="behavior-label">{labelOf?.(behavior) ?? behavior.action}</span>
           <span
             className="behavior-edge"
             data-testid={`edge-${behavior.bid}`}

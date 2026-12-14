@@ -45,6 +45,7 @@ export const ClipSchema = z
     /**
      * 非舞台轨：cam / 字幕 / 音频 / 标注。**至少一条**，且必须恰好有一条 cam：
      * 没有取景就没有画面，而“两条 cam”会让同一帧有两个取景答案。
+     * 字幕（`text`）可有可无，但有就只能有一条。
      */
     channels: z.array(ChannelSchema).min(1, 'channels 至少要有一条取景 channel'),
     behaviors: z.array(BehaviorSchema),
@@ -57,11 +58,38 @@ export const ClipSchema = z
     // “恰好一条 cam”不是洁癖：两条就是同一帧两个取景答案，camAt 只能随便挑一条。
     const channelIds = new Set<string>();
     let camCount = 0;
+    let textCount = 0;
     clip.channels.forEach((channel, i) => {
       if (channelIds.has(channel.id)) {
         ctx.addIssue({ code: 'custom', path: ['channels', i, 'id'], message: `channel id "${channel.id}" 重复` });
       }
       channelIds.add(channel.id);
+      if (channel.channel === 'text') {
+        textCount += 1;
+        // 字幕：同轨 bid 唯一、整块落在段内。
+        // **不要求 at 递增**（与取景块不同）：对白压旁白、两句同时打上是真实需求，
+        // 而渲染顺序就是文件顺序——允许重叠才不会让"拖到和另一块同一刻"变成一次报错。
+        const seen = new Map<string, number>();
+        channel.blocks.forEach((block, j) => {
+          const first = seen.get(block.bid);
+          if (first === undefined) seen.set(block.bid, j);
+          else {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['channels', i, 'blocks', j, 'bid'],
+              message: `字幕块 bid 重复：与 blocks[${first}] 的 "${block.bid}" 相同（块要能被单独选中 / 撤销）`,
+            });
+          }
+          if (block.at + block.dur > clip.duration + 1e-9) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['channels', i, 'blocks', j, 'dur'],
+              message: `字幕块 ${block.at}+${block.dur} 超出段长 ${clip.duration}s：段外的时间不会被求值`,
+            });
+          }
+        });
+        return;
+      }
       if (channel.channel !== 'cam') return;
       camCount += 1;
       channel.blocks.forEach((block, j) => {
@@ -79,6 +107,14 @@ export const ClipSchema = z
         code: 'custom',
         path: ['channels'],
         message: `必须恰好有一条 cam channel，现在有 ${camCount} 条（没有取景就没有画面）`,
+      });
+    }
+    // 字幕至多一条：两条字幕轨会让"这段的字幕在哪"有两个答案，坞也没法决定改哪一条。
+    if (textCount > 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['channels'],
+        message: `字幕（text）channel 至多一条，现在有 ${textCount} 条`,
       });
     }
 

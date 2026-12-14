@@ -7,6 +7,7 @@ import type { Secs } from '../../../contract/types.ts';
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { dispatchSession } from '../commands.ts';
 import type { BehaviorPatch } from '../patch.ts';
+import type { SubPatch } from '../patch-subs.ts';
 import type { ClipSpan } from '../spans.ts';
 import { TimelineDock } from './TimelineDock.tsx';
 
@@ -22,9 +23,12 @@ export interface TimelineFrameProps {
   /** 这一段在全片里的起点。 */
   readonly clipStart: number;
   readonly spans: readonly ClipSpan[];
+  /** 字幕：加一句（落下时给段内时刻）、改一句（拖块松手）。 */
+  readonly onSubAdd?: (at: Secs) => void;
+  readonly onSubPatch?: (bid: string, patch: SubPatch) => void;
 }
 
-export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdit, at, clipStart, spans }: TimelineFrameProps) {
+export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdit, at, clipStart, spans, onSubAdd, onSubPatch }: TimelineFrameProps) {
   return (
     <DockFrame id="timeline" title="时间轴">
       {/* 一行操作提示：手测第一次进来时，没人知道块能拖、空白能点、空格能播。 */}
@@ -44,6 +48,8 @@ export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdi
         spans={spans}
         onSeekGlobal={(global) => dispatchSession({ k: 'seek', t: global })}
         clipStart={clipStart}
+        onSubAdd={onSubAdd}
+        onSubPatch={onSubPatch}
       />
     </DockFrame>
   );

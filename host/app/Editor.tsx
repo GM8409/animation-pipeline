@@ -24,6 +24,8 @@ import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineFrame } from './docks/TimelineFrame.tsx';
 import { useAddBlock } from './hooks/useAddBlock.ts';
+import { useSubEdit } from './hooks/useSubEdit.ts';
+import { subCallbacks } from './docks/sub-callbacks.ts';
 import { spansOf } from './spans.ts';
 
 export function Editor({ shell }: { readonly shell: Shell }) {
@@ -149,11 +151,15 @@ function Docks({
   const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
   const bones = found !== null && found.proto.engine === 'fig' ? boneTreeOf(found.proto) : [];
   const onAdd = useAddBlock(clip, at, picked, onAddBlock, clipStart);
+  const subEdit = useSubEdit(clipStart);
+  const subs = subCallbacks(clip, subEdit);
+  // 字幕的回执与行为块的回执同一个位置显示；两边都有话时，先来的（行为块 / 撤销）优先。
+  const shown = status ?? subEdit.status;
   return (
     <div className="docks" data-testid="docks">
       {/* 时间轴排第一：剪辑页的主线是"看到块 → 拖块 → 播"，坞区又是竖排滚动，
           排在属性下面时它会被推到视野外（2026-12-15 手测发现：得滚动才能看见时间轴）。 */}
-      <TimelineFrame clip={clip} instanceId={selectedId} beats={beats} bid={bid} onSelectBid={onSelectBid} onEdit={edit} at={at} clipStart={clipStart} spans={spans} />
+      <TimelineFrame clip={clip} instanceId={selectedId} beats={beats} bid={bid} onSelectBid={onSelectBid} onEdit={edit} at={at} clipStart={clipStart} spans={spans} onSubAdd={subs.onSubAdd} onSubPatch={subs.onSubPatch} />
       <PropsDock
         clip={clip}
         instanceId={selectedId}
@@ -162,8 +168,11 @@ function Docks({
         onEdit={edit}
         onAdd={onAdd}
         onRemove={(next) => { if (clip !== null) void removeBlock(clip.id, next); }}
-        status={status}
+        status={shown}
         onDelete={onDelete}
+        onSubPatch={subs.onSubPatch}
+        onSubRemove={subs.onSubRemove}
+        at={at}
       />
       <PoseDock
         clip={clip}

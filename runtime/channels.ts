@@ -6,7 +6,7 @@
 // 这里不排序、不校验：顺序与“恰好一条 cam”都由 `ClipSchema` 在加载期保证；
 // 运行期再排一次会让“文件里的书写顺序”与“求值顺序”不一致（B4 前置结论 4）。
 import type { Clip } from '../contract/schema/clip.ts';
-import type { CamBlock, CamChannel } from '../contract/schema/channel.ts';
+import type { CamBlock, CamChannel, TextBlock, TextChannel } from '../contract/schema/channel.ts';
 
 /** 这一段的取景 channel。schema 保证恰好一条；手工拼的 Clip 在测试里会在这里早报。 */
 export function camChannelOf(clip: Clip): CamChannel {
@@ -29,4 +29,28 @@ export function withCamBlocks(clip: Clip, blocks: readonly CamBlock[]): Clip {
     ...clip,
     channels: clip.channels.map((channel) => (channel === cam ? { ...cam, blocks: [...blocks] } : channel)),
   };
+}
+
+/** 这一段的字幕 channel；没有就是 `null`（字幕可有可无，不像 cam 缺了就没画面）。 */
+export function textChannelOf(clip: Clip): TextChannel | null {
+  return clip.channels.find((channel): channel is TextChannel => channel.channel === 'text') ?? null;
+}
+
+/** 字幕块（按文件顺序 = 渲染顺序）。 */
+export function textBlocksOf(clip: Clip): readonly TextBlock[] {
+  return textChannelOf(clip)?.blocks ?? [];
+}
+
+/**
+ * 换掉字幕块。这里**顺手处理"还没有字幕轨"**：第一次加字幕块时补一条 `text` channel，
+ * 免得每个调用方都记一遍"先看看有没有那条轨"——那是最容易漏的一处分支。
+ *
+ * 传空数组 = 清空块，但**保留那条轨**：轨在不在不影响画面，删了又建会让 channel id 漂。
+ */
+export function withTextBlocks(clip: Clip, blocks: readonly TextBlock[], id = 'subs'): Clip {
+  const text = textChannelOf(clip);
+  if (text !== null) {
+    return { ...clip, channels: clip.channels.map((channel) => (channel === text ? { ...text, blocks: [...blocks] } : channel)) };
+  }
+  return { ...clip, channels: [...clip.channels, { id, channel: 'text', blocks: [...blocks] }] };
 }

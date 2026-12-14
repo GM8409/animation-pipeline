@@ -10,7 +10,7 @@
 //      生命周期落在**块**上（`at` + 该种类自己的长度字段）。
 //   2. 不存“块在轨里的下标”：下标加删即错位；`bid` 才是稳定键（与 behaviors 的 `bid` 同一条纪律）。
 import { z } from 'zod';
-import { BoxSchema, IdSchema, SecsSchema } from './primitives.ts';
+import { BoxSchema, DurationSchema, IdSchema, SecsSchema } from './primitives.ts';
 
 /**
  * 取景块：一个块就是一次硬切/一个插值端点（arch-3 F4）。
@@ -64,11 +64,50 @@ export const CamChannelSchema = z
   .strict();
 
 /**
- * 所有 channel 的并。现在只有 `cam` 一支，字幕 / 音频 / 标注按同一 `discriminatedUnion`
+ * 字幕块：`at` 起、长 `dur` 的一句话。
+ *
+ * 与取景块一样带 `bid`（要能选中 / 拖 / 撤销），也一样**不做静默排序**：文件里的书写顺序
+ * 就是渲染顺序，两条字幕叠在同一刻时，后写的画在上面。
+ *
+ * `text` 允许为空串：那是"把这句话先占住、一会儿填"，比拒绝保存好用（配音稿先挂时间点）。
+ */
+export const TextBlockSchema = z
+  .object({
+    bid: IdSchema,
+    at: SecsSchema,
+    dur: DurationSchema,
+    text: z.string(),
+    /** 字号占输出高度的比例；缺省 0.055（1080 高 ≈ 59px）。 */
+    size: z.number().finite().positive().max(0.4).optional(),
+    /** 文字颜色；缺省白。 */
+    color: z.string().min(1).optional(),
+    /** 贴哪一边；缺省 bottom（字幕的常识位置）。 */
+    place: z.enum(['bottom', 'middle', 'top']).optional(),
+  })
+  .strict();
+
+/**
+ * 字幕 channel：一条轨装整段的字幕。
+ *
+ * 块之间**允许重叠**（对白压旁白是真实需求），不重叠由人自己管；但 `at` 仍要严格递增，
+ * 理由与取景块同一条：改一个数就跳行的事不该靠排序去糊。
+ */
+export const TextChannelSchema = z
+  .object({
+    id: IdSchema,
+    channel: z.literal('text'),
+    blocks: z.array(TextBlockSchema),
+  })
+  .strict();
+
+/**
+ * 所有 channel 的并。现在有 `cam` 与 `text` 两支，音频 / 标注按同一 `discriminatedUnion`
  * 加分支——**加分支时不许给 Clip 加平行数组**，也不许在宿主侧另写 schema（check-migrate 会抓）。
  */
-export const ChannelSchema = z.discriminatedUnion('channel', [CamChannelSchema]);
+export const ChannelSchema = z.discriminatedUnion('channel', [CamChannelSchema, TextChannelSchema]);
 
 export type CamBlock = z.infer<typeof CamBlockSchema>;
 export type CamChannel = z.infer<typeof CamChannelSchema>;
+export type TextBlock = z.infer<typeof TextBlockSchema>;
+export type TextChannel = z.infer<typeof TextChannelSchema>;
 export type Channel = z.infer<typeof ChannelSchema>;

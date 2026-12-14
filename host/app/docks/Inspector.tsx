@@ -17,6 +17,9 @@ import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
+import type { SubPatch } from '../patch-subs.ts';
+import { textBlocksOf } from '../../../runtime/channels.ts';
+import { SubPanel } from './SubPanel.tsx';
 import type { ParamField } from '../params.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
 import { ADDABLE_VERBS, VERB_LABEL, isAddableVerb } from '../add-block.ts';
@@ -34,10 +37,30 @@ export interface InspectorProps {
   /** 删掉选中的这条块（删错 Ctrl+Z 能还原）。 */
   readonly onRemove?: (bid: string) => void;
   readonly onDelete?: (id: string) => void;
+  /** 字幕：改 / 删选中的那一句（第四态）。不给就只显示实例面板。 */
+  readonly onSubPatch?: (bid: string, patch: SubPatch) => void;
+  readonly onSubRemove?: (bid: string) => void;
+  /** 播放头在本段内的时刻：字幕面板据此显示"在播"。 */
+  readonly at?: number;
   readonly status?: string;
 }
 
 export function Inspector(props: InspectorProps) {
+  // 第四态：选中的 bid 是一条字幕块（字幕的 bid 与行为的 bid 共用同一个命名空间，先查字幕）。
+  const sub = props.clip === null || props.bid === null
+    ? undefined
+    : textBlocksOf(props.clip).find((block) => block.bid === props.bid);
+  if (sub !== undefined && props.onSubPatch !== undefined) {
+    return (
+      <SubPanel
+        block={sub}
+        onPatch={(patch) => props.onSubPatch?.(sub.bid, patch)}
+        onRemove={props.onSubRemove}
+        at={props.at}
+        status={props.status}
+      />
+    );
+  }
   if (props.clip === null || props.instanceId === null) {
     return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
   }

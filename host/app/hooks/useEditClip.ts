@@ -7,15 +7,12 @@
 //
 // 四种编辑（改 / 加 / 删 / 复位姿态）走同一条骨架：取 target → 找 clip → 写盘 → land → 说一句。
 // 2026-12-15 把这条骨架收进 `writeThrough`，四个入口只剩"哪条 commit、成功说哪句话"。
-import { useCallback, useState } from 'react';
-import { sceneStore } from '../state.ts';
+import { useCallback } from 'react';
 import { landClip } from './land.ts';
-import { targetOf } from '../openProject.ts';
+import { useWriteThrough } from './write-through.ts';
 import { commitBehavior, commitClearPose } from '../commit.ts';
 import { commitAddBlock } from '../commit-add.ts';
 import { commitRemoveBlock } from '../commit-remove.ts';
-import { findClip } from '../lookup.ts';
-import type { WriterTarget } from '../../store/dispatch.ts';
 import type { BehaviorPatch } from '../patch.ts';
 import type { NewBehavior } from '../patch-add.ts';
 
@@ -33,27 +30,8 @@ export interface EditHandle {
 }
 
 /** 写盘成功之后那句话由每个入口自己给（"已加一块 move"，"已删一块 b2"…）。 */
-type Task = (args: { readonly clip: Exclude<ReturnType<typeof findClip>['clip'], null>; readonly file: string; readonly target: WriterTarget; readonly base: string | undefined }) => Promise<string>;
-
 export function useEditClip(): EditHandle {
-  const [status, setStatus] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-
-  const writeThrough = useCallback(async (clipId: string, task: Task): Promise<void> => {
-    const state = sceneStore.get();
-    if (state.scene === null || state.root === null) return;
-    const target = targetOf(state.root);
-    if (target === null) return;
-    setBusy(true);
-    try {
-      const { clip, file } = findClip(state.scene, clipId);
-      setStatus(await task({ clip, file, target, base: state.hashes[file] }));
-    } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const { run: writeThrough, status, busy } = useWriteThrough();
 
   const edit = useCallback(
     (clipId: string, bid: string, patch: BehaviorPatch) =>
@@ -87,31 +65,25 @@ export function useEditClip(): EditHandle {
     [writeThrough],
   );
 
-  // 复位姿态例外：它要交回"删了几块"给坞（0 = 没写盘，坞据此别说"已复位"），骨架交不出这个数。
-  const clearPose = useCallback(async (clipId: string): Promise<number> => {
-    const state = sceneStore.get();
-    if (state.scene === null || state.root === null) return 0;
-    const target = targetOf(state.root);
-    if (target === null) return 0;
-    setBusy(true);
-    try {
-      const { clip, file } = findClip(state.scene, clipId);
-      const result = await commitClearPose(target, file, clip, state.hashes[file]);
-      if (result.written === null) {
-        setStatus('这一段本来就没有姿态块：什么都没写');
-        return 0;
-      }
-      const written = result.written;
-      landClip(file, written.clip, written.hash);
-      setStatus(`已复位姿态：删掉 ${result.removed} 块（${written.ms} ms）`);
-      return result.removed;
-    } catch (error) {
-      setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
-      return 0;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  // 复位姿态例外：它要交回"删了几块"给坞（0 = 没写盘，坞据此别说"已复位"），
+  // 骨架本身只交回一句话，所以这里在闭包里接一个数出来。
+  const clearPose = useCallback(
+    async (clipId: string): Promise<number> => {
+      let removed = 0;
+      await writeThrough(clipId, async ({ clip, file, target, base }) => {
+        const result = await commitClearPose(target, file, clip, base);
+        if (result.written === null) {
+          removed = 0;
+          return '这一段本来就没有姿态块：什么都没写';
+        }
+        removed = result.removed;
+        landClip(file, result.written.clip, result.written.hash);
+        return `已复位姿态：删掉 ${result.removed} 块（${result.written.ms} ms）`;
+      });
+      return removed;
+    },
+    [writeThrough],
+  );
 
   return { edit, add, remove, clearPose, status, busy };
 }

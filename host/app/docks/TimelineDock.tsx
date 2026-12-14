@@ -10,17 +10,19 @@
 // 2026-12-15 深夜：**刻度自适应坞宽**。原先钉死 120px/s，3 秒的段只占 360px，坞里三分之二空着，
 // 拖半秒要跟 60px 的格子较劲。现在按坞实测宽度算，夹在 60–240px/s；显式传 pxPerSec 的调用方
 // （单测、截图脚本要稳定像素）仍然用传进来的值。
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Secs } from '../../../contract/types.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
 import { Scale } from '../../components/widgets/Scale.tsx';
 import { BehaviorTrack } from '../../components/widgets/BehaviorTrack.tsx';
-import { onLiveT } from '../live-t.ts';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ClipSpan } from '../spans.ts';
 import { globalOf } from '../spans.ts';
 import { ClipBar } from './ClipBar.tsx';
+import { PlayHead } from './PlayHead.tsx';
+import { SubLane } from './SubLane.tsx';
+import type { SubPatch } from '../patch-subs.ts';
 import { patchOf, previewOf, trackHandlers, withPreview } from './track-session.ts';
 import { useTrackScale } from './use-track-scale.ts';
 import type { TrackPreview } from './track-session.ts';
@@ -43,6 +45,10 @@ export interface TimelineDockProps {
   readonly onSeekGlobal?: (t: number) => void;
   /** 这一段在全片里的起点（世界时刻）：播放中把"活的 t"换算成段内位置用。 */
   readonly clipStart?: number;
+  /** 加一句字幕：落在播头（段内时刻）。不给就不显示入口。 */
+  readonly onSubAdd?: (at: Secs) => void;
+  /** 改一句字幕的时间（拖块松手时发）。 */
+  readonly onSubPatch?: (bid: string, patch: SubPatch) => void;
 }
 
 export function TimelineDock({
@@ -58,26 +64,14 @@ export function TimelineDock({
   spans = [],
   onSeekGlobal,
   clipStart = 0,
+  onSubAdd,
+  onSubPatch,
 }: TimelineDockProps) {
   const [preview, setPreview] = useState<TrackPreview | null>(null);
   const scrubbing = useRef(false);
-  const headRef = useRef<HTMLDivElement | null>(null);
   const duration = clip?.duration ?? 0;
   const { boxRef, fitPx } = useTrackScale<HTMLDivElement>(duration);
   const px = pxPerSec ?? fitPx ?? 120;
-  // 播放中每帧只挪这条线（不进 store，否则整棵树每帧重渲染）。
-  // 走出这一段就停在段尾：坞显示的是"当前段"，线不该跑到下一段的像素坐标上去。
-  useEffect(
-    () =>
-      onLiveT((live) => {
-        const el = headRef.current;
-        if (el === null) return;
-        const localNow = Math.min(Math.max(live - clipStart, 0), duration);
-        el.style.left = `${localNow * px}px`;
-        el.dataset.at = String(localNow);
-      }),
-    [clipStart, duration, px],
-  );
   if (clip === null) return <Empty>还没有读到段。</Empty>;
 
   const behaviors = instanceId === null ? [] : clip.behaviors.filter((behavior) => behavior.id === instanceId);
@@ -111,12 +105,16 @@ export function TimelineDock({
             />
           )}
         </div>
-        <div
-          ref={headRef}
-          data-testid="playhead"
-          data-at={local}
-          style={{ position: 'absolute', left: local * px, top: 0, bottom: 0, width: 1, background: '#f0a35e', pointerEvents: 'none' }}
+        <SubLane
+          clip={clip}
+          pxPerSec={px}
+          local={local}
+          selectedBid={selectedBid}
+          onSelect={onSelectBid}
+          onAdd={onSubAdd}
+          onPatch={onSubPatch}
         />
+        <PlayHead local={local} pxPerSec={px} clipStart={clipStart} duration={duration} />
       </div>
     </div>
   );
