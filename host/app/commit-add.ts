@@ -18,5 +18,5 @@ export async function commitAddBlock(
   block: NewBehavior,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, addBehavior(clip, block), base);
+  return await commitClip(target, file, addBehavior(clip, block), base, clip);
 }

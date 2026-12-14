@@ -9,6 +9,7 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import { PrototypeSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { markWritten } from './last-write.ts';
+import { recordStep } from './history.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 
@@ -18,15 +19,20 @@ export interface ProtoResult {
   readonly hash: string;
 }
 
-/** 改原型（B7j 骨长/加子骨、B8d4 删骨）：写回的那份照样过 schema 再进内存。 */
+/**
+ * 改原型（B7j 骨长/加子骨、B8d4 删骨）：写回的那份照样过 schema 再进内存。
+ * `before` 是写之前那份原型：写成功后记进撤销栈（`history.ts`），撤销才能一次退一层。
+ */
 export async function commitProto(
   target: WriterTarget,
   file: string,
   proto: Prototype,
   base?: string,
+  before?: Prototype,
 ): Promise<ProtoResult> {
   const posted = await postDoc(target, file, proto, base);
   markWritten(file);
+  if (before !== undefined) recordStep(target.root, [{ file, doc: before }]);
   const checked = validate<Prototype>(PrototypeSchema, posted.doc, file);
   if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
   return { proto: checked.data, ms: posted.ms, hash: posted.hash };

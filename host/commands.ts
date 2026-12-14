@@ -11,4 +11,14 @@ export interface DragEdgeCommand {
   readonly dur: number;
 }
 
-export type Command = DragEdgeCommand;
+/** 拖整块：改起点，时长不变（`at + dur` 一起走，块不会缩）。 */
+export interface DragMoveCommand {
+  readonly type: 'drag.move';
+  readonly bid: string;
+  /** 新起点（秒），不会小于 0。 */
+  readonly at: number;
+}
+
+export type DragCommand = DragEdgeCommand | DragMoveCommand;
+
+export type Command = DragCommand;

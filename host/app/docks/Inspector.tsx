@@ -8,7 +8,7 @@
 //
 // 为什么参数控件不手写：控件由 `params.ts` 从 schema 生成（见那个文件的头注释）。
 // 这里只做三件事——把字段映射成控件、把改动拼成**整块 params**、把清空翻译成删键。
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Behavior } from '../../../contract/schema/behavior.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
@@ -44,14 +44,17 @@ export function Inspector(props: InspectorProps) {
 
 /** 数字输入，但允许空。空 = 这一项没填（从 params 里删掉），不是 0。 */
 function MaybeNumber({ field, testId, onCommit }: { field: ParamField; testId: string; onCommit: (value: number | null) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  // 草稿用 ref 不用 state：回车那条是 commit() + blur()，blur 会在同一 tick 再 commit 一次，
+  // 而 state 还是打字时的值——同一处改动会写两遍盘（`NumberInput` 头注释里有详细因果）。
+  const draft = useRef<string | null>(null);
   const current = typeof field.value === 'number' ? field.value : null;
-  const text = draft ?? (current === null ? '' : String(current));
+  const text = current === null ? '' : String(current);
 
   const commit = (): void => {
-    if (draft === null) return;
-    setDraft(null);
-    const trimmed = draft.trim();
+    const raw = draft.current;
+    if (raw === null) return;
+    draft.current = null;
+    const trimmed = raw.trim();
     if (trimmed === '') {
       if (current !== null) onCommit(null);
       return;
@@ -72,16 +75,18 @@ function MaybeNumber({ field, testId, onCommit }: { field: ParamField; testId: s
       defaultValue={text}
       placeholder={field.blank ? '未填' : undefined}
       style={{ width: 72, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        draft.current = event.target.value;
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           commit();
-          (event.target as HTMLInputElement).blur();
+          event.currentTarget.blur();
         }
         if (event.key === 'Escape') {
-          setDraft(null);
-          (event.target as HTMLInputElement).value = text;
+          draft.current = null;
+          event.currentTarget.value = text;
         }
       }}
     />
@@ -203,7 +208,7 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDe
               {behavior.bid} · {behavior.at}s / {behavior.dur}s
             </span>
           </button>
-          {bid !== null && bid !== behavior.bid ? null : (
+          {bid === behavior.bid ? (
             <div style={{ paddingLeft: 6 }} data-testid={`block-form-${behavior.bid}`}>
               <Field label="at">
                 <NumberInput label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
@@ -213,7 +218,7 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDe
               </Field>
               <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
             </div>
-          )}
+          ) : null}
         </div>
       ))}
       {status === undefined ? null : (

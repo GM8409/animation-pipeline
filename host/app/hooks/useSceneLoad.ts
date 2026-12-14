@@ -10,6 +10,7 @@ import { loadScene, SceneError } from '../../store/dispatch.ts';
 import { noteError } from '../../perf.ts';
 import { saveRoot, targetOf } from '../openProject.ts';
 import { sceneStore } from '../state.ts';
+import { clearHistory } from '../history.ts';
 
 export function useSceneLoad(root: string | null): void {
   useEffect(() => {
@@ -22,6 +23,8 @@ export function useSceneLoad(root: string | null): void {
 
     let alive = true;
     saveRoot(root);
+    // 换工程就清撤销栈：快照里的路径只对上一个 root 有意义（`history.ts` 第 3 条纪律）。
+    clearHistory();
     sceneStore.set((prev) => ({ ...prev, root, loading: true, error: null }));
 
     void loadScene(target)

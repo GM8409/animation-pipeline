@@ -64,6 +64,8 @@ let root: Root;
 
 /** B6d：检查器多三个会话参数（骨、选中的块、选块回调），这组用例只关心"改值 → 派 patch"。 */
 const dockProps = { bones: [], bid: null, onSelectBid: () => {} } as const;
+/** 参数默认收起（点开哪块展开哪块，2026-12-15）：要操作某块的输入框，就得把它设成选中。 */
+const opened = (bid: string) => ({ ...dockProps, bid });
 
 beforeEach(() => {
   host = document.createElement('div');
@@ -97,21 +99,31 @@ describe('Inspector · 空态', () => {
 });
 
 describe('Inspector · 改值', () => {
-  it('只列选中实例的块：A 有 2 条，B 的不出现', async () => {
+  it('只列选中实例的块：A 有 2 条，B 的不出现；参数默认收起', async () => {
     await act(async () => {
       root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={() => {}} />);
     });
     const dock = document.querySelector('[data-testid="props-dock"]');
     expect(dock?.getAttribute('data-count')).toBe('2');
-    expect(inputById('dur-b1').value).toBe('0.4');
-    expect(inputById('dur-b2').value).toBe('1');
+    // 折叠口径：块的头部都在，输入框一个都不展开（否则五块一起摊开，人找不到刚加的那条）
+    expect(document.querySelector('[data-testid="block-b1"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="block-b2"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="dur-b1"]')).toBeNull();
+    expect(document.querySelector('[data-testid="dur-b2"]')).toBeNull();
     expect(document.querySelector('[data-testid="dur-b3"]')).toBeNull();
+
+    // 点开 b1：只有 b1 的参数展开
+    await act(async () => {
+      root.render(<Inspector {...opened('b1')} clip={clip} instanceId="A" onEdit={() => {}} />);
+    });
+    expect(inputById('dur-b1').value).toBe('0.4');
+    expect(document.querySelector('[data-testid="dur-b2"]')).toBeNull();
   });
 
   it('改 dur 并离开输入框：回调带 clipId + bid + 只含改动的 patch', async () => {
     const calls: [string, string, BehaviorPatch][] = [];
     await act(async () => {
-      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...opened('b2')} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -124,7 +136,7 @@ describe('Inspector · 改值', () => {
   it('改完值没变：不发（避免一次无意义的写盘）', async () => {
     const calls: unknown[] = [];
     await act(async () => {
-      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...opened('b2')} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -137,7 +149,7 @@ describe('Inspector · 改值', () => {
   it('Esc 撤销：不发，输入框回到原值', async () => {
     const calls: unknown[] = [];
     await act(async () => {
-      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...opened('b2')} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('dur-b2');
     await act(async () => {
@@ -151,7 +163,7 @@ describe('Inspector · 改值', () => {
   it('at 输负数：夹到 0 再发，负值进不了 patch', async () => {
     const calls: [string, string, BehaviorPatch][] = [];
     await act(async () => {
-      root.render(<Inspector {...dockProps} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
+      root.render(<Inspector {...opened('b2')} clip={clip} instanceId="A" onEdit={(...args) => calls.push(args)} />);
     });
     const input = inputById('at-b2');
     await act(async () => {

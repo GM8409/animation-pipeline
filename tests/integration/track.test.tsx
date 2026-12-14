@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorTrack } from '../../host/components/widgets/BehaviorTrack';
 import type { TrackBehavior } from '../../host/components/widgets/BehaviorTrack';
 import { Scale, ticksOf } from '../../host/components/widgets/Scale';
-import type { DragEdgeCommand } from '../../host/commands';
+import type { DragCommand } from '../../host/commands';
 
 let host: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -93,7 +93,7 @@ describe('BehaviorTrack · 拖右端', () => {
   };
 
   it('向右拖 60px、100px/s → dur 0.4 → 1.0，命令指向那条 bid', () => {
-    const commands: DragEdgeCommand[] = [];
+    const commands: DragCommand[] = [];
     const { container } = mount(
       <BehaviorTrack behaviors={three} pxPerSec={100} onCommand={(c) => commands.push(c)} />,
     );
@@ -102,18 +102,19 @@ describe('BehaviorTrack · 拖右端', () => {
   });
 
   it('向左拖不会给出非正时长（有下限，而且 schema 也不收 0）', () => {
-    const commands: DragEdgeCommand[] = [];
+    const commands: DragCommand[] = [];
     const { container } = mount(
       <BehaviorTrack behaviors={three} pxPerSec={100} onCommand={(c) => commands.push(c)} />,
     );
     drag(container, 'b1', 40, -400);
-    expect(commands.at(-1)?.dur).toBe(0.05);
+    expect(commands[0]).toEqual({ type: 'drag.edge', bid: 'b1', dur: 0.05 });
   });
 
-  it('单向拖是多条 move：每一帧一条命令，样式不改（谁看得见由外部决定）', () => {
-    const commands: DragEdgeCommand[] = [];
+  it('拖动期间只发预览、松手才发一条命令（一次拖拽 = 一层撤销）', () => {
+    const previews: DragCommand[] = [];
+    const commands: DragCommand[] = [];
     const { container } = mount(
-      <BehaviorTrack behaviors={three} pxPerSec={100} onCommand={(c) => commands.push(c)} />,
+      <BehaviorTrack behaviors={three} pxPerSec={100} onPreview={(c) => previews.push(c)} onCommand={(c) => commands.push(c)} />,
     );
     const edge = container.querySelector<HTMLElement>('[data-testid="edge-b2"]');
     if (edge === null) throw new Error('没有手柄');
@@ -124,9 +125,40 @@ describe('BehaviorTrack · 拖右端', () => {
       }
       edge.dispatchEvent(new PointerEvent('pointerup', { clientX: 180, pointerId: 1, bubbles: true }));
     });
-    expect(commands.map((c) => c.dur)).toEqual([0.9, 1.1, 1.4]);
-    // 组件没有自己移动块：宽度仍是 80px（0.8s × 100）
-    expect(container.querySelector<HTMLElement>('[data-bid="b2"]')?.style.width).toBe('80px');
+    // 中途每一帧都是预览（3 条），落盘的只有松手那一条
+    expect(previews.map((c) => (c.type === 'drag.edge' ? c.dur : null))).toEqual([0.9, 1.1, 1.4]);
+    expect(commands).toEqual([{ type: 'drag.edge', bid: 'b2', dur: 1.4 }]);
+    // 块跟着手指走：宽度在预览里被改到 140px（0.8 + 0.6）
+    expect(container.querySelectorAll<HTMLElement>('.behavior-block')[1]?.style.width).toBe('140px');
+  });
+
+  it('拖块身改 at（时长不变），并顺手选中它', () => {
+    const commands: DragCommand[] = [];
+    const picked: string[] = [];
+    const { container } = mount(
+      <BehaviorTrack behaviors={three} pxPerSec={100} onCommand={(c) => commands.push(c)} onSelect={(bid) => picked.push(bid)} />,
+    );
+    const block = container.querySelectorAll<HTMLElement>('.behavior-block')[1];
+    if (block === undefined) throw new Error('没有块');
+    act(() => {
+      block.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, pointerId: 1, bubbles: true }));
+      block.dispatchEvent(new PointerEvent('pointermove', { clientX: 160, pointerId: 1, bubbles: true }));
+      block.dispatchEvent(new PointerEvent('pointerup', { clientX: 160, pointerId: 1, bubbles: true }));
+    });
+    expect(commands).toEqual([{ type: 'drag.move', bid: 'b2', at: 1 }]);
+    expect(picked).toEqual(['b2']);
+  });
+
+  it('拖块身向左越界：at 兜到 0，不会给出负起点', () => {
+    const commands: DragCommand[] = [];
+    const { container } = mount(<BehaviorTrack behaviors={three} pxPerSec={100} onCommand={(c) => commands.push(c)} />);
+    const block = container.querySelectorAll<HTMLElement>('.behavior-block')[1];
+    if (block === undefined) throw new Error('没有块');
+    act(() => {
+      block.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, pointerId: 1, bubbles: true }));
+      block.dispatchEvent(new PointerEvent('pointerup', { clientX: -300, pointerId: 1, bubbles: true }));
+    });
+    expect(commands).toEqual([{ type: 'drag.move', bid: 'b2', at: 0 }]);
   });
 
   it('没给 onCommand 也不炸（干燥渲染）', () => {

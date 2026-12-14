@@ -8,6 +8,7 @@ import type { Clip } from '../../contract/schema/clip.ts';
 import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { markWritten } from './last-write.ts';
+import { recordStep } from './history.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 
@@ -22,15 +23,20 @@ export interface CommitResult {
 /**
  * `base` 是这份文件的"我读到的是哪一版"。给了就开乐观锁：writer 发现磁盘变了会 409，
  * 而不是把别人的改动悄悄盖掉；不给 = 无条件覆盖（老调用点与"我知道我在干什么"的场景）。
+ *
+ * `before` 是**写之前**那份文档：写成功之后连同 file 一起记进撤销栈（`history.ts`）。
+ * 不给就不记——只有"这条路径上确实存在上一版"的调用方才给，宁缺一条也不记一份假的历史。
  */
 export async function commitClip(
   target: WriterTarget,
   file: string,
   next: Clip,
   base?: string,
+  before?: Clip,
 ): Promise<CommitResult> {
   const posted = await postDoc(target, file, next, base);
   markWritten(file);
+  if (before !== undefined) recordStep(target.root, [{ file, doc: before }]);
   // 写回的是后端校验过的那份；不用本地 `next`——两者一旦不同（比如后端按 schema 做了归一），
   // 内存里就会留一份"看起来刚写过"的假文档。
   const checked = validate<Clip>(ClipSchema, posted.doc, file);

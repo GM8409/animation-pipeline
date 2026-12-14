@@ -189,16 +189,26 @@ const change = async (node: Element | null, value: string) => {
 };
 
 describe('Inspector · 三张表', () => {
-  it('选中实例：默认全展开，参数格按 schema 生出来', async () => {
+  it('选中实例：默认只列块头，点开哪块才展开哪块的参数格', async () => {
     mount();
     await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: () => {}, onEdit: () => {} }));
     expect(document.querySelector('[data-testid="inspector-title"]')?.textContent).toContain('card');
-    // A 的两块都在
+    // A 的两块头部都在，参数默认收起（2026-12-15：五块一起摊开时人找不到刚加的那条）
+    expect(document.querySelector('[data-testid="block-b1"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="block-b2"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="dur-b1"]')).toBeNull();
+    expect(document.querySelector('[data-testid="dur-b2"]')).toBeNull();
+
+    // 点开 b1：appear 的 proto 出现；b2 的 to.mark 不出现
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: 'b1', onSelectBid: () => {}, onEdit: () => {} }));
     expect(document.querySelector('[data-testid="dur-b1"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="dur-b2"]')).not.toBeNull();
-    // 参数格：appear 的 proto、move 的 to.mark
     expect(document.querySelector('[data-testid="p-proto"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="p-to.mark"]')).toBeNull();
+
+    // 换开 b2：move 的 to.mark 出现
+    await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: 'b2', onSelectBid: () => {}, onEdit: () => {} }));
     expect(document.querySelector('[data-testid="p-to.mark"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="p-proto"]')).toBeNull();
     await unmount();
   });
 
@@ -259,7 +269,7 @@ describe('Inspector · 三张表', () => {
     await unmount();
   });
 
-  it('点块：把 bid 交给会话（点同一块再点 = 取消，回到全展开）', async () => {
+  it('点块：把 bid 交给会话（点同一块再点 = 取消，全部收起）', async () => {
     mount();
     const picked: (string | null)[] = [];
     await render(createElement(Inspector, { clip, instanceId: 'A', bones: [], bid: null, onSelectBid: (bid: string | null) => picked.push(bid), onEdit: () => {} }));

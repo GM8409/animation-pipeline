@@ -150,7 +150,7 @@ function Docks({
         />
       </DockFrame>
       <DockFrame id="timeline" title="时间轴">
-        <TimelineDock clip={clip} instanceId={selectedId} beats={beats} onEdit={edit} />
+        <TimelineDock clip={clip} instanceId={selectedId} beats={beats} selectedBid={bid} onSelectBid={onSelectBid} onEdit={edit} />
       </DockFrame>
       <DockFrame id="pose" title="姿态通道">
         <PoseChannels

@@ -48,7 +48,7 @@ export function useBoneEdit(): BoneEditHandle {
       }
 
       setBusy(true);
-      const result = await commitProto(target, found.path, out.proto, state.hashes[found.path]);
+      const result = await commitProto(target, found.path, out.proto, state.hashes[found.path], found.proto);
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
         const prototypes = prev.scene.prototypes.map((item) =>
@@ -98,7 +98,7 @@ function useProtoWrite(
     }
     setBusy(true);
     try {
-      const result = await commitProto(target, found.path, proto, state.hashes[found.path]);
+      const result = await commitProto(target, found.path, proto, state.hashes[found.path], found.proto);
       sceneStore.set((prev) => {
         if (prev.scene === null) return prev;
         const prototypes = prev.scene.prototypes.map((item) =>

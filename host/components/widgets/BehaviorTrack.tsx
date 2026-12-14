@@ -1,62 +1,62 @@
-// B2c · 行为轨：零状态、只发命令
+// B3c · 行为轨：零状态、只发命令
 //
 // **零状态是硬要求**（todo-3 已知坑 3）：组件里不许有 `useState` / `useRef` 存"正在拖的哪一块"。
-// 一旦存了，摄像区复用它的那天就要把拖拽会话拆出去。这里把会话放在 DOM 上：
-// `pointerdown` 时把起点写进 `dataset`，`pointermove` 现读现算，`pointerup` 清掉。
-// React 不参与中间帧——谁要看得见，谁去接 `onCommand` 改数据（B3 的 op）。
+// 一旦存了，摄像区复用它的那天就要把拖拽会话拆出去。会话本身在 `track-drag.ts` 里（存在 DOM 的
+// `dataset` 上），这里只负责把指针事件接上去。
+//
+// 2026-12-15 的两处手感（都是为了剪辑页手测）：
+//   1. **拖动期间只预览、不落盘**：原先每个 `pointermove` 都发一条命令 → 每次都写一遍盘，
+//      拖三秒就是几十次 `/op`，撤销栈被微步塞满。现在 move 只发 `onPreview`，松手才发 `onCommand`
+//      —— 一次拖拽 = 一条命令 = 一层撤销。
+//   2. **整块可拖**（改 `at`）、**点一下选中**：原先只有右端 6px 能拖，块的起点只能去检查器里敲数。
 import type { PointerEvent } from 'react';
-import type { DragEdgeCommand } from '../../commands';
-import round4 from '../../../runtime/round';
-import type { Secs } from '../../../contract/types';
+import type { DragCommand } from '../../commands';
+import { applyPreview, beginDrag, clearDrag, commandOf, readDrag } from './track-drag.ts';
+import type { DragMode, TrackBehavior } from './track-drag.ts';
 
-export interface TrackBehavior {
-  readonly bid: string;
-  readonly action: string;
-  readonly at: Secs;
-  readonly dur: Secs;
-}
+export type { TrackBehavior } from './track-drag.ts';
 
 export interface BehaviorTrackProps {
   readonly behaviors: readonly TrackBehavior[];
   /** 与 `Scale` 共用同一个数：两处各算一次，块与刻度就会错位。 */
   readonly pxPerSec: number;
-  /** 拖右端之外的动作（点击选中、双击改文案）在 B3，这里只发 `drag.edge`。 */
-  readonly onCommand?: (command: DragEdgeCommand) => void;
+  /** 松手时发（一次拖拽一条）。 */
+  readonly onCommand?: (command: DragCommand) => void;
+  /** 拖动中途发（只用来预览，调用方不该落盘）。 */
+  readonly onPreview?: (command: DragCommand) => void;
+  /** 点一下块：选中它（检查器据此展开参数）。 */
+  readonly onSelect?: (bid: string) => void;
+  /** 当前选中的块：给它加个描边，人知道拖的是哪一块。 */
+  readonly selectedBid?: string | null;
   /** 时长下限：拖到 0 或负数没有意义（schema 也要求 > 0）。 */
-  readonly minDur?: Secs;
+  readonly minDur?: number;
 }
 
-export function BehaviorTrack({ behaviors, pxPerSec, onCommand, minDur = 0.05 }: BehaviorTrackProps) {
-  const startEdgeDrag = (event: PointerEvent<HTMLSpanElement>, behavior: TrackBehavior) => {
-    const handle = event.currentTarget;
-    const parent = handle.parentElement;
-    if (parent === null) return;
-    // 会话写在 DOM 上，不写进组件状态：组件不重渲染也能连续算出 dur。
-    handle.dataset.startX = String(event.clientX);
-    handle.dataset.baseDur = String(behavior.dur);
-    handle.dataset.bid = behavior.bid;
+export function BehaviorTrack({ behaviors, pxPerSec, onCommand, onPreview, onSelect, selectedBid = null, minDur }: BehaviorTrackProps) {
+  const start = (event: PointerEvent<HTMLElement>, behavior: TrackBehavior, mode: DragMode): void => {
+    beginDrag(event.currentTarget, behavior, mode, event.clientX);
     // happy-dom 里可能没有指针捕获；有就捕获（拖出边界也收得到 move），没有就照常冒泡。
-    handle.setPointerCapture?.(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
-  const moveEdge = (event: PointerEvent<HTMLSpanElement>) => {
+  const move = (event: PointerEvent<HTMLElement>): void => {
     const handle = event.currentTarget;
-    const startX = handle.dataset.startX;
-    const baseDur = handle.dataset.baseDur;
-    const bid = handle.dataset.bid;
-    if (startX === undefined || baseDur === undefined || bid === undefined) return;
-
-    const dx = event.clientX - Number(startX);
-    const dur = Math.max(minDur, Number(baseDur) + dx / pxPerSec);
-    onCommand?.({ type: 'drag.edge', bid, dur: round4(dur) });
+    const session = readDrag(handle);
+    if (session === null) return;
+    const command = commandOf(session, event.clientX, pxPerSec, minDur);
+    if (command === null) return;
+    applyPreview(handle, command, pxPerSec);
+    onPreview?.(command);
   };
 
-  const endEdgeDrag = (event: PointerEvent<HTMLSpanElement>) => {
+  const end = (event: PointerEvent<HTMLElement>): void => {
     const handle = event.currentTarget;
+    const session = readDrag(handle);
     handle.releasePointerCapture?.(event.pointerId);
-    delete handle.dataset.startX;
-    delete handle.dataset.baseDur;
-    delete handle.dataset.bid;
+    clearDrag(handle);
+    if (session === null) return;
+    const command = commandOf(session, event.clientX, pxPerSec, minDur);
+    if (command !== null) onCommand?.(command);
   };
 
   return (
@@ -67,22 +67,36 @@ export function BehaviorTrack({ behaviors, pxPerSec, onCommand, minDur = 0.05 }:
           className="behavior-block"
           data-bid={behavior.bid}
           data-action={behavior.action}
+          data-selected={selectedBid === behavior.bid ? '1' : '0'}
           style={{
             position: 'absolute',
             left: behavior.at * pxPerSec,
             width: behavior.dur * pxPerSec,
             height: 18,
+            cursor: 'grab',
+            outline: selectedBid === behavior.bid ? '2px solid #6ea8fe' : undefined,
+            outlineOffset: selectedBid === behavior.bid ? 1 : undefined,
           }}
+          onPointerDown={(event) => {
+            onSelect?.(behavior.bid);
+            start(event, behavior, 'body');
+          }}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
         >
           <span className="behavior-label">{behavior.action}</span>
           <span
             className="behavior-edge"
             data-testid={`edge-${behavior.bid}`}
             style={{ position: 'absolute', right: -3, top: 0, width: 6, height: 18, cursor: 'ew-resize' }}
-            onPointerDown={(event) => startEdgeDrag(event, behavior)}
-            onPointerMove={moveEdge}
-            onPointerUp={endEdgeDrag}
-            onPointerCancel={endEdgeDrag}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              start(event, behavior, 'edge');
+            }}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerCancel={end}
           />
         </div>
       ))}

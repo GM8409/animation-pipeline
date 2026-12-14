@@ -13,6 +13,7 @@ import type { WriterTarget } from '../../host/store/dispatch';
 import { commitProto } from '../../host/app/commit-proto';
 import { findProto } from '../../host/app/lookup';
 import { forgetWritten, lastWritten } from '../../host/app/last-write';
+import { clearHistory } from '../../host/app/history';
 import { UndoError, undoLast } from '../../host/app/undo';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones';
 
@@ -40,6 +41,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   forgetWritten();
+  clearHistory();
 });
 
 afterAll(async () => {
@@ -88,5 +90,24 @@ describe('撤销一次', () => {
     // 第二次：`.bak` 还在（undo 只 rename 不删），所以还是成功——但值已经回不到"更早那一版"
     await expect(undoLast(target)).resolves.toMatchObject({ files: [FILE] });
     expect(lenOf('fore')).toBe(afterOnce);
+  });
+
+  it('给了 before 就走撤销栈：连撤两次一层层退（不再卡在 .bak 的一级上）', async () => {
+    const before90 = lenOf('fore');
+    const { scene, hashes } = await loadScene(target);
+    const found = findProto(scene, 'arm')!;
+    const step90 = editBoneOf(found.proto, { k: 'len', bone: 'fore', len: 91 })!.proto;
+    await commitProto(target, found.path, step90, hashes[FILE], found.proto);
+    expect(lenOf('fore')).toBe(91);
+
+    const again = await loadScene(target);
+    const second = findProto(again.scene, 'arm')!;
+    await commitProto(target, second.path, editBoneOf(second.proto, { k: 'len', bone: 'fore', len: 71 })!.proto, again.hashes[FILE], second.proto);
+    expect(lenOf('fore')).toBe(71);
+
+    await undoLast(target);
+    expect(lenOf('fore')).toBe(91);
+    await undoLast(target);
+    expect(lenOf('fore')).toBe(before90);
   });
 });

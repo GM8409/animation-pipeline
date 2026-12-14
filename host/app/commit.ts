@@ -8,6 +8,7 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import { ClipSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 import { markWritten, markWrittenGroup } from './last-write.ts';
+import { beginBatch, endBatch } from './history.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, clearPose, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
@@ -35,7 +36,7 @@ export async function commitBehavior(
   patch: BehaviorPatch,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, patchBehavior(clip, bid, patch), base);
+  return await commitClip(target, file, patchBehavior(clip, bid, patch), base, clip);
 }
 
 /**
@@ -50,7 +51,7 @@ export async function commitInstance(
   delta: MoveDelta,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, shiftInstances(clip, ids, delta), base);
+  return await commitClip(target, file, shiftInstances(clip, ids, delta), base, clip);
 }
 
 /** 造一个实例（B6c）：一条 `appear` 行为，落一条 `/op`。 */
@@ -61,7 +62,7 @@ export async function commitCreate(
   instance: NewInstance,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, addInstance(clip, instance), base);
+  return await commitClip(target, file, addInstance(clip, instance), base, clip);
 }
 
 
@@ -73,7 +74,7 @@ export async function commitRemove(
   id: string,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, pruneGroups(removeInstance(clip, id)), base);
+  return await commitClip(target, file, pruneGroups(removeInstance(clip, id)), base, clip);
 }
 
 /** 拖骨写姿态（B7e）：改块或加块都在 `setPose` 里判，这里只负责写盘。 */
@@ -84,7 +85,7 @@ export async function commitPose(
   pose: PoseSet,
   base?: string,
 ): Promise<CommitResult> {
-  return await commitClip(target, file, setPose(clip, pose), base);
+  return await commitClip(target, file, setPose(clip, pose), base, clip);
 }
 
 /**
@@ -99,7 +100,7 @@ export async function commitClearPose(
 ): Promise<{ readonly removed: number; readonly written: CommitResult | null }> {
   const cleared = clearPose(clip);
   if (cleared.removed === 0) return { removed: 0, written: null };
-  return { removed: cleared.removed, written: await commitClip(target, file, cleared.clip, base) };
+  return { removed: cleared.removed, written: await commitClip(target, file, cleared.clip, base, clip) };
 }
 /** 改原型（B7j）：已挪到 `commit-proto.ts`（B8d4 拆的，见那个文件的头注释）。 */
 
@@ -145,23 +146,27 @@ export async function commitDropBone(
   const written: string[] = [];
   const results: (CommitResult & { readonly file: string })[] = [];
   let tracks = 0;
+  // 批：这一次编辑写的若干份要记成撤销栈里的**一步**（撤一次三份一起回）。
+  beginBatch();
   try {
     for (const item of clips) {
       const dropped = dropBoneTracks(item.clip, bone);
       if (dropped.clip === item.clip) continue; // 这一段没引用：不写，别刷空 `/op`
-      const result = await commitClip(target, item.file, dropped.clip, item.base);
+      const result = await commitClip(target, item.file, dropped.clip, item.base, item.clip);
       written.push(item.file);
       tracks += dropped.tracks;
       results.push({ ...result, file: item.file });
     }
-    const nextProto = await commitProto(target, protoFile, next.proto, bases.proto);
+    const nextProto = await commitProto(target, protoFile, next.proto, bases.proto, proto);
     written.push(protoFile);
     // 一次编辑写了几份：撤销要把它们当一次（`undoLast` 按反序回）。
     markWrittenGroup(written);
+    endBatch(target.root);
     return { clips: results, proto: nextProto, tracks };
   } catch (error) {
     // 已经写下去的那几份也要能整体回退，否则"删一半"会停在没人说得清的状态。
     markWrittenGroup(written);
+    endBatch(target.root);
     const tail = written.length === 0 ? '' : `（已改 ${written.join('、')}，点撤销可整体回退）`;
     throw new Error(`${error instanceof Error ? error.message : String(error)}${tail}`);
   }
@@ -182,5 +187,5 @@ export async function commitGroup(
   base?: string,
 ): Promise<CommitResult> {
   const next = mode === 'group' ? groupSelection(clip, ids) : ungroupSelection(clip, ids);
-  return await commitClip(target, file, next, base);
+  return await commitClip(target, file, next, base, clip);
 }
