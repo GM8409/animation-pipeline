@@ -275,3 +275,12 @@
 1. ⑪ 你给个话：这三帧算数就 `npm run baseline:write` 重刷 + 把 baseline 挂进 `check`；不算数就先盯 `body` 段的构图。
 2. `fn-over-80` 还剩 18 条，按上面的分界只剩四个该拆，其余冻着；顺序建议 `BonePanel`（216，最肥）→ `CanvasArea`（158）→ `ProjectModal`（122）→ `createWriterServer`（145，writer 侧单独一批）。
 3. `output-reads` 14 处收敛成 `layoutOfStage(project)`：这是债表里唯一"改一处要动十四处"的真风险。
+**同日收口（2026-12-15 上午）：上面那段"不能当门禁"已过期。** 结论没变（7 条红都是脚本硬编码、不是回归），
+但把"红"变成了可判的：
+
+1. 夹具冻进入库的 `fixtures/m0check/`（`fixtures/** -text`，字节级；`--reset` 从它恢复，`--snapshot` 显式覆盖）；
+   口径与实测见 `docs/reviews/2026-12-15-fixture-spec.md`。
+2. 7 条逐条定性：5 条钉旧几何、2 条钉旧件数/旧布局常量；`m3-log` 一条改成"比前后件数"已转绿。
+3. 剩下 6 条记进 `fixtures/known-red.json`，`node tools/shots.mjs --all --reset` 分**绿 / 已知红 / 意外红 / 转绿**四档，
+   只在意外红时失败。首次实跑：30 条 → 绿 24 / 已知红 6 / 意外 0，约 8 分钟。
+4. 于是这条纪律改成：**改完 UI 跑 `--all`，只看"意外"那一栏**；有意外再单跑、再看输出。
