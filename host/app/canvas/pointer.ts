@@ -170,10 +170,14 @@ function selectBand(deps: PointerDeps, island: Island, rect: Box): void {
   const { stage } = deps;
   const at = island.t();
   const frame = frameAt(stage, at);
-  const boxes = frame.instances.map((item) => ({
-    id: item.id,
-    box: screenBoxOf(stage, at, item.box, undefined, item.depth),
-  }));
+  // 看不见的不算框住（`alpha <= 0.01` 与 `island.hitAll` / `pickAt` 同一条判据）。
+  // 漏了这一条时，段尾那一帧会把"已经淡出、画面上根本没有"的实例框进来 —— 2026-12-16 手测撞到。
+  const boxes = frame.instances
+    .filter((item) => item.alpha > 0.01)
+    .map((item) => ({
+      id: item.id,
+      box: screenBoxOf(stage, at, item.box, undefined, item.depth),
+    }));
   dispatchSession({ k: 'select.box', ids: boxSelect(rect, boxes) });
 }
 
