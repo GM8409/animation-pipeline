@@ -8,7 +8,7 @@ import type { Stage } from '../../../runtime/render.ts';
 import type { NewInstance } from '../patch.ts';
 import type { Scene } from '../../store/dispatch.ts';
 import { dispatchSession } from '../commands.ts';
-import { timelineStore } from '../state.ts';
+import { sceneStore, timelineStore } from '../state.ts';
 import { useInstanceEdit } from './useInstanceEdit.ts';
 import { protoCenter } from '../proto-box.ts';
 
@@ -33,13 +33,28 @@ function placementOf(stage: Stage, scene: Scene | null, t: number, proto: string
   return { clipId: clip.id, spec };
 }
 
+/**
+ * 造一个实例。写成功后**选中它**（2026-12-16）：不选的话，人点完"＋card"，
+ * 右栏还是"点画布上的实例"，想加块得先去图层列表里把刚造的那个找出来——
+ * 手测里的感觉是"造了但没造上"。id 要等落盘后才知道（同名会顺延成 card-2），
+ * 所以从写回的 clip 末尾取（`addInstance` 把新块追加在最后）。
+ */
+function landedId(clipId: string): string | undefined {
+  const clip = sceneStore.get().scene?.clips.find((item) => item.id === clipId);
+  const last = clip?.behaviors[clip.behaviors.length - 1];
+  return last?.id;
+}
+
 export function useInstanceOps(stage: Stage | null, scene: Scene | null, t: number) {
   const edit = useInstanceEdit();
 
   const create = (proto: string): void => {
     if (stage === null) return;
     const { clipId, spec } = placementOf(stage, scene, t, proto);
-    void edit.create(clipId, spec);
+    void edit.create(clipId, spec).then((ok) => {
+      const id = ok ? landedId(clipId) : undefined;
+      if (id !== undefined) dispatchSession({ k: 'select', id });
+    });
   };
 
   /** 删之前先撤选中：坞上还挂着这个 id 时，删完会拿一个不存在的实例去渲染属性。 */

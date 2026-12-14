@@ -43,7 +43,12 @@ with sync_playwright() as p:
     newid = behaviors()[-1]["id"]
     print("    新实例：", newid)
 
-    # 2. 选中它 + 加一块 move
+    # 2. 造完就该是选中的（少一步"再去图层里把它找出来"）
+    check("造完自动选中", pg.locator('[data-testid="shell"]').get_attribute("data-selected") == newid,
+          pg.locator('[data-testid="shell"]').get_attribute("data-selected"))
+    check("右栏已经能直接加块", pg.locator('[data-testid="add-block"]').count() == 1)
+
+    # 3. 图层面板里也点得到它 + 加一块 move
     pg.locator('[data-testid="rail-layers"]').click()
     pg.wait_for_timeout(400)
     check("图层页能看到新实例", pg.locator(f'[data-testid="instance-{newid}"]').count() == 1, newid)
