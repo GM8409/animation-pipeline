@@ -64,6 +64,11 @@ export function Inspector(props: InspectorProps) {
   if (props.clip === null || props.instanceId === null) {
     return <Empty>点画布上的实例：这里会按"选中什么"换一张表。</Empty>;
   }
+  // 换段之后选中还留在会话里（这是对的：来回跳段不该丢选中），但那个实例可能根本不在这一段。
+  // 不点明的话，右栏是一张空表、时间轴是一句"没有行为块"，看着像数据丢了。
+  if (!props.clip.behaviors.some((behavior) => behavior.id === props.instanceId)) {
+    return <Empty>“{props.instanceId}”不在这一段（它在别的段里）：想编辑它就点画布上的实例。</Empty>;
+  }
   return <InstancePanel {...props} instanceId={props.instanceId} />;
 }
 
@@ -195,6 +200,13 @@ function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void 
       <button type="button" data-testid="add-block" className="control" onClick={() => onAdd(verb)}>
         加一块
       </button>
+      {verb === 'emphasize' ? (
+        // `emphasize` 目前只进账本与 `callHash`（`runtime/evaluate.ts` 自注"画面上暂时看不出差别"）。
+        // 不说一句的话，人选"强调"、加块、画面纹丝不动，会当成坏了。
+        <span data-testid="verb-note" style={{ color: '#8a8a96', fontSize: 11 }}>
+          暂无画面
+        </span>
+      ) : null}
     </div>
   );
 }

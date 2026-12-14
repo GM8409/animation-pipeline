@@ -89,12 +89,15 @@ describe('Inspector · 空态', () => {
     expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();
   });
 
-  it('选中了但这一段没有它的块：点名实例，不显示空面板', async () => {
+  it('选中了但这一段没有它的块：点名实例，说清它在别的段', async () => {
     await act(async () => {
       root.render(<Inspector {...dockProps} clip={clip} instanceId="Z" onEdit={() => {}} />);
     });
     expect(host.textContent).toContain('Z');
-    expect(host.textContent).toContain('没有行为块');
+    // 2026-12-16：这句话从"这一段里没有行为块"改成"不在这一段（它在别的段里）"。
+    // 原句在换段之后也成立，读起来像数据丢了；挑了"它在别的段"这个更强的判断，人知道该回哪去。
+    expect(host.textContent).toContain('不在这一段');
+    expect(document.querySelector('[data-testid="props-dock"]')).toBeNull();
   });
 });
 

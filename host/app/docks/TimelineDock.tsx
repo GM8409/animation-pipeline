@@ -10,7 +10,7 @@
 // 2026-12-15 深夜：**刻度自适应坞宽**。原先钉死 120px/s，3 秒的段只占 360px，坞里三分之二空着，
 // 拖半秒要跟 60px 的格子较劲。现在按坞实测宽度算，夹在 60–240px/s；显式传 pxPerSec 的调用方
 // （单测、截图脚本要稳定像素）仍然用传进来的值。
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Secs } from '../../../contract/types.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
@@ -25,6 +25,9 @@ import { SubLane } from './SubLane.tsx';
 import type { SubPatch } from '../patch-subs.ts';
 import { patchOf, previewOf, trackHandlers, withPreview } from './track-session.ts';
 import { useTrackScale } from './use-track-scale.ts';
+import { stepFor, trackWidth } from './timeline-geometry.ts';
+import { useTrackFollow } from './use-track-follow.ts';
+import { useCtrlWheelZoom, zoomed } from './use-track-zoom.ts';
 import type { TrackPreview } from './track-session.ts';
 
 export interface TimelineDockProps {
@@ -69,9 +72,15 @@ export function TimelineDock({
 }: TimelineDockProps) {
   const [preview, setPreview] = useState<TrackPreview | null>(null);
   const scrubbing = useRef(false);
+  // 手动缩放（Ctrl+滚轮）：null = 跟着坞宽自适应走。显式传 pxPerSec 的调用方（单测、截图）不受影响。
+  const [zoom, setZoom] = useState<number | null>(null);
   const duration = clip?.duration ?? 0;
   const { boxRef, fitPx } = useTrackScale<HTMLDivElement>(duration);
-  const px = pxPerSec ?? fitPx ?? 120;
+  const px = pxPerSec ?? zoom ?? fitPx ?? 120;
+  const onZoom = useCallback((dir: 1 | -1) => setZoom((prev) => zoomed(prev ?? fitPx ?? 120, dir)), [fitPx]);
+  useCtrlWheelZoom(boxRef, onZoom, pxPerSec === undefined);
+  // seek 之后把播放头拉回视野、播放中沿 t 跟随（细节见 `use-track-follow.ts`）。
+  useTrackFollow({ boxRef, local, px, clipStart, duration });
   if (clip === null) return <Empty>还没有读到段。</Empty>;
 
   const behaviors = instanceId === null ? [] : clip.behaviors.filter((behavior) => behavior.id === instanceId);
@@ -82,39 +91,44 @@ export function TimelineDock({
       {spans.length > 1 ? <ClipBar spans={spans} currentId={clip.id} onPick={(span) => onSeekGlobal?.(globalOf(span, 0))} /> : null}
       <div
         ref={boxRef}
-        data-testid="timeline-track"
-        data-px={px}
-        style={{ position: 'relative', touchAction: 'none', cursor: 'crosshair' }}
-        {...trackHandlers({ clip, pxPerSec: px, scrubbing, onSeek })}
+        data-testid="timeline-scroll"
+        style={{ overflowX: 'auto', overflowY: 'hidden' }}
       >
-        <Scale duration={clip.duration} step={0.5} pxPerSec={px} beats={beats} />
-        <div style={{ marginTop: 6 }}>
-          {behaviors.length === 0 ? (
-            <Empty>{emptyHint}</Empty>
-          ) : (
-            <BehaviorTrack
-              behaviors={withPreview(behaviors, preview)}
-              pxPerSec={px}
-              selectedBid={selectedBid}
-              onSelect={(bid) => onSelectBid?.(bid)}
-              onPreview={(command) => setPreview(previewOf(command))}
-              onCommand={(command) => {
-                setPreview(null);
-                onEdit(clip.id, command.bid, patchOf(command));
-              }}
-            />
-          )}
+        <div
+          data-testid="timeline-track"
+          data-px={px}
+          style={{ position: 'relative', touchAction: 'none', cursor: 'crosshair', width: trackWidth(clip.duration, px) }}
+          {...trackHandlers({ clip, pxPerSec: px, scrubbing, onSeek })}
+        >
+          <Scale duration={clip.duration} step={stepFor(px)} pxPerSec={px} beats={beats} />
+          <div style={{ marginTop: 6 }}>
+            {behaviors.length === 0 ? (
+              <Empty>{emptyHint}</Empty>
+            ) : (
+              <BehaviorTrack
+                behaviors={withPreview(behaviors, preview)}
+                pxPerSec={px}
+                selectedBid={selectedBid}
+                onSelect={(bid) => onSelectBid?.(bid)}
+                onPreview={(command) => setPreview(previewOf(command))}
+                onCommand={(command) => {
+                  setPreview(null);
+                  onEdit(clip.id, command.bid, patchOf(command));
+                }}
+              />
+            )}
+          </div>
+          <SubLane
+            clip={clip}
+            pxPerSec={px}
+            local={local}
+            selectedBid={selectedBid}
+            onSelect={onSelectBid}
+            onAdd={onSubAdd}
+            onPatch={onSubPatch}
+          />
+          <PlayHead local={local} pxPerSec={px} clipStart={clipStart} duration={duration} />
         </div>
-        <SubLane
-          clip={clip}
-          pxPerSec={px}
-          local={local}
-          selectedBid={selectedBid}
-          onSelect={onSelectBid}
-          onAdd={onSubAdd}
-          onPatch={onSubPatch}
-        />
-        <PlayHead local={local} pxPerSec={px} clipStart={clipStart} duration={duration} />
       </div>
     </div>
   );

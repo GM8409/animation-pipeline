@@ -5,6 +5,8 @@
 //
 // 2026-12-13：剪辑页去掉三态与骨架结构编辑。素材内部（三态、骨树、绑定、权重）回绘画台；
 // 这里只剩“一个素材 = 一个实例”的摆位、时间轴、行为、播放，以及 `pose:<骨>` 只读通道。
+import type { CSSProperties } from 'react';
+import type { Clip } from '../../contract/schema/clip.ts';
 import { clipAt, frameAt } from '../../runtime/render.ts';
 import { sceneStore } from './state.ts';
 import { dispatchSession } from './commands.ts';
@@ -28,12 +30,31 @@ import { useSubEdit } from './hooks/useSubEdit.ts';
 import { useEditSegment } from './hooks/useEditSegment.ts';
 import { subCallbacks } from './docks/sub-callbacks.ts';
 import { spansOf } from './spans.ts';
+import { textBlocksOf } from '../../runtime/channels.ts';
+
+/** 空段提示的样式：压在画布中央、不挡命中（画布上的点击仍要落到岛上）。 */
+const EMPTY_HINT: CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+  margin: 0,
+  padding: '10px 14px',
+  borderRadius: 8,
+  border: '1px dashed #3a3a46',
+  background: 'rgba(20,20,26,0.85)',
+  color: '#9aa3b2',
+  fontSize: 13,
+  pointerEvents: 'none',
+};
 
 export function Editor({ shell }: { readonly shell: Shell }) {
   const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
   // 段表的两件编辑（加 / 删）不依赖"当前是哪一段"，所以在 `Editor` 里就地取，
   // 不进 `useShell`——那个钩子是"当前段里的事"，段表本身是它上一层。
   const segments = useEditSegment();
+  const cut = cutOf(stage, t);
+  const blankCut = isBlankCut(cut.clip);
   return (
     <div
       className="shell"
@@ -67,8 +88,9 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         onUndo={() => void undo.undo()}
         status={undo.status}
       />
-      <main className="stage">
+      <main className="stage" style={{ position: 'relative' }}>
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
+        {blankCut ? <p data-testid="stage-empty" style={EMPTY_HINT}>这一段还是空的 —— 右侧「段与素材」里点一个素材，就能在这儿造实例</p> : null}
       </main>
       {sideOpen ? (
         <SidePanel
@@ -104,6 +126,16 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       />
     </div>
   );
+}
+
+/**
+ * 空段的判据：这一段一条行为块、一句字幕都没有。
+ *
+ * 不能用"这一帧没东西"——那在 appear 之前、vanish 之后也成立，播放时会一闪一闪。
+ * 加完段播放头落在新段起点、画布全黑，手测第一反应是"坏了"，所以要有这句话。
+ */
+function isBlankCut(clip: Clip | null): boolean {
+  return clip !== null && clip.behaviors.length === 0 && textBlocksOf(clip).length === 0;
 }
 
 /**
