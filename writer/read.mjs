@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { checkPrototypeRegistry } from '../contract/registry.ts';
+import { legacyClipHint } from '../contract/legacy.ts';
 import { validate } from '../contract/validate.ts';
 import { PathError, resolveInside } from './paths.mjs';
 
@@ -89,7 +90,11 @@ export async function readProject(rootDir) {
   const clips = [];
   const seen = new Set();
   for (const [i, slot] of project.clips.entries()) {
-    const clip = parseOrThrow(ClipSchema, await readJson(rootDir, slot.file, hashes), slot.file);
+    const raw = await readJson(rootDir, slot.file, hashes);
+    // 旧契约（根上有 `cam`）先给一句能执行的提示，别让人对着一串 zod 错猜（debt: schema-v1-unbumped）。
+    const legacy = legacyClipHint(raw);
+    if (legacy !== null) throw new ReadError(`${slot.file} 是旧契约的片子`, [{ path: slot.file, message: legacy }]);
+    const clip = parseOrThrow(ClipSchema, raw, slot.file);
     if (clip.id !== slot.clip) {
       throw new ReadError(`clip id 与表里不一致：${slot.file}`, [
         {

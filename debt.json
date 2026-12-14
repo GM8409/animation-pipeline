@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "note": "已知债的落数表。每条指向一处真实代码或口径，写清\"现在这样会怎样\"；不写\"以后再说\"类。改一条就删一条，不在这里留历史。",
   "items": [
     {
@@ -106,6 +106,14 @@
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites": 92,
         "host/paint/hooks/usePaintWeight.ts::useWeightActions": 87
       }
+    },
+    {
+      "id": "schema-v1-unbumped",
+      "where": "contract/version.ts（SCHEMA_VERSION 仍 1）+ tools/migrate/cam-to-channels.mjs",
+      "count": 1,
+      "what": "2026-12-14 把 `Clip.cam` 降成 `clip.channels` 的一条，是破坏性契约变更，但 `SCHEMA_VERSION` 没 +1、也没交 `v1-to-v2.mjs` 与 golden；只补了一次性脚本 `cam-to-channels.mjs`",
+      "impact": "仓库内 8 个工程已迁干净，本机不疼；疼在 `--root` 指仓库外（draw 导出、别的机器上的工程）时，人看到的是 zod 错而不是\"跑一次迁移\"。现已止血：`writer/read.mjs` 读到根上有 `cam` 的片子会直接抛带脚本名的提示（`contract/legacy.ts`）",
+      "plan": "补齐正式 +1：`SCHEMA_VERSION=2` + `tools/migrate/v1-to-v2.mjs`（包一层现有脚本）+ 一条 golden；做完删本条、删 `contract/legacy.ts` 的兜底"
     }
   ]
 }
