@@ -70,7 +70,9 @@ export function useEditClip(): EditHandle {
       writeThrough(clipId, async ({ clip, file, target, base }) => {
         const result = await commitAddBlock(target, file, clip, block, base);
         landClip(file, result.clip, result.hash);
-        return `已加一块 ${block.action}（${result.ms} ms）`;
+        // 落点必须说出来：段尾挤不下时块会回到段首（`freeStartOf` 的兜底），
+        // 只说"已加一块"的话人会去播放头那儿找，以为没加上。
+        return `已加一块 ${block.action} · ${block.at}s 起（${result.ms} ms）`;
       }),
     [writeThrough],
   );
