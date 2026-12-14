@@ -120,6 +120,21 @@ B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
   先把文本框定位（文本框 vs 字号、被卡片压住）修掉，再做字幕坞；
 - 字幕坞必须有剧本脚本（见 §5）。
 
+**进度（2026-12-15 夜）：字幕做完了，"压住"那口债判为数据不是排版。**
+
+- 已落：`channel: 'text'` 一支（`TextBlock` = `bid/at/dur/text` + 可选 `size/color/place`）、
+  `runtime/subs.ts`（屏幕坐标、复用 `text-layout` 排版、半透明圆角底衬、画在所有实例之后）、
+  `patch-subs` / `commit-subs` / `useSubEdit`、时间轴的字幕轨（重叠两句按行错开）、
+  属性坞第四态（文本 + at/dur + 删块，播放头落在区间里显示"在播"）。
+  字幕**不要求 `at` 递增**（对白压旁白是真实需求，渲染顺序 = 文件顺序），一段至多一条 text 轨。
+- 与本文件第 109 行"channel 带生命周期 at/dur"的偏差同第 1 步：生命周期落在块上，channel 与 clip 同生共死。
+- **"文字被卡压住"不是排版错**：绘制顺序是 `evaluateAt` 的 id 字典序（`runtime/evaluate.ts` 末尾），
+  demo 的第三张白卡 `card`（b6，x=-70.35）本来就在 1.5s 滑到 `T:line1`（x=-240,y=40）身上，
+  id 序又排在最后 → 压在上面。改排序不解决（它本来就最后进场）；要么改 demo 数据把卡挪开，
+  要么等 B8 的 z / depth 进来。**暂不动**，等手测拍板。
+- 顺带修的真 bug：坞里的按钮点不动——轨道的 `trackHandlers` 在 pointerdown 上 `setPointerCapture`，
+  捕获之后按钮收不到 pointerup、`click` 不派发（字幕坞的「＋字幕」踩到的，别的坞以后也会踩）。
+
 ### 第 3 步 · 音频
 
 - 照抄 player 已验证口径：**不参与时间求值、只跟播放头、漂移超 0.25s 硬拉回**（`player/web/screen.js`）；
