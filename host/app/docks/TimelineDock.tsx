@@ -7,6 +7,9 @@
 //   - **播放头**：刻度上一条竖线，点空白处直接跳过去（`seek` 不写盘，所以拖起来没有副作用）；
 //   - **段条**：intro/body/outro 点哪段跳哪段。没有它，想去 outro 只能按空格等它流过去。
 // 会话（预览值、按住不放的标记）在 `track-session.ts` 里，轨仍是零状态；这一层只管画。
+// 2026-12-15 深夜：**刻度自适应坞宽**。原先钉死 120px/s，3 秒的段只占 360px，坞里三分之二空着，
+// 拖半秒要跟 60px 的格子较劲。现在按坞实测宽度算，夹在 60–240px/s；显式传 pxPerSec 的调用方
+// （单测、截图脚本要稳定像素）仍然用传进来的值。
 import { useEffect, useRef, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Secs } from '../../../contract/types.ts';
@@ -19,6 +22,7 @@ import type { ClipSpan } from '../spans.ts';
 import { globalOf } from '../spans.ts';
 import { ClipBar } from './ClipBar.tsx';
 import { patchOf, previewOf, trackHandlers, withPreview } from './track-session.ts';
+import { useTrackScale } from './use-track-scale.ts';
 import type { TrackPreview } from './track-session.ts';
 
 export interface TimelineDockProps {
@@ -45,7 +49,7 @@ export function TimelineDock({
   clip,
   instanceId,
   beats,
-  pxPerSec = 120,
+  pxPerSec,
   selectedBid = null,
   onSelectBid,
   onEdit,
@@ -59,6 +63,8 @@ export function TimelineDock({
   const scrubbing = useRef(false);
   const headRef = useRef<HTMLDivElement | null>(null);
   const duration = clip?.duration ?? 0;
+  const { boxRef, fitPx } = useTrackScale<HTMLDivElement>(duration);
+  const px = pxPerSec ?? fitPx ?? 120;
   // 播放中每帧只挪这条线（不进 store，否则整棵树每帧重渲染）。
   // 走出这一段就停在段尾：坞显示的是"当前段"，线不该跑到下一段的像素坐标上去。
   useEffect(
@@ -67,10 +73,10 @@ export function TimelineDock({
         const el = headRef.current;
         if (el === null) return;
         const localNow = Math.min(Math.max(live - clipStart, 0), duration);
-        el.style.left = `${localNow * pxPerSec}px`;
+        el.style.left = `${localNow * px}px`;
         el.dataset.at = String(localNow);
       }),
-    [clipStart, duration, pxPerSec],
+    [clipStart, duration, px],
   );
   if (clip === null) return <Empty>还没有读到段。</Empty>;
 
@@ -81,18 +87,20 @@ export function TimelineDock({
     <div data-testid="timeline-dock" data-instance={instanceId ?? ''}>
       {spans.length > 1 ? <ClipBar spans={spans} currentId={clip.id} onPick={(span) => onSeekGlobal?.(globalOf(span, 0))} /> : null}
       <div
+        ref={boxRef}
         data-testid="timeline-track"
+        data-px={px}
         style={{ position: 'relative', touchAction: 'none', cursor: 'crosshair' }}
-        {...trackHandlers({ clip, pxPerSec, scrubbing, onSeek })}
+        {...trackHandlers({ clip, pxPerSec: px, scrubbing, onSeek })}
       >
-        <Scale duration={clip.duration} step={0.5} pxPerSec={pxPerSec} beats={beats} />
+        <Scale duration={clip.duration} step={0.5} pxPerSec={px} beats={beats} />
         <div style={{ marginTop: 6 }}>
           {behaviors.length === 0 ? (
             <Empty>{emptyHint}</Empty>
           ) : (
             <BehaviorTrack
               behaviors={withPreview(behaviors, preview)}
-              pxPerSec={pxPerSec}
+              pxPerSec={px}
               selectedBid={selectedBid}
               onSelect={(bid) => onSelectBid?.(bid)}
               onPreview={(command) => setPreview(previewOf(command))}
@@ -107,10 +115,12 @@ export function TimelineDock({
           ref={headRef}
           data-testid="playhead"
           data-at={local}
-          style={{ position: 'absolute', left: local * pxPerSec, top: 0, bottom: 0, width: 1, background: '#f0a35e', pointerEvents: 'none' }}
+          style={{ position: 'absolute', left: local * px, top: 0, bottom: 0, width: 1, background: '#f0a35e', pointerEvents: 'none' }}
         />
       </div>
     </div>
   );
 }
+
+
 
