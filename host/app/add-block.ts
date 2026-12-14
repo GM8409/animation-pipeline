@@ -111,6 +111,37 @@ export function freeStartOf(clip: Clip, id: string, action: string, wanted: numb
     moved = true;
   }
   const limit = clip.duration;
-  const fit = Math.max(0.2, limit - at);
+  // 后面挤到放不下最短块（段尾 0.2s 都不剩）：回到段首找空档。
+  // 不这么兜的话 `fit` 会硬挤出 0.2 的块、整块越出段长，落盘被 schema 打回——
+  // 手测里表现成"点了加块、回执是报错"，最难看的那种失败。
+  if (at + MIN_DUR > limit) {
+    const gap = firstGap(blocking, dur, limit);
+    if (gap !== null) return { at: round4(gap.at), dur: round4(gap.dur), moved: true };
+    return { at: round4(Math.max(0, limit - MIN_DUR)), dur: round4(Math.min(MIN_DUR, limit)), moved: true };
+  }
+  const fit = Math.max(MIN_DUR, limit - at);
   return { at: round4(at), dur: round4(Math.min(dur, fit)), moved };
+}
+
+/** 段里最短的块：再短就点不中，也不够看。 */
+const MIN_DUR = 0.2;
+
+/**
+ * 段首往后第一个放得下的空档（只避让写同一批键的块）。
+ * 找不到就返回 null——调用方贴着段尾塞一个最短块，让 `addBehavior` 去吵。
+ */
+function firstGap(
+  blocking: readonly { behavior: { at: number; dur: number } }[],
+  dur: number,
+  limit: number,
+): { at: number; dur: number } | null {
+  const sorted = [...blocking].sort((a, b) => a.behavior.at - b.behavior.at);
+  let cursor = 0;
+  for (const entry of sorted) {
+    const room = entry.behavior.at - cursor;
+    if (room >= MIN_DUR) return { at: cursor, dur: Math.min(dur, room) };
+    cursor = Math.max(cursor, entry.behavior.at + entry.behavior.dur);
+  }
+  const room = limit - cursor;
+  return room >= MIN_DUR ? { at: cursor, dur: Math.min(dur, room) } : null;
 }

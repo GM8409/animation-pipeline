@@ -250,4 +250,27 @@ describe('加一块的落点（freeStartOf / newBlockFor）', () => {
     const block = newBlockFor(intro(), 'A', 'morph', 3, { x: 0, y: 0, w: 320, h: 200 });
     expect(block.at).toBe(3);
   });
+
+  it('段尾挤不下了：回到段首找空档，而不是硬塞一块越界的', () => {
+    // move 铺满整段（0–5），再在 4.9 加一块 move：后面一丝不剩，放不下 0.2 的最短块。
+    const filled = clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'move', at: 0, dur: 5, params: { to: { x: 40, y: 0 } } },
+    ]);
+    const spot = freeStartOf(filled, 'A', 'move', 4.9, 0.6);
+    expect(spot.moved).toBe(true);
+    expect(spot.at).toBeGreaterThanOrEqual(0);
+    expect(spot.at + spot.dur).toBeLessThanOrEqual(5);
+  });
+
+  it('段首有整段空地：兜回段首就落得下（不越出段长）', () => {
+    const late = clipOf([
+      { bid: 'b1', id: 'A', action: 'move', at: 3, dur: 2, params: { to: { x: 40, y: 0 } } },
+    ]);
+    const spot = freeStartOf(late, 'A', 'move', 4.5, 0.6);
+    expect(spot).toEqual({ at: 0, dur: 0.6, moved: true });
+    const out = addBehavior(late, { id: 'A', action: 'move', at: spot.at, dur: spot.dur, params: { to: { x: 10, y: 10 } } });
+    expect(out.behaviors.at(-1)?.at).toBe(0);
+  });
 });
+

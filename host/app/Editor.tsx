@@ -148,7 +148,7 @@ function Docks({
   const picked = selectedId === null || stage === null ? undefined : frameAt(stage, t).instances.find((view) => view.id === selectedId);
   const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
   const bones = found !== null && found.proto.engine === 'fig' ? boneTreeOf(found.proto) : [];
-  const onAdd = useAddBlock(clip, at, picked, onAddBlock);
+  const onAdd = useAddBlock(clip, at, picked, onAddBlock, clipStart);
   return (
     <div className="docks" data-testid="docks">
       {/* 时间轴排第一：剪辑页的主线是"看到块 → 拖块 → 播"，坞区又是竖排滚动，
@@ -179,6 +179,7 @@ function Docks({
     </div>
   );
 }
+
 
 
 
