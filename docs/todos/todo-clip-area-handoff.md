@@ -204,6 +204,26 @@ B 区正在拆的四个函数，三个在 `host/app`，一个在 `writer`：
 
 ---
 
+### 4.3 跨段承接与标注箭头（2026-12-16 第三批）
+
+1. **carry（运行时）**：`runtime/carry.ts` 的 `seedsOf(clips, index)` = 「第 i 段初值 = 第 i−1 段
+   在 `duration` 那一刻的全部状态」，只挑 `clip.entry` 点名的 id；`frameAt` 把它递进
+   `evaluateAt`（新增 `seed` 参数）。段首初值与出口判定搬进 `runtime/boxed.ts`
+   （`initialOf` / `boxedOf`），`evaluateAt` 从 83 行降到 80 以内、`debt.json` 同步出账。
+   `buildStage` 的原型校验改成**跨段累加**的 `id → proto`，carry 的实例能回上游那段 appear 查骨名。
+   两种数据错点名报：entry 点名却接不上、在场却没有原型。
+2. **carry 的手测入口**：段表每段一个「接上段」勾选框（`carry-<段 id>`），勾上写
+   「上一段收尾时在场的人」（`tailIdsOf` 现算），取消写空。名单没变不写盘。
+3. **`point` 有画面了**：`runtime/annotate.ts` 画金色箭头（从盒子边上出去、头长固定、
+   目标不在场就不画），画在实例之上、字幕之下，不进 `callHash`。
+4. **`emphasize` 仍然没有画面**：账本里 `focus` 初值 1、`level` 上限也是 1，demo 那句 `level:1`
+   等于原地不动。要画"强调"得先定 focus → 像素的映射（压暗别人还是抬亮自己），那是取舍。
+
+**没做的**：`exit.kind='fade'` 仍未实现（demo intro 就是 `fade 0.3`），段尾一律按"还在、还亮着"算；
+`spotlight` / `ring` 这类标注笔法只有箭头一支；开窗（画中画）没做。
+
+---
+
 ## 5. 验收与脚本规范
 
 - 每条能力都要配一份 `tools/smoke/*.py`（`run.ps1` 一键七套，自带复位与起服务），

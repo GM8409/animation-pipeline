@@ -15,9 +15,14 @@ export interface SegmentRowProps {
   readonly onDuration?: (duration: number) => void;
   /** 删这一段（只摘登记，文件留在磁盘）。不给就不显示删除按钮（绘画台没有段）。 */
   readonly onDelete?: () => void;
+  /**
+   * "接上一段"开关：勾上 = 把 entry 写成上一段收尾时在场的人（名单现算，不让人手打）。
+   * 不给就不显示（第一段没有上一段可接）。
+   */
+  readonly carry?: { readonly on: boolean; readonly count: number; readonly onChange: (on: boolean) => void };
 }
 
-export function SegmentRow({ id, duration, onJump, onDuration, onDelete }: SegmentRowProps) {
+export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }: SegmentRowProps) {
   const draft = useRef<string | null>(null);
   const commit = (input: HTMLInputElement): void => {
     const raw = draft.current;
@@ -69,6 +74,7 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete }: Segme
         />
       )}
       <span className="muted">s</span>
+      {carry === undefined ? null : <CarryToggle id={id} {...carry} />}
       {onDelete === undefined ? null : (
         <button
           type="button"
@@ -81,5 +87,38 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete }: Segme
         </button>
       )}
     </li>
+  );
+}
+
+/**
+ * "接上一段"开关。单拎出来是为了一件事：勾上写的是**现算的名单**，取消写空。
+ * 第三态（"只接一部分人"）故意没有入口——要挑人得先有人能看清单，现在只能看段表一行字。
+ */
+function CarryToggle({
+  id,
+  on,
+  count,
+  onChange,
+}: {
+  readonly id: string;
+  readonly on: boolean;
+  readonly count: number;
+  readonly onChange: (on: boolean) => void;
+}) {
+  return (
+    <label
+      data-testid={`carry-${id}`}
+      title={count === 0 ? '上一段收尾时没有人在场上：这一段没得接' : '接上一段：把上一段收尾时在场的人接过来（名单现算，不手打）'}
+      style={{ marginLeft: 6, cursor: count === 0 && !on ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}
+    >
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={count === 0 && !on}
+        onChange={(event) => onChange(event.target.checked)}
+        style={{ marginRight: 2 }}
+      />
+      接上段
+    </label>
   );
 }

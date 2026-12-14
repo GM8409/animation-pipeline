@@ -76,3 +76,16 @@ export function missingCarry(clips: readonly Clip[], index: number, marks: reado
   const seeds = seedsOf(clips, index, marks);
   return clip.entry.filter((id) => !seeds.has(id));
 }
+
+/**
+ * 第 index 段收尾那一刻在场的人（按 id 排序）。
+ *
+ * 给段表的"接上一段"开关用：勾上时写进 `entry` 的名单就是这一份——**不让人手打 id**，
+ * 手打错一个字母就是"这一段少一个人"，而那个人还在上一段末尾亮着，很难想到是名单的错。
+ */
+export function tailIdsOf(clips: readonly Clip[], index: number, marks: readonly Mark[] = DEFAULT_MARKS): string[] {
+  if (index < 0 || index >= clips.length) return [];
+  return tailOf(clips, index, marks)
+    .map((state) => state.id)
+    .sort();
+}
