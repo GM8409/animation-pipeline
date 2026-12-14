@@ -18,6 +18,7 @@ import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
 import { seedsOf } from './carry.ts';
 import { drawArrows } from './annotate.ts';
+import { seamFadeOf } from './seam.ts';
 import { camBlocksOf, textBlocksOf } from './channels.ts';
 import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
@@ -270,8 +271,11 @@ export function render(
   const frame = frameAt(stage, t, opts);
   const layout = layoutFor(stage, t, opts.cam);
   const camRect = camOf(stage, t, opts.cam);
+  const current = clipAt(stage, t);
   // 视差的基准取景 = 这一段**起始**那个 key 的矩形（数据事实，不受编辑覆盖影响）。
-  const base = camAt(camBlocksOf(clipAt(stage, t).clip), 0);
+  const base = camAt(camBlocksOf(current.clip), 0);
+  // 段尾淡出（`exit.kind='fade'`）：只乘在像素的 alpha 上，不进 `frame`/`callHash`（见 `runtime/seam.ts`）。
+  const tone = (opts.dim ?? 1) * seamFadeOf(current.clip, current.local);
 
   // 先铺底色：视口越出世界时露出的必须是**工程底色**，不是浏览器白（todo-5 验收 5）。
   // 这一笔在 translate 之前、屏幕坐标上画，所以它永远是"整块输出"。
@@ -293,7 +297,7 @@ export function render(
     raster.save();
     raster.translate(lay.x - pCam.x * lay.scale, lay.y - pCam.y * lay.scale);
     raster.scale(lay.scale);
-    raster.alpha(view.alpha * (opts.dim ?? 1));
+    raster.alpha(view.alpha * tone);
     material.draw(raster, view);
     raster.restore();
   }
@@ -303,13 +307,12 @@ export function render(
   raster.save();
   raster.translate(layout.x - camRect.x * layout.scale, layout.y - camRect.y * layout.scale);
   raster.scale(layout.scale);
-  drawArrows(raster, frame.instances, { only: opts.only, alpha: opts.dim ?? 1 });
+  drawArrows(raster, frame.instances, { only: opts.only, alpha: tone });
   raster.restore();
 
   // 字幕最后画：它是"片子的话"，压在所有实例之上（同 player 的旧口径）。
   // `only` 不管它——那是"只画这些实例"的编辑三态，字幕不属于实例；`dim` 仍要跟着压淡。
-  const subClip = clipAt(stage, t);
-  drawSubs(raster, textBlocksOf(subClip.clip), layout.out, subClip.local, { alpha: opts.dim ?? 1 });
+  drawSubs(raster, textBlocksOf(current.clip), layout.out, current.local, { alpha: tone });
 
   return frame;
 }
