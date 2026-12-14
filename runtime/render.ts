@@ -17,6 +17,7 @@ import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
 import { seedsOf } from './carry.ts';
+import { drawArrows } from './annotate.ts';
 import { camBlocksOf, textBlocksOf } from './channels.ts';
 import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
@@ -296,6 +297,14 @@ export function render(
     material.draw(raster, view);
     raster.restore();
   }
+
+  // 标注（`point` 的箭头）画在实例之上、字幕之下：它说的是"看那个人"，压住人就成了挡箭牌。
+  // 与实例同一套世界 → 画布变换；取景就是这一帧的 `layout`（标注不做视差：它属于"这一帧的话"）。
+  raster.save();
+  raster.translate(layout.x - camRect.x * layout.scale, layout.y - camRect.y * layout.scale);
+  raster.scale(layout.scale);
+  drawArrows(raster, frame.instances, { only: opts.only, alpha: opts.dim ?? 1 });
+  raster.restore();
 
   // 字幕最后画：它是"片子的话"，压在所有实例之上（同 player 的旧口径）。
   // `only` 不管它——那是"只画这些实例"的编辑三态，字幕不属于实例；`dim` 仍要跟着压淡。
