@@ -11,21 +11,18 @@ import { markWritten, markWrittenGroup } from './last-write.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { addInstance, clearPose, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
+import { addBehavior } from './patch-add.ts';
 import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
+import type { NewBehavior } from './patch-add.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
 import { dropBoneTracks } from './patch-bind.ts';
 import { commitProto } from './commit-proto.ts';
 import type { ProtoResult } from './commit-proto.ts';
 import { editBoneOf } from '../../runtime/bones.ts';
 
-export interface CommitResult {
-  readonly clip: Clip;
-  /** 两次 HTTP 之间最关键的那段（patch + 校验 + 写盘）花的时间。 */
-  readonly ms: number;
-  /** 写完之后这份文件的 hash：下一次编辑的 `base`，别处改过就会 409（B7h）。 */
-  readonly hash: string;
-}
-
+export type { CommitResult } from './commit-clip.ts';
+import { commitClip } from './commit-clip.ts';
+import type { CommitResult } from './commit-clip.ts';
 /**
  * `base` 是这份文件的"我读到的是哪一版"。给了就开乐观锁：writer 发现磁盘变了会 409，
  * 而不是把别人的改动悄悄盖掉；不给 = 无条件覆盖（老调用点与"我知道我在干什么"的场景）。
@@ -67,6 +64,7 @@ export async function commitCreate(
   return await commitClip(target, file, addInstance(clip, instance), base);
 }
 
+
 /** 删一个实例（B6c）：它的全部行为一起删；组里剩不到两个人就自动解散（draw 的 prune）。 */
 export async function commitRemove(
   target: WriterTarget,
@@ -103,18 +101,6 @@ export async function commitClearPose(
   if (cleared.removed === 0) return { removed: 0, written: null };
   return { removed: cleared.removed, written: await commitClip(target, file, cleared.clip, base) };
 }
-
-/** 唯一的写盘出口：patch 完之后只走这一条，免得两个入口各自漂。 */
-async function commitClip(target: WriterTarget, file: string, next: Clip, base?: string): Promise<CommitResult> {
-  const posted = await postDoc(target, file, next, base);
-  markWritten(file);
-  // 写回的是后端校验过的那份；不用本地 `next`——两者一旦不同（比如后端按 schema 做了归一），
-  // 内存里就会留一份"看起来刚写过"的假文档。
-  const checked = validate<Clip>(ClipSchema, posted.doc, file);
-  if (!checked.ok) throw new Error(`${file} 写回后校验失败：${JSON.stringify(checked.errors)}`);
-  return { clip: checked.data, ms: posted.ms, hash: posted.hash };
-}
-
 /** 改原型（B7j）：已挪到 `commit-proto.ts`（B8d4 拆的，见那个文件的头注释）。 */
 
 /**

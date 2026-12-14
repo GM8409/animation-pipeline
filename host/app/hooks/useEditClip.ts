@@ -6,14 +6,19 @@
 //   3. 用后端写回的文档替换内存（`commitBehavior` 已经校验过），不是本地 patch 的结果。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../state.ts';
+import { landClip } from './land.ts';
 import { targetOf } from '../openProject.ts';
 import { commitBehavior, commitClearPose } from '../commit.ts';
+import { commitAddBlock } from '../commit-add.ts';
 import { findClip } from '../lookup.ts';
 import type { BehaviorPatch } from '../patch.ts';
+import type { NewBehavior } from '../patch-add.ts';
 
 export interface EditHandle {
   /** 改一条行为的 `at` / `dur`。失败不抛，写进 `status`（坞只显示）。 */
   readonly edit: (clipId: string, bid: string, patch: BehaviorPatch) => Promise<void>;
+  /** 加一条行为块（`add.behavior`）：选实例 → 选动作 → 落盘。 */
+  readonly add: (clipId: string, block: NewBehavior) => Promise<void>;
   /** 复位姿态（F7）：删掉这一段全部 `pose:<骨>`。返回删了几块（0 = 没写盘）。 */
   readonly clearPose: (clipId: string) => Promise<number>;
   readonly status: string | undefined;
@@ -39,11 +44,7 @@ export function useEditClip(): EditHandle {
         return 0;
       }
       const written = result.written;
-      sceneStore.set((prev) => {
-        if (prev.scene === null) return prev;
-        const clips = prev.scene.clips.map((item) => (item.id === written.clip.id ? written.clip : item));
-        return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: written.hash } };
-      });
+      landClip(file, written.clip, written.hash);
       setStatus(`已复位姿态：删掉 ${result.removed} 块（${written.ms} ms）`);
       return result.removed;
     } catch (error) {
@@ -65,11 +66,7 @@ export function useEditClip(): EditHandle {
       const { clip, file } = findClip(state.scene, clipId);
       // `base` = 上次读到的版本：别处改过这份文件就 409，不覆盖别人的改动（B7h）。
       const result = await commitBehavior(target, file, clip, bid, patch, state.hashes[file]);
-      sceneStore.set((prev) => {
-        if (prev.scene === null) return prev;
-        const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
-        return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
-      });
+      landClip(file, result.clip, result.hash);
       setStatus(`已写入 ${file}（${result.ms} ms）`);
     } catch (error) {
       setStatus(`没写进去：${error instanceof Error ? error.message : String(error)}`);
@@ -78,5 +75,24 @@ export function useEditClip(): EditHandle {
     }
   }, []);
 
-  return { edit, clearPose, status, busy };
+  const add = useCallback(async (clipId: string, block: NewBehavior) => {
+    const state = sceneStore.get();
+    if (state.scene === null || state.root === null) return;
+    const target = targetOf(state.root);
+    if (target === null) return;
+
+    setBusy(true);
+    try {
+      const { clip, file } = findClip(state.scene, clipId);
+      const result = await commitAddBlock(target, file, clip, block, state.hashes[file]);
+      landClip(file, result.clip, result.hash);
+      setStatus(`已加一块 ${block.action}（${result.ms} ms）`);
+    } catch (error) {
+      setStatus(`没加进去：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { edit, add, clearPose, status, busy };
 }

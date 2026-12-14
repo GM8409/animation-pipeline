@@ -26,7 +26,9 @@ function placementOf(stage: Stage, scene: Scene | null, t: number, proto: string
     proto,
     x: rect.x + rect.w / 2 - center.x,
     y: rect.y + rect.h / 2 - center.y,
-    at: local,
+    // **往下取整**到 4 位：`addInstance` 会 `round4` 一次，而 `local` 常是 0.48008 这种数——
+    // 往上取整成 0.4801 就比播放头晚 0.0001 秒，人点完"＋card"看到的是一张空画布。
+    at: Math.floor(local * 1e4) / 1e4,
   };
   return { clipId: clip.id, spec };
 }

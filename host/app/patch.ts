@@ -7,10 +7,12 @@
 //      `dur` 拉长去覆盖另一条 `move` 是最容易犯的错，报错要指到两条 `bid`。
 import type { Clip } from '../../contract/schema/clip.ts';
 import type { Behavior } from '../../contract/schema/behavior.ts';
-import { IMPLEMENTED_VERBS, PoseParamsSchema } from '../../contract/schema/verbs.ts';
+import { IMPLEMENTED_VERBS, PoseParamsSchema, isImplementedVerb } from '../../contract/schema/verbs.ts';
 import type { ImplementedVerb } from '../../contract/schema/verbs.ts';
 import { assertNoConflicts } from '../../runtime/conflict.ts';
+import { checkedParams } from './params-check.ts';
 import round4 from '../../runtime/round.ts';
+import { nextBid } from './bid.ts';
 
 /**
  * 改一条行为：时间（`at` / `dur`）或整块参数（`params`）。
@@ -36,31 +38,9 @@ const patched = (behavior: Behavior, patch: BehaviorPatch): Behavior => ({
   ...behavior,
   at: patch.at === undefined ? behavior.at : round4(patch.at),
   dur: patch.dur === undefined ? behavior.dur : round4(patch.dur),
-  ...(patch.params === undefined ? {} : { params: checkedParams(behavior, patch.params) }),
+  ...(patch.params === undefined ? {} : { params: checkedParams(behavior.action, patch.params) }),
 });
 
-/**
- * 参数改完必须还能被自己的 schema 读：坞上的控件是按 schema 生成的，
- * 但"两个都填 / 一个都不填"这类跨字段约束只有 schema 知道。
- * 报错带 `path` 与 `message`——人改的是 `to.mark`，报错就该指到 `to.mark`。
- */
-function checkedParams(behavior: Behavior, params: Readonly<Record<string, unknown>>): Behavior['params'] {
-  const schema = behavior.action.startsWith('pose:')
-    ? PoseParamsSchema
-    : IMPLEMENTED_VERBS[behavior.action as ImplementedVerb];
-  if (schema === undefined) {
-    throw new EditError(
-      `"${behavior.bid}" 的动作 ${behavior.action} 不在参数表里（IMPLEMENTED_VERBS）：界面上不给它生控件`,
-    );
-  }
-  const parsed = schema.safeParse(params);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const where = issue?.path.join('.') ?? '?';
-    throw new EditError(`"${behavior.bid}" 的参数改不成：${where} ${issue?.message ?? ''}`.trim());
-  }
-  return parsed.data as Behavior['params'];
-}
 
 /**
  * 返回新的 clip（原对象不动）。**不排序**：行为顺序是文件里的顺序，
@@ -162,15 +142,6 @@ export interface NewInstance {
   readonly at: number;
 }
 
-/** 下一个 `b<N>`：现有 bid 里数字最大的那个 +1。不按条数，删过块之后也不会撞。 */
-const nextBid = (clip: Clip): string => {
-  let max = 0;
-  for (const behavior of clip.behaviors) {
-    const matched = /^b(\d+)$/.exec(behavior.bid);
-    if (matched !== null) max = Math.max(max, Number(matched[1]));
-  }
-  return `b${max + 1}`;
-};
 
 /** 实例 id 已被占用就顺延：`A` → `A-2`。生成一个同名实例会让两条行为挤进同一条泳道。 */
 export function freshId(clip: Clip, wanted: string): string {
@@ -202,9 +173,7 @@ export function addInstance(clip: Clip, instance: NewInstance): Clip {
   assertNoConflicts(result);
   return result;
 }
-
-/** 删一个实例：它的**全部**行为一起走。只删一条会留下半个实例（有 move 没 appear）。 */
-export function removeInstance(clip: Clip, id: string): Clip {
+/** 删一个实例：它的**全部**行为一起走。只删一条会留下半个实例（有 move 没 appear）。 */export function removeInstance(clip: Clip, id: string): Clip {
   const kept = clip.behaviors.filter((behavior) => behavior.id !== id);
   if (kept.length === clip.behaviors.length) {
     throw new EditError(`clip "${clip.id}" 里没有实例 "${id}"：它可能在别的段里`);

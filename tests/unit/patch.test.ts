@@ -8,6 +8,8 @@ import type { Clip } from '../../contract/schema/clip';
 import { validate } from '../../contract/validate';
 import { ConflictError } from '../../runtime/conflict';
 import { EditError, clearPose, patchBehavior } from '../../host/app/patch';
+import { addBehavior } from '../../host/app/patch-add';
+import { blankBlockOf, freeStartOf, newBlockFor } from '../../host/app/add-block';
 
 const clipOf = (behaviors: unknown[]): Clip => {
   const raw = {
@@ -117,5 +119,115 @@ describe('复位姿态（F7，draw 的 `#skPoseReset`）', () => {
     const again = clearPose(once);
     expect(again.removed).toBe(0);
     expect(again.clip).toBe(once);
+  });
+});
+
+describe('加一块（add.behavior）', () => {
+  const base = (): Clip =>
+    clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'move', at: 1, dur: 0.5, params: { to: { x: 40, y: 0 } } },
+    ]);
+
+  it('落到末尾，bid 按现有最大号顺延（b2 → b3），参数过 schema', () => {
+    const out = addBehavior(base(), { id: 'A', action: 'move', at: 2, dur: 0.6, params: { to: { x: 10, y: 10 } } });
+    expect(out.behaviors.map((item) => item.bid)).toEqual(['b1', 'b2', 'b3']);
+    expect(out.behaviors[2]?.params).toEqual({ to: { x: 10, y: 10 } });
+  });
+
+  it('at / dur 统一 round4', () => {
+    const out = addBehavior(base(), { id: 'A', action: 'type', at: 1.23456, dur: 0.33333, params: { text: '甲' } });
+    expect(out.behaviors[2]?.at).toBe(1.2346);
+    expect(out.behaviors[2]?.dur).toBe(0.3333);
+  });
+
+  it('不收第二条 appear：实例的出生点只有一个', () => {
+    expect(() => addBehavior(base(), { id: 'A', action: 'appear', at: 3, dur: 0.3, params: { proto: 'card', x: 0, y: 0 } })).toThrow(/两个出生点/);
+  });
+
+  it('收表外动作（vanish）：求值器不认，落盘只会"能点画面不动"', () => {
+    expect(() => addBehavior(base(), { id: 'A', action: 'vanish', at: 2, dur: 0.3, params: {} })).toThrow(/不在参数表里/);
+  });
+
+  it('参数不合 schema：报字段路径，不落半份', () => {
+    expect(() => addBehavior(base(), { id: 'A', action: 'morph', at: 2, dur: 0.3, params: { to: {} } })).toThrow(/to\.w/);
+  });
+
+  it('dur 不是正数 / at 为负：拒', () => {
+    expect(() => addBehavior(base(), { id: 'A', action: 'emphasize', at: 2, dur: 0, params: {} })).toThrow(/dur/);
+    expect(() => addBehavior(base(), { id: 'A', action: 'emphasize', at: -1, dur: 0.3, params: {} })).toThrow(/at/);
+  });
+
+  it('新块压在另一块的时间范围里：走冲突检测', () => {
+    const clip = clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'move', at: 1, dur: 1, params: { to: { x: 40, y: 0 } } },
+    ]);
+    expect(() => addBehavior(clip, { id: 'A', action: 'move', at: 1.2, dur: 0.4, params: { to: { x: 0, y: 0 } } })).toThrow(ConflictError);
+  });
+});
+
+describe('加一块的默认值（blankBlockOf）', () => {
+  const seed = { x: 100, y: 50, w: 80, h: 40 };
+
+  it('move 往右下挪 1/4 个宽高：加块要能看出变化', () => {
+    expect(blankBlockOf('move', 'A', 1, seed).params).toEqual({ to: { x: 120, y: 60 } });
+  });
+
+  it('morph 宽高各放大 20%', () => {
+    expect(blankBlockOf('morph', 'A', 1, seed).params).toEqual({ to: { w: 96, h: 48 } });
+  });
+
+  it('起点取播放头、不取 0；负值兜到 0', () => {
+    expect(blankBlockOf('emphasize', 'A', 2.5, seed).at).toBe(2.5);
+    expect(blankBlockOf('emphasize', 'A', -1, seed).at).toBe(0);
+  });
+});
+
+describe('加一块的落点（freeStartOf / newBlockFor）', () => {
+  // 这就是剪辑页真实的那段：A 的 appear 0+0.4、move 0.4+0.8，播放头停在 0.58。
+  const intro = (): Clip =>
+    clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: -360, y: -100 } },
+      { bid: 'b2', id: 'A', action: 'move', at: 0.4, dur: 0.8, params: { to: { x: -160, y: -100 } } },
+      { bid: 'b3', id: 'T:line1', action: 'appear', at: 1, dur: 0.3, params: { proto: 'text', x: -240, y: 40 } },
+    ]);
+
+  it('空轨道：就落在播放头，不挪', () => {
+    expect(freeStartOf(intro(), 'nobody', 'move', 0.58, 0.6)).toEqual({ at: 0.58, dur: 0.6, moved: false });
+  });
+
+  it('撞上同实例的 move：顺延到它末尾（0.58 → 1.2），并说出来挪过', () => {
+    const spot = freeStartOf(intro(), 'A', 'move', 0.58, 0.6);
+    expect(spot.at).toBe(1.2);
+    expect(spot.moved).toBe(true);
+  });
+
+  it('不同组（type 写 content）不算撞：就停在播放头', () => {
+    expect(freeStartOf(intro(), 'A', 'type', 0.58, 0.6).at).toBe(0.58);
+  });
+
+  it('顺延出来的位置能真的落盘：addBehavior 不报浮点尘的假冲突', () => {
+    const clip = intro();
+    const spot = freeStartOf(clip, 'A', 'move', 0.58, 0.6);
+    const out = addBehavior(clip, { id: 'A', action: 'move', at: spot.at, dur: spot.dur, params: { to: { x: -80, y: -50 } } });
+    expect(out.behaviors.at(-1)?.at).toBe(1.2);
+  });
+
+  it('顺延会顶到段长：dur 被压到贴合，不留越界块', () => {
+    const clip = clipOf([
+      { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.4, params: { proto: 'card', x: 0, y: 0 } },
+      { bid: 'b2', id: 'A', action: 'move', at: 0.4, dur: 4, params: { to: { x: 40, y: 0 } } },
+    ]);
+    const spot = freeStartOf(clip, 'A', 'move', 0.5, 0.6);
+    expect(spot.at).toBe(4.4);
+    expect(spot.dur).toBe(0.6);
+  });
+
+  it('newBlockFor 一把交齐：默认参数 + 顺延后的时刻', () => {
+    const block = newBlockFor(intro(), 'A', 'move', 0.58, { x: -360, y: -100, w: 320, h: 200 });
+    expect(block.at).toBe(1.2);
+    expect(block.action).toBe('move');
+    expect(block.params).toEqual({ to: { x: -280, y: -50 } });
   });
 });

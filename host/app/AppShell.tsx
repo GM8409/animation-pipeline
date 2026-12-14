@@ -10,24 +10,29 @@ import { useShell } from './hooks/useShell.ts';
 
 export function AppShell() {
   const shell = useShell();
-  useKeys(shell.playing);
+  useKeys(shell.playing, () => void shell.undo.undo());
   if (shell.state.root === null || shell.state.loading || shell.state.error !== null) {
     return <EarlyShell state={shell.state} />;
   }
   return <Editor shell={shell} />;
 }
 
-/** 空格播放/暂停；与按钮同源，都走 `dispatchSession`。 */
-function useKeys(playing: boolean): void {
+/** 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘；与按钮同源，都走 `dispatchSession` / 同一个 undo。 */
+function useKeys(playing: boolean, onUndo: () => void): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyZ') {
+        event.preventDefault();
+        onUndo();
+        return;
+      }
       if (event.code !== 'Space') return;
       event.preventDefault();
       dispatchSession({ k: playing ? 'pause' : 'play' });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [playing]);
+  }, [playing, onUndo]);
 }

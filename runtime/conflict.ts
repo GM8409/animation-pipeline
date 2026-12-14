@@ -66,6 +66,14 @@ export function writesOf(
 const endsAt = (behavior: Behavior): number => behavior.at + behavior.dur;
 
 /**
+ * 浮点尘：`0.4 + 0.8` 是 `1.2000000000000002`，于是"在 1.2 接上"会被判成相交。
+ *
+ * 这不是放宽判据：块时刻都过了 `round4`（小数点后四位），人和字典里的"接上"就是相等。
+ * 容差取 1e-9，比 `round4` 的粒度小七个数量级，只吃浮点误差，吃不掉真正的重叠。
+ */
+const DUST = 1e-9;
+
+/**
  * 找出全部冲突。按 `id` 分桶、桶内按 `at` 排序后扫描。
  *
  * **相交判据只有一条：`b.at < endsAt(a)`。** 排序保证 `a.at <= b.at`，而 `b.dur > 0`
@@ -95,7 +103,7 @@ export function conflictsOf(clip: Clip): readonly Conflict[] {
         const b = sorted[j];
         if (b === undefined) continue;
         // 半开区间：`b.at === end` 是"接上"，不是冲突。改成 `<=` 会让所有自然衔接变红。
-        if (b.at >= end) break;
+        if (b.at >= end - DUST) break;
 
         const bKeys = writesOf(b.action, b.params).keys;
         if (bKeys.length === 0) continue;

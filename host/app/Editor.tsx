@@ -23,26 +23,10 @@ import { clearRoot } from './openProject.ts';
 import { findProto } from './lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineDock } from './docks/TimelineDock.tsx';
+import { useAddBlock } from './hooks/useAddBlock.ts';
 
 export function Editor({ shell }: { readonly shell: Shell }) {
-  const {
-    state,
-    t,
-    playing,
-    selectedId,
-    selection,
-    bid,
-    stage,
-    edits,
-    poses,
-    undo,
-    instances,
-    view,
-    setView,
-    sideOpen,
-    setSideOpen,
-    total,
-  } = shell;
+  const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
   return (
     <div
       className="shell"
@@ -99,6 +83,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         bid={bid}
         onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
         edit={edits.edit}
+        onAddBlock={edits.add}
         clearPose={(clipId) => void edits.clearPose(clipId)}
         onPose={poses.pose}
         poseStatus={poses.status}
@@ -122,6 +107,7 @@ function Docks({
   bid,
   onSelectBid,
   edit,
+  onAddBlock,
   clearPose,
   onPose,
   poseStatus,
@@ -135,6 +121,7 @@ function Docks({
   bid: string | null;
   onSelectBid: (bid: string | null) => void;
   edit: ReturnType<typeof useEditClip>['edit'];
+  onAddBlock: ReturnType<typeof useEditClip>['add'];
   clearPose: (clipId: string) => void;
   onPose: ReturnType<typeof usePoseEdit>['pose'];
   poseStatus: string | undefined;
@@ -144,12 +131,10 @@ function Docks({
   const clip = stage === null ? null : clipAt(stage, t).clip;
   const at = stage === null ? 0 : clipAt(stage, t).local;
   const beats = stage?.project.beats?.beats ?? [];
-  const picked =
-    selectedId === null || stage === null
-      ? undefined
-      : frameAt(stage, t).instances.find((view) => view.id === selectedId);
+  const picked = selectedId === null || stage === null ? undefined : frameAt(stage, t).instances.find((view) => view.id === selectedId);
   const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
   const bones = found !== null && found.proto.engine === 'fig' ? boneTreeOf(found.proto) : [];
+  const onAdd = useAddBlock(clip, at, picked, onAddBlock);
   return (
     <div className="docks" data-testid="docks">
       <DockFrame id="props" title="属性">
@@ -159,6 +144,7 @@ function Docks({
           bid={bid}
           onSelectBid={onSelectBid}
           onEdit={edit}
+          onAdd={onAdd}
           status={status}
           onDelete={onDelete}
         />

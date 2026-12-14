@@ -126,6 +126,12 @@ describe('冲突 · 不该报的（乱叫会拒掉最常见的衔接）', () => 
     expect(conflictsOf(clipOf([birth(0, 0.4, 'b1'), moveTo({ x: 10, y: 0 }, 0.4, 1, 'b2')]))).toEqual([]);
   });
 
+  it('浮点尘下的端点相接也不报：0.4+0.8 结束、下一块从 1.2 开始', () => {
+    // 这条是从真事里长出来的：`0.4 + 0.8 === 1.2000000000000002`，"在 1.2 接上"被判成相交，
+    // 剪辑页"加一块"顺延到 1.2 之后仍然报冲突（b2 与新块都写 position）。判据留 1e-9 的容差。
+    expect(conflictsOf(clipOf([birth(0, 0.4, 'b1'), moveTo({ x: 10, y: 0 }, 0.4, 0.8, 'b2'), moveTo({ x: 20, y: 0 }, 1.2, 0.6, 'b3')]))).toEqual([]);
+  });
+
   it('不同属性组同刻并行：move 与 type 不冲突', () => {
     const typed = { bid: 'b3', id: 'A', action: 'type', at: 0.5, dur: 1, params: { text: 'ab' } };
     expect(conflictsOf(clipOf([birth(), moveTo({ x: 10, y: 0 }, 0.5, 1, 'b2'), typed]))).toEqual([]);

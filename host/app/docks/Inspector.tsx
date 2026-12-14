@@ -19,6 +19,8 @@ import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { ParamField } from '../params.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
+import { ADDABLE_VERBS, VERB_LABEL, isAddableVerb } from '../add-block.ts';
+import type { AddableVerb } from '../add-block.ts';
 
 export interface InspectorProps {
   readonly clip: Clip | null;
@@ -27,6 +29,8 @@ export interface InspectorProps {
   readonly bid: string | null;
   readonly onSelectBid: (bid: string | null) => void;
   readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
+  /** 加一条行为块；不给就不显示入口（绘画台里没有这个概念）。 */
+  readonly onAdd?: (action: AddableVerb) => void;
   readonly onDelete?: (id: string) => void;
   readonly status?: string;
 }
@@ -139,8 +143,34 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
   );
 }
 
+/** 「加一块」：选动作 → 落一条块。动作清单来自 `add-block.ts`，不在这儿另写一份。 */
+function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void }) {
+  const [verb, setVerb] = useState<AddableVerb>('move');
+  return (
+    <div data-testid="add-block-row" style={{ display: 'flex', gap: 4, alignItems: 'center', padding: '4px 0' }}>
+      <select
+        aria-label="新块动作"
+        data-testid="add-verb"
+        value={verb}
+        className="control"
+        style={{ flex: 1 }}
+        onChange={(event) => setVerb(isAddableVerb(event.target.value) ? event.target.value : 'move')}
+      >
+        {ADDABLE_VERBS.map((item) => (
+          <option key={item} value={item}>
+            {VERB_LABEL[item]}
+          </option>
+        ))}
+      </select>
+      <button type="button" data-testid="add-block" className="control" onClick={() => onAdd(verb)}>
+        加一块
+      </button>
+    </div>
+  );
+}
+
 /** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
-function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
+function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
@@ -158,6 +188,7 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onDelete, s
           </button>
         )}
       </div>
+      {onAdd === undefined ? null : <AddBlockRow onAdd={onAdd} />}
       {behaviors.map((behavior) => (
         <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
           <button

@@ -1,0 +1,32 @@
+// 「加一块」的手：把选中的实例、播放头、落盘口绑成一个 `(动作) => void`。
+//
+// 为什么值得单独一个 hook：`Docks` 已经被尺寸门禁盯着（84 行冻结档），而这段逻辑
+// 要同时读三样东西（当前段的 clip、播放头的 local、当前帧里选中的实例），
+// 塞在组件里就是四行"只有这里用得上的胶水"。抽出来之后组件只留一句 `onAdd={onAdd}`。
+import { useCallback } from 'react';
+import type { Clip } from '../../../contract/schema/clip.ts';
+import { newBlockFor } from '../add-block.ts';
+import type { AddableVerb } from '../add-block.ts';
+import type { NewBehavior } from '../patch-add.ts';
+
+/** 只取用得上的三个量：不绑 `InstanceView` 整个类型，免得钩子跟着渲染层漂。 */
+export interface SeedView {
+  readonly id: string;
+  readonly at: { readonly x: number; readonly y: number };
+  readonly box: { readonly w: number; readonly h: number };
+}
+
+export function useAddBlock(
+  clip: Clip | null,
+  at: number,
+  view: SeedView | undefined,
+  add: (clipId: string, block: NewBehavior) => Promise<void>,
+): (action: AddableVerb) => void {
+  return useCallback(
+    (action: AddableVerb): void => {
+      if (clip === null || view === undefined) return;
+      void add(clip.id, newBlockFor(clip, view.id, action, at, { x: view.at.x, y: view.at.y, w: view.box.w, h: view.box.h }));
+    },
+    [clip, at, view, add],
+  );
+}
