@@ -22,7 +22,8 @@ import { SidePanel } from './SidePanel.tsx';
 import { Rail } from './Rail.tsx';
 import { ToolBar } from './ToolBar.tsx';
 import { clearRoot } from '../open-project.ts';
-import { findProto } from '../lookup.ts';
+import { gotoPaint } from '../nav.ts';
+import { findProto, protoOfSelection } from '../lookup.ts';
 import { boneTreeOf } from '../../runtime/bones.ts';
 import { TimelineFrame } from './docks/TimelineFrame.tsx';
 import { useAddBlock } from './hooks/useAddBlock.ts';
@@ -56,7 +57,6 @@ export function Editor({ shell }: { readonly shell: Shell }) {
   const segments = useEditSegment();
   const status = useStatus();
   const cut = cutOf(stage, t);
-  const blankCut = isBlankCut(cut.clip);
   return (
     <div
       className="shell"
@@ -79,6 +79,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
           clearRoot();
           sceneStore.set((prev) => ({ ...prev, root: null }));
         }}
+        onPaint={() => gotoPaint(t, selectedId, protoOfSelection(stage, t, selectedId))}
         onToggle={() => setSideOpen((prev) => !prev)}
         open={sideOpen}
         count={state.scene?.prototypes.length ?? 0}
@@ -92,7 +93,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       />
       <main className="stage" style={{ position: 'relative' }}>
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
-        {blankCut ? <p data-testid="stage-empty" style={EMPTY_HINT}>这一段还是空的 —— 右侧「段与素材」里点一个素材，就能在这儿造实例</p> : null}
+        {isBlankCut(cut.clip) ? <p data-testid="stage-empty" style={EMPTY_HINT}>这一段还是空的 —— 右侧「段与素材」里点一个素材，就能在这儿造实例</p> : null}
       </main>
       {sideOpen ? (
         <SidePanel

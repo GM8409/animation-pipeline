@@ -49,6 +49,8 @@ function Icon({ path }: { readonly path: string }) {
 const ICON_NEW = 'M8 3v10M3 8h10';
 const ICON_ASSETS = 'M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1';
 const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3';
+/** 胶片：两排孔 + 中间画格。 */
+const ICON_CLIP = 'M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5';
 
 /** 左侧竖条：照 draw 只留 新建素材 / 选择素材 / 图层管理器 / 收起；工程动作归侧栏。 */
 export function PaintRail({
@@ -57,6 +59,7 @@ export function PaintRail({
   count,
   onView,
   onToggle,
+  onClip,
   onNewProto,
 }: {
   readonly open: boolean;
@@ -64,6 +67,8 @@ export function PaintRail({
   readonly count: number;
   readonly onView: (next: PaintView) => void;
   readonly onToggle: () => void;
+  /** 去剪辑页（同一 app 的另一页；工程与 writer 跟着走）。 */
+  readonly onClip: () => void;
   /** 在这个工程里**再**建一份空白素材（一份素材一张骨，不是给现有素材加骨）。 */
   readonly onNewProto: () => void;
 }) {
@@ -97,6 +102,15 @@ export function PaintRail({
         onClick={() => onView('layers')}
       >
         <Icon path={ICON_LAYERS} />图层管理器
+      </button>
+      <button
+        type="button"
+        className="rail-item"
+        data-testid="paint-clip"
+        title="去剪辑页：把这份素材放进片子里排（摆位 / 时间轴 / 行为）"
+        onClick={onClip}
+      >
+        <Icon path={ICON_CLIP} />剪辑 · 排片子
       </button>
       <span className="rail-gap" />
       <button type="button" className="rail-item rail-collapse" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>

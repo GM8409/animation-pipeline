@@ -43,16 +43,17 @@ const base = {
   view: 'projects' as const,
   onView: () => {},
   onOpen: () => {},
+  onPaint: () => {},
   onToggle: () => {},
   open: true,
   count: 4,
 };
 
 describe('Rail · 面板入口（F11-1）', () => {
-  it('两个视图按钮 + 打开 + 收起；不再有模式键（模式在工具条）', async () => {
+  it('两个视图按钮 + 打开 + 去绘画 + 收起；不再有模式键（模式在工具条）', async () => {
     mount();
     await render(createElement(Rail, base));
-    for (const id of ['rail-projects', 'rail-layers', 'rail-open', 'rail-toggle']) {
+    for (const id of ['rail-projects', 'rail-layers', 'rail-open', 'rail-paint', 'rail-toggle']) {
       expect(document.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
     }
     expect(document.querySelector('[data-testid="mode-object"]')).toBeNull();
@@ -60,11 +61,12 @@ describe('Rail · 面板入口（F11-1）', () => {
     await unmount();
   });
 
-  it('剪辑页不知道绘画页：竖条没有回素材页的链接', async () => {
+  it('"绘画 · 做素材"交回 onPaint：两页互相走，竖条是入口', async () => {
     mount();
-    await render(createElement(Rail, base));
-    expect(document.querySelector('[data-testid="rail-paint"]')).toBeNull();
-    expect(document.querySelector('a[href*="/host/paint/"]')).toBeNull();
+    const calls: string[] = [];
+    await render(createElement(Rail, { ...base, onPaint: () => calls.push('paint') }));
+    await click('rail-paint');
+    expect(calls).toEqual(['paint']);
     await unmount();
   });
 

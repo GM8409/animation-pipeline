@@ -11,6 +11,7 @@ import { moveStatusStore, timelineStore } from '../state.ts';
 import { totalDuration } from '../commands.ts';
 import { noteNudge } from '../nudge-merge.ts';
 import { useSceneLoad } from './useSceneLoad.ts';
+import { useJumpIn } from './useJumpIn.ts';
 import { useStage } from './useStage.ts';
 import { useEditClip } from './useEditClip.ts';
 import { useInstanceOps } from './useInstanceOps.ts';
@@ -51,6 +52,7 @@ export function useShell() {
   const [view, setView] = useState<SideView>('projects');
   const [sideOpen, setSideOpen] = useState(true);
   useSceneLoad(state.root);
+  useJumpIn(state.scene);
   return {
     state,
     t,

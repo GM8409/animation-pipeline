@@ -12,6 +12,7 @@ export function Rail({
   view,
   onView,
   onOpen,
+  onPaint,
   onToggle,
   open,
   count,
@@ -20,6 +21,8 @@ export function Rail({
   readonly onView: (next: SideView) => void;
   /** 打开另一个工程（draw 的 `railProjects` 的"工程列表…"那一支）：回到目录选择。 */
   readonly onOpen: () => void;
+  /** 去绘画台做素材（同一 app 的另一页；工程与 writer 跟着走）。 */
+  readonly onPaint: () => void;
   readonly onToggle: () => void;
   /** 侧栏是否展开（收起后只剩这条竖条）。 */
   readonly open: boolean;
@@ -51,6 +54,9 @@ export function Rail({
       </button>
       <button type="button" data-testid="rail-open" title="打开另一个工程（回到目录选择）" onClick={onOpen}>
         打开…
+      </button>
+      <button type="button" data-testid="rail-paint" title="去绘画台：做这一部片要用的素材（骨 / 部件 / 绑定都在那边）" onClick={onPaint}>
+        绘画 · 做素材 →
       </button>
       <span className="rail-gap" />
       <button type="button" data-testid="rail-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>

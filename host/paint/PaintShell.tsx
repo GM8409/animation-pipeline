@@ -10,6 +10,7 @@ import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useProtoCreate } from './hooks/useProtoCreate.ts';
 import { findProto } from '../lookup.ts';
+import { gotoPage, urlParamOf } from '../nav.ts';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones.ts';
 import { brushDockProps, usePaintBrushSession } from './hooks/paint-brush-session.ts';
 import { fieldDockProps } from './canvas/paint-field-props.ts';
@@ -96,7 +97,7 @@ function PaintEarly() {
  */
 function usePaintState() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
-  const [kind, setKind] = useState<string | null>(null);
+  const [kind, setKind] = useState<string | null>(() => urlParamOf('proto'));
   const [view, setView] = useState<PaintView>('assets'); const [open, setOpen] = useState(true);
   const [point, setPoint] = useState<number | null>(null); const [point2, setPoint2] = useState<number | null>(null);
   const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]); const [faces, setFaces] = useState<readonly number[]>([]);
@@ -208,6 +209,7 @@ function PaintBody() {
         count={total}
         onView={(next) => { setView(next); setOpen(true); }}
         onToggle={() => setOpen((prev) => !prev)}
+        onClip={() => gotoPage('app')}
         onNewProto={newProto}
       />
       <PaintToolbar

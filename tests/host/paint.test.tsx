@@ -39,16 +39,25 @@ const unmount = () => {
 };
 
 describe('绘画台', () => {
-  it('竖条照 draw：新建素材 / 选择素材 / 图层管理器，没有模式键与工程动作', () => {
-    mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined, onNewProto: () => undefined }));
+  it('竖条照 draw：新建素材 / 选择素材 / 图层管理器 / 去剪辑，没有模式键与工程动作', () => {
+    mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined, onClip: () => undefined, onNewProto: () => undefined }));
     const rail = document.querySelector('[data-testid="paint-rail"]') as HTMLElement;
     expect(rail.textContent).toContain('新建素材');
     expect(rail.textContent).toContain('选择素材');
     expect(rail.textContent).toContain('图层管理器');
-    expect(rail.textContent).not.toContain('剪辑');
     expect(rail.querySelector('[data-testid="paint-to-edit"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-new"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-object"]')).toBeNull();
+    unmount();
+  });
+
+  it('"剪辑 · 排片子"交回 onClip：同一 app 的另一页，竖条是出口', () => {
+    const hits: string[] = [];
+    mount(createElement(PaintRail, { open: true, view: 'assets', count: 0, onView: () => undefined, onToggle: () => undefined, onClip: () => hits.push('clip'), onNewProto: () => undefined }));
+    act(() => {
+      (document.querySelector('[data-testid="paint-clip"]') as HTMLButtonElement).click();
+    });
+    expect(hits).toEqual(['clip']);
     unmount();
   });
 
@@ -61,6 +70,7 @@ describe('绘画台', () => {
         count: 0,
         onView: () => undefined,
         onToggle: () => undefined,
+        onClip: () => undefined,
         onNewProto: () => hits.push('proto'),
       }),
     );
@@ -71,10 +81,10 @@ describe('绘画台', () => {
     unmount();
   });
 
-  it('素材页不知道剪辑：竖条没有去剪辑的链接，也不带剪辑页的参数', () => {
+  it('去剪辑是按钮不是链接：不改整页导航语义，只交回调（落地址在 `nav.ts`）', () => {
     history.replaceState(null, '', '/host/paint/index.html?root=E%3A%2Fdemo&writer=http%3A%2F%2F127.0.0.1%3A5180');
-    mount(createElement(PaintRail, { open: true, view: 'layers', count: 0, onView: () => undefined, onToggle: () => undefined, onNewProto: () => undefined }));
-    expect(document.querySelector('[data-testid="paint-to-edit"]')).toBeNull();
+    mount(createElement(PaintRail, { open: true, view: 'layers', count: 0, onView: () => undefined, onToggle: () => undefined, onClip: () => undefined, onNewProto: () => undefined }));
+    expect(document.querySelector('[data-testid="paint-clip"]')).not.toBeNull();
     expect(document.querySelector('a[href*="/host/app/"]')).toBeNull();
     unmount();
   });

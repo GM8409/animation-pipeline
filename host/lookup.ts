@@ -6,6 +6,19 @@
 //   · `Scene.clips` 与 `project.clips` 也同序，clip 的文件名只能从 project 那张表查。
 import type { Clip } from '../contract/schema/clip.ts';
 import type { Prototype } from '../contract/schema/prototype.ts';
+import { frameAt } from '../runtime/render.ts';
+import type { Stage } from '../runtime/render.ts';
+
+/**
+ * 选中的实例吃的是哪份素材；没选中（或这一帧它还没出现）就是 `null`。
+ *
+ * 只给"跳页带参数"用：剪辑跳到绘画台时把这条素材一并带过去，落地就是
+ * 正在编的那份，而不是"先选一份素材"的空台面。
+ */
+export function protoOfSelection(stage: Stage | null, t: number, id: string | null): string | null {
+  if (stage === null || id === null) return null;
+  return frameAt(stage, t).instances.find((view) => view.id === id)?.proto ?? null;
+}
 
 /**
  * 按原型 kind 找它的文件与原文。
