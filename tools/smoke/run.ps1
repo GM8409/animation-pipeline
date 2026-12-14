@@ -1,4 +1,4 @@
-# 剪辑页冒烟：一键复位工程 + 起服务 + 跑六套脚本
+# 剪辑页冒烟：一键复位工程 + 起服务 + 跑七套脚本
 #
 # 用法：pwsh -File tools/smoke/run.ps1
 #   -SkipServe  服务已经活着时跳过启动
@@ -39,8 +39,8 @@ if (-not $SkipServe) {
   }
 }
 
-# 3. 六套脚本：流程 / 定位与末尾 / 删块 / 段条与播放头 / 字幕 / 段表
-$suites = @("m5-flow.py", "m5-seek.py", "m5-del.py", "m5-scrub.py", "m5-subs.py", "m6-segment.py")
+# 3. 七套脚本：流程 / 定位与末尾 / 删块 / 段条与播放头 / 字幕 / 段表 / 播后操作
+$suites = @("m5-flow.py", "m5-seek.py", "m5-del.py", "m5-scrub.py", "m5-subs.py", "m6-segment.py", "m7-postplay.py")
 $failed = @()
 foreach ($suite in $suites) {
   Write-Host "`n===== $suite =====" -ForegroundColor Cyan
@@ -50,7 +50,7 @@ foreach ($suite in $suites) {
 
 Write-Host ""
 if ($failed.Count -eq 0) {
-  Write-Host "[smoke] 六套全绿" -ForegroundColor Green
+  Write-Host "[smoke] 七套全绿" -ForegroundColor Green
 } else {
   Write-Host "[smoke] 红：$($failed -join ', ')" -ForegroundColor Red
   exit 1

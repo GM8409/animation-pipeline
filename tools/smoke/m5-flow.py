@@ -63,10 +63,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     a = pg.locator("canvas").first.screenshot()
     pg.keyboard.press("Space")
-    pg.wait_for_timeout(1300)
+    # 两张都在 0–1.2s 的行为密集区取（intro 的 move 在 0.4–1.2、type 在 1.0 起）：
+    # 原来等到 1.3s / 2.2s，机器一慢第二张就落进 2.3s 之后的静止区，画面"不变"是假的。
+    pg.wait_for_timeout(700)
     mid = pg.locator('[data-testid="clock"]').inner_text()
     c = pg.locator("canvas").first.screenshot()
-    pg.wait_for_timeout(900)
+    pg.wait_for_timeout(500)
     d = pg.locator("canvas").first.screenshot()
     pg.keyboard.press("Space")
     pg.wait_for_timeout(300)
