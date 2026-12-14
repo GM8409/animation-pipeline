@@ -16,6 +16,7 @@ import { evaluateAt } from './evaluate.ts';
 import type { InstanceState } from './evaluate.ts';
 import { frameHashOf } from './hash.ts';
 import { camAt } from './cam.ts';
+import { seedsOf } from './carry.ts';
 import { camBlocksOf, textBlocksOf } from './channels.ts';
 import { layoutOf, parallaxCam, toScreen } from './framing.ts';
 import type { Layout } from './framing.ts';
@@ -72,16 +73,19 @@ export async function buildStage(
     materials.set(proto.kind, await createMaterial(proto, deps));
   }
 
+  // 实例 id → 原型名。**跨段累加**：carry（`clip.entry`）的实例在本段没有 appear，
+  // 它的原型要回到上游那一段的 appear 去找；找不到才是数据错。
+  const protoOf = new Map<string, string>();
+
   for (const clip of clips) {
     // 冲突与落点都在加载期查一次：它们只跟 clip + project 有关，与 t 无关（B2）。
     assertNoConflicts(clip);
     assertMarks(clip, marksOf(project));
-    const born = new Map<string, string>();
     for (const behavior of clip.behaviors) {
       if (behavior.action !== 'appear') continue;
       const proto = behavior.params.proto;
       if (typeof proto !== 'string') continue;
-      born.set(behavior.id, proto);
+      protoOf.set(behavior.id, proto);
       if (!materials.has(proto)) {
         throw new Error(
           `clip "${clip.id}" 的行为 "${behavior.bid}" 让实例 "${behavior.id}" 用原型 "${proto}"，` +
@@ -94,11 +98,11 @@ export async function buildStage(
     for (const behavior of clip.behaviors) {
       const bones = bonesOf(behavior);
       if (bones === null) continue;
-      const proto = born.get(behavior.id);
+      const proto = protoOf.get(behavior.id);
       if (proto === undefined) {
         throw new Error(
           `clip "${clip.id}" 的 "${behavior.action}"（${behavior.bid}）改实例 "${behavior.id}"，` +
-            '但这个实例在本段没有 appear：不知道该去哪个原型上查骨名',
+            '但这个实例在本段没有 appear，前面几段也没有：不知道该去哪个原型上查骨名',
         );
       }
       const material = materials.get(proto);
@@ -116,11 +120,11 @@ export async function buildStage(
 }
 
 /** 时间 t 落在哪一段的哪一刻。超出末尾就停在最后一帧——播放器不该因为多按一次而炸。 */
-export function clipAt(stage: Stage, t: number): { clip: Clip; local: number } {
+export function clipAt(stage: Stage, t: number): { clip: Clip; local: number; index: number } {
   let start = 0;
-  for (const clip of stage.clips) {
-    if (t < start + clip.duration || clip === stage.clips[stage.clips.length - 1]) {
-      return { clip, local: Math.max(0, Math.min(t - start, clip.duration)) };
+  for (const [index, clip] of stage.clips.entries()) {
+    if (t < start + clip.duration || index === stage.clips.length - 1) {
+      return { clip, local: Math.max(0, Math.min(t - start, clip.duration)), index };
     }
     start += clip.duration;
   }
@@ -178,11 +182,15 @@ export function frameAt(
   t: number,
   opts: { readonly edit?: boolean; readonly cam?: Box } = {},
 ): FrameInfo {
-  const { clip, local } = clipAt(stage, t);
+  const { clip, local, index } = clipAt(stage, t);
   // `cam` 是**编辑态覆盖**（拖视口时的预览）：不写盘、不进 clip，只换这一帧从哪看。
   const camRect = opts.cam ?? camAt(camBlocksOf(clip), local);
   const ledger = buildLedger(clip);
-  const states = evaluateAt(ledger, local, { ...opts, marks: marksOf(stage.project) });
+  const marks = marksOf(stage.project);
+  // 跨段承接：这一段的初值 = 上一段收尾那一刻（只接 `entry` 点名的，见 `runtime/carry.ts`）。
+  // 预算在 `frameAt` 里做，`evaluateAt` 保持"只读一段"——纯函数与 `callHash` 的地基不破。
+  const seed = seedsOf(stage.clips, index, marks);
+  const states = evaluateAt(ledger, local, { ...opts, marks, seed });
 
   const calls: DrawCall[] = [];
   const instances: InstanceView[] = [];

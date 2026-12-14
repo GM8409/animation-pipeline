@@ -22,6 +22,8 @@ import { IMPLEMENTED_VERBS, PoseParamsSchema, SEED_PAIRS } from '../contract/sch
 import type { Mark } from '../contract/schema/project.ts';
 import { DEFAULT_MARKS } from '../contract/schema/project.ts';
 import { resolveTo } from './marks.ts';
+import { boxedOf, initialOf } from './boxed.ts';
+import type { Acc } from './boxed.ts';
 import type { Ledger } from './ledger.ts';
 import round4 from './round.ts';
 import { eased, lerp, progressOf } from './time.ts';
@@ -46,19 +48,6 @@ export interface InstanceState {
    * 指向（relation 组）。只有 `point` 写，且**没有渲染面**（arch-1.6：归 B8）。
    */
   readonly relation: Relation | null;
-}
-
-interface Acc {
-  proto: string;
-  at: World;
-  size: { w: number; h: number };
-  content: { text?: string };
-  alpha: number;
-  focus: number;
-  depth: number;
-  structure: Record<string, number>;
-  relation: Relation | null;
-  exists: boolean;
 }
 
 const paramsOf = (behavior: Behavior): unknown => behavior.params;
@@ -247,13 +236,6 @@ function applyPoint(state: Acc, behavior: Behavior, t: Secs, edit: boolean): voi
   state.relation = pointOf(behavior);
 }
 
-/** `structure` 统一过 `round4`：`lerp` 的浮点尾巴会进 `callHash`（与出口处的纪律同一条）。 */
-function roundedStructure(structure: Readonly<Record<string, number>>): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [bone, deg] of Object.entries(structure)) out[bone] = round4(deg);
-  return out;
-}
-
 /**
  * `pose:<骨>`：fig 派生出来的能力（H2.2），写 `structure[骨]` 的**增量度**。
  *
@@ -287,27 +269,18 @@ function applyPose(state: Acc, bone: string, behavior: Behavior, t: Secs, edit: 
 export function evaluateAt(
   ledger: Ledger,
   t: Secs,
-  opts: { readonly edit?: boolean; readonly marks?: readonly Mark[] } = {},
+  opts: { readonly edit?: boolean; readonly marks?: readonly Mark[]; readonly seed?: ReadonlyMap<string, InstanceState> } = {},
 ): InstanceState[] {
   const edit = opts.edit ?? false;
   const marks = opts.marks ?? DEFAULT_MARKS;
+  const seed = opts.seed;
   const states: InstanceState[] = [];
 
   for (const lane of ledger.lanes) {
-    // carry 过来的实例：这一段可能一条行为都没有，但它已经在场上了。
-    // B1 里它停在原点、alpha 1：接续上一段的末态要 B8 的 carry 表，这里不假装知道。
-    const state: Acc = {
-      proto: '',
-      at: world(0, 0),
-      size: { w: 0, h: 0 },
-      content: {},
-      alpha: 1,
-      focus: 1,
-      depth: 1,
-      structure: {},
-      relation: null,
-      exists: ledger.carried.includes(lane.id),
-    };
+    // carry 过来的实例：初值是上一段收尾那一刻的样子（`runtime/carry.ts` 递进来）。
+    // 没有初值又在本段 entry 里点名了 → 是数据接错段，出口处点名报（不在这假装它在原点）。
+    const carried = ledger.carried.includes(lane.id);
+    const state = initialOf(seed?.get(lane.id));
 
     for (const behavior of lane.behaviors) {
       // 素材派生能力（`pose:<骨>`）没有固定名单，只能按前缀分派；判不了的名字走 pending。
@@ -343,26 +316,9 @@ export function evaluateAt(
       }
     }
 
-    if (!state.exists) continue;
-    if (state.proto === '') {
-      throw new Error(
-        `实例 "${lane.id}" 在场却没有原型：carry 进来的实例要靠上一段的 appear 定 proto（B8），` +
-          '本段自己生出来的实例必须在 appear.params.proto 里点名',
-      );
-    }
-    // 出口处一律过 round4：`0.7 − 0.5` 是 0.19999999999999996，这个尾巴会进 `callHash`。
-    states.push({
-      id: lane.id,
-      proto: state.proto,
-      at: world(round4(state.at.x), round4(state.at.y)),
-      size: { w: round4(state.size.w), h: round4(state.size.h) },
-      content: state.content,
-      alpha: round4(state.alpha),
-      focus: round4(state.focus),
-      depth: state.depth,
-      structure: roundedStructure(state.structure),
-      relation: state.relation,
-    });
+    // 要画就给状态、要跳过就给 null；"entry 点名却接不上""在场却没原型"都在里面点名报。
+    const out = boxedOf(lane.id, state, carried);
+    if (out !== null) states.push(out);
   }
 
   return states.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

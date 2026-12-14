@@ -134,12 +134,12 @@ describe('账本 · 只从 clip 重建', () => {
     expect(first.lanes[0]).not.toBe(second.lanes[0]);
   });
 
-  it('carry：entry 里的 id 进账本；B1 里它没有原型来源，求值时点名 B8 而不是瞎猜', () => {
+  it('carry：entry 里的 id 进账本；没给初值时点名"接不上"，不瞎猜成原点', () => {
     const ledger = buildLedger(clipOf([appear({ x: 5, y: 5 })], ['Z']));
     expect(ledger.carried).toEqual(['Z']);
     expect(ledger.lanes.map((lane) => lane.id)).toEqual(['Z', 'A']);
-    // 上一段的 appear 才能定 proto（B8 的 carry 表）；本段自己生不出这个答案。
-    expect(() => evaluateAt(ledger, 0)).toThrow(/B8/);
+    // 初值由 `runtime/carry.ts` 从上一段末态递进来；没递进来就是数据接错段。
+    expect(() => evaluateAt(ledger, 0)).toThrow(/entry 里，但上一段收尾时并不在场/);
   });
 
   it('未实现的动词记进 pending，不抛、不装作做过', () => {
