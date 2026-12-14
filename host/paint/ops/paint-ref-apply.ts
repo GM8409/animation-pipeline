@@ -2,7 +2,7 @@
 //
 // 抽出来的理由与 `commit-*.ts` 相同：钩子里只该有"什么时候做"，请求与校验在这里。
 // 写工程成功才换 store（工程 + `project.json` 的 hash），失败把原因交回去显示。
-import { sceneStore } from '../../app/state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../../app/openProject.ts';
 import { commitProject } from '../../app/commit-project.ts';
 import type { Project } from '../../../contract/schema/project.ts';

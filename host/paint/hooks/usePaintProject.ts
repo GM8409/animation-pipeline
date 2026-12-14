@@ -6,7 +6,7 @@
 // M4-01～03 的命名对齐 draw 的**行为**：draw 的"工程"是一个角色，所以它的
 // duplicate/delete/rename project 到这里是**素材**的复制/删除/重命名（目录 + 登记表），
 // 不是 `project.json` 那一层。写完一律整份重读 `/scene`：登记表与素材目录必须同源。
-import { sceneStore } from '../../app/state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { sceneCommand } from '../ops/paint-command.ts';
 
 interface ProtoMaker {

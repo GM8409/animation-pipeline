@@ -4,7 +4,7 @@
 // 它们在 `timelineStore` / 会话里，不随 scene 重读被重置；被撤掉的骨/实例若正被选中，
 // `withSelection` 会自己收敛到"没了"。
 import { useCallback, useState } from 'react';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../openProject.ts';
 import { UndoError, undoLast } from '../undo.ts';
 import { useSay } from '../status.ts';

@@ -4,7 +4,7 @@
 // 抄三遍的结果是"某一天只改了其中一份的 hash 写法"——而 hash 写错就是下一次编辑必然 409。
 // 只认 `written.clip` 与 `written.hash`：别拿本地 patch 的结果来顶（后端可能归一过）。
 import type { Clip } from '../../../contract/schema/clip.ts';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 
 export function landClip(file: string, clip: Clip, hash: string): void {
   sceneStore.set((prev) => {

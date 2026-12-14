@@ -2,7 +2,7 @@
 //
 // 从 AppShell.tsx 拆出来：`AppShell` 的函数体硬线是 80 行（check-size），四段早退挤在里面时是 106 行。
 // 拆完 `AppShell` 只剩"取数 + ready 的那棵树"，状态判断只在这一个文件里。
-import { sceneStore } from './state.ts';
+import { sceneStore } from '../scene-store.ts';
 import { ProjectModal } from './ProjectModal.tsx';
 
 export function EarlyShell({ state }: { state: ReturnType<typeof sceneStore.get> }) {

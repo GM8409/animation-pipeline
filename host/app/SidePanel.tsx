@@ -3,7 +3,7 @@
 // 2026-12-13：剪辑页侧栏只列工程 / 段 / 素材 / 本段实例。骨树、加根骨、组徽标全部移除：
 // 一个素材进入剪辑页就是一个实例，素材内部结构不在这里展开。
 import { frameAt } from '../../runtime/render.ts';
-import type { sceneStore } from './state.ts';
+import type { sceneStore } from '../scene-store.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { SideView } from './Rail.tsx';

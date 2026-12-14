@@ -8,7 +8,8 @@ import { createRoot } from 'react-dom/client';
 import { AppShell } from './AppShell.tsx';
 import { installPerf, noteError } from '../perf.ts';
 import { readRoot } from './openProject.ts';
-import { sceneStore, timelineStore } from './state.ts';
+import { sceneStore } from '../scene-store.ts';
+import { timelineStore } from './state.ts';
 
 installPerf();
 // 会话里的根要在首帧之前进 store：否则壳第一帧是 no-root（会闪一下路径面板），

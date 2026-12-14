@@ -2,7 +2,7 @@
 //
 // 侧栏的字段本来就是"图层管理器那一组 + 素材 / 工程视图自己的几项"，
 // 所以 `PaintSideProps` 直接复用 `PaintLayersProps`，两边不会各写一份同名字段。
-import type { SceneState } from '../../app/state.ts';
+import type { SceneState } from '../../scene-store.ts';
 import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintLayersProps } from './layers-model.ts';
 

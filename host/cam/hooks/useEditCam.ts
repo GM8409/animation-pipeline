@@ -8,7 +8,7 @@
 // 唯一的跨区依赖是 `sceneStore`：它是**文档**的唯一内存快照，不是绘画区的会话态。
 // 摄像区的会话（t / 选中 key / 拖动）在自己那棵树里，互不可见。
 import { useCallback, useState } from 'react';
-import { sceneStore } from '../../app/state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../../app/openProject.ts';
 import type { CamEdit } from '../commands.ts';
 import { camFileOf, commitCam } from '../commit.ts';

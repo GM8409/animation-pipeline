@@ -8,7 +8,8 @@ import type { Stage } from '../../../runtime/render.ts';
 import type { NewInstance } from '../patch.ts';
 import type { Scene } from '../../store/dispatch.ts';
 import { dispatchSession } from '../commands.ts';
-import { sceneStore, timelineStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
+import { timelineStore } from '../state.ts';
 import { useInstanceEdit } from './useInstanceEdit.ts';
 import { protoCenter } from '../proto-box.ts';
 

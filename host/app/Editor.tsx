@@ -8,7 +8,7 @@
 import type { CSSProperties } from 'react';
 import type { Clip } from '../../contract/schema/clip.ts';
 import { clipAt, frameAt } from '../../runtime/render.ts';
-import { sceneStore } from './state.ts';
+import { sceneStore } from '../scene-store.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { useEditClip } from './hooks/useEditClip.ts';

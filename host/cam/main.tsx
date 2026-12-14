@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { CamShell } from './CamShell.tsx';
 import { installPerf, noteError } from '../perf.ts';
 import { readRoot } from '../app/openProject.ts';
-import { sceneStore } from '../app/state.ts';
+import { sceneStore } from '../scene-store.ts';
 import { camStore } from './state.ts';
 
 installPerf();

@@ -6,7 +6,8 @@
 // 加完跳过去：新段接在最后，播放头还在原处的话人会觉得"点了没反应"——
 // 这和"加块之后播放头跟着新块走"是同一条纪律（2026-12-15 手测拍板）。
 import { useCallback, useState } from 'react';
-import { sceneStore, timelineStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
+import { timelineStore } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { dispatchSession } from '../commands.ts';
 import { commitAddSegment, commitRemoveSegment } from '../commit-segment.ts';

@@ -4,7 +4,7 @@
 // 写回的那份替换 `scene.prototypes` 里的同一项。**不重载整个工程**——重载会把姿态、播放头
 // 一起打回起点，改一根骨长不该有这种副作用。
 import { useCallback, useState } from 'react';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../openProject.ts';
 import { commitProto } from '../commit-proto.ts';
 import { findProto } from '../lookup.ts';

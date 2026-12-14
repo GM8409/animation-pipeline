@@ -7,7 +7,7 @@
 //
 // 抽出后 `useEditClip`（行为块）与 `useSubEdit`（字幕块）各自只剩"哪条 commit、成功说哪句话"。
 import { useCallback, useState } from 'react';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../openProject.ts';
 import { findClip } from '../lookup.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';

@@ -2,7 +2,8 @@
 //
 // 2026-12-13：从绘画台命令表里剥掉 `mode` / `key` / `select.bone` / 组展开。
 // 剪辑页只认素材实例、行为块、播放头；没有“编辑素材”的命令可注册。
-import { sceneStore, timelineStore } from './state.ts';
+import { sceneStore } from '../scene-store.ts';
+import { timelineStore } from './state.ts';
 import type { ClipSelection } from './clip-session.ts';
 import { EMPTY, select } from './clip-session.ts';
 

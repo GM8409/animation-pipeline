@@ -4,7 +4,7 @@
 // `addInstance` 加一条 `appear`，`removeInstance` 把它全部行为删掉。
 import { useCallback, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../openProject.ts';
 import { commitCreate, commitGroup, commitRemove } from '../commit.ts';
 import { findClip } from '../lookup.ts';

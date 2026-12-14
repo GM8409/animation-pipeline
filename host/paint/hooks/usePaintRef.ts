@@ -3,7 +3,7 @@
 // 会话态只在内存里，和 draw 的 `state.showImg / imgAlpha` 一样不进工程；工程级只有
 // `project.ref`（图在哪、怎么摆）。动作在 `usePaintRefActions`，落盘在 `paint-ref-apply`。
 import { useEffect, useMemo, useState } from 'react';
-import { sceneStore } from '../../app/state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { useSnap } from '../../store/useSnap.ts';
 import { targetOf } from '../../app/openProject.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';

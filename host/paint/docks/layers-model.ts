@@ -3,7 +3,7 @@
 // 两个"算出 to 下标"的函数是拖拽排序的全部逻辑：列表在 UI 上是反着列的（顶层在上），
 // 但 `layerMove` / `partMove` 收的是数据里的正序下标，所以这里统一先剔源、再找目标位。
 import { partsOfLayer } from '../../../runtime/interpreters/layers.ts';
-import type { SceneState } from '../../app/state.ts';
+import type { SceneState } from '../../scene-store.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
 
 export type Layer = { readonly id: string; readonly name?: string; readonly visible?: boolean; readonly locked?: boolean; readonly opacity?: number };

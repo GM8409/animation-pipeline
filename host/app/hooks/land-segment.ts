@@ -5,7 +5,7 @@
 // ——漏记的后果不是"显示不对"，是下一次编辑必然 409。
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Project } from '../../../contract/schema/project.ts';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { segmentFile } from '../patch-segment.ts';
 
 export interface LandSegment {

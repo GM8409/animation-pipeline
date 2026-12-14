@@ -17,7 +17,7 @@ import { startWriterServer } from '../../writer/server.mjs';
 import { ProjectModal } from '../../host/app/ProjectModal';
 import { useSceneLoad } from '../../host/app/hooks/useSceneLoad';
 import { useSnap } from '../../host/store/useSnap';
-import { sceneStore } from '../../host/app/state';
+import { sceneStore } from '../../host/scene-store';
 import { saveWriter } from '../../host/app/openProject';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

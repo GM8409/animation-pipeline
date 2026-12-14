@@ -15,7 +15,7 @@ import type { Stage } from '../../runtime/render.ts';
 import round4 from '../../runtime/round.ts';
 import { perf } from '../perf.ts';
 import { useSnap } from '../store/useSnap.ts';
-import { sceneStore } from '../app/state.ts';
+import { sceneStore } from '../scene-store.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { useStage } from '../app/hooks/useStage.ts';
 import { createClock } from '../components/clock/clock.ts';

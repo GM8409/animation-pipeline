@@ -3,7 +3,7 @@
 // 从 `usePaintRef.ts` 拆出来只为守 80 行函数硬线：那边只管"加载图 + 会话开关"，
 // 这边管"一次动作里先做什么、失败了写哪句话"。
 import { useCallback } from 'react';
-import { sceneStore } from '../../app/state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { Project } from '../../../contract/schema/project.ts';
 import type { ProjectRef } from '../../../contract/schema/index.ts';

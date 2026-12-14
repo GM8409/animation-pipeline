@@ -2,7 +2,7 @@
 //
 // 为什么需要它：play 页的 writer 默认端口与剪辑页不同（5174 vs 5180），手拼 URL 是错的；
 // 而"剪完看一眼成片"是剪辑流程 unavoidable 的最后一步——没有入口的话人得自己去猜地址。
-import { sceneStore } from './state.ts';
+import { sceneStore } from '../scene-store.ts';
 import { targetOf } from './openProject.ts';
 
 /** 放映页的完整地址；没打开工程时返回 null（按钮该禁用）。 */

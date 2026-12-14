@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 import { loadScene, SceneError } from '../../store/dispatch.ts';
 import { noteError } from '../../perf.ts';
 import { saveRoot, targetOf } from '../openProject.ts';
-import { sceneStore } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
 import { clearHistory } from '../history.ts';
 
 export function useSceneLoad(root: string | null): void {

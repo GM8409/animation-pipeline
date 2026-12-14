@@ -3,7 +3,8 @@
 // 顺序照抄 B3c 的三条（写盘成功才更新 store、用后端写回的那份替换内存）：
 // 反过来做会留下一份"看起来刚拖过"的假文档。
 import { useCallback, useState } from 'react';
-import { sceneStore, setMoveStatus } from '../state.ts';
+import { sceneStore } from '../../scene-store.ts';
+import { setMoveStatus } from '../state.ts';
 import { targetOf } from '../openProject.ts';
 import { commitInstance } from '../commit.ts';
 import { findClip } from '../lookup.ts';
