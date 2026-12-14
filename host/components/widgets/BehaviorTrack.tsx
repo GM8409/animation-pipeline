@@ -9,6 +9,8 @@
 //      拖三秒就是几十次 `/op`，撤销栈被微步塞满。现在 move 只发 `onPreview`，松手才发 `onCommand`
 //      —— 一次拖拽 = 一条命令 = 一层撤销。
 //   2. **整块可拖**（改 `at`）、**点一下选中**：原先只有右端 6px 能拖，块的起点只能去检查器里敲数。
+//   3. **右端手柄整块落在块内**（2026-12-16）：原先 `right:-3 / width:6`，一半溢出块外，而溢出的
+//      那 3px 在 `elementFromPoint` 眼里是轨道本身——手测手感是"右边缘只有一半能抓住"。
 import type { PointerEvent } from 'react';
 import type { DragCommand } from '../../commands';
 import { applyPreview, beginDrag, clearDrag, commandOf, readDrag } from './track-drag.ts';
@@ -109,9 +111,10 @@ export function BehaviorTrack({
           <span
             className="behavior-edge"
             data-testid={`edge-${behavior.bid}`}
-            style={{ position: 'absolute', right: -3, top: 0, width: 6, height: BLOCK_H, cursor: 'ew-resize' }}
+            style={{ position: 'absolute', right: 0, top: 0, width: 8, height: BLOCK_H, cursor: 'ew-resize' }}
             onPointerDown={(event) => {
               event.stopPropagation();
+              onSelect?.(behavior.bid);
               start(event, behavior, 'edge');
             }}
             onPointerMove={move}
