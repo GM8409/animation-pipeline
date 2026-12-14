@@ -11,7 +11,7 @@ import type { Root } from 'react-dom/client';
 import { paramFields, writeAt, eraseAt } from '../../host/app/params';
 import { patchBehavior, EditError } from '../../host/app/patch';
 import { Inspector as ClipInspector } from '../../host/app/docks/Inspector';
-import { BonePanel } from '../../host/app/docks/BonePanel';
+import { BonePanel } from '../../host/paint/docks/BonePanel';
 import { dispatchSession } from '../../host/app/commands';
 import { timelineStore } from '../../host/app/state';
 import type { Clip } from '../../contract/schema/clip';

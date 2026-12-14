@@ -4,8 +4,8 @@
 // 指针那一半留给 `tests/integration/island.test.ts` 的 hitAll / overlay 两条。
 import { describe, expect, it } from 'vitest';
 import type { InstanceView } from '../../contract/types.ts';
-import { boneSelection, boxSelect, nextMode, select, visibleIn } from '../../host/app/session.ts';
-import { EMPTY } from '../../host/app/session.ts';
+import { boneSelection, boxSelect, nextMode, select, visibleIn } from '../../host/paint/session.ts';
+import { EMPTY } from '../../host/paint/session.ts';
 
 /** 骨架态可见面的判据是"它的素材里有部件绑了骨"（draw 的 `boundShape`），夹具只给 proto。 */
 const view = (id: string, proto: string): InstanceView => ({ id, proto }) as unknown as InstanceView;

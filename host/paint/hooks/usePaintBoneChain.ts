@@ -3,7 +3,7 @@
 // 点和预览归 `usePaintCreate`（它知道指针与骨局部坐标）；这里只负责：
 // 待定点数给创建坞亮「完成 / 取消」，完成后把整条链交给 `bones.edit({k:'chain'})`。
 import { useState } from 'react';
-import type { BoneEditHandle } from '../../app/hooks/useBoneEdit.ts';
+import type { BoneEditHandle } from './useBoneEdit.ts';
 
 export function usePaintBoneChain(
   bones: BoneEditHandle,

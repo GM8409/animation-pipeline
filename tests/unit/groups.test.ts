@@ -9,8 +9,8 @@ import { ClipSchema } from '../../contract/schema/index';
 import type { Clip } from '../../contract/schema/clip';
 import { GroupError, groupSelection, pruneGroups, ungroupSelection } from '../../host/app/patch-groups';
 import { shiftInstances } from '../../host/app/patch';
-import { EMPTY, expandGroups, selectGrouped } from '../../host/app/session';
-import type { Selection } from '../../host/app/session';
+import { EMPTY, expandGroups, selectGrouped } from '../../host/paint/session';
+import type { Selection } from '../../host/paint/session';
 
 const clipOf = (ids: readonly string[]): Clip =>
   ClipSchema.parse({

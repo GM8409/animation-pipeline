@@ -2,7 +2,7 @@
 //
 // 类型里不带 `= 默认值`：默认值（`diag = null`）留在分发处，避免两处默认。
 import type { Clip } from '../../../contract/schema/clip.ts';
-import type { BehaviorPatch } from '../patch.ts';
+import type { BehaviorPatch } from '../../app/patch.ts';
 import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
 import type { BoneRef } from '../session.ts';
 

@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
-import type { BoneEditHandle } from '../../app/hooks/useBoneEdit.ts';
+import type { BoneEditHandle } from './useBoneEdit.ts';
 import { isDirty, newDraft, pushStep, replaceStep, stepBack, stepForward } from '../ops/paint-draft-stack.ts';
 import type { PaintDraft } from '../ops/paint-draft-stack.ts';
 

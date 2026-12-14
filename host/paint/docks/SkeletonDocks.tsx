@@ -4,9 +4,9 @@
 // 写盘回调全部由 `PaintShell` 从 `paintActions` / `useBoneEdit` 递进来。
 import { parentChoicesOf } from '../../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
-import { BonePanel } from '../../app/docks/BonePanel.tsx';
-import { PartBinds } from '../../app/docks/PartBinds.tsx';
-import type { PartRow } from '../../app/docks/PartBinds.tsx';
+import { BonePanel } from './BonePanel.tsx';
+import { PartBinds } from './PartBinds.tsx';
+import type { PartRow } from './PartBinds.tsx';
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 
 export function SkeletonTabs({

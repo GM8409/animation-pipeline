@@ -7,7 +7,7 @@ import { edgeDockActions } from './docks/paint-edge-actions.ts';
 import { sceneStore } from '../scene-store.ts';
 import type { SceneState } from '../scene-store.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
-import { useBoneEdit } from '../app/hooks/useBoneEdit.ts';
+import { useBoneEdit } from './hooks/useBoneEdit.ts';
 import { useProtoCreate } from './hooks/useProtoCreate.ts';
 import { findProto } from '../lookup.ts';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones.ts';

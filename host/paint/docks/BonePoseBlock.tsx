@@ -3,7 +3,7 @@
 // `clip === null`：这份面板画在**素材**那一侧（绘画台），素材里没有姿态这回事，
 // 所以不出现"这一段没有 pose 行为"的提示——那句话是给剪辑页说的。
 import type { Clip } from '../../../contract/schema/clip.ts';
-import type { BehaviorPatch } from '../patch.ts';
+import type { BehaviorPatch } from '../../app/patch.ts';
 import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { poseActionOf } from './bone-panel-model.ts';

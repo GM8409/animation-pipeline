@@ -5,7 +5,7 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
 import type { PartEdit } from '../../../runtime/interpreters/fig-part.ts';
-import type { BoneEditHandle } from '../../app/hooks/useBoneEdit.ts';
+import type { BoneEditHandle } from '../hooks/useBoneEdit.ts';
 import type { AreaOp } from '../../../runtime/bones.ts';
 import type { RotateEdit } from '../canvas/paint-canvas-rotate.ts';
 import type { ScaleEdit } from '../canvas/paint-canvas-scale.ts';

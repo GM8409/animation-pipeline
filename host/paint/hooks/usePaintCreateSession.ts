@@ -3,7 +3,7 @@
 // 待定实例只在 React 里存在，`proto.json` 到「完成」才写；「取消」直接丢，不在撤销栈留空记录。
 import { useState } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
-import type { BoneEditHandle } from '../../app/hooks/useBoneEdit.ts';
+import type { BoneEditHandle } from './useBoneEdit.ts';
 import { CREATE_DEFAULTS } from '../ops/paint-create.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
 import { nameNewPart, nextPartIdOf, rebuildPending, withPendingPart } from '../ops/paint-pending.ts';
