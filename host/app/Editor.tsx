@@ -1,38 +1,32 @@
-// F11-1 · "落结果"那一半：就绪后的整棵树（竖条 / 工具条 / 画布 / 侧栏 / 坞）
+// F11-1 · "落结果"那一半：就绪后的整棵树（竖条 / 工具条 / 画布 / 右栏 / 时间轴）
 //
 // `AppShell` 只做四态分派与键盘；取数在 `hooks/useShell.ts`，组合在这里。
-// 拆法按 `check-size` 的修法："取数"与"落结果"两段，中间用显式变量（`shell`）交接。
 //
+// 2026-12-15 布局：底部只留时间轴（可拖高）；属性 / 姿态通道常驻右栏下半（见 `side/SideColumn.tsx`）。
 // 2026-12-13：剪辑页去掉三态与骨架结构编辑。素材内部（三态、骨树、绑定、权重）回绘画台；
 // 这里只剩“一个素材 = 一个实例”的摆位、时间轴、行为、播放，以及 `pose:<骨>` 只读通道。
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Clip } from '../../contract/schema/clip.ts';
-import { clipAt, frameAt } from '../../runtime/render.ts';
+import { clipAt } from '../../runtime/render.ts';
 import { sceneStore } from '../scene-store.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
-import type { useEditClip } from './hooks/useEditClip.ts';
-import type { usePoseEdit } from './hooks/usePoseEdit.ts';
 import type { Shell } from './hooks/useShell.ts';
 import { CanvasArea } from './CanvasArea.tsx';
-
-import { PropsDock } from './docks/PropsDock.tsx';
-import { PoseDock } from './docks/PoseDock.tsx';
-import { SidePanel } from './SidePanel.tsx';
+import { SideColumn } from './side/SideColumn.tsx';
+import { TimelineRow } from './side/TimelineRow.tsx';
 import { Rail } from './Rail.tsx';
 import { ToolBar } from './ToolBar.tsx';
 import { clearRoot } from '../open-project.ts';
 import { gotoPaint } from '../nav.ts';
-import { findProto, protoOfSelection } from '../lookup.ts';
-import { boneTreeOf } from '../../runtime/bones.ts';
-import { TimelineFrame } from './docks/TimelineFrame.tsx';
-import { useAddBlock } from './hooks/useAddBlock.ts';
+import { protoOfSelection } from '../lookup.ts';
 import { useSubEdit } from './hooks/useSubEdit.ts';
-import { useEditSegment } from './hooks/useEditSegment.ts';
 import { subCallbacks } from './docks/sub-callbacks.ts';
 import { spansOf } from './spans.ts';
 import { useStatus } from './status.ts';
 import { textBlocksOf } from '../../runtime/channels.ts';
+import { PlaybackOverlay } from './playback/PlaybackOverlay.tsx';
 
 /** 空段提示的样式：压在画布中央、不挡命中（画布上的点击仍要落到岛上）。 */
 const EMPTY_HINT: CSSProperties = {
@@ -50,13 +44,44 @@ const EMPTY_HINT: CSSProperties = {
   pointerEvents: 'none',
 };
 
+/** 右栏宽度的持久化键：只存这一个数，不进工程文件、不进 store。 */
+const SIDE_W_KEY = 'anim.editor.sideW';
+
+const clampSideW = (value: number): number => Math.min(480, Math.max(260, value));
+
+/** 读持久化的宽度：空键 / NaN / 越界 / 非数字一律回默认 308，别让脏值把画布挤没。 */
+function readSideW(): number {
+  try {
+    const raw = localStorage.getItem(SIDE_W_KEY);
+    if (raw === null || raw === '') return 308;
+    const n = Number(raw);
+    return Number.isFinite(n) ? clampSideW(n) : 308;
+  } catch {
+    return 308;
+  }
+}
+
 export function Editor({ shell }: { readonly shell: Shell }) {
   const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
-  // 段表的两件编辑（加 / 删）不依赖"当前是哪一段"，所以在 `Editor` 里就地取，
-  // 不进 `useShell`——那个钩子是"当前段里的事"，段表本身是它上一层。
-  const segments = useEditSegment();
   const status = useStatus();
   const cut = cutOf(stage, t);
+  // 时间轴的字幕加 / 改（属性面板那份在 SideColumn 里另算）。
+  const subEdit = useSubEdit(cut.clipStart);
+  const subs = subCallbacks(cut.clip, subEdit);
+  // 右栏宽度：长期偏好，进 localStorage（坏值回默认）；时间轴高度是单次工作姿势，保持视图态。
+  const [sideW, setSideW] = useState(readSideW);
+  const [timelineH, setTimelineH] = useState(200);
+  const [playback, setPlayback] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDE_W_KEY, String(sideW));
+    } catch {
+      // 隐私模式写不进就当没存，不影响使用。
+    }
+  }, [sideW]);
+  const beats = stage?.project.beats?.beats ?? [];
+  const spans = spansOf(state.scene?.clips ?? []);
+  const onSelectBid = (next: string | null) => dispatchSession({ k: 'select.bid', bid: next });
   return (
     <div
       className="shell"
@@ -67,7 +92,10 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       data-selected={selectedId ?? ''}
       data-sel-shapes={selection.shapes.length}
       data-side={sideOpen ? view : 'closed'}
-      style={{ gridTemplateColumns: `152px minmax(0, 1fr)${sideOpen ? ' 260px' : ''}` }}
+      style={{
+        gridTemplateColumns: `152px minmax(0, 1fr)${sideOpen ? ` ${sideW}px` : ''}`,
+        gridTemplateRows: `var(--h-toolbar) minmax(0, 1fr) ${timelineH}px`,
+      }}
     >
       <Rail
         view={view}
@@ -84,49 +112,28 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         open={sideOpen}
         count={state.scene?.prototypes.length ?? 0}
       />
-      <ToolBar
-        playing={playing}
-        t={t}
-        total={total}
-        onUndo={() => void undo.undo()}
-        status={status}
-      />
+      <ToolBar playing={playing} t={t} total={total} onUndo={() => void undo.undo()} status={status} onOpenPlayback={() => setPlayback(true)} />
       <main className="stage" style={{ position: 'relative' }}>
         {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
         {isBlankCut(cut.clip) ? <p data-testid="stage-empty" style={EMPTY_HINT}>这一段还是空的 —— 右侧「段与素材」里点一个素材，就能在这儿造实例</p> : null}
       </main>
-      {sideOpen ? (
-        <SidePanel
-          state={state}
-          stage={stage}
-          t={t}
-          view={view}
-          selectedId={selectedId}
-          selectedIds={selection.shapes}
-          onCreate={instances.create}
-          // 段长写失败的回执也在这条（不然"改段长报错"没人显示）。
-          status={status}
-          onDuration={edits.setDuration}
-          onAddSegment={() => void segments.add()}
-          onRemoveSegment={(clipId) => void segments.remove(clipId)}
-        />
-      ) : null}
-      <Docks
-        stage={stage}
-        t={t}
-        scene={state.scene}
-        selectedId={selectedId}
+      {sideOpen ? <SideColumn shell={shell} onSelectBid={onSelectBid} sideW={sideW} onSideResize={setSideW} /> : null}
+      <TimelineRow
+        clip={cut.clip}
+        instanceId={selectedId}
+        at={cut.at}
+        clipStart={cut.clipStart}
+        beats={beats}
+        spans={spans}
         bid={bid}
-        onSelectBid={(next) => dispatchSession({ k: 'select.bid', bid: next })}
-        edit={edits.edit}
-        onAddBlock={edits.add}
-        removeBlock={edits.remove}
-        clearPose={(clipId) => void edits.clearPose(clipId)}
-        onPose={poses.pose}
-        poseStatus={poses.status}
-        status={status}
-        onDelete={instances.remove}
+        onSelectBid={onSelectBid}
+        onEdit={edits.edit}
+        onSubAdd={subs.onSubAdd}
+        onSubPatch={subs.onSubPatch}
+        timelineH={timelineH}
+        onTimelineResize={setTimelineH}
       />
+      {playback ? <PlaybackOverlay onExit={() => setPlayback(false)} /> : null}
     </div>
   );
 }
@@ -150,95 +157,3 @@ function cutOf(stage: ReturnType<typeof useStage>, t: number) {
   const clip = stage === null ? null : clipAt(stage, t).clip;
   return { clip, at, clipStart: t - at };
 }
-
-/**
- * 底部坞区（arch-4 G1 的第四层）。
- *
- * 现在三个坞，仍由 `DockFrame` 统一标题与折叠；`defineDock` 仍只在真需要动态注册时上。
- */
-function Docks({
-  stage,
-  t,
-  scene,
-  selectedId,
-  bid,
-  onSelectBid,
-  edit,
-  onAddBlock,
-  removeBlock,
-  clearPose,
-  onPose,
-  poseStatus,
-  status,
-  onDelete,
-}: {
-  stage: ReturnType<typeof useStage>;
-  t: number;
-  scene: ReturnType<typeof sceneStore.get>['scene'];
-  selectedId: string | null;
-  bid: string | null;
-  onSelectBid: (bid: string | null) => void;
-  edit: ReturnType<typeof useEditClip>['edit'];
-  onAddBlock: ReturnType<typeof useEditClip>['add'];
-  removeBlock: ReturnType<typeof useEditClip>['remove'];
-  clearPose: (clipId: string) => void;
-  onPose: ReturnType<typeof usePoseEdit>['pose'];
-  poseStatus: string | undefined;
-  status: string | undefined;
-  onDelete: (id: string) => void;
-}) {
-  const { clip, at, clipStart } = cutOf(stage, t);
-  const spans = spansOf(scene?.clips ?? []);
-  const beats = stage?.project.beats?.beats ?? [];
-  const picked = selectedId === null || stage === null ? undefined : frameAt(stage, t).instances.find((view) => view.id === selectedId);
-  const found = picked === undefined || scene === null ? null : findProto(scene, picked.proto);
-  const bones = found !== null && found.proto.engine === 'fig' ? boneTreeOf(found.proto) : [];
-  const onAdd = useAddBlock(clip, at, picked, onAddBlock, clipStart);
-  const subEdit = useSubEdit(clipStart);
-  const subs = subCallbacks(clip, subEdit);
-  // 字幕的回执与行为块的回执同一个位置显示；两边都有话时，先来的（行为块 / 撤销）优先。
-  // 回执只有一份（host/app/status.ts）：字幕、行为块、段、撤销都往那一份里说话。
-  const shown = status;
-  return (
-    <div className="docks" data-testid="docks">
-      {/* 时间轴排第一：剪辑页的主线是"看到块 → 拖块 → 播"，坞区又是竖排滚动，
-          排在属性下面时它会被推到视野外（2026-12-15 手测发现：得滚动才能看见时间轴）。 */}
-      <TimelineFrame clip={clip} instanceId={selectedId} beats={beats} bid={bid} onSelectBid={onSelectBid} onEdit={edit} at={at} clipStart={clipStart} spans={spans} onSubAdd={subs.onSubAdd} onSubPatch={subs.onSubPatch} />
-      <PropsDock
-        clip={clip}
-        instanceId={selectedId}
-        bid={bid}
-        onSelectBid={onSelectBid}
-        onEdit={edit}
-        onAdd={onAdd}
-        onRemove={(next) => { if (clip !== null) void removeBlock(clip.id, next); }}
-        status={shown}
-        onDelete={onDelete}
-        onSubPatch={subs.onSubPatch}
-        onSubRemove={subs.onSubRemove}
-        at={at}
-      />
-      <PoseDock
-        clip={clip}
-        instanceId={selectedId}
-        proto={found?.proto ?? null}
-        bones={bones}
-        at={at}
-        onPose={onPose}
-        onClearPose={clearPose}
-        onSelectBid={onSelectBid}
-        onSeekLocal={(local) => dispatchSession({ k: 'seek', t: clipStart + local })}
-        status={poseStatus}
-      />
-    </div>
-  );
-}
-
-
-
-
-
-
-
-
-

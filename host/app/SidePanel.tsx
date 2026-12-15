@@ -8,7 +8,7 @@ import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { SideView } from './Rail.tsx';
 import { SegmentList } from './docks/SegmentList.tsx';
-import { ProtoPicker } from './docks/ProtoPicker.tsx';
+import { ProtoList } from './side/ProtoList.tsx';
 
 export function SidePanel({
   state,
@@ -61,7 +61,7 @@ export function SidePanel({
             canRemove={(scene?.clips.length ?? 0) > 1}
           />
 
-          <ProtoPicker prototypes={scene?.prototypes ?? []} disabled={stage === null} onCreate={onCreate} />
+          <ProtoList prototypes={scene?.prototypes ?? []} disabled={stage === null} onCreate={onCreate} stage={stage} t={t} selectedId={selectedId} />
           {status === undefined ? null : (
             <p className="muted" data-testid="instance-status">
               {status}

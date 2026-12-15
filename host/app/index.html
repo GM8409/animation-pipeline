@@ -9,20 +9,31 @@
     <link rel="stylesheet" href="/host/ui/tokens.css" />
     <link rel="stylesheet" href="/host/ui/base.css" />
     <style>
-      /* 四层布局（arch-4 G1）：竖条 | 工具条 / 画布 / 坞 | 侧板。
+      /* 四层布局（arch-4 G1）：竖条 | 工具条 / 画布 / 时间轴 | 右栏。
          F11-1 起竖条只管"打开哪个面板"（draw 的 `aside.rail`），模式与播放挪到画布顶上的工具条。
+         2026-12-15：底部只留时间轴（高度可拖），属性 / 姿态通道常驻右栏下半。
          不做主题系统、不做响应式（G12）——只有这几个尺寸。 */
       .shell {
-        grid-template-columns: 152px minmax(0, 1fr) 260px;
-        grid-template-rows: var(--h-toolbar) minmax(0, 1fr) auto;
+        grid-template-columns: 152px minmax(0, 1fr) 308px;
+        grid-template-rows: var(--h-toolbar) minmax(0, 1fr) 200px;
       }
       .rail { grid-row: 1 / 4; grid-column: 1; }
       .toolbar { grid-row: 1; grid-column: 2; }
       .toolbar-gap { flex: 1; }
       .stage { grid-column: 2; grid-row: 2; }
       .stage canvas { width: 100%; height: auto; display: block; cursor: crosshair; }
-      .docks { grid-column: 2; grid-row: 3; border-top: 1px solid var(--line); max-height: 260px; }
-      .side { grid-row: 1 / 4; grid-column: 3; border-left: 1px solid var(--line); }
+      /* 右栏整列：上面工程 / 图层视图，下面属性 / 姿态两节；宽度由壳的内联样式定（可拖）。 */
+      .side-column { grid-column: 3; grid-row: 1 / 4; display: flex; flex-direction: column; overflow: hidden; position: relative; border-left: 1px solid var(--line); background: var(--bg-panel); }
+      .side-column .side { flex: 1; overflow: auto; border-left: 0; }
+      .side-column .docks { border-top: 1px solid var(--line); overflow: auto; max-height: 44%; }
+      /* 时间轴行：只占第三行，高度由壳的内联样式定（可拖）。 */
+      .timeline-row { grid-column: 2; grid-row: 3; overflow: hidden; position: relative; border-top: 1px solid var(--line); background: var(--bg-panel); }
+      /* 就地放映遮罩：全屏盖住坞与侧栏，渲染走 host/play/playback.ts。 */
+      .playback-mask { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .playback-stage { display: flex; align-items: center; justify-content: center; }
+      .playback-stage canvas { max-width: 92vw; max-height: 84vh; display: block; }
+      .playback-error { color: #ef5b5b; padding: 0 16px; text-align: center; }
+      .playback-hint { position: fixed; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center; color: #6b7280; font-size: 11px; }
     </style>
   </head>
   <body>
