@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>稿 05 · 剪辑页 / 空态（没有实例）</title>
+    <link rel="stylesheet" href="./mock.css" />
+    <!-- 稿纸专用：只放这一帧的构图与局部布局，不放配色（颜色全走 tokens） -->
+    <style>
+      .stage__svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      /* 时间码：工具条里一块浮起的等宽读数 */
+      .tc {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: var(--h-row);
+        padding: 0 8px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r);
+        background: var(--bg-raised);
+        font-family: ui-monospace, monospace;
+        font-size: var(--t-md);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .tc b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .tc span {
+        color: var(--fg-faint);
+      }
+      /* 空态里的 kbd 一行 */
+      .empty__kbd {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+      /* 时间轴段行的落区：虚线框铺满行，写拖拽提示 */
+      .tl__drop {
+        position: absolute;
+        inset: 3px 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px dashed var(--line-strong);
+        border-radius: 4px;
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+      }
+      /* 拖到一半的 ghost 块：半透明 + 虚线边，让人看见落点 */
+      .tl__ghost {
+        position: absolute;
+        top: 3px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 6px;
+        border: 1px dashed var(--line-strong);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--fg-dim);
+        font-size: var(--t-sm);
+        opacity: 0.75;
+        white-space: nowrap;
+      }
+      /* 引入素材列表：6 点抓手 + 名字 + 一句去向 */
+      .mat-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 4px 6px;
+        border-radius: 4px;
+        cursor: grab;
+      }
+      .mat-row:hover {
+        background: var(--bg-hover);
+      }
+      .mat-row__grip {
+        flex: 0 0 auto;
+        color: var(--fg-faint);
+      }
+      .mat-row__name {
+        flex: 1;
+        min-width: 0;
+        color: var(--fg);
+        font-size: var(--t-md);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mat-row__name small {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+      .mat-row__hint {
+        flex: 0 0 auto;
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+      }
+      .tl__hint {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+      }
+      /* tooltip 静态摆出：挂在按钮上方（top 必须显式，top:auto 会回落到静态位置） */
+      .rail48__item .tip--rail {
+        top: -26px;
+        bottom: auto;
+        transform: none;
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div class="shell shell--clip">
+      <!-- ── 竖条 48 ───────────────────────────────────────────────────── -->
+      <nav class="rail48" aria-label="面板">
+        <button class="rail48__item" title="工程：这一部片的段与总时长">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1" /></svg>
+        </button>
+        <button class="rail48__item" title="图层：这一段的实例清单（空）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg>
+        </button>
+        <button class="rail48__item" title="实例：当前选中的舞台对象（无）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.2a2.6 2.6 0 110 5.2 2.6 2.6 0 010-5.2zM3.4 13.2c.7-2.2 2.5-3.4 4.6-3.4s3.9 1.2 4.6 3.4" /></svg>
+        </button>
+        <button class="rail48__item" data-on="1" title="素材：这一部片引入的原型">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3 4.5h10v7H3zM5.5 7.2h5M5.5 9.4h3.4" /></svg>
+          <span class="rail48__badge">2</span>
+        </button>
+        <span class="rail48__gap"></span>
+        <span class="rail48__sep"></span>
+        <button class="rail48__item" title="回绘画台：做这一部片要用的素材（骨 / 部件 / 绑定都在那边）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5" /></svg>
+          <span class="tip tip--rail" hidden>回绘画台（做素材）</span>
+        </button>
+      </nav>
+
+      <!-- ── 工具条 40：播放禁用 ────────────────────────────────────────── -->
+      <div class="toolbar">
+        <button class="iconbtn" disabled title="播放（空格）——还没有实例">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M5.5 3.8l6 4.2-6 4.2z" /></svg>
+        </button>
+        <div class="tc"><b>00:00:00:00</b><span>/ 00:00:00:00</span></div>
+        <span class="toolbar__sep"></span>
+        <button class="iconbtn" disabled title="撤销（Ctrl+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M6.2 4.4L3.4 7.2l2.8 2.8M3.4 7.2h5.4a3.2 3.2 0 010 6.4H6.4" /></svg>
+        </button>
+        <button class="iconbtn" disabled title="重做（Ctrl+Shift+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.8 4.4l2.8 2.8-2.8 2.8M12.6 7.2H7.2a3.2 3.2 0 000 6.4H9.6" /></svg>
+        </button>
+        <span class="toolbar__crumb"><b>第一片</b><i>·</i>（空段）</span>
+        <button class="btn" disabled>适配</button>
+        <button class="btn" disabled>缩放 100%</button>
+      </div>
+
+      <!-- ── 画布：空态主操作 ──────────────────────────────────────────── -->
+      <div class="stage">
+        <div class="canvas-grid"></div>
+        <div class="empty">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 10.5v-8M5.2 5.7L8 2.9l2.8 2.8M3 13.2h10" /></svg>
+          <div class="empty__title">这一段还没有实例</div>
+          <p class="empty__text">从右侧「引入素材」把一份素材拖进时间轴，或直接点下面按钮引入一份，自动排进当前段。</p>
+          <button class="btn btn--primary">引入素材</button>
+          <div class="empty__kbd"><span class="kbd">拖入</span>把素材拖进来</div>
+        </div>
+        <div class="hud hud--br">0.0s · 30fps · 相机 on</div>
+      </div>
+
+      <!-- ── 检查器 300：只有工程 + 引入素材 ───────────────────────────── -->
+      <aside class="inspector">
+        <div class="inspector__head">
+          <span class="inspector__title">检查器</span>
+          <button class="iconbtn" title="收起全部">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+        </div>
+        <div class="inspector__body">
+          <!-- ① 工程 -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>工程
+              <span class="dock__sum">第一片 · 30fps · 5 段</span>
+            </header>
+            <div class="dock__body">
+              <div class="field">
+                <span class="field__label">名称</span>
+                <span class="txt">第一片</span>
+              </div>
+              <div class="field">
+                <span class="field__label">帧率</span>
+                <span class="num num--narrow"><span class="num__v">30</span><span class="num__u">fps</span></span>
+              </div>
+              <div class="field">
+                <span class="field__label">总时长</span>
+                <span class="num num--narrow"><span class="num__v">30.0</span><span class="num__u">s</span></span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ② 引入素材：主入口 -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>引入素材
+              <span class="dock__sum">2 份原型 · 可新建</span>
+            </header>
+            <div class="dock__body">
+              <div class="mat-row">
+                <svg class="ico mat-row__grip" viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.1"/><circle cx="8" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="4" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg>
+                <span class="mat-row__name">arm <small>· upperArm / foreArm</small></span>
+                <span class="mat-row__hint">拖到时间轴上排进当前段</span>
+              </div>
+              <div class="mat-row">
+                <svg class="ico mat-row__grip" viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.1"/><circle cx="8" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="4" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg>
+                <span class="mat-row__name">twoquad <small>· board</small></span>
+                <span class="mat-row__hint">拖到时间轴上排进当前段</span>
+              </div>
+              <div class="mat-row">
+                <svg class="ico mat-row__grip" viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.1"/><circle cx="8" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="4" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg>
+                <span class="mat-row__name">新建 <small>· 去绘画台做一份</small></span>
+                <span class="mat-row__hint">拖到时间轴上排进当前段</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 其余收成一行 -->
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>段
+              <span class="dock__sum">5 段 · 当前空段</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>实例
+              <span class="dock__sum">无选中</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>姿态通道
+              <span class="dock__sum">无实例，无通道</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- ── 时间轴：段行落区 + ghost 块，播放头在 0s ────────────────────── -->
+      <section class="tl">
+        <div class="tl__head">
+          <span class="tl__title">时间轴</span>
+          <span class="tl__meta">空段 · 0.00s · 30fps</span>
+          <span class="spacer"></span>
+          <span class="tl__hint">拖底边可改高</span>
+          <button class="btn btn--sm" disabled>＋ 段</button>
+        </div>
+        <div class="tl__body">
+          <div class="tl__heads">
+            <div class="tl__heads-ruler"></div>
+            <div class="tl__trackhead" data-on="1">段</div>
+            <div class="tl__trackhead">行为</div>
+            <div class="tl__trackhead">声音</div>
+          </div>
+          <div class="tl__tracks">
+            <div class="tl__ruler">
+              <span class="tl__tick" style="left: 0">0s</span>
+              <span class="tl__tick" style="left: 60px">2s</span>
+              <span class="tl__tick" style="left: 120px">4s</span>
+              <span class="tl__tick" style="left: 180px">6s</span>
+              <span class="tl__tick" style="left: 240px">8s</span>
+              <span class="tl__tick" style="left: 300px">10s</span>
+              <span class="tl__tick" style="left: 360px">12s</span>
+              <span class="tl__tick" style="left: 420px">14s</span>
+              <span class="tl__tick" style="left: 480px">16s</span>
+              <span class="tl__tick" style="left: 540px">18s</span>
+              <span class="tl__tick" style="left: 600px">20s</span>
+              <span class="tl__tick" style="left: 660px">22s</span>
+              <span class="tl__tick" style="left: 720px">24s</span>
+              <span class="tl__tick" style="left: 780px">26s</span>
+              <span class="tl__tick" style="left: 840px">28s</span>
+              <span class="tl__tick" style="left: 900px">30s</span>
+            </div>
+            <!-- 段行：虚线落区 -->
+            <div class="tl__lane" data-on="1">
+              <div class="tl__drop">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M8 10.5v-8M5.2 5.7L8 2.9l2.8 2.8M3 13.2h10" /></svg>
+                从右侧「引入素材」拖一个进来
+              </div>
+              <!-- 拖到一半的 ghost 块 -->
+              <div class="tl__ghost" style="left: 80px; width: 160px">
+                <span class="tl__clip-id">arm</span>
+              </div>
+            </div>
+            <div class="tl__lane"></div>
+            <div class="tl__lane"></div>
+            <!-- 播放头 0s -->
+            <div class="tl__playhead" style="left: 4px">
+              <span class="tl__playhead-badge">0s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      // 静态稿：无真实交互，仅占位。
+    </script>
+  </body>
+</html>

@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>稿 06 · 组件与图标清单（设计系统合同）</title>
+    <link rel="stylesheet" href="./mock.css" />
+    <!-- 本页只有布局：卡片栅格、状态格caption、静态悬停复刻；颜色一律 var()，不出现十六进制 -->
+    <style>
+      .sheet {
+        display: grid;
+        grid-template-columns: 420px 420px 516px;
+        gap: 20px 24px;
+        height: 900px;
+        padding: 10px 16px;
+      }
+      .head {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        height: 20px;
+      }
+      .head__title {
+        color: var(--fg);
+        font-size: var(--t-lg);
+        font-weight: 600;
+      }
+      .head__meta {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+
+      /* 左栏：两条独立泳道，各自堆叠，互不牵制行高 */
+      .lane {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 0;
+      }
+      .col-r {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 0;
+      }
+      .col-r .comp {
+        padding: 7px 12px;
+      }
+      .comp {
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        background: var(--bg-panel);
+        padding: 8px 12px;
+      }
+      .comp__h {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .comp__title {
+        color: var(--fg);
+        font-size: var(--t-lg);
+        font-weight: 600;
+      }
+      .comp__spec {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+      .comp__note {
+        margin-top: 6px;
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        line-height: 1.45;
+      }
+
+      /* 状态格：实例在上，11px 小字标注在下 */
+      .rowline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 3px 0;
+      }
+      .rowline > .rlabel {
+        flex: 0 0 56px;
+        color: var(--fg-dim);
+        font-size: var(--t-md);
+      }
+      .states {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .stcell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+      .stcell .cap {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+      }
+
+      /* 静态稿复刻"悬停"长相（只换底色，不写色值） */
+      .btn.is-hover {
+        background: var(--bg-hover);
+      }
+      .btn--ghost.is-hover {
+        background: var(--bg-hover);
+        color: var(--fg);
+      }
+      .btn--primary.is-hover {
+        background: color-mix(in srgb, var(--accent) 86%, var(--fg));
+      }
+      .btn--danger.is-hover {
+        background: color-mix(in srgb, var(--danger) 24%, transparent);
+      }
+      .btn--danger.is-on {
+        border-color: var(--danger);
+        background: color-mix(in srgb, var(--danger) 22%, transparent);
+      }
+      /* primary 的 data-on 弱底会盖掉实底，选中即自身（一次性动作） */
+      .btn--primary.is-on {
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+      .iconbtn.is-hover {
+        background: var(--bg-hover);
+        color: var(--fg);
+      }
+      .stcell .btn {
+        min-width: 68px;
+        justify-content: center;
+      }
+
+      /* 浮层在卡片里静态摆位（mock.css 里是 absolute） */
+      .toast--static {
+        position: static;
+        width: fit-content;
+      }
+      .tip--static {
+        position: static;
+        transform: none;
+      }
+      .retry {
+        color: var(--accent);
+        cursor: pointer;
+      }
+      /* EmptyState / Dock 在卡内收紧（mock.css 的 padding 是给整页的） */
+      .empty {
+        gap: 4px;
+        padding: 10px 12px;
+      }
+      .empty .ico {
+        width: 16px;
+        height: 16px;
+      }
+      .comp .dock__body {
+        padding: 2px 8px 6px;
+      }
+
+      /* 右栏：图标网格 */
+      .icongrid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 3px;
+      }
+      .icongrid__cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 4px 3px;
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        background: var(--bg-app);
+      }
+      .icongrid__name {
+        color: var(--fg-dim);
+        font-size: var(--t-md);
+      }
+
+      /* 右栏：小表 */
+      .tbl {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--t-md);
+      }
+      .tbl th,
+      .tbl td {
+        padding: 1.5px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: middle;
+      }
+      .tbl th {
+        color: var(--fg-dim);
+        font-size: var(--t-sm);
+        font-weight: 600;
+      }
+      .tbl td:first-child {
+        color: var(--fg);
+      }
+      .tbl td:nth-child(2) {
+        color: var(--fg-dim);
+        font-variant-numeric: tabular-nums;
+      }
+      .tbl td:last-child {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+      .dont {
+        color: var(--fg-dim);
+        font-size: var(--t-md);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div class="sheet">
+      <div class="head">
+        <span class="head__title">稿 06 · 组件与图标清单（设计系统合同）</span>
+        <span class="head__meta">1440×900 一屏 · 颜色全部取自 tokens.css · 实现逐条对照本稿</span>
+      </div>
+
+      <!-- ═══════════ 左栏：组件（两条泳道） ═══════════ -->
+      <div class="lane">
+        <!-- 1. Button ─────────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Button</span>
+            <span class="comp__spec">高 24 · padding 0 9 · 圆角 6 · 字 12（--t-md）</span>
+          </div>
+
+          <div class="rowline">
+            <span class="rlabel">default</span>
+            <div class="states">
+              <span class="stcell"><button class="btn">保存</button><span class="cap">常态</span></span>
+              <span class="stcell"><button class="btn is-hover">保存</button><span class="cap">悬停</span></span>
+              <span class="stcell"><button class="btn" data-on="1">保存</button><span class="cap">选中</span></span>
+              <span class="stcell"><button class="btn" disabled>保存</button><span class="cap">禁用</span></span>
+            </div>
+          </div>
+
+          <div class="rowline">
+            <span class="rlabel">ghost</span>
+            <div class="states">
+              <span class="stcell"><button class="btn btn--ghost">取消</button><span class="cap">常态</span></span>
+              <span class="stcell"><button class="btn btn--ghost is-hover">取消</button><span class="cap">悬停</span></span>
+              <span class="stcell"><button class="btn btn--ghost" data-on="1">取消</button><span class="cap">选中</span></span>
+              <span class="stcell"><button class="btn btn--ghost" disabled>取消</button><span class="cap">禁用</span></span>
+            </div>
+          </div>
+
+          <div class="rowline">
+            <span class="rlabel">primary</span>
+            <div class="states">
+              <span class="stcell"><button class="btn btn--primary">新建图层</button><span class="cap">常态</span></span>
+              <span class="stcell"><button class="btn btn--primary is-hover">新建图层</button><span class="cap">悬停</span></span>
+              <span class="stcell"><button class="btn btn--primary is-on">新建图层</button><span class="cap">选中</span></span>
+              <span class="stcell"><button class="btn btn--primary" disabled>新建图层</button><span class="cap">禁用</span></span>
+            </div>
+          </div>
+
+          <div class="rowline">
+            <span class="rlabel">danger</span>
+            <div class="states">
+              <span class="stcell"><button class="btn btn--danger">删除</button><span class="cap">常态</span></span>
+              <span class="stcell"><button class="btn btn--danger is-hover">删除</button><span class="cap">悬停</span></span>
+              <span class="stcell"><button class="btn btn--danger is-on">删除</button><span class="cap">选中</span></span>
+              <span class="stcell"><button class="btn btn--danger" disabled>删除</button><span class="cap">禁用</span></span>
+            </div>
+          </div>
+
+          <div class="rowline">
+            <span class="rlabel">btn--sm</span>
+            <div class="states">
+              <span class="stcell"><button class="btn btn--sm">解除</button><span class="cap">高 20 · padding 0 6 · 字 11</span></span>
+              <span class="stcell"><button class="btn btn--sm btn--danger">删除</button><span class="cap">sm + danger 可叠加</span></span>
+            </div>
+          </div>
+          <p class="comp__note">btn--sm 只在坞标题行、图层工具行用；普通动作按钮一律 24 高。</p>
+        </section>
+
+        <!-- 3. Segmented ────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Segmented</span>
+            <span class="comp__spec">外框 1px var(--line) · 内 padding 2 · 段高 20 · 段圆角 4</span>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">2 段</span>
+            <div class="seg" role="group" aria-label="骨架树 / 姿态">
+              <button class="seg__item" data-on="1">骨架树</button>
+              <button class="seg__item" disabled>姿态</button>
+            </div>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">3 段</span>
+            <div class="seg" role="group" aria-label="模式">
+              <button class="seg__item" data-on="1"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg>对象</button>
+              <button class="seg__item">编辑</button>
+              <button class="seg__item">骨架</button>
+            </div>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">4 段</span>
+            <div class="seg" role="group" aria-label="创建几何">
+              <button class="seg__item" data-on="1"><svg class="ico" viewBox="0 0 16 16"><path d="M8 6.2a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6" /></svg>点</button>
+              <button class="seg__item"><svg class="ico" viewBox="0 0 16 16"><path d="M3.2 12.8L12.8 3.2" /></svg>线</button>
+              <button class="seg__item"><svg class="ico" viewBox="0 0 16 16"><path d="M3 4.5h10v7H3z" /></svg>面</button>
+              <button class="seg__item" disabled>骨架</button>
+            </div>
+          </div>
+          <p class="comp__note">单选一组模式；选中段浮起（bg-raised + 内描边），禁用段 opacity 0.4。</p>
+        </section>
+
+        <!-- 4. Field + NumberField ──────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Field + NumberField</span>
+            <span class="comp__spec">label 56 · 数值框高 24 · 数字右对齐 · 单位小字 11</span>
+          </div>
+          <div class="field">
+            <span class="field__label">圆角</span>
+            <span class="num num--narrow"><span class="num__v">10</span><span class="num__u">px</span></span>
+          </div>
+          <div class="field">
+            <span class="field__label">盒</span>
+            <span class="field__grow">
+              <div class="pair">
+                <span class="num"><span class="num__v">300</span><span class="num__u">x</span></span>
+                <span class="num"><span class="num__v">330</span><span class="num__u">y</span></span>
+              </div>
+            </span>
+          </div>
+          <div class="field">
+            <span class="field__label"></span>
+            <span class="field__grow">
+              <div class="pair">
+                <span class="num"><span class="num__v">300</span><span class="num__u">w</span></span>
+                <span class="num"><span class="num__v">160</span><span class="num__u">h</span></span>
+              </div>
+            </span>
+          </div>
+          <div class="field">
+            <span class="field__label">填充</span>
+            <span class="num num--hex"><span class="num__v">#7aa2ff</span></span>
+          </div>
+          <p class="comp__note">label 56（300 面板里 72 会挤掉数值）；数值框支持横向拖动改值（cursor: ew-resize）；hex 定宽 92、左对齐等宽字。</p>
+        </section>
+
+        <!-- 5. Slider ─────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Slider</span>
+            <span class="comp__spec">轨 4 · 拇指 12 · 右值 40 · 拖轨道即改值</span>
+          </div>
+          <div class="field">
+            <span class="field__label">不透明度</span>
+            <span class="slider">
+              <span class="slider__track"><span class="slider__fill" style="width: 0%"></span><span class="slider__thumb" style="left: 0%"></span></span>
+              <span class="slider__val">0%</span>
+            </span>
+          </div>
+          <div class="field">
+            <span class="field__label">线宽</span>
+            <span class="slider">
+              <span class="slider__track"><span class="slider__fill" style="width: 50%"></span><span class="slider__thumb" style="left: 50%"></span></span>
+              <span class="slider__val">50%</span>
+            </span>
+          </div>
+          <div class="field">
+            <span class="field__label">影响半径</span>
+            <span class="slider">
+              <span class="slider__track"><span class="slider__fill" style="width: 100%"></span><span class="slider__thumb" style="left: 100%"></span></span>
+              <span class="slider__val">100%</span>
+            </span>
+          </div>
+          <p class="comp__note">点轨道任意处直接跳值，不必只抓拇指；数值在右、40px 定宽。</p>
+        </section>
+      </div>
+
+      <div class="lane">
+        <!-- 2. IconButton ────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">IconButton</span>
+            <span class="comp__spec">24×24 · 图标 16 · 热区 ≥24 · title 给中文名</span>
+          </div>
+          <div class="rowline">
+            <div class="states">
+              <span class="stcell">
+                <button class="iconbtn" title="选择"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg></button>
+                <span class="cap">常态</span>
+              </span>
+              <span class="stcell">
+                <button class="iconbtn is-hover" title="选择"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg></button>
+                <span class="cap">悬停</span>
+              </span>
+              <span class="stcell">
+                <button class="iconbtn" data-on="1" title="选择"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg></button>
+                <span class="cap">选中</span>
+              </span>
+              <span class="stcell">
+                <button class="iconbtn" disabled title="选择"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg></button>
+                <span class="cap">禁用</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Check ───────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Check</span>
+            <span class="comp__spec">14×14 · 圆角 3 · 行高 22</span>
+          </div>
+          <div class="rowline">
+            <div class="states">
+              <span class="stcell">
+                <label class="check" data-on="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>网格</label>
+                <span class="cap">选中</span>
+              </span>
+              <span class="stcell">
+                <label class="check"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>日志</label>
+                <span class="cap">未选</span>
+              </span>
+              <span class="stcell">
+                <label class="check" data-off="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>实色预览</label>
+                <span class="cap">禁用</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Dock ─────────────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Dock</span>
+            <span class="comp__spec">标题行 28 · 折叠记忆按"页 + 态"存 localStorage</span>
+          </div>
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>实例属性
+              <span class="dock__sum">board · 盒 300×160</span>
+            </header>
+            <div class="dock__body">
+              <div class="field">
+                <span class="field__label">名称</span>
+                <span class="txt">board</span>
+              </div>
+              <div class="field">
+                <span class="field__label">盒</span>
+                <span class="muted">300 × 160</span>
+              </div>
+            </div>
+          </section>
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>骨架
+              <span class="dock__sum">3 骨 · 2 件已挂</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+        </section>
+
+        <!-- 8. EmptyState ──────────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">EmptyState</span>
+            <span class="comp__spec">图标 + 标题 + 说明 + 主按钮；空态必须有主操作，不许只有一句灰字</span>
+          </div>
+          <div class="empty">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg>
+            <span class="empty__title">还没有图层</span>
+            <span class="empty__text">从右侧引入素材，或新建一个图层。</span>
+            <button class="btn btn--primary btn--block">新建图层</button>
+          </div>
+        </section>
+
+        <!-- 9. Toast + Tooltip ─────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Toast + Tooltip</span>
+            <span class="comp__spec">tooltip 延迟 400ms · 只给图标条</span>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">Toast</span>
+            <div class="toast toast--static">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg>
+              已提交一次编辑 · 310.7 ms
+            </div>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">Tooltip</span>
+            <div class="tip tip--static">图层管理器</div>
+          </div>
+        </section>
+
+        <!-- 10. Banner（错误横幅） ────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Banner 错误横幅</span>
+            <span class="comp__spec">错误走横幅，不挤 24px 状态行</span>
+          </div>
+          <div class="banner">
+            <b>保存失败：</b>projects/_m0check 不可写 —— <span class="retry">点这里重试</span>
+          </div>
+        </section>
+
+        <!-- 11. Badge / Kbd ───────────────────────────────────── -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">Badge / Kbd</span>
+            <span class="comp__spec">badge 字 9 · kbd 字 10 等宽 · 高 14</span>
+          </div>
+          <div class="rowline">
+            <span class="rlabel">Badge</span>
+            <span class="badge">8 点</span>
+            <span class="rlabel">Kbd</span>
+            <span class="kbd">Ctrl+B</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- ═══════════ 右栏：图标 / 尺寸 / 映射 ═══════════ -->
+      <div class="col-r">
+        <!-- 图标 16 个 -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">图标 16 个</span>
+            <span class="comp__spec">16×16 · stroke 1.4 · currentColor · 只用线性，不用填充</span>
+          </div>
+          <div class="icongrid">
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg><span class="icongrid__name">选择</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M8 6.2a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6" /></svg><span class="icongrid__name">点</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M3.2 12.8L12.8 3.2" /></svg><span class="icongrid__name">线</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M3 4.5h10v7H3z" /></svg><span class="icongrid__name">面</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M4.2 11.8l7.6-7.6M3.2 10.4a1.6 1.6 0 102 2M10.8 3.6a1.6 1.6 0 102 2" /></svg><span class="icongrid__name">骨架</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M3 13c2.5 0 3-1.5 3-3l5.2-5.2a1.6 1.6 0 00-2.2-2.2L3.8 7.8C3.8 9.8 3 13 3 13z" /></svg><span class="icongrid__name">画笔</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M6.4 12.8H13M3.4 9.4l4.6 4.6 5-5-4.6-4.6z" /></svg><span class="icongrid__name">橡皮</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" /></svg><span class="icongrid__name">引力场</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M2.5 4h11v8h-11zM2.5 10l3-3 2.5 2.5 2-2 3.5 3.5" /></svg><span class="icongrid__name">参考图</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg><span class="icongrid__name">图层</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg><span class="icongrid__name">眼睛</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg><span class="icongrid__name">锁</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M6.2 4.4L3.4 7.2l2.8 2.8M3.4 7.2h5.4a3.2 3.2 0 010 6.4H6.4" /></svg><span class="icongrid__name">撤销</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M9.8 4.4l2.8 2.8-2.8 2.8M12.6 7.2H7.2a3.2 3.2 0 000 6.4H9.6" /></svg><span class="icongrid__name">重做</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M3 3h3.4M3 3v3.4M13 13H9.6M13 13v-3.4M13 3H9.6M13 3v3.4M3 13h3.4M3 13v-3.4" /></svg><span class="icongrid__name">适配</span></div>
+            <div class="icongrid__cell"><svg class="ico" viewBox="0 0 16 16"><path d="M5 3.5l7 4.5-7 4.5z" /></svg><span class="icongrid__name">播放</span></div>
+          </div>
+        </section>
+
+        <!-- 尺寸表 -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">尺寸表</span>
+            <span class="comp__spec">只此一档 1440，不做响应式</span>
+          </div>
+          <table class="tbl">
+            <tr><th>部位</th><th>尺寸</th><th>说明</th></tr>
+            <tr><td>竖条</td><td>48</td><td>图标条，中文名走 tooltip</td></tr>
+            <tr><td>侧栏</td><td>200（可收 0）</td><td>素材 / 图层树，Ctrl+B 收</td></tr>
+            <tr><td>检查器</td><td>300（可拖 360）</td><td>右栏坞，折叠分组</td></tr>
+            <tr><td>工具条</td><td>40</td><td>--h-toolbar，压画布顶</td></tr>
+            <tr><td>状态行</td><td>24</td><td>--h-status，只放短结果</td></tr>
+            <tr><td>可点行高</td><td>24</td><td>--h-row，热区不小于它</td></tr>
+            <tr><td>圆角</td><td>6 与胶囊</td><td>--r / --r-pill，只有两档</td></tr>
+            <tr><td>字阶</td><td>11 · 12 · 13</td><td>--t-sm / --t-md / --t-lg</td></tr>
+            <tr><td>间距</td><td>4 · 8 · 12 · 16</td><td>--gap-1 … --gap-4</td></tr>
+          </table>
+        </section>
+
+        <!-- 原生控件 → 组件 映射 -->
+        <section class="comp">
+          <div class="comp__h">
+            <span class="comp__title">原生控件 → 组件</span>
+            <span class="comp__spec">替换 208 处内联样式里的纯外观部分</span>
+          </div>
+          <table class="tbl">
+            <tr><th>现在</th><th>换成</th><th>注意</th></tr>
+            <tr><td>&lt;button style={{…}}&gt;</td><td>Button / IconButton</td><td>变体走 variant，不写内联色</td></tr>
+            <tr><td>三个 data-on 模式按钮</td><td>Segmented</td><td>一组模式 = 单选分段，不是三按钮</td></tr>
+            <tr><td>&lt;input type="number"&gt; 全宽</td><td>NumberField（72）</td><td>右对齐 + 右侧单位，可拖改值</td></tr>
+            <tr><td>&lt;input type="range"&gt;</td><td>Slider</td><td>轨 4 / 拇指 12 / 右值 40</td></tr>
+            <tr><td>原生 checkbox</td><td>Check</td><td>14×14，行高 22</td></tr>
+            <tr><td>底部 .empty 一句灰字</td><td>EmptyState</td><td>必须带主操作按钮</td></tr>
+            <tr><td>状态栏文字报错</td><td>Banner + Toast</td><td>错误横幅，反馈浮层，不挤 24px</td></tr>
+          </table>
+        </section>
+
+        <!-- 不做什么 -->
+        <section class="comp">
+          <div class="comp__h"><span class="comp__title">不做什么</span></div>
+          <div class="dont">不做浅色主题 · 不做响应式断点 · 不做动画库 · 不给单个页面加私有色值。</div>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>

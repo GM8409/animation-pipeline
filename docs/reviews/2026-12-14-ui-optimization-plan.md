@@ -186,6 +186,28 @@
 （`PaintRail` 里 `Icon`，`base.css` 的 `.rail-item`）；控件默认长相统一到 `--h-row 24`（`base.css` 底部一节
 "控件"）；键盘焦点环只给 `:focus-visible`；滚动条收成深色细条。
 
+**2026-12-15 夜里的复核（把第 2 步"验收"那句话的真相记下来，别让后来人以为真的零改动）：**
+
+第 2 步写的是"改完脚本应当**零改动**全部通过"，**实际没有做到完全零改动**，改了三类：
+
+1. **选择器**（真改，5 个脚本 9 处）：`m3-layer-batch / m3-layer-focus / m3-layer-opacity / m3-layer-pull /
+   m3-part-move` 里 `button:has-text("图层管理器")` 改成 `[data-testid="paint-layers"]`。原因是竖条
+   152→48 后按钮里不再有那四个字，靠文案找元素的方式本身就不该留在门禁里。
+2. **断言口径**（真改，3 条）：`tests/host/paint.test.tsx` 三条由 `textContent` 断言改成 `aria-label` 断言，
+   同上——图标按钮没有文字了，但可访问名还在。
+3. **可达性修正**（1 条）：`m4-proto` 的 `disabled_without_selection` 已不可达（`PaintShell` 载入会把第一份
+   素材回填给 `kind`），改成 `auto_selected_on_load`，注释里写明是"可达性修正"而不是"为了让脚本绿"。
+
+这些改动都在 ① 的提交 `c1645da` 里，所以只看提交会有"零改动"的错觉。
+
+**真正成立的那一半是坐标**：30 条脚本里 `bounding_box()` 与 `x_frac` 残留均为 0，画布点击全部走
+`_stage.py` 的局部坐标（`to_screen / click_scene / drag_part / stroke_scene / scan_click`），布局再改
+（48/200/300 已经改完）**不需要再动一次坐标**。这部分的口径是对的，只是别把"选择器那 9 处"也算进"零改动"。
+
+**同一晚还补了 ① 的尾巴**：`docs/shots/check-{bind,dpr,edit,field,live,small}.py` 这 6 条当时写死
+本地端口 + 裸像素，属于"挂着门禁的名、跑不通冷启动"的假门禁，已迁到 `tools/paint-checks/`
+并改成 `SHOTS_VITE_PORT`（默认 5288）+ `_stage` 局部坐标，断言 47 条一条没放宽（见该目录 `last-run.log`）。
+
 ### P2 · 控件统一（1 天）
 
 `Button / IconButton / Segmented / Field / NumberField / Slider / Check` 落地，替换 208 处内联样式里"纯外观"的那部分（**动态几何**保留内联，例如拖拽预览的定位）。

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>稿 04 · 剪辑页 / 有内容（选中实例）</title>
+    <link rel="stylesheet" href="./mock.css" />
+    <!-- 稿纸专用：只放这一帧的构图与局部布局，不放配色（颜色全走 tokens） -->
+    <style>
+      .stage__svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      /* 时间码：工具条里一块浮起的等宽读数 */
+      .tc {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: var(--h-row);
+        padding: 0 8px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r);
+        background: var(--bg-raised);
+        font-family: ui-monospace, monospace;
+        font-size: var(--t-md);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .tc b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .tc span {
+        color: var(--fg-faint);
+      }
+      /* 16:9 画面框：只勾边，不填色 */
+      .frame-169 {
+        fill: none;
+        stroke: var(--line-strong);
+        stroke-width: 1;
+      }
+      /* 摄像头竖框：虚线；四周蒙版是 rgba 黑，只压暗、不上新色 */
+      .cam-frame {
+        fill: none;
+        stroke: var(--accent);
+        stroke-opacity: 0.6;
+        stroke-width: 1;
+        stroke-dasharray: 5 4;
+      }
+      .cam-mask {
+        fill: rgba(0, 0, 0, 0.85);
+      }
+      /* 框内一点浮起底，和框外压暗区拉开明暗 */
+      .cam-inner {
+        fill: rgba(255, 255, 255, 0.07);
+      }
+      /* tooltip 静态摆出：挂在按钮上方（top 必须显式，top:auto 会回落到静态位置） */
+      .rail48__item .tip--rail {
+        top: -26px;
+        bottom: auto;
+        transform: none;
+      }
+      /* 成对数值上方的小Caption（起始 / 时长） */
+      .cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .cell__cap {
+        padding-left: 2px;
+        color: var(--fg-faint);
+        font-size: 10px;
+      }
+      .cam-badge {
+        fill: var(--bg-raised);
+        stroke: var(--line-strong);
+        stroke-width: 1;
+      }
+      .cam-badge__text {
+        fill: var(--fg-dim);
+        font-size: 10px;
+        font-family: ui-monospace, monospace;
+      }
+      /* 检查器：姿态通道的小骨片按钮 */
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-pill);
+        background: var(--bg-raised);
+        color: var(--fg-dim);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .chip[data-on='1'] {
+        border-color: var(--accent);
+        background: var(--accent-weak);
+        color: var(--fg);
+      }
+      /* 关键帧列表：一行 = 时刻 / 角度，选中行给弱底 */
+      .kf-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 24px;
+        padding: 0 6px;
+        border-radius: 4px;
+        color: var(--fg-dim);
+        font-size: var(--t-md);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+      }
+      .kf-row:hover {
+        background: var(--bg-hover);
+      }
+      .kf-row[data-on='1'] {
+        background: var(--accent-weak);
+        color: var(--fg);
+      }
+      .kf-row__at {
+        flex: 0 0 56px;
+        font-family: ui-monospace, monospace;
+      }
+      .kf-row__deg {
+        flex: 1;
+      }
+      /* 引入素材拖拽入口：虚线框，占位说明 */
+      .drop-entry {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 6px 8px;
+        border: 1px dashed var(--line-strong);
+        border-radius: var(--r);
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+      }
+      .drop-entry .ico {
+        color: var(--fg-faint);
+      }
+      /* 时间轴头右侧：+ 段 按钮与拖高提示 */
+      .tl__hint {
+        color: var(--fg-faint);
+        font-size: var(--t-sm);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div class="shell shell--clip">
+      <!-- ── 竖条 48 ───────────────────────────────────────────────────── -->
+      <nav class="rail48" aria-label="面板">
+        <button class="rail48__item" title="工程：这一部片的段与总时长">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1" /></svg>
+        </button>
+        <button class="rail48__item" title="图层：这一段的实例清单">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg>
+        </button>
+        <button class="rail48__item" data-on="1" title="实例：当前选中的舞台对象">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.2a2.6 2.6 0 110 5.2 2.6 2.6 0 010-5.2zM3.4 13.2c.7-2.2 2.5-3.4 4.6-3.4s3.9 1.2 4.6 3.4" /></svg>
+        </button>
+        <button class="rail48__item" title="素材：这一部片引入的原型">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3 4.5h10v7H3zM5.5 7.2h5M5.5 9.4h3.4" /></svg>
+          <span class="rail48__badge">2</span>
+        </button>
+        <span class="rail48__gap"></span>
+        <span class="rail48__sep"></span>
+        <button class="rail48__item" title="回绘画台：做这一部片要用的素材（骨 / 部件 / 绑定都在那边）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5" /></svg>
+          <span class="tip tip--rail" hidden>回绘画台（做素材）</span>
+        </button>
+      </nav>
+
+      <!-- ── 工具条 40 ─────────────────────────────────────────────────── -->
+      <div class="toolbar">
+        <button class="iconbtn" data-on="1" title="暂停（空格）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M5.2 3.5v9M10.8 3.5v9" /></svg>
+        </button>
+        <div class="tc"><b>00:00:02:14</b><span>/ 00:00:30:00</span></div>
+        <span class="toolbar__sep"></span>
+        <button class="iconbtn" title="撤销（Ctrl+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M6.2 4.4L3.4 7.2l2.8 2.8M3.4 7.2h5.4a3.2 3.2 0 010 6.4H6.4" /></svg>
+        </button>
+        <button class="iconbtn" disabled title="重做（Ctrl+Shift+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.8 4.4l2.8 2.8-2.8 2.8M12.6 7.2H7.2a3.2 3.2 0 000 6.4H9.6" /></svg>
+        </button>
+        <span class="toolbar__crumb"><b>第一片</b><i>·</i>段 3<i>·</i>twoquad</span>
+        <button class="btn">适配</button>
+        <button class="btn">缩放 100%</button>
+      </div>
+
+      <!-- ── 画布 ─────────────────────────────────────────────────────── -->
+      <div class="stage">
+        <div class="canvas-grid"></div>
+        <svg class="stage__svg" viewBox="0 0 1092 660" preserveAspectRatio="xMidYMid meet">
+          <!-- 16:9 画面框，居中 -->
+          <rect class="frame-169" x="34" y="42" width="1024" height="576" />
+
+          <!-- 摄像头竖框内的浮起底（先画，蒙版压在其余三方） -->
+          <rect class="cam-inner" x="396" y="63" width="300" height="533" />
+
+          <!-- 摄像头竖框外的黑色半透明蒙版：只压暗框外，框内保持亮 -->
+          <rect class="cam-mask" x="0" y="0" width="1092" height="63" />
+          <rect class="cam-mask" x="0" y="596" width="1092" height="64" />
+          <rect class="cam-mask" x="0" y="63" width="396" height="533" />
+          <rect class="cam-mask" x="696" y="63" width="396" height="533" />
+
+          <!-- 摄像头竖框 1080×1920（9:16），虚线 -->
+          <rect class="cam-frame" x="396" y="63" width="300" height="533" />
+          <rect class="cam-badge" x="404" y="71" width="128" height="18" rx="3" />
+          <text class="cam-badge__text" x="411" y="83">摄像头 1080×1920</text>
+
+          <!-- arm：upperArm 与 foreArm 拼成一条手臂，都在竖框内 -->
+          <path class="part-fill" d="M440 130 L472 122 L520 312 L488 322 Z" />
+          <path class="part-fill part-fill--alt" d="M488 322 L520 312 L500 470 L466 462 Z" />
+
+          <!-- 骨：淡显 -->
+          <g opacity="0.32">
+            <path class="bone-line" d="M456 126 L504 317 L483 466" />
+            <circle class="bone-joint" cx="456" cy="126" r="3" />
+            <circle class="bone-joint" cx="504" cy="317" r="3" />
+            <circle class="bone-joint" cx="483" cy="466" r="3" />
+            <text class="bone-label" x="428" y="150">upperArm</text>
+            <text class="bone-label" x="512" y="400">foreArm</text>
+          </g>
+
+          <!-- 选中实例 = foreArm：虚线框 + 8 个把手 -->
+          <rect class="sel-box" x="460" y="306" width="66" height="172" />
+          <g class="sel-handle">
+            <rect x="456" y="302" width="8" height="8" />
+            <rect x="489" y="302" width="8" height="8" />
+            <rect x="522" y="302" width="8" height="8" />
+            <rect x="456" y="388" width="8" height="8" />
+            <rect x="522" y="388" width="8" height="8" />
+            <rect x="456" y="474" width="8" height="8" />
+            <rect x="489" y="474" width="8" height="8" />
+            <rect x="522" y="474" width="8" height="8" />
+          </g>
+        </svg>
+
+        <div class="hud hud--tl"><b>第一片</b> · 段 3 · arm</div>
+        <div class="hud hud--br">2.4s · 30fps · 相机 on</div>
+      </div>
+
+      <!-- ── 检查器 300 ───────────────────────────────────────────────── -->
+      <aside class="inspector">
+        <div class="inspector__head">
+          <span class="inspector__title">检查器</span>
+          <button class="iconbtn" title="收起全部">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+        </div>
+        <div class="inspector__body">
+          <!-- ① 工程：收成一行 -->
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>工程
+              <span class="dock__sum">第一片 · 段 3/5 · 30fps</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+
+          <!-- ② 段：展开 -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>段
+              <span class="dock__sum">段 3 · 9.00s</span>
+            </header>
+            <div class="dock__body">
+              <div class="field">
+                <span class="field__label">名称</span>
+                <span class="txt">段 3</span>
+              </div>
+              <div class="field">
+                <span class="field__label">时间</span>
+                <span class="field__grow">
+                  <div class="pair">
+                    <div class="cell">
+                      <span class="cell__cap">起始</span>
+                      <span class="num"><span class="num__v">00:00:00:00</span></span>
+                    </div>
+                    <div class="cell">
+                      <span class="cell__cap">时长</span>
+                      <span class="num"><span class="num__v">9.00</span><span class="num__u">s</span></span>
+                    </div>
+                  </div>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">段尾淡出</span>
+                <span class="slider">
+                  <span class="slider__track"><span class="slider__fill" style="width: 22%"></span><span class="slider__thumb" style="left: 22%"></span></span>
+                  <span class="slider__val">0.4s</span>
+                </span>
+              </div>
+              <label class="check" data-on="1">
+                <span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>接上段
+              </label>
+            </div>
+          </section>
+
+          <!-- ③ 实例：展开 -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>实例
+              <span class="dock__sum">foreArm · arm · 120,240</span>
+            </header>
+            <div class="dock__body">
+              <div class="field">
+                <span class="field__label">位置</span>
+                <span class="field__grow">
+                  <div class="pair">
+                    <span class="num"><span class="num__v">120</span><span class="num__u">x</span></span>
+                    <span class="num"><span class="num__v">240</span><span class="num__u">y</span></span>
+                  </div>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">缩放</span>
+                <span class="field__grow">
+                  <div class="pair">
+                    <span class="num"><span class="num__v">100</span><span class="num__u">%</span></span>
+                    <span class="num"><span class="num__v">100</span><span class="num__u">%</span></span>
+                  </div>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">旋转</span>
+                <span class="num num--narrow"><span class="num__v">12</span><span class="num__u">°</span></span>
+              </div>
+              <div class="field">
+                <span class="field__label">不透明度</span>
+                <span class="slider">
+                  <span class="slider__track"><span class="slider__fill" style="width: 85%"></span><span class="slider__thumb" style="left: 85%"></span></span>
+                  <span class="slider__val">85%</span>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">所属段</span>
+                <span class="field__grow muted">段 3（seg-3）</span>
+                <button class="btn btn--sm">更换</button>
+              </div>
+              <div class="field" style="align-items: flex-start">
+                <span class="field__label">引入素材</span>
+                <span class="field__grow">
+                  <div class="drop-entry">
+                    <svg class="ico" viewBox="0 0 16 16"><path d="M8 10.5v-8M5.2 5.7L8 2.9l2.8 2.8M3 13.2h10" /></svg>
+                    把素材拖到这里，替换当前实例
+                  </div>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ④ 姿态通道：半展 -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>姿态通道
+              <span class="dock__sum">upperArm · 3 关键帧</span>
+            </header>
+            <div class="dock__body">
+              <div class="row-2" style="flex-wrap: wrap; margin-bottom: 6px">
+                <button class="chip" data-on="1">upperArm</button>
+                <button class="chip">foreArm</button>
+              </div>
+              <div class="kf-row">
+                <span class="kf-row__at">0.00s</span>
+                <span class="kf-row__deg">0°</span>
+                <span class="dock__sum">pose-2</span>
+              </div>
+              <div class="kf-row" data-on="1">
+                <span class="kf-row__at">0.40s</span>
+                <span class="kf-row__deg">24°</span>
+                <span class="dock__sum">pose-2</span>
+              </div>
+              <div class="kf-row">
+                <span class="kf-row__at">1.20s</span>
+                <span class="kf-row__deg">12°</span>
+                <span class="dock__sum">pose-7</span>
+              </div>
+              <div class="field" style="margin-top: 6px">
+                <span class="field__label">此刻覆盖</span>
+                <span class="field__grow muted">upperArm @ 2.40s → 24°</span>
+              </div>
+              <button class="btn btn--sm btn--block" style="margin-top: 6px">添加关键帧</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- ── 时间轴：底部整条，横跨画布 + 检查器 ────────────────────────── -->
+      <section class="tl">
+        <div class="tl__head">
+          <span class="tl__title">时间轴</span>
+          <span class="tl__meta">段 3 · 9.00s · 30fps</span>
+          <span class="spacer"></span>
+          <span class="tl__hint">拖底边可改高</span>
+          <button class="btn btn--sm">＋ 段</button>
+        </div>
+        <div class="tl__body">
+          <div class="tl__heads">
+            <div class="tl__heads-ruler"></div>
+            <div class="tl__trackhead" data-on="1">段</div>
+            <div class="tl__trackhead">行为</div>
+            <div class="tl__trackhead">声音</div>
+          </div>
+          <div class="tl__tracks">
+            <div class="tl__ruler">
+              <span class="tl__tick" style="left: 0">0s</span>
+              <span class="tl__tick" style="left: 60px">2s</span>
+              <span class="tl__tick" style="left: 120px">4s</span>
+              <span class="tl__tick" style="left: 180px">6s</span>
+              <span class="tl__tick" style="left: 240px">8s</span>
+              <span class="tl__tick" style="left: 300px">10s</span>
+              <span class="tl__tick" style="left: 360px">12s</span>
+              <span class="tl__tick" style="left: 420px">14s</span>
+              <span class="tl__tick" style="left: 480px">16s</span>
+              <span class="tl__tick" style="left: 540px">18s</span>
+              <span class="tl__tick" style="left: 600px">20s</span>
+              <span class="tl__tick" style="left: 660px">22s</span>
+              <span class="tl__tick" style="left: 720px">24s</span>
+              <span class="tl__tick" style="left: 780px">26s</span>
+              <span class="tl__tick" style="left: 840px">28s</span>
+              <span class="tl__tick" style="left: 900px">30s</span>
+            </div>
+            <!-- 段行：2 段块，当前段 seg-3 -->
+            <div class="tl__lane" data-on="1">
+              <div class="tl__clip" data-kind="seg" style="left: 0; width: 270px">
+                <span class="tl__clip-id">seg-3</span>段 3 · 9.0s
+              </div>
+              <div class="tl__clip" data-kind="seg" style="left: 270px; width: 270px">
+                <span class="tl__clip-id">seg-4</span>段 4 · 9.0s
+              </div>
+            </div>
+            <!-- 行为行：姿态块，pose-2 选中 -->
+            <div class="tl__lane">
+              <div class="tl__clip" data-kind="pose" data-on="1" style="left: 12px; width: 60px">
+                <span class="tl__clip-id">pose-2</span>24°
+              </div>
+              <div class="tl__clip" data-kind="pose" style="left: 78px; width: 60px">
+                <span class="tl__clip-id">pose-7</span>12°
+              </div>
+            </div>
+            <!-- 声音行：空 -->
+            <div class="tl__lane"></div>
+            <!-- 播放头 2.4s（30px/s → 72px） -->
+            <div class="tl__playhead" style="left: 72px">
+              <span class="tl__playhead-badge">2.4s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      // 静态稿：无真实交互，仅占位。
+    </script>
+  </body>
+</html>

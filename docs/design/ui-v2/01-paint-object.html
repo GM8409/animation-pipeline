@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>稿 01 · 绘画台 / 对象态</title>
+    <link rel="stylesheet" href="./mock.css" />
+    <!-- 稿纸专用：只放这一帧的构图（画布内容与位置），不放配色与控件尺寸 -->
+    <style>
+      .stage__svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div class="shell shell--paint" id="shell" data-tree="on">
+      <!-- ── 竖条 48 ───────────────────────────────────────────────────── -->
+      <nav class="rail48" aria-label="面板">
+        <button class="rail48__item" title="新建素材：在这个工程里再建一份空白原型">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2" /></svg>
+        </button>
+        <button class="rail48__item" data-on="1" title="选择素材：这一部片用到的原型（一份素材一张骨）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1" /></svg>
+          <span class="rail48__badge">2</span>
+        </button>
+        <button class="rail48__item" title="图层管理器：这份素材的部件与骨">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg>
+        </button>
+        <button class="rail48__item" title="去剪辑页：把这份素材放进片子里排">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5" /></svg>
+        </button>
+        <span class="rail48__gap"></span>
+        <span class="rail48__sep"></span>
+        <button class="rail48__item" id="tree-toggle" title="收起素材树（Ctrl+B）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4" /></svg>
+        </button>
+      </nav>
+
+      <!-- ── 侧栏 200：素材 / 图层树 ───────────────────────────────────── -->
+      <aside class="tree">
+        <div class="tree__head">
+          <span class="tree__title">twoquad</span>
+          <button class="iconbtn" title="新建图层">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2" /></svg>
+          </button>
+        </div>
+        <div class="tree__body">
+          <input class="tree__filter" value="筛选部件…" readonly />
+          <div class="tree__group">
+            <span class="tree__caret">▾</span>图层
+            <span class="spacer"></span>
+            <span class="tree__num">3</span>
+          </div>
+
+          <div class="tree__layer" data-on="1">
+            <span class="tree__caret">▾</span>
+            <span class="tree__name">图层 1</span>
+            <span class="tree__num">2</span>
+            <button class="tree__eye" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+          <div class="tree__part" data-on="1">
+            <span class="tree__name">board</span>
+            <span class="spacer"></span>
+            <span class="tree__num">8</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">part3</span>
+            <span class="spacer"></span>
+            <span class="tree__num">6</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__layer">
+            <span class="tree__caret">▾</span>
+            <span class="tree__name">图层 2</span>
+            <span class="tree__num">1</span>
+            <button class="tree__eye" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">手绘 2</span>
+            <span class="spacer"></span>
+            <span class="tree__num">—</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__layer">
+            <span class="tree__caret">▸</span>
+            <span class="tree__name">图层 3</span>
+            <span class="tree__num">0</span>
+            <button class="tree__eye" data-off="1" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__group">
+            <span class="tree__caret">▾</span>骨
+            <span class="spacer"></span>
+            <span class="tree__num">1</span>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">arm</span>
+            <span class="spacer"></span>
+            <span class="tree__num">420</span>
+          </div>
+        </div>
+        <div class="tree__foot">
+          <button class="btn btn--sm btn--block">新建图层</button>
+          <button class="btn btn--sm btn--block">合并</button>
+        </div>
+      </aside>
+
+      <!-- ── 工具条（画布顶上） ───────────────────────────────────────── -->
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="模式">
+          <button class="seg__item" data-on="1">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg>对象
+          </button>
+          <button class="seg__item">编辑</button>
+          <button class="seg__item">骨架</button>
+        </div>
+        <span class="toolbar__sep"></span>
+        <button class="btn">绑定</button>
+        <span class="toolbar__crumb"><b>twoquad</b><i>·</i>board</span>
+        <span class="toolbar__count">已选 1 项</span>
+        <button class="iconbtn" title="撤销（Ctrl+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M6.2 4.4L3.4 7.2l2.8 2.8M3.4 7.2h5.4a3.2 3.2 0 010 6.4H6.4" /></svg>
+        </button>
+        <button class="iconbtn" disabled title="重做（Ctrl+Shift+Z）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.8 4.4l2.8 2.8-2.8 2.8M12.6 7.2H7.2a3.2 3.2 0 000 6.4H9.6" /></svg>
+        </button>
+        <button class="iconbtn" title="适配素材（双击画布同一条）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3 3h3.4M3 3v3.4M13 13H9.6M13 13v-3.4M13 3H9.6M13 3v3.4M3 13h3.4M3 13v-3.4" /></svg>
+        </button>
+      </div>
+
+      <!-- ── 画布 ─────────────────────────────────────────────────────── -->
+      <div class="stage">
+        <div class="canvas-grid"></div>
+        <svg class="stage__svg" viewBox="0 0 892 836" preserveAspectRatio="xMidYMid meet">
+          <!-- 坐标轴：世界原点在内容中心（fitOf 居中等比，22% 边） -->
+          <line class="axis" x1="0" y1="418" x2="892" y2="418" />
+          <line class="axis" x1="446" y1="0" x2="446" y2="836" />
+          <text class="axis-label" x="452" y="412">0,0</text>
+          <text class="axis-label" x="858" y="412">+x</text>
+          <text class="axis-label" x="452" y="26">+y</text>
+
+          <!-- 同一份素材里的另一件（未选中，只有轮廓） -->
+          <path class="part-fill part-fill--alt" d="M712 452l62-30 44 38-14 58-66 20-34-42z" />
+
+          <!-- board：选中态 = 虚线框 + 8 个盒把手 + 顶点 -->
+          <rect class="part-fill" x="211" y="286" width="470" height="264" rx="10" />
+          <rect class="sel-box" x="203" y="278" width="486" height="280" />
+          <g class="sel-handle">
+            <rect x="199" y="274" width="8" height="8" />
+            <rect x="442" y="274" width="8" height="8" />
+            <rect x="685" y="274" width="8" height="8" />
+            <rect x="199" y="414" width="8" height="8" />
+            <rect x="685" y="414" width="8" height="8" />
+            <rect x="199" y="554" width="8" height="8" />
+            <rect x="442" y="554" width="8" height="8" />
+            <rect x="685" y="554" width="8" height="8" />
+          </g>
+          <g class="sel-vertex">
+            <circle cx="211" cy="286" r="3.5" />
+            <circle cx="681" cy="286" r="3.5" class="sel-vertex--hot" />
+            <circle cx="681" cy="550" r="3.5" />
+            <circle cx="211" cy="550" r="3.5" />
+            <circle cx="446" cy="286" r="3" />
+            <circle cx="681" cy="418" r="3" />
+            <circle cx="446" cy="550" r="3" />
+            <circle cx="211" cy="418" r="3" />
+          </g>
+
+          <!-- 骨：对象态淡显（30%），骨架态才提到前台 -->
+          <g opacity="0.32">
+            <path class="bone-line" d="M211 418L681 418" />
+            <circle class="bone-joint" cx="211" cy="418" r="3.5" />
+            <circle class="bone-joint" cx="681" cy="418" r="3.5" />
+          </g>
+        </svg>
+
+        <div class="hud hud--tl"><b>twoquad</b> · board · 8 点</div>
+        <div class="hud hud--tr">点空白处取消选择</div>
+        <div class="hud hud--br">适配 · 网格 16 · 轴 on</div>
+
+        <div class="toast">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg>
+          已提交一次编辑 · 310.7 ms
+        </div>
+      </div>
+
+      <!-- ── 状态行 ───────────────────────────────────────────────────── -->
+      <footer class="statusbar">
+        <span class="statusbar__hint">拖动顶点改盒；Shift 加选；Tab 出编辑；Ctrl+B 收树</span>
+        <span class="statusbar__main">2 件 · 1 骨 · 历史 12</span>
+        <span class="statusbar__tag">稿 01</span>
+      </footer>
+
+      <!-- ── 检查器 300：上下文分组，默认只展开当前态两组 ─────────────── -->
+      <aside class="inspector">
+        <div class="inspector__head">
+          <span class="inspector__title">检查器</span>
+          <button class="iconbtn" title="收起全部">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+        </div>
+        <div class="inspector__body">
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>实例属性
+              <span class="dock__sum">board · 盒 420×236</span>
+            </header>
+            <div class="dock__body">
+              <div class="field">
+                <span class="field__label">名称</span>
+                <span class="txt">board</span>
+              </div>
+              <div class="field">
+                <span class="field__label">不透明度</span>
+                <span class="slider">
+                  <span class="slider__track"><span class="slider__fill" style="width: 100%"></span><span class="slider__thumb" style="left: 100%"></span></span>
+                  <span class="slider__val">100%</span>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">盒</span>
+                <span class="field__grow">
+                  <div class="pair">
+                    <span class="num"><span class="num__v">236</span><span class="num__u">x</span></span>
+                    <span class="num"><span class="num__v">300</span><span class="num__u">y</span></span>
+                  </div>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label"></span>
+                <span class="field__grow">
+                  <div class="pair">
+                    <span class="num"><span class="num__v">420</span><span class="num__u">w</span></span>
+                    <span class="num"><span class="num__v">236</span><span class="num__u">h</span></span>
+                  </div>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">绑定</span>
+                <span class="field__grow muted">arm</span>
+                <button class="btn btn--sm">解除</button>
+              </div>
+              <div class="field">
+                <span class="field__label">圆角</span>
+                <span class="num num--narrow"><span class="num__v">10</span><span class="num__u">px</span></span>
+              </div>
+              <div class="field">
+                <span class="field__label">填充</span>
+                <span class="swatch" style="background: #7aa2ff"></span>
+                <span class="num num--hex"><span class="num__v">#7aa2ff</span></span>
+              </div>
+              <div class="field">
+                <span class="field__label">描边</span>
+                <span class="swatch" style="background: #2b3d66"></span>
+                <span class="num num--hex"><span class="num__v">#2b3d66</span></span>
+              </div>
+              <div class="field">
+                <span class="field__label">线宽</span>
+                <span class="slider">
+                  <span class="slider__track"><span class="slider__fill" style="width: 12%"></span><span class="slider__thumb" style="left: 12%"></span></span>
+                  <span class="slider__val">1</span>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">点状态</span>
+                <span class="field__grow muted">8 点 · 1 面</span>
+                <button class="btn btn--sm">拆分面</button>
+              </div>
+              <div class="sep-h"></div>
+              <div class="row-2">
+                <button class="btn btn--sm btn--block">选中面</button>
+                <button class="btn btn--sm btn--block btn--danger">删除</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>创建几何
+              <span class="dock__sum">点 · 线 · 面 · 骨</span>
+            </header>
+            <div class="dock__body">
+              <div class="toolgrid">
+                <button class="iconbtn" data-on="1" title="点"><svg class="ico" viewBox="0 0 16 16"><path d="M8 6.2a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6" /></svg></button>
+                <button class="iconbtn" title="线"><svg class="ico" viewBox="0 0 16 16"><path d="M3.2 12.8L12.8 3.2" /></svg></button>
+                <button class="iconbtn" title="面"><svg class="ico" viewBox="0 0 16 16"><path d="M3 4.5h10v7H3z" /></svg></button>
+                <button class="iconbtn" title="骨链"><svg class="ico" viewBox="0 0 16 16"><path d="M4.2 11.8l7.6-7.6M3.2 10.4a1.6 1.6 0 102 2M10.8 3.6a1.6 1.6 0 102 2" /></svg></button>
+                <button class="iconbtn" title="画笔"><svg class="ico" viewBox="0 0 16 16"><path d="M3 13c2.5 0 3-1.5 3-3l5.2-5.2a1.6 1.6 0 00-2.2-2.2L3.8 7.8C3.8 9.8 3 13 3 13z" /></svg></button>
+                <button class="iconbtn" title="橡皮"><svg class="ico" viewBox="0 0 16 16"><path d="M6.4 12.8H13M3.4 9.4l4.6 4.6 5-5-4.6-4.6z" /></svg></button>
+                <button class="iconbtn" title="引力场：拖控制点"><svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" /></svg></button>
+                <button class="iconbtn" disabled title="参考图（要先引入）"><svg class="ico" viewBox="0 0 16 16"><path d="M2.5 4h11v8h-11zM2.5 10l3-3 2.5 2.5 2-2 3.5 3.5" /></svg></button>
+              </div>
+              <p class="hint" style="margin: 6px 0 0">骨链：点一下放根，再点一下放子骨；Esc 收尾。</p>
+            </div>
+          </section>
+
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>骨架
+              <span class="dock__sum">1 骨 · 1 件已挂</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>参考图
+              <span class="dock__sum">未引入</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>显示 / 视图
+            </header>
+            <div class="dock__body">
+              <label class="check" data-off="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>其他图层</label>
+              <label class="check" data-on="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>坐标轴</label>
+              <label class="check" data-on="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>网格</label>
+              <label class="check"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>日志</label>
+              <label class="check" data-off="1"><span class="check__box"><svg class="ico" viewBox="0 0 16 16"><path d="M3.4 8.4l3 3 6.2-6.6" /></svg></span>实色预览</label>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      // 只为了让评审时能一眼看到"树收起后画布多大"（Ctrl+B 的落点）。不改任何样式逻辑。
+      const shell = document.getElementById('shell');
+      const btn = document.getElementById('tree-toggle');
+      btn.addEventListener('click', () => {
+        const off = shell.dataset.tree === 'off';
+        shell.dataset.tree = off ? 'on' : 'off';
+        btn.title = off ? '收起素材树（Ctrl+B）' : '展开素材树（Ctrl+B）';
+      });
+      addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') btn.click();
+      });
+    </script>
+  </body>
+</html>

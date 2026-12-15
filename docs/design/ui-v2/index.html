@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>UI v2 视觉稿 · 总览</title>
+    <link rel="stylesheet" href="../../../host/ui/tokens.css" />
+    <style>
+      /* 总览页：不参与构建，只读 tokens.css 取色。开在这个页面，点卡片看 1:1。 */
+      * { box-sizing: border-box; }
+      body {
+        margin: 0 auto;
+        width: 1440px;
+        padding: 40px;
+        background: var(--bg-app);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: var(--t-lg);
+        line-height: 1.6;
+      }
+      header { display: flex; align-items: flex-end; gap: var(--gap-3); flex-wrap: wrap; }
+      h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.01em; }
+      .sub { color: var(--fg-dim); font-size: var(--t-md); }
+      .tag {
+        padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--fg-dim); font-size: var(--t-sm);
+      }
+      .rules {
+        display: flex; gap: var(--gap-4); flex-wrap: wrap;
+        margin: 18px 0 24px; padding: 12px 14px;
+        border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-panel);
+        color: var(--fg-dim); font-size: var(--t-md);
+      }
+      .rules b { color: var(--fg); font-weight: 600; }
+      .grid { display: grid; grid-template-columns: repeat(2, 660px); gap: 24px; }
+      .card {
+        display: block; padding: 0; overflow: hidden;
+        border: 1px solid var(--line); border-radius: var(--r);
+        background: var(--bg-panel); color: inherit; text-decoration: none;
+      }
+      .card:hover { border-color: var(--line-strong); background: var(--bg-raised); }
+      .card img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+      .cap { display: flex; align-items: baseline; gap: var(--gap-2); padding: 9px 12px 2px; }
+      .cap b { color: var(--accent); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+      .cap span { font-weight: 600; }
+      .cap i {
+        margin-left: auto; padding: 0 6px; border: 1px solid var(--line-strong);
+        border-radius: 3px; color: var(--fg-dim); font-size: 10px; font-style: normal;
+      }
+      .card p { margin: 0; padding: 0 12px 11px 34px; color: var(--fg-dim); font-size: var(--t-md); }
+      footer { margin-top: 24px; color: var(--fg-faint); font-size: var(--t-md); }
+      footer code { color: var(--fg-dim); font-family: ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>UI v2 视觉稿 · 绘画台 + 剪辑页</h1>
+      <span class="sub">2026-12-15 夜 · 只读稿</span>
+      <span class="tag">不改 host/**</span>
+      <span class="tag">1440×900 一档</span>
+      <span class="tag">颜色全部来自 tokens.css</span>
+    </header>
+
+    <div class="rules">
+      <span><b>竖条 48</b> 纯图标 + tooltip，选中 = 左缘 2px accent</span>
+      <span><b>侧栏 200</b> 可收到 0（Ctrl+B），画布 62% → 76%</span>
+      <span><b>检查器 300</b> 上下文分组，只展开当前态 1–2 组</span>
+      <span><b>控件 24 高</b> 圆角 6 / 胶囊，字阶 11·12·13</span>
+    </div>
+
+    <main class="grid">
+      <a class="card" href="01-paint-object.html">
+        <img src="_shots/01.png" alt="绘画台对象态" />
+        <div class="cap"><b>01</b><span>绘画台 · 对象态</span><i>P1</i></div>
+        <p>画布优先：48 竖条 / 200 素材树 / 892 画布 / 300 检查器；「实例属性 + 创建几何」展开，其余收成一行摘要。Ctrl+B 可收树。</p>
+      </a>
+      <a class="card" href="02-paint-edit.html">
+        <img src="_shots/02.png" alt="绘画台编辑态" />
+        <div class="cap"><b>02</b><span>绘画台 · 编辑态</span><i>P1 + P2</i></div>
+        <p>模式与子态都做成分段控件（对象|编辑|骨架 / 点|线|面|骨架），完成·取消是主操作；圆角、边细分、骨架结构全在检查器里。</p>
+      </a>
+      <a class="card" href="03-paint-bone.html">
+        <img src="_shots/03.png" alt="绘画台骨架态" />
+        <div class="cap"><b>03</b><span>绘画台 · 骨架态</span><i>P1 + P2</i></div>
+        <p>骨架树 + 姿态两页签；角度 / 骨长 / 归点 / IK 目标 / 影响半径；骨在画布上是绿色，与面板蓝分家。</p>
+      </a>
+      <a class="card" href="04-clip.html">
+        <img src="_shots/04.png" alt="剪辑页有内容" />
+        <div class="cap"><b>04</b><span>剪辑页 · 有内容</span><i>P3</i></div>
+        <p>时间轴独占底部整条（可拖高），段 / 行为 / 声音三轨 + 播放头；摄像头竖框用黑色半透明蒙版圈出来；属性与姿态通道搬进右栏。</p>
+      </a>
+      <a class="card" href="05-clip-empty.html">
+        <img src="_shots/05.png" alt="剪辑页空态" />
+        <div class="cap"><b>05</b><span>剪辑页 · 空态</span><i>P3 + P4</i></div>
+        <p>没有实例时：画布给「引入素材」主按钮，时间轴是带 ghost 块的落区，右侧素材可拖进来——不再是三块空提示占 260px。</p>
+      </a>
+      <a class="card" href="06-components.html">
+        <img src="_shots/06.png" alt="组件与图标清单" />
+        <div class="cap"><b>06</b><span>组件与图标清单</span><i>P2</i></div>
+        <p>Button / IconButton / Segmented / Field / NumberField / Slider / Check / Dock / EmptyState / Toast / Tooltip / Banner 的全部状态与确切尺寸，加 16 个图标与「原生控件 → 组件」映射表。</p>
+      </a>
+    </main>
+
+    <footer>
+      依据 <code>docs/reviews/2026-12-14-ui-optimization-plan.md</code>；口径与待拍事项见 <code>README.md</code>。截图 <code>_shots/</code> 与稿子同尺寸，可当视觉基线。
+    </footer>
+  </body>
+</html>

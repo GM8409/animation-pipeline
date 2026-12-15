@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>稿 02 · 绘画台 / 编辑态（点 · 线 · 面）</title>
+    <link rel="stylesheet" href="./mock.css" />
+    <!-- 稿纸专用：只放这一帧的构图（画布内容与位置），不放配色与控件尺寸 -->
+    <style>
+      .stage__svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      /* 编辑态选中边：accent 实线压在基准边之上（布局类，颜色借变量） */
+      .edge-hot {
+        stroke: var(--accent);
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      /* 基准边：次要文字色降透明打底，不写色值 */
+      .edge-base {
+        stroke: var(--fg-dim);
+        stroke-opacity: 0.45;
+        stroke-width: 1;
+        fill: none;
+      }
+      /* 骨架结构坞内的骨树行：缩进只摆位置，不改色 */
+      .bone-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 4px;
+        font-size: var(--t-md);
+      }
+      .bone-row:hover {
+        background: var(--bg-hover);
+      }
+      .bone-row[data-on='1'] {
+        background: var(--accent-weak);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .bone-row .tree__num {
+        margin-left: auto;
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div class="shell shell--paint" id="shell" data-tree="on">
+      <!-- ── 竖条 48 ───────────────────────────────────────────────────── -->
+      <nav class="rail48" aria-label="面板">
+        <button class="rail48__item" title="新建素材：在这个工程里再建一份空白原型">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2" /></svg>
+        </button>
+        <button class="rail48__item" data-on="1" title="选择素材：这一部片用到的原型（一份素材一张骨）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 5h4l1.2 1.5h5.8v6.5h-11zM2.5 5v-1h3.2l1 1" /></svg>
+          <span class="rail48__badge">2</span>
+        </button>
+        <button class="rail48__item" title="图层管理器：这份素材的部件与骨">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3" /></svg>
+        </button>
+        <button class="rail48__item" title="去剪辑页：把这份素材放进片子里排">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5" /></svg>
+        </button>
+        <span class="rail48__gap"></span>
+        <span class="rail48__sep"></span>
+        <button class="rail48__item" id="tree-toggle" title="收起素材树（Ctrl+B）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4" /></svg>
+        </button>
+      </nav>
+
+      <!-- ── 侧栏 200：素材 / 图层树 ───────────────────────────────────── -->
+      <aside class="tree">
+        <div class="tree__head">
+          <span class="tree__title">twoquad</span>
+          <button class="iconbtn" title="新建图层">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2" /></svg>
+          </button>
+        </div>
+        <div class="tree__body">
+          <input class="tree__filter" value="筛选部件…" readonly />
+          <div class="tree__group">
+            <span class="tree__caret">▾</span>图层
+            <span class="spacer"></span>
+            <span class="tree__num">3</span>
+          </div>
+
+          <div class="tree__layer" data-on="1">
+            <span class="tree__caret">▾</span>
+            <span class="tree__name">图层 1</span>
+            <span class="tree__num">2</span>
+            <button class="tree__eye" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+          <div class="tree__part" data-on="1">
+            <span class="tree__name">board</span>
+            <span class="spacer"></span>
+            <span class="tree__num">8</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">part3</span>
+            <span class="spacer"></span>
+            <span class="tree__num">6</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__layer">
+            <span class="tree__caret">▾</span>
+            <span class="tree__name">图层 2</span>
+            <span class="tree__num">1</span>
+            <button class="tree__eye" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">手绘 2</span>
+            <span class="spacer"></span>
+            <span class="tree__num">—</span>
+            <button class="tree__eye" title="隐藏">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__layer">
+            <span class="tree__caret">▸</span>
+            <span class="tree__name">图层 3</span>
+            <span class="tree__num">0</span>
+            <button class="tree__eye" data-off="1" title="隐藏图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M1.8 8s2.4-3.6 6.2-3.6S14.2 8 14.2 8s-2.4 3.6-6.2 3.6S1.8 8 1.8 8zM8 6.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8" /></svg>
+            </button>
+            <button class="tree__eye" title="锁定图层">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M4.6 7.2h6.8v5.2H4.6zM6 7.2V5.7a2 2 0 014 0v1.5" /></svg>
+            </button>
+          </div>
+
+          <div class="tree__group">
+            <span class="tree__caret">▾</span>骨
+            <span class="spacer"></span>
+            <span class="tree__num">2</span>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">root</span>
+            <span class="spacer"></span>
+            <span class="tree__num">0</span>
+          </div>
+          <div class="tree__part">
+            <span class="tree__name">arm</span>
+            <span class="spacer"></span>
+            <span class="tree__num">200</span>
+          </div>
+        </div>
+        <div class="tree__foot">
+          <button class="btn btn--sm btn--block">新建图层</button>
+          <button class="btn btn--sm btn--block">合并</button>
+        </div>
+      </aside>
+
+      <!-- ── 工具条（画布顶上） ───────────────────────────────────────── -->
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="模式">
+          <button class="seg__item">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M3.5 2.5l8.5 5-3.9 1-1.2 3.9z" /></svg>对象
+          </button>
+          <button class="seg__item" data-on="1" title="退出编辑（回对象，Tab 也行）">编辑中</button>
+          <button class="seg__item">骨架</button>
+        </div>
+        <span class="toolbar__sep"></span>
+        <div class="seg" role="group" aria-label="编辑子态">
+          <button class="seg__item" title="点选择（1）：只有这里能拖点">点</button>
+          <button class="seg__item" data-on="1" title="线选择（2）">线</button>
+          <button class="seg__item" title="面选择（3）">面</button>
+          <button class="seg__item" title="骨架结构：增删骨 / 换父">骨架</button>
+        </div>
+        <span class="toolbar__sep"></span>
+        <button class="btn btn--primary" title="提交这一轮编辑">完成</button>
+        <button class="btn" title="回滚这一轮编辑">取消</button>
+        <span class="muted" style="padding: 2px 6px" title="选择不是开关：对象态点部件、编辑态点 / 线 / 面，随当前模式自动生效">选择</span>
+        <span class="toolbar__crumb"><b>twoquad</b><i>·</i>board<i>·</i>编辑中</span>
+        <span class="toolbar__count">已选 2 项</span>
+        <button class="iconbtn" title="撤销一步（只退当前编辑会话，不出编辑）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M6.2 4.4L3.4 7.2l2.8 2.8M3.4 7.2h5.4a3.2 3.2 0 010 6.4H6.4" /></svg>
+        </button>
+        <button class="iconbtn" disabled title="没有可重做的步骤">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.8 4.4l2.8 2.8-2.8 2.8M12.6 7.2H7.2a3.2 3.2 0 000 6.4H9.6" /></svg>
+        </button>
+        <button class="iconbtn" title="适配素材（双击画布同一条）">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3 3h3.4M3 3v3.4M13 13H9.6M13 13v-3.4M13 3H9.6M13 3v3.4M3 13h3.4M3 13v-3.4" /></svg>
+        </button>
+      </div>
+
+      <!-- ── 画布 ─────────────────────────────────────────────────────── -->
+      <div class="stage">
+        <div class="canvas-grid"></div>
+        <svg class="stage__svg" viewBox="0 0 892 836" preserveAspectRatio="xMidYMid meet">
+          <!-- 坐标轴：世界原点在内容中心（fitOf 居中等比） -->
+          <line class="axis" x1="0" y1="418" x2="892" y2="418" />
+          <line class="axis" x1="446" y1="0" x2="446" y2="836" />
+          <text class="axis-label" x="452" y="412">0,0</text>
+          <text class="axis-label" x="858" y="412">+x</text>
+          <text class="axis-label" x="452" y="26">+y</text>
+
+          <!-- 其余部件退到 40% 不透明：part3（面）与 手绘 2（笔线），整组绕中心等比放大 -->
+          <g opacity="0.4" transform="translate(446 418) scale(1.4) translate(-446 -418)">
+            <path class="part-fill part-fill--alt" d="M672 470l58-22 34 40-22 52-58 20-30-38z" />
+            <path d="M660 432l40 10M674 458l44 12" fill="none" stroke="var(--stage-create)" stroke-width="2" stroke-linecap="round" />
+          </g>
+
+          <!-- board：560×300 居中，编辑态 = 全部顶点显形 + 一条选中边（accent 实线 + 两端热顶点） -->
+          <path class="part-fill" d="M166 293 L446 268 L726 293 L726 418 L726 543 L446 568 L166 543 L166 418 Z" />
+          <!-- 基准边：次要色 1px 打底（8 条全画） -->
+          <g class="edge-base">
+            <path d="M166 293 L446 268" />
+            <path d="M446 268 L726 293" />
+            <path d="M726 418 L726 543" />
+            <path d="M726 543 L446 568" />
+            <path d="M446 568 L166 543" />
+            <path d="M166 543 L166 418" />
+            <path d="M166 418 L166 293" />
+          </g>
+          <!-- 选中边 C→D：accent 实线压上（右缘竖边） -->
+          <path class="edge-hot" d="M726 293 L726 418" />
+
+          <!-- 8 个顶点：白填充 + accent 描边；选中边两端为热顶点 -->
+          <g class="sel-vertex">
+            <circle cx="166" cy="293" r="3" />
+            <circle cx="446" cy="268" r="3" />
+            <circle cx="726" cy="293" r="3" class="sel-vertex--hot" />
+            <circle cx="726" cy="418" r="3" class="sel-vertex--hot" />
+            <circle cx="726" cy="543" r="3" />
+            <circle cx="446" cy="568" r="3" />
+            <circle cx="166" cy="543" r="3" />
+            <circle cx="166" cy="418" r="3" />
+          </g>
+        </svg>
+
+        <div class="hud hud--tl"><b>twoquad</b> · board · 编辑中</div>
+        <div class="hud hud--tr">点边选中 · Shift 加减选</div>
+        <div class="hud hud--br">编辑 · 边 1 · 点 8 · 适配</div>
+      </div>
+
+      <!-- ── 状态行 ───────────────────────────────────────────────────── -->
+      <footer class="statusbar">
+        <span class="statusbar__hint">Esc 取消这一轮，完成才提交；点边选中，Shift 加减选；双击边加中点；Delete 删边（面退成 wire）</span>
+        <span class="statusbar__main">编辑 · board · 历史 12</span>
+        <span class="statusbar__tag">稿 02</span>
+      </footer>
+
+      <!-- ── 检查器 300：上下文分组，默认只展开当前态两组 ─────────────── -->
+      <aside class="inspector">
+        <div class="inspector__head">
+          <span class="inspector__title">检查器</span>
+          <button class="iconbtn" title="收起全部">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+        </div>
+        <div class="inspector__body">
+          <!-- ① 选中 · 线（EdgeActions 真实动作 + 细分边 + 圆角会话） -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>线属性
+              <span class="dock__sum">已选 1 / 6 边 · 8 点 · 1 面</span>
+            </header>
+            <div class="dock__body">
+              <p class="muted" style="margin: 0 0 2px">已选 1 / 6 边</p>
+              <p class="muted" style="margin: 0 0 6px">board：8 个点 · 1 个面（2-3）</p>
+
+              <div class="row-2" style="margin-bottom: 6px">
+                <button class="btn btn--sm" data-on="1" title="增加中点：靠近边点一下，在两端中点加一个点">增加中点</button>
+                <button class="btn btn--sm" title="自由加点：靠近边点一下，在点击处加一个点">自由加点</button>
+              </div>
+              <div class="row-2" style="margin-bottom: 6px">
+                <button class="btn btn--sm" disabled title="选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）">删除内面</button>
+                <button class="btn btn--sm" disabled title="选中的独立边围成闭合环 → 围出一个面">从选中边建面</button>
+              </div>
+
+              <!-- 边细分（EdgeSubdivide）：段数 + 细分边 -->
+              <div class="field">
+                <span class="field__label">段数</span>
+                <span class="num num--narrow"><span class="num__v">4</span><span class="num__u">段</span></span>
+                <button class="btn btn--sm" title="均分 2–32 段；改段数再点一次从原边重刷">细分边</button>
+              </div>
+
+              <!-- 圆角会话（FilletControls）：幅度滑杆 + 段数 + 应用 -->
+              <div class="field">
+                <span class="field__label">圆角</span>
+                <span class="slider">
+                  <span class="slider__track"><span class="slider__fill" style="width: 20%"></span><span class="slider__thumb" style="left: 20%"></span></span>
+                  <span class="slider__val">20%</span>
+                </span>
+              </div>
+              <div class="field">
+                <span class="field__label">段数</span>
+                <span class="num num--narrow"><span class="num__v">4</span><span class="num__u">段</span></span>
+                <button class="btn btn--sm" title="结束本次实时会话：下一次改圆角从当前几何重新起手">应用</button>
+              </div>
+
+              <div class="row-2" style="margin: 6px 0 0">
+                <button class="btn btn--sm" title="把选中边化掉：两侧面合成一个面；边界边按删边处理">融并边</button>
+                <button class="btn btn--sm btn--danger" title="选中的边和两端点一起删，不修环；含被删点的面销毁">删边+端点</button>
+              </div>
+              <p class="hint" style="margin: 6px 0 0">增加中点：靠近边点一下，在两端中点加一个点。</p>
+            </div>
+          </section>
+
+          <!-- ② 骨架结构（RigDock 压缩呈现：树 + 增子骨 / 换父 / 删骨 + 只读诊断） -->
+          <section class="dock">
+            <header class="dock__head" data-open="1">
+              <span class="dock__caret">▶</span>骨架结构
+              <span class="dock__sum">2 骨 · 1 件已挂</span>
+            </header>
+            <div class="dock__body">
+              <div class="bone-row" style="padding-left: 6px">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M4.2 11.8l7.6-7.6M3.2 10.4a1.6 1.6 0 102 2M10.8 3.6a1.6 1.6 0 102 2" /></svg>
+                <span>root</span>
+                <span class="tree__num">0</span>
+              </div>
+              <div class="bone-row" style="padding-left: 20px">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M4.2 11.8l7.6-7.6M3.2 10.4a1.6 1.6 0 102 2M10.8 3.6a1.6 1.6 0 102 2" /></svg>
+                <span>arm</span>
+                <span class="tree__num">200</span>
+              </div>
+              <div class="row-2" style="margin: 6px 0 0">
+                <button class="btn btn--sm" title="在 arm 的末端加一根子骨（默认 60）">＋ 子骨</button>
+                <button class="btn btn--sm" title="换父骨：候选已剪掉自己与后代，选哪个都不会成环">父骨</button>
+                <button class="btn btn--sm btn--danger" disabled title="有子骨会被拒">删骨</button>
+              </div>
+              <p class="hint" style="margin: 6px 0 0">arm · 1 零件 · 6 点（只读诊断）</p>
+            </div>
+          </section>
+
+          <!-- ③ 实例属性：收成一行 -->
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>实例属性
+              <span class="dock__sum">board · 8 点 · 1 面</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+
+          <!-- ④ 参考图：收成一行 -->
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>参考图
+              <span class="dock__sum">未引入</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+
+          <!-- ⑤ 显示 / 视图：收成一行 -->
+          <section class="dock dock--closed">
+            <header class="dock__head">
+              <span class="dock__caret">▶</span>显示 / 视图
+              <span class="dock__sum">坐标轴 · 网格 on</span>
+            </header>
+            <div class="dock__body"></div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      // 只为了让评审时能一眼看到"树收起后画布多大"（Ctrl+B 的落点）。不改任何样式逻辑。
+      const shell = document.getElementById('shell');
+      const btn = document.getElementById('tree-toggle');
+      btn.addEventListener('click', () => {
+        const off = shell.dataset.tree === 'off';
+        shell.dataset.tree = off ? 'on' : 'off';
+        btn.title = off ? '收起素材树（Ctrl+B）' : '展开素材树（Ctrl+B）';
+      });
+      addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') btn.click();
+      });
+    </script>
+  </body>
+</html>
