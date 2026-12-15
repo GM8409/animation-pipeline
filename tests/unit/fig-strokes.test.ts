@@ -17,9 +17,9 @@ const protoOf = (painting: ReturnType<typeof makeStrokePart>): FigProto =>
     parts: [{ ...painting, layer: 'layer1' }],
   }) as FigProto;
 
-/** 只记录 mesh 调用的假栅格：手绘的口径就是"每笔一条 wire 链"。 */
+/** 只记录 path 调用的假栅格：手绘的口径就是"每笔一条 path、一次描边"。 */
 const recorder = () => {
-  const meshes: { points: readonly (readonly [number, number])[]; wires: readonly (readonly [number, number])[]; paint: { stroke?: string; lineWidth?: number } }[] = [];
+  const paths: { d: string; paint: { stroke?: string; lineWidth?: number } }[] = [];
   const raster: Raster = {
     save: () => undefined,
     restore: () => undefined,
@@ -27,13 +27,12 @@ const recorder = () => {
     rotate: () => undefined,
     scale: () => undefined,
     alpha: () => undefined,
-    clip: () => undefined,
-    mesh: (points: readonly (readonly [number, number])[], _faces: readonly (readonly number[])[], wires: readonly (readonly [number, number])[], paint: { stroke?: string; lineWidth?: number }) => { meshes.push({ points, wires, paint }); },
-    path: () => undefined,
+    mesh: () => undefined,
+    path: (d: string, paint: { stroke?: string; lineWidth?: number }) => { paths.push({ d, paint }); },
     text: () => undefined,
     measureText: () => 0,
   } as unknown as Raster;
-  return { raster, meshes };
+  return { raster, paths };
 };
 
 const stroke = (points: [number, number][], extra: Record<string, unknown> = {}): { color: string; width: number; alpha?: number; points: [number, number][] } =>
@@ -89,25 +88,37 @@ describe('手绘实例 · 几何', () => {
 });
 
 describe('手绘实例 · 渲染', () => {
-  it('每笔画一条折线链：颜色 / 线宽跟着笔走，点与面一条都没有', () => {
+  it('每笔画一条折线 path：颜色 / 线宽跟着笔走，点与面一条都没有', () => {
     const part = makeStrokePart('ink', [stroke([[0, 0], [10, 0], [10, 10]], { color: '#0a0', width: 3 }), stroke([[0, 20], [5, 25]])]);
-    const { raster, meshes } = recorder();
+    const { raster, paths } = recorder();
     drawFig(protoOf(part), {}, raster, world(0, 0));
-    const painted = meshes.filter((item) => item.paint.stroke !== undefined);
+    const painted = paths.filter((item) => item.paint.stroke !== undefined);
     expect(painted).toHaveLength(2);
-    expect(painted[0]?.wires).toEqual([[0, 1], [1, 2]]);
     expect(painted[0]?.paint).toEqual({ stroke: '#0a0', lineWidth: 3 });
-    expect(painted[1]?.wires).toEqual([[0, 1]]);
+    // 折线的走向写进 path：首点 M、其余点 L，点序不变。
+    expect(painted[0]?.d).toContain('M ');
+    expect((painted[0]?.d.match(/L /g) ?? []).length).toBe(2);
+    expect(painted[1]?.paint).toEqual({ stroke: '#e11', lineWidth: 4 });
+    expect((painted[1]?.d.match(/L /g) ?? []).length).toBe(1);
+  });
+
+  it('一笔只来一次 path 描边：3 个点的笔不是按段拆成多次 stroke', () => {
+    const part = makeStrokePart('ink', [stroke([[0, 0], [10, 0], [10, 10]], { color: '#0a0', width: 3 })]);
+    const { raster, paths } = recorder();
+    drawFig(protoOf(part), {}, raster, world(0, 0));
+    const painted = paths.filter((item) => item.paint.stroke !== undefined);
+    expect(painted).toHaveLength(1);
+    expect(painted[0]?.paint).toEqual({ stroke: '#0a0', lineWidth: 3 });
   });
 
   it('浓度 1 不额外设 alpha，<1 时会设一次（逐笔还原）', () => {
     const part = makeStrokePart('ink', [stroke([[0, 0], [6, 0]], { alpha: 0.5 })]);
     const calls: number[] = [];
-    const { raster, meshes } = recorder();
+    const { raster, paths } = recorder();
     const base = raster.alpha.bind(raster);
     raster.alpha = (value: number) => { calls.push(value); base(value); };
     drawFig(protoOf(part), {}, raster, world(0, 0));
-    expect(meshes.length).toBeGreaterThan(0);
+    expect(paths.length).toBeGreaterThan(0);
     expect(calls).toEqual([0.5]);
   });
 });

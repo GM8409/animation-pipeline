@@ -34,6 +34,9 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
       if (paint.stroke !== undefined) {
         ctx.strokeStyle = paint.stroke;
         ctx.lineWidth = paint.lineWidth ?? 1;
+        // 一笔一条 path 时转角靠 join 补、笔首笔尾靠 cap 圆；与 draw 的观感一致。
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
         ctx.stroke(path);
       }
     },

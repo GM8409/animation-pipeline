@@ -5,7 +5,6 @@
 import type { Raster } from '../../contract/types.ts';
 import type { Part } from '../../contract/schema/fig.ts';
 import { shapeMeshOf } from './fig-shape.ts';
-import { strokeWiresOf } from './fig-strokes.ts';
 import { layoutText } from './text-layout.ts';
 
 const isWide = (ch: string): boolean => {
@@ -54,11 +53,18 @@ function paintText(part: Part, raster: Raster, text: string): void {
   }
 }
 
-/** 一笔：折线走 wire 链，浓度逐笔设、用完立刻还原（draw 的 `paintStroke`）。 */
+/**
+ * 一笔：整条折线拼成一条 SVG path 一次描边（draw `drawStrokeList`：一笔一次 beginPath/stroke）。
+ * 逐段 stroke 会让每段平头收尾，转角处两条线段之间露楔形缺口；path 一次描边由
+ * `raster2d` 给 round lineJoin / lineCap，转角与笔首都连续。浓度逐笔设、用完立刻还原。
+ */
 function paintStroke(raster: Raster, stroke: { readonly points: readonly (readonly [number, number])[]; readonly color: string; readonly width: number; readonly alpha?: number }): void {
   raster.save();
   if (stroke.alpha !== undefined && stroke.alpha !== 1) raster.alpha(stroke.alpha);
-  raster.mesh(stroke.points, [], strokeWiresOf(stroke.points.length), { stroke: stroke.color, lineWidth: stroke.width });
+  const d = stroke.points
+    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x} ${y}`)
+    .join(' ');
+  raster.path(d, { stroke: stroke.color, lineWidth: stroke.width });
   raster.restore();
 }
 

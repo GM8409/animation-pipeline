@@ -72,11 +72,6 @@ export function makeStrokePart(
   };
 }
 
-/** 一笔的折线边（渲染时按 wire 链画，不闭合）。 */
-export function strokeWiresOf(count: number): readonly (readonly [number, number])[] {
-  return Array.from({ length: Math.max(count - 1, 0) }, (_, i) => [i, i + 1] as const);
-}
-
 /**
  * 往一块已有部件上追加笔迹（draw `finishPaint` 的两条分支）：
  * - 手绘实例：合并后重算包围盒，整件笔迹重新落到新盒原点；
