@@ -12,7 +12,7 @@ const PROTO_FILE = /^prototypes\/[^/]+\/proto\.json$/;
 
 /**
  * 文件相对路径 → 该文件的 schema。不认识的路径返回 undefined（writer 据此拒绝写）。
- * Baseline 不在表里：它不是工程文件，不走 op 通道（arch-2 E13）。
+ * 只有工程里的这三类（arch-2 E13）；测试夹具、基线表都不是工程文件，不走 op 通道。
  */
 export function schemaForFile(file: string): ZodType<unknown> | undefined {
   const rel = file.replace(/\\/g, '/');

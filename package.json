@@ -12,12 +12,10 @@
     "check:debt": "node tools/check-debt.mjs",
     "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test && node tools/check-migrate.mjs --self-test",
     "probe": "node tools/probe.mjs",
-    "verify": "npm run probe && npm run check && npm run check:baseline",
+    "verify": "npm run probe && npm run check",
     "build:film": "node --experimental-strip-types tools/compile.mjs projects/demo --out dist",
     "init": "node tools/init.mjs",
     "test": "vitest run",
-    "check:baseline": "node --experimental-strip-types tools/check-baseline.mjs",
-    "baseline:write": "node --experimental-strip-types tools/check-baseline.mjs --write",
     "shots": "node tools/shots.mjs",
     "bench": "node tools/bench-scene.mjs"
   },

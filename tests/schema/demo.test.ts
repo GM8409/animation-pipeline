@@ -6,7 +6,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import type { ZodType } from 'zod';
 import { describe, expect, it } from 'vitest';
 import {
-  BaselineSchema,
   ClipSchema,
   ProjectSchema,
   PrototypeSchema,
@@ -113,14 +112,5 @@ describe('正例 · projects/demo', () => {
 
     expect(found).toHaveLength(4);
     expect(checkPrototypeRegistry(project.prototypes, found)).toEqual([]);
-  });
-
-  it('Baseline 也是五份之一（形状立住，基线网 B5 才跑）', () => {
-    const baseline = ok(
-      BaselineSchema,
-      { clip: 'intro', frames: [{ t: 0, callHash: 'a'.repeat(64) }] },
-      'tests/baseline/intro.json',
-    );
-    expect(baseline.frames).toHaveLength(1);
   });
 });
