@@ -48,7 +48,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     track = page.locator('[data-testid="timeline-track"]')
     box = track.bounding_box()
-    page.mouse.click(box["x"] + box["width"] * 0.35, box["y"] + box["height"] / 2)
+    # 点「刻度带」（track 顶上那 ~20px）而不是 track 正中：选中实例后行为行会长出来，
+    # 正中那一带可能正好压在某个块上——点块是"跳块头"（时钟回块起点），不是 seek。
+    # 断言仍是"停在非 0 的时刻"，只是把这一下点在真能 seek 的带上（实测 dy=12 稳定落到 scale）。
+    page.mouse.click(box["x"] + box["width"] * 0.35, box["y"] + 12)
     page.wait_for_timeout(400)
     before = clock_of(page)
     selected = page.get_attribute('[data-testid="shell"]', "data-selected")

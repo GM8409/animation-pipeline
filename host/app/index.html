@@ -40,25 +40,76 @@
         font-weight: 600;
       }
       .side h2:first-child { margin-top: 0; }
+      /* 段表一行：名字(flex:1) / 段长 84 / s / 接上段 / ✕ 24×24，不再出现孤零零一个 ✕ 换行。
+         nowrap：flex 本来默认不换行，这条是兜底——哪天有人把某个子项改成 inline 或加 wrapper，也不会折行。 */
+      .segment-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; white-space: nowrap; }
+      .segment-row__name {
+        flex: 1;
+        min-width: 0;
+        text-align: left;
+        background: none;
+        border: 0;
+        color: var(--fg);
+        padding: 4px 6px;
+        border-radius: var(--r);
+        cursor: pointer;
+      }
+      .segment-row__name:hover { background: var(--bg-hover); }
+      .segment-row__dur {
+        flex: 0 0 84px;
+        height: 22px;
+        padding: 0 6px;
+        background: var(--bg-raised);
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        color: var(--fg);
+        font-size: var(--t-sm);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .segment-row__spacer { flex: 1; }
+      .segment-row__del {
+        flex: 0 0 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        background: none;
+        border: 0;
+        border-radius: var(--r);
+        color: var(--fg-faint);
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .segment-row__del:hover { color: var(--danger); background: var(--bg-hover); }
       /* 时间轴行：只占第三行，高度由壳的内联样式定（可拖）。 */
       .timeline-row { grid-column: 2; grid-row: 3; overflow: hidden; position: relative; border-top: 1px solid var(--line); background: var(--bg-panel); }
       /* 摄像头竖框 9:16 + 框外半透明蒙版：纯装饰层，pointer-events 全关，不挡画布命中 */
       .cam-frame { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 1; }
+      /* 稿子 04 的口径：框外 rgba(0,0,0,.85) 只压暗，框内叠一层 rgba(255,255,255,.07) 抬明。
+         原来只压 0.55 且框内不提亮，在 --bg-app #0e0f13 上算出来框内 #0e0f13 / 框外 rgb(6,7,9)，
+         差 8 个色阶等于没做（"黑压黑"）。现在两层叠加实测 ≥ 20 色阶，见 docs/reviews 记录。 */
       .cam-frame__box {
         position: relative;
         height: 86%;
         max-width: 72%;
         aspect-ratio: 9 / 16;
-        border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+        border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
         border-radius: var(--r);
-        box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+        background: rgba(255, 255, 255, 0.07);
+        box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.85);
       }
       .cam-frame__tag {
         position: absolute;
-        top: -24px;
-        left: 4px;
-        color: var(--fg-faint);
+        top: 8px;
+        left: 8px;
+        padding: 1px 6px;
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        background: var(--bg-raised);
+        color: var(--fg-dim);
+        font-family: ui-monospace, monospace;
         font-size: 10px;
+        line-height: 14px;
         white-space: nowrap;
       }
       /* 空段 EmptyState：压在画布中央，整层不挡命中，只有按钮可点 */

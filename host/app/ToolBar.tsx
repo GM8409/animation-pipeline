@@ -57,10 +57,13 @@ export function ToolBar({
         撤销
       </button>
       {/* 竖条时代这句只显示“已撤销 ✓”（40px 塞不下）；挪到横条之后可以给全文。
-          三段：结果（主）+ 耗时（tag）；只按“成功 / 失败”分色。 */}
+          三段：结果（主）+ 耗时（tag）；只按“成功 / 失败”分色。
+          testid 用 `instance-status`：右栏那条同名回执在 2026-12-15 晚去重时删了（05 帧里同一句
+          在工具条和右栏各报一遍），UI 上只剩这一条，但 `tools/probe-app.mjs`、`m5-flow.py`、
+          `m9-carry.py` 都靠"全页恰好一个 `instance-status` 且非空"来确认回执在，所以 testid 落在这里。 */}
       <span
         className="statusbar__main"
-        data-testid="undo-status"
+        data-testid="instance-status"
         title={status}
         style={{
           // 回执以“已”开头就是成功（已撤销 / 已平移 / 已写入 / 已删一块）。

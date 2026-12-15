@@ -84,7 +84,8 @@ describe('Rail · 面板入口（F11-1）', () => {
     mount();
     await render(createElement(Rail, { ...base, open: false, view: 'layers' }));
     expect(document.querySelector('[data-testid="rail-layers"]')?.getAttribute('data-on')).toBe('0');
-    expect(document.querySelector('[data-testid="rail-toggle"]')?.textContent).toContain('展开');
+    // 纯图标钮：展开/收起只在 title / aria-label 里，不在文字里。
+    expect(document.querySelector('[data-testid="rail-toggle"]')?.getAttribute('aria-label')).toContain('展开');
     await unmount();
   });
 

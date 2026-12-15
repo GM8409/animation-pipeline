@@ -94,7 +94,7 @@ export function Rail({
         aria-label={open ? '收起主侧栏' : '展开主侧栏'}
         onClick={onToggle}
       >
-        <span className="rail48__toggle-word">{open ? '收起' : '展开'}</span>
+        <Icon path={open ? 'M6.5 4l-4 4 4 4' : 'M9.5 4l4 4-4 4'} />
       </button>
     </nav>
   );

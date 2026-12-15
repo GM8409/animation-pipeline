@@ -18,7 +18,6 @@ export function SidePanel({
   selectedId,
   selectedIds,
   onCreate,
-  status,
   onDuration,
   onAddSegment,
   onRemoveSegment,
@@ -31,7 +30,6 @@ export function SidePanel({
   readonly selectedId: string | null;
   readonly selectedIds: readonly string[];
   readonly onCreate: (proto: string) => void;
-  readonly status: string | undefined;
   /** 改段长（剪辑页才有）；不给就把段长当只读显示（绘画台没有段）。 */
   readonly onDuration?: (clipId: string, duration: number) => void;
   /** 加一段 / 删一段（剪辑页才有）。 */
@@ -62,11 +60,6 @@ export function SidePanel({
           />
 
           <ProtoList prototypes={scene?.prototypes ?? []} disabled={stage === null} onCreate={onCreate} stage={stage} t={t} selectedId={selectedId} />
-          {status === undefined ? null : (
-            <p className="muted" data-testid="instance-status">
-              {status}
-            </p>
-          )}
         </>
       ) : (
         <>

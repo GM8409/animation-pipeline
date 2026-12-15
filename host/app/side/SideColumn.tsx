@@ -28,7 +28,9 @@ export interface SideColumnProps {
 
 export function SideColumn({ shell, onSelectBid, sideW, onSideResize }: SideColumnProps) {
   const { state, stage, t, selectedId, view, selection, instances, bid, edits, poses } = shell;
-  // 坞区那一行回执（"已加一块 move · 1.2s 起"）走全局 status，与壳的 ToolBar 同源。
+  // 属性坞里那句"已写入 / 已加一块"（`props-status`）——坞内回执，跟顶条那条不是一回事：
+  // 顶条（ToolBar 的 `instance-status`）说"刚才发生了什么"，这句贴在属性坞里说"这一块刚落成什么样"，
+  // 只有选中了块才出现。2026-12-15 晚去重时删的是"段与素材"页那条 `instance-status`，不是这条。
   const status = useStatus();
   const at = stage === null ? 0 : clipAt(stage, t).local;
   const clip = stage === null ? null : clipAt(stage, t).clip;
@@ -55,7 +57,6 @@ export function SideColumn({ shell, onSelectBid, sideW, onSideResize }: SideColu
         selectedId={selectedId}
         selectedIds={selection.shapes}
         onCreate={instances.create}
-        status={status}
         onDuration={edits.setDuration}
         onAddSegment={() => void segments.add()}
         onRemoveSegment={(clipId) => void segments.remove(clipId)}
