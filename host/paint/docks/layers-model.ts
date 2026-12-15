@@ -17,6 +17,8 @@ export interface PartRow {
 export type PaintLayersProps = {
   readonly state: SceneState;
   readonly kind: string | null;
+  /** 画布认到的素材（kind 未回填时兜底，不让面板说「未选素材」）。 */
+  readonly current?: string | null;
   readonly part: string | null;
   readonly layer: string | null;
   readonly onPickPart: (part: string) => void;

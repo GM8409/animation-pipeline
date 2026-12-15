@@ -25,6 +25,9 @@ export type PartBoxProps = {
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  /** 平滑滑块（⑥）：拖动只进预览，松手一条 style 落盘；填色/描边/线宽不走这里。 */
+  readonly onStylePreview?: (part: string, style: { readonly tension?: number | null }) => void;
+  readonly onStyleCommit?: (part: string, style: { readonly tension?: number | null }) => void;
   /** 素材自带透明度（M3-07）：拖动中只改本地预览（不写盘）。 */
   readonly onAlpha?: (part: string, alpha: number) => void;
   /** 松手：把最终值写一次盘（一次编辑 = 一步撤销）。 */

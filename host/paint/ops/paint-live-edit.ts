@@ -35,6 +35,9 @@ export interface LiveEdit {
   readonly onPartAlphaCommit: (part: string, alpha: number) => void;
   readonly onLayerPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   readonly onLayerCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  /** 平滑滑块：拖动只进预览，松手一条 style 落盘（照 onPartAlpha 通道）。 */
+  readonly onStylePreview: (part: string, style: { readonly tension?: number | null }) => void;
+  readonly onStyleCommit: (part: string, style: { readonly tension?: number | null }) => void;
 }
 
 /** 对象态两条"拖动实时、松手落盘"的通道：实例透明度（M3-07）与图层不透明度（M3-03）。 */
@@ -46,6 +49,7 @@ export function objectLiveEditOf(
     readonly onPartAlpha: (part: string, alpha: number) => Promise<boolean>;
     readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => Promise<boolean>;
     readonly onLayerLiveEnd: () => void;
+    readonly onStyle: (part: string, style: { readonly tension?: number | null }) => void;
   },
 ): LiveEdit {
   const fig = proto !== undefined && proto.engine === 'fig' ? proto : undefined;
@@ -67,6 +71,15 @@ export function objectLiveEditOf(
       // 同上：等落盘再撤替身，画布不闪回旧值。
       void commit.onLayerLive(edit).finally(() => preview.clear());
       commit.onLayerLiveEnd();
+    },
+    onStylePreview: (part, style) => {
+      if (fig === undefined || kind === null) return;
+      const out = editBoneOf(fig, { k: 'style', part, ...style });
+      if (out !== null) preview.show(kind, out.proto);
+    },
+    onStyleCommit: (part, style) => {
+      commit.onStyle(part, style);
+      preview.clear();
     },
   };
 }

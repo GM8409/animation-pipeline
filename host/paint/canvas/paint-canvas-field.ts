@@ -22,12 +22,12 @@ export function fieldRadiusPx(percent: number, width: number, height: number): n
   return Math.max(4, (percent / 100) * Math.min(width, height));
 }
 
-/** 指针 → 画布像素（引力场按 draw 在屏幕像素里量距离，不吃素材局部坐标）。 */
+/** 指针 → 画布 CSS px（引力场按 draw 在屏幕像素里量距离，不吃素材局部坐标）。 */
 export function pixelOf(el: HTMLCanvasElement | null, event: { readonly clientX: number; readonly clientY: number }): Pt | null {
   if (el === null) return null;
   const rect = el.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return null;
-  return { x: ((event.clientX - rect.left) * el.width) / rect.width, y: ((event.clientY - rect.top) * el.height) / rect.height };
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
 /** 一帧：`next` 是当前指针（画布像素），`prev` 是上一帧，位移换回局部坐标系加权的。 */

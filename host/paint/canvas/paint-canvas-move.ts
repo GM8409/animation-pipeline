@@ -15,9 +15,10 @@ export function canvasLocalOf(
   event: { readonly clientX: number; readonly clientY: number },
   cam: Viewport,
 ): { x: number; y: number } {
+  // 视图与命中都按 CSS px：客户端坐标减 CSS 矩形原点即可，不乘后备缓冲比例。
   const rect = el.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) * el.width) / rect.width;
-  const y = ((event.clientY - rect.top) * el.height) / rect.height;
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
   return toLocal(x, y, cam);
 }
 

@@ -21,7 +21,7 @@ export type { PartBoxProps, PartStyle } from './part-box-model.ts';
 const KEYS = ['x', 'y', 'w', 'h'] as const;
 
 export function PartBox(props: PartBoxProps) {
-  const { found, part, onBox, onRadius, onStyle, onRename, onDelete, onUnbind, onAlpha, onAlphaEnd } = props;
+  const { found, part, onBox, onRadius, onStyle, onStylePreview, onStyleCommit, onRename, onDelete, onUnbind, onAlpha, onAlphaEnd } = props;
   const paint = paintOf(found, part);
   if (paint === undefined) return null;
   const def = found.proto.engine === 'fig' ? found.proto.parts.find((item) => item.id === part) : undefined;
@@ -72,7 +72,7 @@ export function PartBox(props: PartBoxProps) {
         </Field>
       )}
       <PartFillFields part={part} paint={paint} onStyle={onStyle} />
-      <PartStrokeFields part={part} paint={paint} onStyle={onStyle} />
+      <PartStrokeFields part={part} paint={paint} onStyle={onStyle} onStylePreview={onStylePreview} onStyleCommit={onStyleCommit} />
       <PartPointFields
         proto={paint.proto}
         part={part}

@@ -10,6 +10,7 @@ export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
     <PaintSide
       state={state}
       kind={kind}
+      current={paint.scene.current}
       view={view}
       part={part}
       onPickPart={setPart}

@@ -16,3 +16,13 @@ export function testPartCenterOf(proto: FigProto): (partId: string) => { x: numb
     };
   };
 }
+
+/** ⑪/⑤ 实测读点：显式点集的骨局部坐标（与渲染同源，不在 Python 复算）。 */
+export function testPartPointsOf(
+  proto: FigProto,
+): (partId: string) => readonly (readonly [number, number])[] | null {
+  return (partId) => {
+    const handles = partHandlesOf(proto, partId);
+    return handles?.local ?? null;
+  };
+}

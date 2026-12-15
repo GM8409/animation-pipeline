@@ -14,7 +14,7 @@ import { gotoPage, urlParamOf } from '../nav.ts';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones.ts';
 import { brushDockProps, usePaintBrushSession } from './hooks/paint-brush-session.ts';
 import { fieldDockProps } from './canvas/paint-field-props.ts';
-import { layerBoxOf } from './canvas/paint-layer-focus.ts';
+import { focusLayerOf } from './canvas/paint-layer-focus.ts';
 import { stagePropsOf } from './canvas/paint-stage-props.ts';
 import { usePaintFacePick } from './hooks/usePaintFacePick.ts';
 import { usePaintDraft } from './hooks/usePaintDraft.ts';
@@ -52,8 +52,7 @@ import { usePaintBoneChain } from './hooks/usePaintBoneChain.ts';
 import { usePaintIk } from './hooks/usePaintIk.ts';
 import { usePaintPose } from './hooks/usePaintPose.ts';
 import { usePaintBind } from './hooks/usePaintBind.ts';
-import { useEditDelete } from './hooks/usePaintEditDelete.ts';
-import { usePaintWeightFor } from './hooks/usePaintWeightFor.ts';
+import { makeEditToolsPack, usePaintEditTools } from './hooks/use-paint-edit-tools.ts';
 import { PaintWeightDock } from './docks/PaintWeightDock.tsx';
 import { PaintSelectionDock } from './docks/PaintSelectionDock.tsx';
 import { PaintBoneBatch } from './docks/PaintBoneBatch.tsx';
@@ -103,6 +102,8 @@ function usePaintState() {
   const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]); const [faces, setFaces] = useState<readonly number[]>([]);
   /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null); const [superPick, setSuperPick] = useState(false);
+  /** 创建拖框太小被丢弃的临时状态栏提示（工具保留，换工具即清）。 */
+  const [createNote, setCreateNote] = useState<string | undefined>(undefined);
   const clearEditSelection = (): void => {
     setPoint(null); setPoint2(null); setEdges([]); setFaces([]); setAddMode(null);
   };
@@ -121,6 +122,7 @@ function usePaintState() {
   const { ik, ikOn, setIkChain, clearIk, toggleIk } = usePaintIk(baseScene.tree, bone, kind);
   const createSession = usePaintCreateSession(baseScene, bones, part, setPart, layer);
   useEffect(() => { setLayer(null); }, [kind]);
+  useEffect(() => { setCreateNote(undefined); }, [createTool]);
   const boneChain = usePaintBoneChain(bones, baseScene, setBone);
   const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending } = createSession;
   const modeState = usePaintMode({
@@ -140,6 +142,10 @@ function usePaintState() {
   // 对象态滑块的实时预览（M3-07）：拖动只改本地替身，松手才写一次盘（§6「不每帧 POST」）。
   const preview = usePaintPreview();
   const scene = shownSceneOf(draft, pendingScene, preview, bone);
+  // kind 为空时画布已按「第一份素材」认到 current：把状态回填到同一口径，面板别再说「未选素材」。
+  useEffect(() => {
+    if (kind === null && scene.current !== null) setKind(scene.current);
+  }, [kind, scene.current]);
   // 部件表以"当前可见的那份"为准（编辑态是草稿）：拆面会造出新部件，剪枝不能拿已提交版本当权威。
   // 写在渲染里只改 ref，紧接着的选择集剪枝 effect 就能读到。
   syncParts(scene.found?.proto.engine === 'fig' ? scene.found.proto.parts.map((item) => item.id) : null);
@@ -151,29 +157,21 @@ function usePaintState() {
   const undo = usePaintUndo(draft, () => { setBone(null); setPart(null); setMode('object'); });
   const history = usePaintHistory(mode, draft, { undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo }, undo);
   const nudge = usePaintNudge({ proto: scene.found?.proto.engine === 'fig' ? scene.found.proto : null, pose, edit, selParts, part, point, point2, apply: actions.onPartEdit }); // M3-08：步长在右键面板改，缩放由画布回填（scaleRef）
-usePaintKeys(mode, setMode, setBone, () => {
-    setCreateTool(null);
-    cancelPending();
-    setAddMode(null);
-  }, setEditSub, () => { if (selParts.length + selBones.length > 0) void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); }, history.undo, history.redo, (dx, dy) => nudge.nudge(dx * nudge.step, dy * nudge.step));
-  const weight = usePaintWeightFor(scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit);
-  useEditDelete({ mode, part, point, edges, faces, editSub }, actions, (kind) => {
-    if (kind === 'point') { setPoint(null); setPoint2(null); } else if (kind === 'edge') setEdges([]);
-    else setFaces([]);
-  });
-  const split = usePaintFacePick(mode === 'object');
-  const brush = usePaintBrushSession({ found: scene.found, mode, part, layer, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, setPart });
+  const { weight, split, brush } = usePaintEditTools(makeEditToolsPack({
+    mode, setMode, setBone, setCreateTool, cancelPending, setAddMode, setEditSub,
+    selParts, selBones, actions, clearSelection, history, nudge,
+    weight: [scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit],
+    facePick: [mode === 'object'],
+    brush: [{ found: scene.found, mode, part, layer, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, setPart }],
+    deleteSel: { mode, part, point, edges, faces, editSub },
+    setPoint, setPoint2, setEdges, setFaces,
+  }));
   const { newProto, openProject, duplicateProto, renameProto, deleteProto } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker, log.push);
   /** 迁入实例（M3-04）：拾取态在 `usePaintPull`，这里只把写盘动作接上。 */
   const { pull, pullMsg, togglePull, pullPart } = usePaintPull(mode, kind, actions.onPartPull);
   /** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
-  const focusLayer = (layerId: string): void => {
-    const proto = scene.found?.proto;
-    if (proto === undefined || proto.engine !== 'fig') return;
-    const box = layerBoxOf(proto, layerId, pose);
-    if (box !== null) setFocus({ box, key: Date.now() });
-  };
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on, toggleBind: bind.toggle, bindPart: bind.pick, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  const focusLayer = (layerId: string): void => focusLayerOf(scene, pose, setFocus, layerId);
+  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
 export type PaintState = ReturnType<typeof usePaintState>;
@@ -186,7 +184,7 @@ function PaintBody() {
   const { view, setView, open, setOpen, bone, part, setPart, selParts, selBones, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
   const { current, total } = scene;
   // M3-10 日志：状态栏每出一条新话就记一条（去重与上限在 `usePaintLog`，这里只递文案）。
-  const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? statusOf(paint)));
+  const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? paint.createNote ?? statusOf(paint)));
   const pushLog = paint.log.push;
   // 写盘那句话在 `useBoneEdit` 里更细（"已删部件 board"），状态栏只显示兜底文案；
   // 两处都递进来，日志才看得出"这一步到底写了什么"。
@@ -239,7 +237,7 @@ function PaintBody() {
       />
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
-      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null)} status={statusText} />
+      <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />
     </div>
   );
 }

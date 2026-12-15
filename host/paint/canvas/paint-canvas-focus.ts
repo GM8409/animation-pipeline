@@ -15,7 +15,9 @@ export function useCanvasFocus(
   useEffect(() => {
     const el = ref.current;
     if (focus === null || el === null) return;
-    viewRef.current = fitOf(focus.box, el.width, el.height);
+    // fit 按 CSS 尺寸；el.width 是后备缓冲（×dpr），不能直接喂。
+    const rect = el.getBoundingClientRect();
+    viewRef.current = fitOf(focus.box, rect.width, rect.height);
     repaint();
   }, [focus?.key]);
 }

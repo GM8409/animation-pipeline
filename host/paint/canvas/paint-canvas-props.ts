@@ -68,12 +68,18 @@ export interface PaintCanvasProps {
   /** 显示 / 视图：网格与坐标轴是"人此刻怎么看"，只活在这一层。 */
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
+  /** ⑩ 实色预览：勾上全部实例满不透明（编辑态不生效，当前件 0.6 半透明）。 */
+  readonly solid?: boolean;
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
   /** M3-01 视角锚定：给一个世界盒 + 一个递增 key，画布把视图 fit 到这块（层包围盒）。 */
   readonly focus?: { readonly box: Box; readonly key: number } | null;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
-  readonly onBindPart?: (bone: string) => void;
+  readonly onBindPart?: (part: string) => void;
+  /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例。 */
+  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly onBindBone?: (bone: string) => void;
+  readonly onBindCancel?: () => void;
   readonly onAng: (bone: string, ang: number) => void;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   /** 姿态拖拽按下：一次拖拽只记一步撤销（M0-02，draw 的骨架平面栈）。 */
@@ -86,6 +92,10 @@ export interface PaintCanvasProps {
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   /** 骨链待定点数（0 = 没有待定链）。 */
   readonly onBoneDraft?: (count: number) => void;
+  /** 落件 / 骨链收尾成功：宿主退掉创建工具（工具不自己留在画布上）。 */
+  readonly onCreateDone?: () => void;
+  /** 拖框太小被丢弃：工具保留，宿主给一句状态栏提示，别静默。 */
+  readonly onCreateDiscard?: () => void;
   /** 加一 = 让创建坞的「完成」落链（骨链 / 待定实例共用这把钥匙）。 */
   readonly finishKey?: number;
   /** 加一 = 让创建坞的「取消」丢掉当前链。 */

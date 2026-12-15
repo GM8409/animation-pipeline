@@ -5,8 +5,8 @@
 import { useEffect } from 'react';
 import { measureFig } from '../../../runtime/interpreters/fig.ts';
 import { fitOf, withAng } from './paint-geom.ts';
-import { exposeFit, exposePartFinder } from './paint-test-hook.ts';
-import { testPartCenterOf } from './paint-test-part.ts';
+import { exposeFit, exposePartFinder, exposePointsReader, exposeView } from './paint-test-hook.ts';
+import { testPartCenterOf, testPartPointsOf } from './paint-test-part.ts';
 import { withBox, withPoints } from './paint-canvas-geom.ts';
 import { movedProto } from './paint-canvas-move.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
@@ -27,6 +27,8 @@ export interface PointerViews {
   readonly dragMove: ReturnType<typeof usePaintMoveDrag>;
   readonly marquee: ReturnType<typeof usePaintMarquee>;
   readonly superHotRef: DragRefs['superHotRef'];
+  readonly bindHotRef: DragRefs['bindHotRef'];
+  readonly fieldCursorRef: DragRefs['fieldCursorRef'];
   readonly weightAtRef: DragRefs['weightAtRef'];
   readonly overrideRef: DragRefs['overrideRef'];
   readonly resizeRef: DragRefs['resizeRef'];
@@ -38,7 +40,7 @@ export type PaintSceneIo = Pick<
   | 'proto' | 'width' | 'height' | 'scaleRef' | 'bone' | 'selBones' | 'part' | 'parts' | 'showBones'
   | 'objectMode' | 'boneEdit' | 'weight' | 'tree' | 'poseMode' | 'pose' | 'edit' | 'editSub' | 'point'
   | 'point2' | 'edges' | 'faces' | 'createTool' | 'showGrid' | 'showAxes' | 'superPick' | 'refView'
-  | 'previewPart' | 'addMode'
+  | 'previewPart' | 'addMode' | 'bindPickMode' | 'fieldOn' | 'fieldR' | 'solid'
 > & {
   readonly version: number;
   readonly io: CanvasIo;
@@ -50,9 +52,9 @@ export function usePaintScene(v: PaintSceneIo): void {
     objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {},
     edit = false, editSub = 'point', point = null, point2 = null, edges = null, faces = [],
     createTool, showGrid = true, showAxes = true, superPick = false, refView = null, previewPart = null,
-    addMode = null, version, io, pointer } = v;
+    addMode = null, bindPickMode = null, fieldOn = false, fieldR = 14, solid = false, version, io, pointer } = v;
   const { canvasRef: ref, viewRef, fitRef, sticksRef, partsRef, repaint } = io;
-  const { create, rig, rotate, scales, dragMove, marquee, superHotRef, weightAtRef, overrideRef, resizeRef, pointPreviewRef } = pointer;
+  const { create, rig, rotate, scales, dragMove, marquee, superHotRef, bindHotRef, weightAtRef, overrideRef, resizeRef, pointPreviewRef } = pointer;
 
   useEffect(() => {
     const el = ref.current;
@@ -62,9 +64,11 @@ export function usePaintScene(v: PaintSceneIo): void {
     const rect = el.getBoundingClientRect();
     const w = rect.width > 10 ? Math.round(rect.width) : width;
     const h = rect.height > 10 ? Math.round(rect.height) : height;
-    el.width = w;
-    el.height = h;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // 后备缓冲 = CSS px × dpr，绘制坐标仍按 CSS px（ctx.scale 交给 dpr），高分屏不再糊。
+    const dpr = window.devicePixelRatio || 1;
+    el.width = Math.round(w * dpr);
+    el.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const over = overrideRef.current;
     const resize = resizeRef.current;
     const moveDrag = dragMove.moveRef.current;
@@ -79,18 +83,22 @@ export function usePaintScene(v: PaintSceneIo): void {
     const fit = fitOf(box, w, h); fitRef.current = fit;
     exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
     exposePartFinder(testPartCenterOf(view));
+    exposePointsReader(testPartPointsOf(view));
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
+    exposeView(cam);
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
       ctx, view, pose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
       edit, editSub, createTool, part, parts, point, point2, edges, faces, bone, selBones,
       boneEdit, poseMode, weight, tree, restPoint: weightAtRef.current,
-      superPick, superHot: superHotRef.current, marquee: marquee.marqueeRef.current,
+      superPick, bindPickMode, fieldOn, fieldR, solid,
+      fieldCursor: pointer.fieldCursorRef.current,
+      superHot: superHotRef.current, bindHot: bindHotRef.current, marquee: marquee.marqueeRef.current,
       previewPart,
       refView,
       createPreview: (context, viewport) => create.preview(context, viewport),
     });
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
-  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, scaleRef, refView, repaint]);
+  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, bindPickMode, scaleRef, refView, repaint]);
 }

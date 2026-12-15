@@ -18,9 +18,10 @@ export function useCanvasZoom(
       const fit = fitRef.current;
       if (fit === null) return;
       event.preventDefault();
+      // 锚点按 CSS px：el.width 是后备缓冲，乘它会让缩放锚点在高分屏偏掉。
       const rect = el.getBoundingClientRect();
-      const px = ((event.clientX - rect.left) * el.width) / rect.width;
-      const py = ((event.clientY - rect.top) * el.height) / rect.height;
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
       viewRef.current = zoomAt(viewRef.current ?? fit, event.deltaY < 0 ? 1.1 : 1 / 1.1, px, py);
       repaint();
     };

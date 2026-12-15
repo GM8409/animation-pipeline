@@ -5,10 +5,12 @@ import type { PaintCreateTool } from './paint-create.ts';
 import { CREATE_LABELS } from './paint-create.ts';
 
 /** 左下提示条：比状态句更长的一句操作提示（draw 的 hint）。 */
-export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null, bindPick = false, superPick = false, pullMode = false): string {
+export function hintOf(mode: 'object' | 'edit' | 'skeleton', editSub: PaintEditSub, addMode: PaintAddMode | null, bindPick = false, superPick = false, pullMode = false, bindPickMode: 'bone' | 'part' | null = null): string {
   if (pullMode) return '迁入实例：在画布上点一个实例（组合按整组）搬进当前层；Esc / 右键取消。';
   if (superPick) return '超级选择：实例压暗成底图，点击穿透取最底层；Shift 加减选；Esc / 右键退出。';
-  if (bindPick) return '绑定拾取：点骨架上的骨完成绑定，再点「取消绑定」或 Esc 退出。';
+  if (bindPickMode === 'bone') return '绑定拾取（点骨）：点骨架上的骨，把已选实例挂上去；Esc / 右键 / 点空退出。';
+  if (bindPickMode === 'part') return '绑定拾取（点实例）：点画布上的实例，把已选骨挂上去；Esc / 右键 / 点空退出。';
+  if (bindPick) return '绑定拾取：点目标完成绑定，Esc / 右键 / 点空退出。';
   if (addMode !== null) return '加点中：Esc 退出；落点后自动选中新点。';
   if (mode === 'edit') {
     if (editSub === 'bone') return '编辑·骨架：选骨改静息角 / 骨长 / 父骨；Tab 回对象。';
@@ -31,8 +33,11 @@ export function statusOf(paint: {
   readonly editSub: PaintEditSub;
   readonly protoCreate: { readonly status?: string };
   readonly bindPick?: boolean;
+  readonly bindPickMode?: 'bone' | 'part' | null;
 }): string {
-  if (paint.bindPick === true) return '对象 · 拾取骨 · 点骨架上的骨完成绑定';
+  if (paint.bindPickMode === 'bone') return '对象 · 拾取骨 · 点骨架上的骨完成绑定';
+  if (paint.bindPickMode === 'part') return '对象 · 拾取实例 · 点画布上的实例完成绑定';
+  if (paint.bindPick === true) return '对象 · 绑定拾取中';
   if (paint.createTool !== null) {
     if (paint.createTool === 'rect' || paint.createTool === 'circle') return `${CREATE_LABELS[paint.createTool]}工具：在画布上拖框创建；再点类型或 Esc 退出`;
     return `${CREATE_LABELS[paint.createTool]}工具：逐点点击；回车 / 右键 / 双击结束`;

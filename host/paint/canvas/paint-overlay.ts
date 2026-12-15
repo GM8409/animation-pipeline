@@ -94,7 +94,7 @@ export function drawRectPreview(
   ctx.restore();
 }
 
-/** 编辑态的点：每个点一个小圆；选中的那个放大变黄（draw 编辑态的点选观感）。 */
+/** 编辑态的点：每个点一个小圆；选中的那个放大变黄（照 draw `editGeometry` 的半径 / 色）。 */
 export function drawPoints(
   ctx: CanvasRenderingContext2D,
   points: readonly { readonly x: number; readonly y: number }[],
@@ -109,32 +109,39 @@ export function drawPoints(
     const y = point.y * cam.scale + cam.oy;
     const on = index === selected || index === extra;
     ctx.beginPath();
-    ctx.fillStyle = on ? '#ffd166' : '#7fb6e0';
-    ctx.strokeStyle = '#0b0b0f';
-    ctx.arc(x, y, on ? 8 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#ffce6e' : '#eef2f7';
+    ctx.strokeStyle = '#1b2029';
+    ctx.arc(x, y, on ? 4.8 : 3.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   });
   ctx.restore();
 }
 
-/** 编辑态选中的边：在几何上面压一条黄粗线（点仍照画，用来对照端点）。 */
-export function drawEdgePick(
+/**
+ * 编辑态轮廓 + 边高亮（照 draw `editGeometry`：不自调色）：
+ * 全部边 `rgba(120,170,230,.45)` 1px 打底；选中边 `rgba(255,206,110,.95)` 1.6px 压上。
+ */
+export function drawEdgesOutline(
   ctx: CanvasRenderingContext2D,
   points: readonly { readonly x: number; readonly y: number }[],
-  edge: readonly [number, number],
+  edges: readonly (readonly [number, number])[],
+  selected: ReadonlySet<number>,
   cam: Viewport,
 ): void {
-  const a = points[edge[0]];
-  const b = points[edge[1]];
-  if (a === undefined || b === undefined) return;
   ctx.save();
-  ctx.strokeStyle = '#ffd166';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(a.x * cam.scale + cam.ox, a.y * cam.scale + cam.oy);
-  ctx.lineTo(b.x * cam.scale + cam.ox, b.y * cam.scale + cam.oy);
-  ctx.stroke();
+  for (const [a, b] of edges) {
+    const pa = points[a];
+    const pb = points[b];
+    if (pa === undefined || pb === undefined) continue;
+    const on = selected.has(a) && selected.has(b);
+    ctx.strokeStyle = on ? 'rgba(255,206,110,.95)' : 'rgba(120,170,230,.45)';
+    ctx.lineWidth = on ? 1.6 : 1;
+    ctx.beginPath();
+    ctx.moveTo(pa.x * cam.scale + cam.ox, pa.y * cam.scale + cam.oy);
+    ctx.lineTo(pb.x * cam.scale + cam.ox, pb.y * cam.scale + cam.oy);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

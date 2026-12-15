@@ -39,7 +39,7 @@ export function PaintDocks(props: PaintDocksProps) {
       {skeleton || edit ? <SkeletonPanels {...props} /> : null}
       {props.refDock}
       {show.log ? props.logDock : null}
-      {edit ? null : <ViewDock show={show} onShow={props.onShow ?? (() => undefined)} />}
+      <ViewDock show={show} onShow={props.onShow ?? (() => undefined)} edit={edit} />
     </aside>
   );
 }

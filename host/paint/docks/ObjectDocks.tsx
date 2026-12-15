@@ -45,6 +45,8 @@ export function ObjectDocks(props: PaintDocksProps) {
               onBox={d.onBox}
               onRadius={props.onRadius}
               onStyle={props.onStyle}
+              onStylePreview={props.onStylePreview}
+              onStyleCommit={props.onStyleCommit}
               onAlpha={props.onAlpha}
               onAlphaEnd={props.onAlphaEnd}
               onRename={props.onRename ?? (() => undefined)}

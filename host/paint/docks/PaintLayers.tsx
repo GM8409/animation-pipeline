@@ -18,7 +18,8 @@ import type { PaintLayersProps } from './layers-model.ts';
 
 export function PaintLayers(props: PaintLayersProps) {
   const { state, kind, part, mode, pull } = props;
-  const found = state.scene === null || kind === null ? null : findProto(state.scene, kind);
+  const target = props.current ?? kind;
+  const found = state.scene === null || target === null ? null : findProto(state.scene, target);
   const proto = found?.proto.engine === 'fig' ? found.proto : null;
   const layers = proto === null ? [] : layersOf(proto);
   const [filter, setFilter] = useState('');
@@ -32,7 +33,7 @@ export function PaintLayers(props: PaintLayersProps) {
   const pullReason = pullReasonOf(mode, layers, activeLayer);
   return (
     <>
-      <h2>图层（{kind ?? '未选素材'}）</h2>
+      <h2>图层（{found?.proto.kind ?? target ?? '未选素材'}）</h2>
       <input className="paint-filter" data-testid="paint-layer-filter" value={filter} placeholder="筛选图层" onChange={(event) => setFilter(event.target.value)} />
       <ul className="paint-list paint-tree" data-testid="paint-parts">
         {shown.slice().reverse().map((layer) => (

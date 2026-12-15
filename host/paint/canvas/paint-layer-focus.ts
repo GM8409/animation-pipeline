@@ -4,6 +4,7 @@
 // 画布才知道自己的像素宽高与缩放。
 import type { Box } from '../../../contract/types.ts';
 import type { FigProto } from '../../../contract/fig-types.ts';
+import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { figPartBoxes } from '../../../runtime/interpreters/fig.ts';
 import type { Pose } from '../../../runtime/interpreters/fig-frames.ts';
 import { partsOfLayer } from '../../../runtime/interpreters/layers.ts';
@@ -25,4 +26,17 @@ export function layerBoxOf(proto: FigProto, layerId: string, pose: Pose): Box | 
   }
   if (!Number.isFinite(x0)) return null;
   return { x: x0, y: y0, w: Math.max(x1 - x0, 0.0001), h: Math.max(y1 - y0, 0.0001) };
+}
+
+/** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
+export function focusLayerOf(
+  scene: { readonly found?: { readonly proto?: Prototype | null } | null },
+  pose: Pose,
+  setFocus: (focus: { readonly box: Box; readonly key: number }) => void,
+  layerId: string,
+): void {
+  const proto = scene.found?.proto;
+  if (proto === undefined || proto === null || proto.engine !== 'fig') return;
+  const box = layerBoxOf(proto, layerId, pose);
+  if (box !== null) setFocus({ box, key: Date.now() });
 }

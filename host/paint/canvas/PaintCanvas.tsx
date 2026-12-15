@@ -10,6 +10,7 @@ import type { Fit } from './paint-geom.ts';
 import { canvasDoubleClick } from './paint-canvas-draw.ts';
 import { PaintCanvasSurface } from './PaintCanvasSurface.tsx';
 import { useCanvasFocus } from './paint-canvas-focus.ts';
+import { useCanvasFitOnModeSwitch } from './paint-canvas-fit-switch.ts';
 import { useCanvasVersion } from './paint-canvas-size.ts';
 import { useCanvasZoom } from './paint-canvas-zoom.ts';
 import { useSpacePan } from '../hooks/useSpacePan.ts';
@@ -19,7 +20,7 @@ import type { PaintCanvasProps } from './paint-canvas-props.ts';
 
 export function PaintCanvas(props: PaintCanvasProps) {
   const { proto, width, height, bone, part, pose = {}, edit = false, editSub = 'point', createTool,
-    fitKey = 0, focus = null, superPick = false, weight = null, onInsertPoint } = props;
+    fitKey = 0, focus = null, superPick = false, bindPickMode = null, weight = null, onInsertPoint } = props;
   const ref = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef<Viewport | null>(null); // null = 用「适配素材」那份；缩放/平移过就换自己的
   const fitRef = useRef<Fit | null>(null);
@@ -29,6 +30,7 @@ export function PaintCanvas(props: PaintCanvasProps) {
     viewRef.current = null;
   });
   useCanvasZoom(ref, fitRef, viewRef, edit, repaint);
+  useCanvasFitOnModeSwitch(viewRef, edit, repaint);
   const { spaceRef, space } = useSpacePan();
   useCanvasFocus(ref, viewRef, focus, repaint);
   const io = { canvasRef: ref, viewRef, fitRef, sticksRef, partsRef, spaceRef, repaint };
@@ -37,9 +39,10 @@ export function PaintCanvas(props: PaintCanvasProps) {
   usePaintScene({ ...props, version, io, pointer });
 
   useEffect(() => {
-    setCursor(superPick || props.pullMode ? 'crosshair' : space || (props.addMode ?? null) === null ? 'grab' : 'crosshair');
+    // 十字丝只留给超级选择与绑定拾取；空格 / 平移 = grab；其余一律正常箭头。
+    setCursor(superPick || bindPickMode !== null ? 'crosshair' : space ? 'grab' : 'default');
     if (!superPick) superHotRef.current = null;
-  }, [space, props.addMode, superPick, props.pullMode, setCursor, superHotRef]);
+  }, [space, superPick, bindPickMode, setCursor, superHotRef]);
 
   return (
     <PaintCanvasSurface

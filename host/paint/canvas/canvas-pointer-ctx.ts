@@ -31,6 +31,8 @@ export interface CanvasIo {
 export interface DragRefs {
   overrideRef: { current: { bone: string; ang: number } | null };
   superHotRef: { current: SuperHot | null };
+  /** 绑定拾取的悬停候选（骨 / 实例）；只参与高亮，不落盘。 */
+  bindHotRef: { current: SuperHot | null };
   brushRef: { current: BrushDrag | null };
   eraseRef: { current: { x: number; y: number } | null };
   dragRef: { current: { bone: string; joint: { x: number; y: number } } | null };
@@ -40,10 +42,14 @@ export interface DragRefs {
   weightAtRef: { current: { x: number; y: number } | null };
   resizeRef: { current: { part: string; index: number; box: Box; changed: boolean } | null };
   pointPreviewRef: { current: { part: string; points: readonly (readonly [number, number])[] } | null };
+  /** 引力场开启时的光标位置（CSS px）：只画半径圈，不参与命中。 */
+  fieldCursorRef: { current: { x: number; y: number } | null };
   pointDragRef: {
     current: {
       part: string;
       index: number;
+      /** ⑪ 拖边 = 两端点、拖面 = 整面顶点；缺省 = 只拖 index 那一个点。 */
+      indices?: readonly number[];
       start: { x: number; y: number };
       points0: readonly (readonly [number, number])[];
       changed: boolean;

@@ -15,9 +15,11 @@ import { contextRaster } from '../../components/canvas/raster2d.ts';
 import { drawBackdrop } from './backdrop.ts';
 import { drawCalLines, drawRefImage } from './paint-canvas-ref.ts';
 import type { PaintRefView } from './paint-ref-types.ts';
-import { drawEdgePick, drawFacePick, drawPoints } from './paint-overlay.ts';
+import { drawEdgesOutline, drawFacePick, drawPoints } from './paint-overlay.ts';
 import { drawMarquee, drawObjectSelection } from './paint-overlay-sel.ts';
 import { drawSuperPickBone, drawSuperPickBox, drawSuperPickCrosshair, drawSuperPickLabel } from './paint-overlay-pick.ts';
+import { drawBindLinks } from './paint-overlay-bind.ts';
+import { fieldRadiusPx } from './paint-canvas-field.ts';
 import { drawBonesMode } from './paint-canvas-draw.ts';
 import { hiddenPart, lockedPart } from './paint-canvas-down.ts';
 import { partHandlesOf } from './paint-geom.ts';
@@ -57,9 +59,19 @@ export interface PaintSceneOptions {
   readonly tree: readonly BoneNode[];
   readonly restPoint: { readonly x: number; readonly y: number } | null;
   readonly superPick: boolean;
+  /** 绑定拾取态：'part' 时非目标实例压暗成底图（复用 superPick 的 alphaOf 通道）。 */
+  readonly bindPickMode?: 'bone' | 'part' | null;
   /** 参考图（M3-09）：底图在实例之前画；定标中再叠三条虚线。 */
   readonly refView?: PaintRefView | null;
   readonly superHot: SuperHot | null;
+  /** 绑定拾取的悬停候选（骨 / 实例）。 */
+  readonly bindHot?: SuperHot | null;
+  /** 引力场开启时光标位置（CSS px）；只画半径圈。 */
+  readonly fieldCursor?: { readonly x: number; readonly y: number } | null;
+  readonly fieldOn?: boolean;
+  readonly fieldR?: number;
+  /** ⑩ 实色预览：对象态满不透明；编辑态强制当前件 0.6、其余 0.18（勾选框在编辑态禁用）。 */
+  readonly solid?: boolean;
   readonly marquee: { readonly a: { readonly x: number; readonly y: number }; readonly b: { readonly x: number; readonly y: number }; readonly moved: boolean } | null;
   readonly createPreview: (ctx: CanvasRenderingContext2D, cam: Viewport) => void;
 }
@@ -78,18 +90,11 @@ export function drawPaintScene(options: PaintSceneOptions): {
     drawRefImage(ctx, drawOptions);
     if (refView.cal !== null) drawCalLines(ctx, { ...drawOptions, cal: refView.cal });
   }
-  const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
-  const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;
-  const hotIds = hotPart === null ? new Set<string>() : new Set(expandGroupIdsOf(view, [hotPart]));
-  ctx.save();
-  ctx.translate(cam.ox, cam.oy);
-  ctx.scale(cam.scale, cam.scale);
-  drawFig(view, pose, contextRaster(ctx), world(0, 0), undefined,
-    options.superPick ? { alphaOf: (item) => (hotIds.has(item.id) ? 1 : 0.2) } : undefined);
-  ctx.restore();
+  drawInstanceLayer(ctx, view, pose, cam, options);
   const sticks = boneSticksOf(view, pose);
   const boxes = figPartBoxes(view, pose);
-  if (showBones || createTool === 'bone') {
+  // ⑦ 对象态不画骨点骨线（draw 的对象态骨架只在选中骨时给）；只有建骨工具临时要看落点。
+  if ((showBones || createTool === 'bone') && !(objectMode && createTool !== 'bone')) {
     const highlighted = options.selBones.length > 0 ? options.selBones : (options.bone === null ? [] : [options.bone]);
     drawBonesMode(ctx, {
       view, cam, sticks, tree: options.tree, bone: options.bone, bones: highlighted,
@@ -101,23 +106,102 @@ export function drawPaintScene(options: PaintSceneOptions): {
     }
   }
   if (edit) {
-    const handles = part === null || lockedPart(view, part) || hiddenPart(view, part) ? null : partHandlesOf(view, part);
-    if (handles !== null && handles.points !== null) {
-      drawPoints(ctx, handles.points, options.editSub === 'point' ? options.point : null, cam,
-        options.editSub === 'point' ? options.point2 : null);
-      if (options.editSub === 'edge' && options.edges !== null) {
-        for (const item of options.edges) drawEdgePick(ctx, handles.points, item, cam);
-      }
-      if (options.editSub === 'face') {
-        for (const index of options.faces) {
-          const face = handles.faces?.[index];
-          if (face !== undefined) drawFacePick(ctx, handles.points, face, cam);
-        }
-      }
-    }
+    drawEditOverlay(ctx, view, options, cam);
     return { sticks, boxes };
   }
   drawObjectSelection(ctx, view, part, parts, cam, objectMode ? options.selBones : []);
+  // 绑定指示虚线：已绑部件 → 所绑骨关节（对象态才画，编辑态看线点）。
+  if (objectMode) {
+    drawBindLinks(ctx, boxes, sticks, new Map(view.parts.filter((item) => item.bone != null).map((item) => [item.id, item.bone ?? null] as const)), cam);
+  }
+  drawPickOverlay(ctx, view, options, cam, sticks, width);
+  if (options.marquee !== null && options.marquee.moved) drawMarquee(ctx, options.marquee.a, options.marquee.b, cam);
+  drawFieldCircle(ctx, options, width, height);
+  options.createPreview(ctx, cam);
+  return { sticks, boxes };
+}
+
+/** 实例层：压暗通道（超级选择 / 绑定拾取）+ ⑩ 实色 / 编辑态 0.6 半透明。 */
+function drawInstanceLayer(
+  ctx: CanvasRenderingContext2D,
+  view: CanvasProto,
+  pose: Readonly<Record<string, number>>,
+  cam: Viewport,
+  options: PaintSceneOptions,
+): void {
+  const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
+  const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;
+  // 绑定拾取「点实例」：没悬停时全压暗，悬停到的那块保持 1（与 superPick 同一套观感）。
+  const bindPartHot = options.bindPickMode === 'part' ? (options.bindHot?.part ?? null) : null;
+  const keepPart = hotPart ?? bindPartHot;
+  const dimmed = options.superPick || options.bindPickMode === 'part';
+  const hotIds = keepPart === null ? new Set<string>() : new Set(expandGroupIdsOf(view, [keepPart]));
+  const alphaOf = (item: Part): number => {
+    if (dimmed) return hotIds.has(item.id) ? 1 : 0.2;
+    // ⑩ 编辑态非实色：当前件 0.6、其余 0.18，叠放层级看得清；对象态实色 1。
+    if (options.solid) return 1;
+    if (options.edit) return item.id === options.part ? 0.6 : 0.18;
+    return 1;
+  };
+  ctx.save();
+  ctx.translate(cam.ox, cam.oy);
+  ctx.scale(cam.scale, cam.scale);
+  drawFig(view, pose, contextRaster(ctx), world(0, 0), undefined, { alphaOf });
+  ctx.restore();
+}
+
+/** 编辑态叠加：⑧ 轮廓打底 + 选中边压黄、点、面选择。 */
+function drawEditOverlay(
+  ctx: CanvasRenderingContext2D,
+  view: CanvasProto,
+  options: PaintSceneOptions,
+  cam: Viewport,
+): void {
+  const handles = options.part === null || lockedPart(view, options.part) || hiddenPart(view, options.part)
+    ? null
+    : partHandlesOf(view, options.part);
+  if (handles === null || handles.points === null) return;
+  // ⑧ 轮廓打底（全部边淡蓝）+ 选中边压黄；照 draw editGeometry 的色 / 线宽。
+  if (handles.edges !== null) {
+    const picked = new Set<number>();
+    if (options.editSub === 'edge' && options.edges !== null) {
+      for (const [a, b] of options.edges) { picked.add(a); picked.add(b); }
+    }
+    drawEdgesOutline(ctx, handles.points, handles.edges, picked, cam);
+  }
+  drawPoints(ctx, handles.points, options.editSub === 'point' ? options.point : null, cam,
+    options.editSub === 'point' ? options.point2 : null);
+  if (options.editSub === 'face') {
+    for (const index of options.faces) {
+      const face = handles.faces?.[index];
+      if (face !== undefined) drawFacePick(ctx, handles.points, face, cam);
+    }
+  }
+}
+
+/** 拾取叠加：绑定悬停 / 超级选择框、标签、十字丝。 */
+function drawPickOverlay(
+  ctx: CanvasRenderingContext2D,
+  view: CanvasProto,
+  options: PaintSceneOptions,
+  cam: Viewport,
+  sticks: readonly Stick[],
+  width: number,
+): void {
+  const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
+  const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;
+  const bindHot = options.bindHot ?? null;
+  if (bindHot !== null) {
+    if (bindHot.part !== null) {
+      const groupIds = expandGroupIdsOf(view, [bindHot.part]);
+      drawSuperPickBox(ctx, groupObbOf(view, groupIds), cam);
+      const hit = view.parts.find((item) => item.id === bindHot.part);
+      drawSuperPickLabel(ctx, `实例 · ${hit?.name ?? bindHot.part}`, bindHot, cam, width);
+    } else if (bindHot.bone !== null) {
+      drawSuperPickBone(ctx, sticks.find((item) => item.id === bindHot.bone) ?? null, cam);
+      drawSuperPickLabel(ctx, `骨 · ${bindHot.bone}`, bindHot, cam, width);
+    }
+  }
   if (hotPart !== null) {
     const groupIds = expandGroupIdsOf(view, [hotPart]);
     drawSuperPickBox(ctx, groupObbOf(view, groupIds), cam);
@@ -134,7 +218,20 @@ export function drawPaintScene(options: PaintSceneOptions): {
   if (hotPart === null && hotBone === null && options.superHot !== null) {
     drawSuperPickCrosshair(ctx, options.superHot, cam);
   }
-  if (options.marquee !== null && options.marquee.moved) drawMarquee(ctx, options.marquee.a, options.marquee.b, cam);
-  options.createPreview(ctx, cam);
-  return { sticks, boxes };
+}
+
+/** 引力场半径圈（draw 的 drawField）：编辑态开 field，光标处虚线圈 = 实际带动半径。 */
+function drawFieldCircle(ctx: CanvasRenderingContext2D, options: PaintSceneOptions, width: number, height: number): void {
+  if (!options.fieldOn || !options.edit) return;
+  const cursor = options.fieldCursor ?? null;
+  if (cursor === null) return;
+  const rpx = fieldRadiusPx(options.fieldR ?? 14, width, height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cursor.x, cursor.y, Math.max(4, rpx), 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(120,225,185,.7)';
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
 }

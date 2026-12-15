@@ -7,15 +7,16 @@ import type { Viewport } from '../../viewport.ts';
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
-import { angleAt, hitBone, partHandlesOf } from './paint-geom.ts';
+import { hitBone, partHandlesOf } from './paint-geom.ts';
 import { hitBoneJoint } from './paint-bone-hit.ts';
-import { addHitOf } from '../ops/paint-add.ts';
-import { hitEdge, hitFace, hitPoint } from './paint-points.ts';
+import { hitFace } from './paint-points.ts';
 import { hitHandle, inBox } from './paint-canvas-geom.ts';
-import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
+import { obbHandleOf } from './paint-canvas-rotate.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
-import { downBones, singlePivotOf } from './paint-bone-down.ts';
+import { downBones } from './paint-bone-down.ts';
+import { blankDown, rotateDown, scaleDown } from './paint-canvas-down-group.ts';
+import { downEditSub } from './paint-canvas-down-edit.ts';
 
 interface Point {
   readonly x: number;
@@ -25,6 +26,8 @@ interface Point {
 interface PointDrag {
   readonly part: string;
   readonly index: number;
+  /** ⑪ 拖边两端 / 拖面整面顶点；缺省 = 只拖 index。 */
+  readonly indices?: readonly number[];
   readonly start: Point;
   readonly points0: readonly (readonly [number, number])[];
   changed: boolean;
@@ -97,6 +100,12 @@ export interface CanvasDownOptions {
   readonly boneEdit: boolean;
   readonly poseMode: boolean;
   readonly bindPick: boolean;
+  /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例。 */
+  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly onBindBone?: (bone: string) => void;
+  /** 'part' 拾取：点中实例时回调。 */
+  readonly onBindPart?: (part: string) => void;
+  readonly onBindCancel?: () => void;
   readonly edit: boolean;
   readonly editSub: PaintEditSub;
   readonly addMode: PaintAddMode | null;
@@ -125,7 +134,6 @@ export interface CanvasDownOptions {
   readonly poseRef: { current: Readonly<Record<string, number>> };
   readonly createDown: (point: Point, tolerance: number) => boolean;
   readonly capture: () => void;
-  readonly onBind: (bone: string) => void;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
   /** 对象态骨树框：当前选中骨的 OBB（有部件选中时不生效，draw 同）。 */
   readonly rigObb: Obb | null;
@@ -157,8 +165,17 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
     return;
   }
   if (bindPick) {
+    // 'part' 拾取：点画布上的实例（倒序，最上层优先）；点空不动选择集、留在拾取态。
+    if (options.bindPickMode === 'part') {
+      const hit = [...options.boxes].reverse().find(
+        (item) => !lockedPart(options.proto, item.id) && !hiddenPart(options.proto, item.id) && inBox(point, item.box),
+      );
+      if (hit !== undefined) options.onBindPart?.(hit.id);
+      return;
+    }
+    // 'bone' 拾取：点骨架上的骨；点空留在拾取态。
     const id = hitBone(sticks, point, 10 / cam.scale);
-    if (id !== null) options.onBind(id);
+    if (id !== null) options.onBindBone?.(id);
     return;
   }
   // 对象态拆面拾取：只认这一块部件上的面，点空不落到选择 / 平移（draw 的 `facePick` 同口径）。
@@ -236,43 +253,13 @@ function downObjectBone(options: CanvasDownOptions): boolean {
 }
 
 function downNoBones(options: CanvasDownOptions): void {
-  const { event, point, cam, proto, part, edit, editSub, addMode, panRef, pointDragRef, resizeRef } = options;
+  const { event, point, cam, proto, part, edit, resizeRef } = options;
   if (options.createDown(point, 9 / cam.scale)) {
     options.capture();
     return;
   }
   if (edit) {
-    const handles = part === null ? null : partHandlesOf(proto, part);
-    if (handles === null) return;
-    if (addMode !== null) {
-      if (handles.local === null) return;
-      const hit = addHitOf(handles, point, 8 / cam.scale, addMode);
-      if (hit === null) return;
-      if (hit.kind === 'inside') options.onAddPoint?.(part!, hit.point);
-      else options.onInsertPoint?.(part!, hit.a, hit.b, hit.point);
-      return;
-    }
-    if (handles.points === null || handles.local === null) return;
-    if (editSub === 'edge') {
-      const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, 8 / cam.scale);
-      options.onPickEdge?.(hit === null ? null : [hit.a, hit.b], event.shiftKey);
-      return;
-    }
-    if (editSub === 'face') {
-      const hit = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, point);
-      options.onPickFace?.(hit < 0 ? null : hit, event.shiftKey);
-      return;
-    }
-    const index = hitPoint(handles.points, point, 9 / cam.scale);
-    if (index >= 0 && event.shiftKey) {
-      options.onPickSecond?.(index);
-      return;
-    }
-    options.onPickPoint?.(index < 0 ? null : index);
-    if (index >= 0) {
-      pointDragRef.current = { part: part!, index, start: point, points0: handles.local, changed: false };
-      options.capture();
-    }
+    downEditSub(options);
     return;
   }
   // 多选：先看组框 8 个方柄（等比缩放），再看旋转柄（draw 的柄序：0–7 缩放、8 旋转）。
@@ -307,68 +294,5 @@ function downNoBones(options: CanvasDownOptions): void {
   }
   // 空白：中键 / 空格 = 平移（不动选择集）；其余左键不按 Shift 先清空（draw 同）再起框选。
   blankDown(options);
-}
-
-function blankDown(options: CanvasDownOptions): void {
-  const { event, point } = options;
-  if (event.button === 1 || options.space) {
-    options.panRef.current = { x: event.clientX, y: event.clientY };
-    options.capture();
-    return;
-  }
-  if (!event.shiftKey) {
-    options.onPickPart(null);
-    // draw 的 `clearSelection` 是实例 + 骨一起清；只清实例会留下旧骨让「绑定」直接生效。
-    options.onPick(null, false);
-  }
-  options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
-  options.capture();
-}
-
-/** 组缩放柄命中：只对多选成立；8 个方柄都在组 OBB 上，命中半径 10px。 */
-function scaleDown(options: CanvasDownOptions): boolean {
-  const { event, point, cam, proto } = options;
-  if (event.button !== 0) return false;
-  const ids = options.parts.length > 1 ? options.parts : [];
-  if (ids.length < 2 || !rotatableOf(proto, ids)) return false;
-  const obb = groupObbOf(proto, ids);
-  if (obb === null) return false;
-  const handles = obbScaleHandlesOf(obb);
-  const index = handles.findIndex((item) => Math.hypot(point.x - item.x, point.y - item.y) <= 10 / cam.scale);
-  if (index < 0) return false;
-  options.scaleRef.current = {
-    center: { x: obb.cx, y: obb.cy },
-    from: handles[index]!,
-    ids: [...ids],
-    proto0: proto,
-    factor: 1,
-    changed: false,
-  };
-  options.capture();
-  return true;
-}
-
-/** 对象态旋转柄命中：多选 = 组 OBB；单选 = 这块自己的 OBB。柄在顶边中点外侧 24px，半径 10px。 */
-function rotateDown(options: CanvasDownOptions): boolean {
-  const { event, point, cam, proto, part } = options;
-  if (event.button !== 0) return false;
-  const ids = options.parts.length > 1 ? options.parts : part === null || lockedPart(proto, part) || hiddenPart(proto, part) ? [] : [part];
-  if (ids.length === 0 || !rotatableOf(proto, ids)) return false;
-  const obb = groupObbOf(proto, ids);
-  if (obb === null) return false;
-  const handle = obbHandleOf(obb, cam);
-  if (Math.hypot(point.x - handle.knob.x, point.y - handle.knob.y) > 10 / cam.scale) return false;
-  // 单块绕自己的支点转（draw 的 rotate 就是绕 pivot），整组绕组框中心转。
-  const center = ids.length > 1 ? { x: obb.cx, y: obb.cy } : singlePivotOf(proto, ids[0]!);
-  options.rotateRef.current = {
-    center,
-    a0: angleAt(center, point),
-    ids: [...ids],
-    proto0: proto,
-    da: 0,
-    changed: false,
-  };
-  options.capture();
-  return true;
 }
 

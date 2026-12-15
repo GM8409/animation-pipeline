@@ -126,6 +126,8 @@ function docksEditProps(paint: PaintState): PaintDocksEdit {
     onBox: actions.onBox,
     onRadius: actions.onRadius,
     onStyle: actions.onStyle,
+    onStylePreview: paint.liveEdit.onStylePreview,
+    onStyleCommit: paint.liveEdit.onStyleCommit,
     onAlpha: paint.liveEdit.onPartAlpha,
     onAlphaEnd: paint.liveEdit.onPartAlphaCommit,
     onRename: actions.onRename,

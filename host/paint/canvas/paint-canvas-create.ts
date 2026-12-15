@@ -23,6 +23,10 @@ interface CreateHookOptions {
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   /** 骨链待定点数（0 = 没有待定链），给创建坞亮「完成 / 取消」。 */
   readonly onBoneDraft?: (count: number) => void;
+  /** 落件 / 骨链收尾成功：宿主退掉创建工具。 */
+  readonly onCreateDone?: () => void;
+  /** 拖框太小被丢弃：工具保留，宿主给一句状态栏提示。 */
+  readonly onCreateDiscard?: () => void;
   /** 加一 = 让创建坞的「完成 / 取消」落链；放在这里，画布不必再挂两条 effect。 */
   readonly finishKey?: number;
   readonly cancelKey?: number;
@@ -32,7 +36,7 @@ interface CreateHookOptions {
 const isPolyTool = (tool: PaintCreateTool | null): tool is 'bone' | 'line' | 'poly' =>
   tool === 'bone' || tool === 'line' || tool === 'poly';
 
-export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, finishKey = 0, cancelKey = 0, repaint }: CreateHookOptions) {
+export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, onCreateDone, onCreateDiscard, finishKey = 0, cancelKey = 0, repaint }: CreateHookOptions) {
   const rectRef = useRef<RectDraft | null>(null);
   const polyRef = useRef<PolyDraft | null>(null);
   const snapping = createOpts.snap !== false;
@@ -48,6 +52,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
       onDraftPart(done.part, bone, done.source);
     }
     repaint();
+    onCreateDone?.();
   };
   const cancel = (): void => {
     polyRef.current = null;
@@ -91,7 +96,12 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     const rect = rectRef.current;
     if (rect !== null) {
       const made = rectPartOf({ proto, bone, tool: createTool, rect, opts: createOpts });
-      if (made !== null) onDraftPart(made.part, bone, made.source);
+      if (made !== null) {
+        onDraftPart(made.part, bone, made.source);
+        onCreateDone?.();
+      } else {
+        onCreateDiscard?.();
+      }
       rectRef.current = null;
       repaint();
       return true;

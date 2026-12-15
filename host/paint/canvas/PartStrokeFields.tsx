@@ -1,4 +1,5 @@
 // 描边 / 线宽 / 平滑：P2 从 `PartBox.tsx` 切出。三块都只读 `shape` 与 `stroke`。
+import { useRef } from 'react';
 import { Field } from '../../components/atoms/Field.tsx';
 import { NumberInput } from '../../components/atoms/NumberInput.tsx';
 import { parseColor, toHex6, withAlpha } from '../ops/paint-color.ts';
@@ -11,13 +12,20 @@ export function PartStrokeFields({
   part,
   paint,
   onStyle,
+  onStylePreview,
+  onStyleCommit,
 }: {
   readonly part: string;
   readonly paint: PartPaint;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  /** 平滑滑块拖动：只进预览，不落盘。 */
+  readonly onStylePreview?: (part: string, style: { readonly tension?: number | null }) => void;
+  readonly onStyleCommit?: (part: string, style: { readonly tension?: number | null }) => void;
 }) {
   const { shape, stroke, tensionPct } = paint;
   if (shape === null) return null;
+  // 松手提交时要拿得到最后一次拖动值：onChange 先记，onPointerUp 再交。
+  const lastTension = useRef<number | null>(null);
   return (
     <>
       <Field label="描边">
@@ -60,7 +68,13 @@ export function PartStrokeFields({
               min={0}
               max={50}
               value={tensionPct}
-              onChange={(event) => onStyle(part, { tension: Number(((Number(event.target.value) / 50) * 1.6).toFixed(2)) })}
+              onChange={(event) => {
+                lastTension.current = Number(((Number(event.target.value) / 50) * 1.6).toFixed(2));
+                onStylePreview?.(part, { tension: lastTension.current });
+              }}
+              onPointerUp={() => {
+                if (lastTension.current !== null) onStyleCommit?.(part, { tension: lastTension.current });
+              }}
               style={{ flex: 1 }}
             />
             <span className="muted" style={{ width: 38, textAlign: 'right' }}>

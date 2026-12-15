@@ -16,9 +16,12 @@ export type PaintShow = {
 export function ViewDock({
   show,
   onShow,
+  edit = false,
 }: {
   readonly show: PaintShow;
   readonly onShow: (next: PaintShow) => void;
+  /** ⑩ 编辑态强制半透明：实色勾选框禁用（框保留不删）。 */
+  readonly edit?: boolean;
 }) {
   return (
     <DockFrame id="view" title="显示 / 视图">
@@ -39,8 +42,15 @@ export function ViewDock({
         <input type="checkbox" data-testid="paint-show-log" checked={show.log} onChange={() => onShow({ ...show, log: !show.log })} />
       </label>
       <label className="row" style={{ margin: '2px 0' }}>
-        <span className="muted">实色预览</span>
-        <input type="checkbox" data-testid="paint-show-solid" checked={show.solid} disabled title="调色板还没进素材页：先不给假开关" onChange={() => undefined} />
+        <span>实色预览</span>
+        <input
+          type="checkbox"
+          data-testid="paint-show-solid"
+          checked={show.solid}
+          disabled={edit}
+          title={edit ? '编辑态强制半透明，实色预览不可用' : '实色预览：全部实例满不透明'}
+          onChange={() => onShow({ ...show, solid: !show.solid })}
+        />
       </label>
     </DockFrame>
   );

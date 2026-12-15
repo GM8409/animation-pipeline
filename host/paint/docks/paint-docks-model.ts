@@ -111,6 +111,9 @@ export type PaintDocksEdit = {
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
+  /** ⑥ 平滑滑块：拖动只预览（不落盘），松手写一条 style。 */
+  readonly onStylePreview?: (part: string, style: { readonly tension?: number | null }) => void;
+  readonly onStyleCommit?: (part: string, style: { readonly tension?: number | null }) => void;
   /** 素材自带透明度（M3-07）：拖动只预览，松手写一次。 */
   readonly onAlpha?: (part: string, alpha: number) => void;
   readonly onAlphaEnd?: (part: string, alpha: number) => void;

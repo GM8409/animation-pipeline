@@ -18,8 +18,12 @@ const env = (import.meta as unknown as { env?: { DEV?: boolean } }).env;
 interface Hooks {
   /** 这一帧的适配（`fitOf` 的结果）。 */
   __paintFit?: Fit;
+  /** 当前实际视图（缩放/平移后 = viewRef，否则 = fit）；⑨ 切换 fit 实测用。 */
+  __paintView?: Fit;
   /** 部件盒中心（世界 = 素材局部坐标）；没有这件、或算不出来时返回 null。 */
   __paintPart?: (partId: string) => { x: number; y: number } | null;
+  /** 部件显式点集（骨局部，⑪/⑤ 实测读点位移用）；没有点集 = null。 */
+  __paintPoints?: (partId: string) => readonly (readonly [number, number])[] | null;
 }
 
 function hooks(): Hooks | null {
@@ -35,4 +39,16 @@ export function exposeFit(fit: Fit): void {
 export function exposePartFinder(find: (partId: string) => { x: number; y: number } | null): void {
   const target = hooks();
   if (target !== null) target.__paintPart = find;
+}
+
+export function exposeView(view: Fit): void {
+  const target = hooks();
+  if (target !== null) target.__paintView = view;
+}
+
+export function exposePointsReader(
+  find: (partId: string) => readonly (readonly [number, number])[] | null,
+): void {
+  const target = hooks();
+  if (target !== null) target.__paintPoints = find;
 }

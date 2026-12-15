@@ -21,6 +21,7 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
   const refs: DragRefs = {
     overrideRef: useRef(null),
     superHotRef: useRef(null),
+    bindHotRef: useRef(null),
     brushRef: useRef(null),
     eraseRef: useRef(null),
     dragRef: useRef(null),
@@ -30,6 +31,7 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
     weightAtRef: useRef(null),
     resizeRef: useRef(null),
     pointPreviewRef: useRef(null),
+    fieldCursorRef: useRef(null),
     pointDragRef: useRef(null),
     angRef: useRef(props.onAng),
     onPoseRef: useRef(props.onPose),
@@ -53,7 +55,7 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
 export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
   const { proto, bone, createTool, createOpts = {}, finishKey = 0, cancelKey = 0, part = null,
     fieldOn = false, fieldR = 14, onFieldPoints, onPickParts = () => undefined,
-    onDraftPart, onDraftBone, onBoneDraft } = props;
+    onDraftPart, onDraftBone, onBoneDraft, onCreateDone, onCreateDiscard } = props;
   const { canvasRef, viewRef, fitRef, partsRef, repaint } = io;
   const refs = useDragRefs(props);
   const [cursor, setCursor] = useState('grab');
@@ -62,7 +64,13 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     part,
     on: fieldOn && (props.edit ?? false),
     radius: fieldR,
-    canvas: () => (canvasRef.current === null ? null : { width: canvasRef.current.width, height: canvasRef.current.height }),
+    // 引力场半径按 CSS 短边：后备缓冲 ×dpr，不能读 canvas.width。
+    canvas: () => {
+      const c = canvasRef.current;
+      if (c === null) return null;
+      const rect = c.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    },
     fit: () => viewRef.current ?? fitRef.current,
     onCommit: (id, points) => onFieldPoints?.(id, points),
   });
@@ -75,7 +83,7 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     rotate: usePaintRotate(repaint),
     scales: usePaintScales(repaint),
     rig: usePaintRig(repaint),
-    create: usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, finishKey, cancelKey, repaint }),
+    create: usePaintCreate({ proto, bone, createTool, createOpts, onDraftPart, onDraftBone, onBoneDraft, onCreateDone, onCreateDiscard, finishKey, cancelKey, repaint }),
   };
   /** 指针 → 素材局部坐标（画布被 CSS 缩放过，`offsetX` 是 CSS 像素，要先换算）。 */
   const localOf = (event: { readonly clientX: number; readonly clientY: number }): { x: number; y: number } | null =>
@@ -96,6 +104,8 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     dragMove: editing.dragMove,
     marquee: editing.marquee,
     superHotRef: refs.superHotRef,
+    bindHotRef: refs.bindHotRef,
+    fieldCursorRef: refs.fieldCursorRef,
     weightAtRef: refs.weightAtRef,
     overrideRef: refs.overrideRef,
     resizeRef: refs.resizeRef,

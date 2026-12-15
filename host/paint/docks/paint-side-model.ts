@@ -8,6 +8,8 @@ import type { PaintLayersProps } from './layers-model.ts';
 
 export type PaintSideProps = PaintLayersProps & {
   readonly view: PaintView;
+  /** 画布认到的素材（兜底 kind 未回填）。 */
+  readonly current?: string | null;
   readonly onPick: (kind: string) => void;
   /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
   readonly onNewProto: () => void;
@@ -48,6 +50,7 @@ export const assetsOf = (p: PaintSideProps): AssetsProps => ({
 export const layersOf = (p: PaintSideProps): PaintLayersProps => ({
   state: p.state,
   kind: p.kind,
+  current: p.current,
   part: p.part,
   layer: p.layer,
   onPickPart: p.onPickPart,

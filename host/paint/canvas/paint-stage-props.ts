@@ -10,7 +10,7 @@ import { isPaintPart } from './paint-scene.ts';
 
 export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStage> {
   const { found, width, height, tree } = paint.scene;
-  const { bone, part, selParts, selBones, pickParts, clearSelection, skeleton, edit, editSub, skeletonTab, pose, setPose, ik, ikOn, bindPick, superPick, createTool, createOpts, show, fitKey, focus, setBone, setPart, setPoint, setPoint2, setEdges, setFaces, addMode, setAddMode, point, point2, edges, faces, actions, beginPending, boneChain, weight, brush, split, toggleBind, setSuperPick } = paint;
+  const { bone, part, selParts, selBones, skeleton, edit, editSub, skeletonTab, pose, setPose, ik, ikOn, bindPick, superPick, createTool, createOpts, show, fitKey, focus, setBone, setPart, addMode, point, point2, edges, faces, actions, beginPending, boneChain, weight, brush } = paint;
   return {
     found,
     width,
@@ -19,7 +19,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     selBones,
     part,
     parts: selParts,
-    onPickParts: pickParts,
+    onPickParts: paint.pickParts,
     skeleton,
     edit,
     editSub,
@@ -31,12 +31,11 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     ikOn,
     bindPick,
     superPick,
-    onSuperPick: (next) => {
-      // 超级选择和绑定拾取互斥：进超级选择先把绑定拾取收掉。
-      if (next && bindPick) toggleBind();
-      setSuperPick(next);
-    },
-    onBindPart: paint.bindPart,
+    ...pickCallbacks(paint),
+    onBindPart: paint.onBindPart,
+    onBindBone: paint.onBindBone,
+    onBindCancel: paint.bindCancel,
+    bindPickMode: paint.bindPickMode,
     addMode,
     point,
     point2,
@@ -46,6 +45,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     createOpts: createTool === null ? {} : createOpts[createTool],
     showGrid: show.grid,
     showAxes: show.axes,
+    solid: show.solid,
     step: paint.nudge.step,
     scaleRef: paint.nudge.scaleRef,
     onStep: paint.nudge.setStep,
@@ -67,22 +67,61 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     onDraftPart: beginPending,
     onDraftBone: boneChain.draft,
     onBoneDraft: boneChain.onCount,
-    onPickPoint: setPoint,
-    onPickSecond: (index) => setPoint2(index),
-    onAddPoint: (partId, next) => { actions.onAddPoint(partId, next); setPoint(pointCountOf(found, partId)); setAddMode(null); },
-    onPickEdge: (edge, additive) => setEdges((prev) => nextEdges(prev, edge, additive)),
-    onPickFace: (hit, additive) => setFaces((prev) => nextFaces(prev, hit, additive)),
+    ...createCallbacks(paint),
+    ...pointEditCallbacks(paint, found),
     ...brushStageProps(brush),
     ...fieldStageProps(paint, part, isPaintPart(found, part)),
-    facePick: split.facePick,
-    onPickFaceSplit: (id, face) => {
-      split.stop();
-      void actions.onSplitFace(id, [face]).then((ids) => { const next = ids[0]; if (next !== undefined) { setPart(next); setFaces([]); } });
-    },
     onPoints: actions.onPoints,
-    onInsertPoint: (partId, a, b, at) => { actions.onInsertPoint(partId, a, b, at); setPoint(a + 1); },
     onReorder: actions.onReorder,
     onDuplicate: actions.onDuplicate,
-    onDeleteSelected: () => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) clearSelection(); }); },
+    onDeleteSelected: () => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) paint.clearSelection(); }); },
+  };
+}
+
+/** 超级选择互斥那一条：进超级选择先把绑定拾取收掉。 */
+function pickCallbacks(paint: PaintState) {
+  const { bindPick, toggleBind, setSuperPick } = paint;
+  return {
+    onSuperPick: (next: boolean) => {
+      if (next && bindPick) toggleBind();
+      setSuperPick(next);
+    },
+  };
+}
+
+/** 创建几何的两条交回：落件完成 / 拖框太小被丢弃。 */
+function createCallbacks(paint: PaintState) {
+  const { setCreateTool, setCreateNote } = paint;
+  return {
+    onCreateDone: () => setCreateTool(null),
+    onCreateDiscard: () => setCreateNote('没有落下部件：拖框要拉出明显尺寸，工具仍在'),
+  };
+}
+
+/** 编辑点 / 边 / 面的选中与落盘点回调（点集改动统一走 onPoints）。 */
+function pointEditCallbacks(paint: PaintState, found: PaintState['scene']['found']) {
+  const { setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, split, setPart } = paint;
+  return {
+    onPickPoint: setPoint,
+    onPickSecond: (index: number | null) => setPoint2(index),
+    onAddPoint: (partId: string, next: readonly [number, number]) => {
+      actions.onAddPoint(partId, next);
+      setPoint(pointCountOf(found, partId));
+      setAddMode(null);
+    },
+    onPickEdge: (edge: [number, number] | null, additive?: boolean) => setEdges((prev) => nextEdges(prev, edge, additive ?? false)),
+    onPickFace: (hit: number | null, additive?: boolean) => setFaces((prev) => nextFaces(prev, hit, additive ?? false)),
+    facePick: split.facePick,
+    onPickFaceSplit: (id: string, face: number) => {
+      split.stop();
+      void actions.onSplitFace(id, [face]).then((ids) => {
+        const next = ids[0];
+        if (next !== undefined) { setPart(next); setFaces([]); }
+      });
+    },
+    onInsertPoint: (partId: string, a: number, b: number, at: readonly [number, number]) => {
+      actions.onInsertPoint(partId, a, b, at);
+      setPoint(a + 1);
+    },
   };
 }

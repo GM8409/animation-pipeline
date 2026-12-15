@@ -19,7 +19,13 @@ export function hitPoint(points: readonly { readonly x: number; readonly y: numb
 
 /** 只挪第 `index` 个点；其余点保持快照原值（draw 的 `dragVerts` 也是从 `pts0` 重算，不叠加误差）。 */
 export function movedPoint(points: readonly (readonly [number, number])[], index: number, dx: number, dy: number): [number, number][] {
-  return points.map(([x, y], i): [number, number] => (i === index ? [x + dx, y + dy] : [x, y]));
+  return movedPoints(points, [index], dx, dy);
+}
+
+/** ⑪ 挪一组点（拖边两端 / 拖面整面顶点）：同样从 `pts0` 快照平移，不叠加误差。 */
+export function movedPoints(points: readonly (readonly [number, number])[], indices: readonly number[], dx: number, dy: number): [number, number][] {
+  const set = new Set(indices);
+  return points.map(([x, y], i): [number, number] => (set.has(i) ? [x + dx, y + dy] : [x, y]));
 }
 
 /** 点到线段的最近点；退化线段（两端重合）返回端点。 */

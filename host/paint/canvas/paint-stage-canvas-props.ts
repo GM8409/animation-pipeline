@@ -49,12 +49,13 @@ function refViewOf(refs: StageRefs): PaintRefView | null {
 }
 
 /** 取景：尺寸、缩放回填、网格 / 坐标轴、适配钥匙、视角锚定。 */
-const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'showGrid' | 'showAxes' | 'fitKey' | 'focus'> => ({
+const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'showGrid' | 'showAxes' | 'solid' | 'fitKey' | 'focus'> => ({
   width: p.width,
   height: p.height,
   scaleRef: p.scaleRef,
   showGrid: p.showGrid ?? true,
   showAxes: p.showAxes ?? true,
+  solid: p.solid ?? false,
   fitKey: p.fitKey ?? 0,
   focus: p.focus ?? null,
 });
@@ -80,15 +81,18 @@ const bonesOf = (
 /** 拾取：对象态多选、绑定 / 超级选择 / 迁入、框选、拆面。 */
 const picksOf = (
   p: PaintStageProps,
-): Pick<View, 'part' | 'parts' | 'bindPick' | 'superPick' | 'onSuperPick' | 'pullMode' | 'onPullPart' | 'onBindPart' | 'onPick' | 'onPickPart' | 'onPickParts' | 'facePick' | 'onPickFaceSplit'> => ({
+): Pick<View, 'part' | 'parts' | 'bindPick' | 'bindPickMode' | 'superPick' | 'onSuperPick' | 'pullMode' | 'onPullPart' | 'onBindPart' | 'onBindBone' | 'onBindCancel' | 'onPick' | 'onPickPart' | 'onPickParts' | 'facePick' | 'onPickFaceSplit'> => ({
   part: p.part,
   parts: p.parts ?? [],
   bindPick: p.bindPick ?? false,
+  bindPickMode: p.bindPickMode ?? null,
   superPick: p.superPick ?? false,
   onSuperPick: p.onSuperPick ?? noop,
   pullMode: p.pullMode ?? false,
   onPullPart: p.onPullPart ?? noop,
   onBindPart: p.onBindPart,
+  onBindBone: p.onBindBone,
+  onBindCancel: p.onBindCancel,
   onPick: p.onPick,
   onPickPart: p.onPickPart,
   onPickParts: p.onPickParts ?? noop,
@@ -133,7 +137,7 @@ const brushOf = (
 /** 创建几何：工具、选项、两把钥匙、三条交回（部件 / 骨链 / 待定点数）。 */
 const createOf = (
   p: PaintStageProps,
-): Pick<View, 'createTool' | 'createOpts' | 'finishKey' | 'cancelKey' | 'onDraftPart' | 'onDraftBone' | 'onBoneDraft'> => ({
+): Pick<View, 'createTool' | 'createOpts' | 'finishKey' | 'cancelKey' | 'onDraftPart' | 'onDraftBone' | 'onBoneDraft' | 'onCreateDone' | 'onCreateDiscard'> => ({
   createTool: p.createTool,
   createOpts: p.createOpts ?? {},
   finishKey: p.finishKey ?? 0,
@@ -141,6 +145,8 @@ const createOf = (
   onDraftPart: p.onDraftPart,
   onDraftBone: p.onDraftBone,
   onBoneDraft: p.onBoneDraft,
+  onCreateDone: p.onCreateDone,
+  onCreateDiscard: p.onCreateDiscard,
 });
 
 /** 落盘与量感回调：角度 / 姿态、盒、整组变换、骨树、参考图。 */

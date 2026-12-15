@@ -34,6 +34,10 @@ export type PaintStageProps = {
   readonly ik?: readonly string[] | null;
   readonly ikOn?: boolean;
   readonly bindPick?: boolean;
+  /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例；null = 没在拾取。 */
+  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly onBindBone?: (bone: string) => void;
+  readonly onBindCancel?: () => void;
   readonly superPick?: boolean;
   readonly onSuperPick?: (on: boolean) => void;
   /** M3-04 迁入实例：拾取态（点画布上的一件搬进 `pull` 那层）。 */
@@ -48,12 +52,14 @@ export type PaintStageProps = {
   readonly createOpts?: CreateOptions;
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
+  /** ⑩ 实色预览：勾上全件满不透明；编辑态强制半透明，勾选框禁用。 */
+  readonly solid?: boolean;
   readonly fitKey?: number;
   readonly focus?: { readonly box: Box; readonly key: number } | null;
   readonly finishKey?: number;
   readonly cancelKey?: number;
   readonly onPick: (bone: string | null, additive?: boolean) => void;
-  readonly onBindPart?: (bone: string) => void;
+  readonly onBindPart?: (part: string) => void;
   readonly onPickPart: (part: string | null, additive?: boolean) => void;
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onBox: (part: string, box: Box) => void;
@@ -68,6 +74,10 @@ export type PaintStageProps = {
   readonly onDraftPart: (part: NewShapePart, bone: string | null, source: CreateSource) => void;
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   readonly onBoneDraft?: (count: number) => void;
+  /** 落件 / 骨链收尾成功：宿主退掉创建工具。 */
+  readonly onCreateDone?: () => void;
+  /** 拖框太小被丢弃：工具保留，宿主给一句状态栏提示。 */
+  readonly onCreateDiscard?: () => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
