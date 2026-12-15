@@ -181,7 +181,7 @@ export function PaintToolbar(props: PaintToolbarProps) {
       <span
         data-testid="paint-select"
         title="选择不是开关：对象态点部件、编辑态点 / 线 / 面，随当前模式自动生效"
-        style={{ padding: '2px 6px', color: '#8a8a96', border: '1px solid transparent' }}
+        style={{ padding: '2px 6px', color: 'var(--fg-dim)', border: '1px solid transparent' }}
       >
         选择
       </span>

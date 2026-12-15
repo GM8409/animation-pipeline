@@ -23,7 +23,7 @@ export function ProjectModal({ root, onOpen, initialMode = 'open' }: ProjectModa
     <section data-testid="project-modal" data-mode={panel.mode} style={{ maxWidth: 560, margin: '24px auto', padding: 12 }}>
       <ModeTabs mode={panel.mode} onSwitch={panel.switchMode} />
       <PathRow listing={panel.listing} loading={panel.loading} onEnter={panel.enter} />
-      <div style={{ maxHeight: 240, overflow: 'auto', border: '1px solid #24242c', padding: 4 }}>
+      <div style={{ maxHeight: 240, overflow: 'auto', border: '1px solid var(--line)', padding: 4 }}>
         <DirList
           entries={panel.listing?.entries ?? []}
           isOpen={panel.mode === 'open'}
@@ -51,7 +51,7 @@ export function ProjectModal({ root, onOpen, initialMode = 'open' }: ProjectModa
         />
       </div>
       {panel.shown === null ? null : (
-        <p data-testid="modal-error" style={{ color: '#e08a8a', marginTop: 8 }}>
+        <p data-testid="modal-error" style={{ color: 'var(--danger)', marginTop: 8 }}>
           {panel.shown}
         </p>
       )}

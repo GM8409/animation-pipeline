@@ -9,7 +9,7 @@ export function OpsMenuStep({ step, targetName, onStep }: {
     <div
       className="paint-ops-step"
       data-testid="paint-ops-step"
-      style={{ borderTop: '1px solid #343442', marginTop: 3, padding: '5px 6px 0' }}
+      style={{ borderTop: '1px solid var(--line)', marginTop: 3, padding: '5px 6px 0' }}
     >
       <label className="muted pair">
         步长

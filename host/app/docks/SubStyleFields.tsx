@@ -30,7 +30,7 @@ function ColorField({ block, onPatch }: { readonly block: TextBlock; readonly on
       aria-label="字幕颜色"
       data-testid={`sub-color-${block.bid}`}
       defaultValue={current}
-      style={{ width: 40, height: 20, background: 'transparent', border: '1px solid #2c2c36', borderRadius: 4, padding: 0 }}
+      style={{ width: 40, height: 20, background: 'transparent', border: '1px solid var(--line)', borderRadius: 4, padding: 0 }}
       onChange={(event) => {
         draft.current = event.target.value;
       }}
