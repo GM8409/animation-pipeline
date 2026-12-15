@@ -18,6 +18,8 @@ import type { ScaleEdit } from './paint-canvas-scale.ts';
 
 export type PaintStageProps = {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
+  /** 空画布主操作：新建一份空白素材（found 为 null 时的 EmptyState 按钮）。 */
+  readonly onNewProto?: () => void;
   readonly width: number;
   readonly height: number;
   readonly bone: string | null;

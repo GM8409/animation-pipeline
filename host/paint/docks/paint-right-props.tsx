@@ -82,6 +82,7 @@ function docksBaseProps(paint: PaintState): PaintDocksBase {
     onSetIk: setIkChain,
     onClearIk: clearIk,
     onToggleIk: toggleIk,
+    onNewProto: paint.newProto,
   };
 }
 

@@ -16,6 +16,7 @@ import { ClipStage } from './ClipStage.tsx';
 import { SideColumn } from './side/SideColumn.tsx';
 import { TimelineRow } from './side/TimelineRow.tsx';
 import { ToolBar } from './ToolBar.tsx';
+import { PageOverlays } from '../components/ui/PageOverlays.tsx';
 import { gotoPaint } from '../nav.ts';
 import { protoOfSelection } from '../lookup.ts';
 import { useSubEdit } from './hooks/useSubEdit.ts';
@@ -118,6 +119,7 @@ export function Editor({ shell }: { readonly shell: Shell }) {
         onTimelineResize={setTimelineH}
       />
       {playback ? <PlaybackOverlay onExit={() => setPlayback(false)} /> : null}
+      <PageOverlays />
     </div>
   );
 }

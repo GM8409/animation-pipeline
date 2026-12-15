@@ -34,6 +34,7 @@ import { PaintCanvas } from './canvas/PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './docks/PaintSide.tsx';
 import { PaintDocks, PaintLayoutChrome, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
+import { PageOverlays } from '../components/ui/PageOverlays.tsx';
 import { docksPropsOf } from './docks/paint-right-props.tsx';
 import { PaintSideBlock } from './docks/PaintSideBlock.tsx';
 import type { PaintView } from './PaintChrome.tsx';
@@ -245,6 +246,7 @@ function PaintBody() {
       <PaintStageBlock paint={paint} />
       <PaintRight paint={paint} />
       <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />
+      <PageOverlays />
     </div>
   );
 }

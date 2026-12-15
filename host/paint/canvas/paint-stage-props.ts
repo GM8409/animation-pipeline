@@ -13,6 +13,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
   const { bone, part, selParts, selBones, skeleton, edit, editSub, skeletonTab, pose, setPose, ik, ikOn, bindPick, superPick, createTool, createOpts, show, fitKey, focus, setBone, setPart, addMode, point, point2, edges, faces, actions, beginPending, boneChain, weight, brush } = paint;
   return {
     found,
+    onNewProto: paint.newProto,
     width,
     height,
     bone,

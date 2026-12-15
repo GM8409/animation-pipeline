@@ -8,6 +8,7 @@
 import { PaintStageCanvas } from './PaintStageCanvas.tsx';
 import { StageOpsMenu } from './StageOpsMenu.tsx';
 import { useStageOps } from './useStageOps.ts';
+import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import type { PaintStageProps } from './paint-stage-model.ts';
 
 export type { PaintStageProps };
@@ -21,9 +22,16 @@ export function PaintStage(props: PaintStageProps) {
   if (found === null) {
     return (
       <main className="stage" data-testid="paint-stage">
-        <p className="empty">
-          这个工程还没有 fig 素材：竖条「＋ 新建素材」建一份（空白），再在对象态往里加部件。
-        </p>
+        <EmptyState
+          icon="image"
+          title="还没有 fig 素材"
+          text="新建一份空白原型（0 骨 0 部件），再在对象态往里加部件。"
+          action={
+            <button type="button" className="btn btn--primary btn--sm" data-testid="paint-stage-new" onClick={props.onNewProto}>
+              新建素材
+            </button>
+          }
+        />
       </main>
     );
   }

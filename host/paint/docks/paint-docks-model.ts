@@ -52,6 +52,8 @@ export type PaintDocksBase = {
   readonly onSetIk?: () => void;
   readonly onClearIk?: () => void;
   readonly onToggleIk?: () => void;
+  /** 空坞主操作：新建一份空白素材（found 为 null 时的 EmptyState 按钮）。 */
+  readonly onNewProto?: () => void;
 };
 
 /** 组二：编辑 / 创建 / 拾取的回调与它们的即时状态。 */

@@ -16,6 +16,7 @@ import { ObjectDocks } from './docks/ObjectDocks.tsx';
 import { EditDocks } from './docks/EditDocks.tsx';
 import { SkeletonPanels } from './docks/SkeletonPanels.tsx';
 import { ViewDock } from './docks/ViewDock.tsx';
+import { EmptyState } from '../components/ui/EmptyState.tsx';
 import type { PaintDocksProps } from './docks/paint-docks-model.ts';
 
 export function PaintDocks(props: PaintDocksProps) {
@@ -23,9 +24,16 @@ export function PaintDocks(props: PaintDocksProps) {
   if (found === null) {
     return (
       <aside className="docks" data-testid="paint-dock" data-mode="none">
-        <p className="empty" style={{ padding: 12 }}>
-          先选一份素材（这个工程还没有素材时，竖条「＋ 新建素材」建一份）。
-        </p>
+        <EmptyState
+          icon="image"
+          title="先选一份素材"
+          text="这个工程还没有素材：新建一份空白原型，再在对象态往里加部件。"
+          action={
+            <button type="button" className="btn btn--primary btn--sm" data-testid="paint-empty-new" onClick={props.onNewProto}>
+              新建素材
+            </button>
+          }
+        />
       </aside>
     );
   }

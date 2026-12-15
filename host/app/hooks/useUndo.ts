@@ -8,6 +8,7 @@ import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../../open-project.ts';
 import { UndoError, undoLast } from '../undo.ts';
 import { useSay } from '../status.ts';
+import { dismissError, publishError } from '../../error-bus.ts';
 
 export interface UndoHandle {
   /** 撤上一次写盘。没有可撤的、后端 400、读回失败都写进 `status`，不抛。 */
@@ -30,12 +31,14 @@ export function useUndo(): UndoHandle {
     try {
       const loaded = await undoLast(target);
       sceneStore.set((prev) => ({ ...prev, scene: loaded.scene, hashes: loaded.hashes }));
+      dismissError();
       say(`已撤销上一版（${Date.now() - started} ms）`);
       return true;
     } catch (error) {
-      say(
-        error instanceof UndoError ? error.message : `没撤成：${error instanceof Error ? error.message : String(error)}`,
-      );
+      const message =
+        error instanceof UndoError ? error.message : `没撤成：${error instanceof Error ? error.message : String(error)}`;
+      say(message);
+      publishError(message, () => void undo());
       return false;
     } finally {
       setBusy(false);

@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { dispatchSession } from './commands.ts';
 import { onLiveT } from './live-t.ts';
 import { writeText } from '../components/dom-text.ts';
+import { msOf } from '../components/ui/status-text.ts';
 
 export function ToolBar({
   playing,
@@ -55,12 +56,14 @@ export function ToolBar({
       <button type="button" data-testid="undo" title="撤销上一次写盘（文档层才有 .bak）" onClick={onUndo}>
         撤销
       </button>
-      {/* 竖条时代这句只显示“已撤销 ✓”（40px 塞不下）；挪到横条之后可以给全文。 */}
+      {/* 竖条时代这句只显示“已撤销 ✓”（40px 塞不下）；挪到横条之后可以给全文。
+          三段：结果（主）+ 耗时（tag）；只按“成功 / 失败”分色。 */}
       <span
+        className="statusbar__main"
         data-testid="undo-status"
         title={status}
         style={{
-          // 只按“成功 / 失败”分色：回执以“已”开头就是成功（已撤销 / 已平移 / 已写入 / 已删一块）。
+          // 回执以“已”开头就是成功（已撤销 / 已平移 / 已写入 / 已删一块）。
           color: status === undefined ? '#8a8a96' : status.startsWith('已') ? '#7fb069' : '#d16a6a',
           fontSize: 11,
           overflow: 'hidden',
@@ -70,6 +73,7 @@ export function ToolBar({
       >
         {status ?? ''}
       </span>
+      <span className="statusbar__tag">{msOf(status)}</span>
     </div>
   );
 }

@@ -9,6 +9,7 @@ export type PaintView = 'assets' | 'layers';
 
 import { ProjectModal } from '../../app/ProjectModal.tsx';
 import { BindButton, EditSubButtons, ModeButtons, ToolbarSep } from './ToolbarGroups.tsx';
+import { msOf } from '../../components/ui/status-text.ts';
 import type { PaintToolbarProps } from './paint-toolbar-model.ts';
 
 export { PaintStage } from '../canvas/PaintStage.tsx';
@@ -205,14 +206,15 @@ export function PaintToolbar(props: PaintToolbarProps) {
   );
 }
 
-/** 底部状态行：左边一句提示、右边当前状态（draw 的 hint / stats 同位）。 */
+/** 底部状态行：提示 / 结果 / 耗时三段（draw 的 hint / stats 同位）。 */
 export function PaintStatusBar({ hint, status }: { readonly hint: string; readonly status: string }) {
   return (
     <footer className="statusbar">
-      <span className="hint-text">{hint}</span>
-      <span className="status-main" data-testid="paint-status">
+      <span className="statusbar__hint hint-text">{hint}</span>
+      <span className="statusbar__main status-main" data-testid="paint-status">
         {status}
       </span>
+      <span className="statusbar__tag">{msOf(status)}</span>
     </footer>
   );
 }

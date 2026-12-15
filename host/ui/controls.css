@@ -831,3 +831,45 @@
   z-index: 4;
 }
 .tree-reopen:hover { color: var(--fg); background: var(--bg-hover); }
+
+/* ── 状态行三段：提示 / 结果 / 耗时 ─────────────────────────────────────── */
+.statusbar__hint { color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.statusbar__main { flex: 1; min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.statusbar__tag { flex: 0 0 auto; color: var(--fg-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── Banner 宿主：两页顶部居中，不挤状态行 ──────────────────────────────── */
+.banner-host {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(720px, 92vw);
+}
+
+/* ── Toast 宿主：右下堆叠最多 3 条；.toast 自身的绝对位让给容器 ──────────── */
+.toast-host {
+  position: fixed;
+  right: var(--gap-3);
+  bottom: 38px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.toast-host .toast { position: static; }
+
+/* ── 键盘可达：统一 2px accent 外环（鼠标点击不显示，:focus-visible 只管键盘） ── */
+.btn:focus-visible,
+.rail48__item:focus-visible,
+.seg__item:focus-visible,
+.num input:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+.dock__head:focus-visible,
+.grip-v:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

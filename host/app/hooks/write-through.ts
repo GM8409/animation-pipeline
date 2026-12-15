@@ -22,6 +22,7 @@ import { serialized } from '../../write-queue.ts';
 import { loadScene, SceneError } from '../../store/dispatch.ts';
 import type { Scene, WriterTarget } from '../../store/dispatch.ts';
 import { useSay } from '../status.ts';
+import { dismissError, publishError } from '../../error-bus.ts';
 
 type Clip = Exclude<ReturnType<typeof findClip>['clip'], null>;
 
@@ -132,9 +133,13 @@ export function useWriteThrough(): WriteThrough {
           applyReload: (scene, hashes) =>
             sceneStore.set((prev) => ({ ...prev, scene: scene as Scene, hashes, loading: false, error: null })),
         });
+        dismissError();
         say(message);
       } catch (error) {
-        say(explainFailure(error));
+        const message = explainFailure(error);
+        say(message);
+        // 409 重读重试一次仍失败：横幅给「重试」，再走一遍队列（重读拿新 hash）。
+        publishError(message, () => void run(clipId, task));
       } finally {
         setBusy(false);
       }
