@@ -8,6 +8,7 @@ URL = f"http://localhost:5199/host/app/index.html?root={ROOT}&writer=http://127.
 CLIP = PROJ / "clips" / "intro.json"
 
 # 手测闭环：开工程 → 造实例 → 加块 → 播放（看画布真的动）→ 撤销
+import sys
 from playwright.sync_api import sync_playwright
 import json, pathlib
 
@@ -94,3 +95,4 @@ with sync_playwright() as p:
     b.close()
 
 print("\n结果：", "全绿" if not bad else f"{len(bad)} 条红：{bad}")
+sys.exit(0 if not bad else 1)

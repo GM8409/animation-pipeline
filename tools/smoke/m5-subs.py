@@ -81,12 +81,26 @@ with sync_playwright() as p:
     check("Ctrl+Z 回到原位", (subs() or [{}])[0].get("at") == 0, str(subs()))
 
     # 5. 删块 + 撤销
-    page.locator('[data-testid="del-sub-s1"]').click()
-    page.wait_for_timeout(700)
-    check("删掉后 0 块（轨还在）", subs() == [], str(subs()))
-    page.keyboard.press("Control+z")
-    page.wait_for_timeout(700)
-    check("撤销把字幕还原", len(subs() or []) == 1, str(subs()))
+    # 撤销只换 scene、不动会话选中，但 scene 重载后字幕面板未必还挂着——显式点回 s1 把选中建出来，
+    # 再点删除。别假设"撤销后选中还在"。
+    page.locator('[data-kind="sub"][data-bid="s1"]').click()
+    page.wait_for_timeout(200)
+    # 有限等删除按钮：到点没出现就记一条可读的红，不裸奔成 uncaught TimeoutError。
+    del_btn = page.locator('[data-testid="del-sub-s1"]')
+    appeared = False
+    for _ in range(30):
+        if del_btn.count() == 1:
+            appeared = True
+            break
+        page.wait_for_timeout(100)
+    check("撤销后点回 s1，删除按钮出现", appeared)
+    if appeared:
+        del_btn.click()
+        page.wait_for_timeout(700)
+        check("删掉后 0 块（轨还在）", subs() == [], str(subs()))
+        page.keyboard.press("Control+z")
+        page.wait_for_timeout(700)
+        check("撤销把字幕还原", len(subs() or []) == 1, str(subs()))
     page.screenshot(path=f"{SHOT}\\31-sub-restored.png")
 
     check("无页面报错", not errors, str(errors[:3]))

@@ -8,6 +8,7 @@ URL = f"http://localhost:5199/host/app/index.html?root={ROOT}&writer=http://127.
 CLIP = PROJ / "clips" / "intro.json"
 
 from playwright.sync_api import sync_playwright
+import sys
 
 bad = []
 def check(name, cond, note=""):
@@ -91,5 +92,6 @@ with sync_playwright() as p:
     b.close()
 
 print("\n结果：", "全绿" if not bad else f"{len(bad)} 条红：{bad}")
+sys.exit(0 if not bad else 1)
 
 

@@ -24,6 +24,17 @@ def check(name, ok, detail=""):
     print(("  ok   " if ok else "  FAIL ") + name + (f"  {detail}" if detail else ""))
 
 
+def poll_count(dock_loc, expected, timeout=5000):
+    """轮询 props-dock 的 data-count 到期望值：固定 sleep 会在写盘慢时读到旧值，
+    改成条件等待，到点返回最后一次读到的值交给 check 记账。"""
+    for _ in range(int(timeout // 100)):
+        v = int(dock_loc.get_attribute("data-count") or "0")
+        if v == expected:
+            return v
+        page.wait_for_timeout(100)
+    return int(dock_loc.get_attribute("data-count") or "0")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 1440, "height": 900})
@@ -44,8 +55,8 @@ with sync_playwright() as p:
     page.locator('[data-testid="block-b2"]').click()
     page.wait_for_selector('[data-testid="del-b2"]', timeout=5000)
     page.locator('[data-testid="del-b2"]').click()
-    page.wait_for_timeout(400)
-    count1 = int(dock.get_attribute("data-count") or "0")
+    # 固定 400ms 会在写盘慢时读到旧 count：轮询到期望值，最多 5s。
+    count1 = poll_count(dock, 1)
     check("删掉一块后剩 1 条", count1 == 1, f"{count1}")
     status = page.locator('[data-testid="props-status"]').inner_text()
     check("回执说删了 b2", "已删一块 b2" in status, status)
@@ -55,19 +66,16 @@ with sync_playwright() as p:
 
     # 撤销：整块回来
     page.keyboard.press("Control+z")
-    page.wait_for_timeout(500)
-    count2 = int(dock.get_attribute("data-count") or "0")
+    count2 = poll_count(dock, 2)
     check("Ctrl+Z 把块整块还原", count2 == 2, f"{count2}")
 
     # Delete 键：选中一块后按 Delete
     page.locator('[data-testid="block-b1"]').click()
     page.keyboard.press("Delete")
-    page.wait_for_timeout(400)
-    count3 = int(dock.get_attribute("data-count") or "0")
+    count3 = poll_count(dock, 1)
     check("Delete 键也删（b1）", count3 == 1, f"{count3}")
     page.keyboard.press("Control+z")
-    page.wait_for_timeout(500)
-    check("再撤回 2 条", int(dock.get_attribute("data-count") or "0") == 2)
+    check("再撤回 2 条", poll_count(dock, 2) == 2)
 
     # 播放时播放头真的在走
     page.locator('[data-testid="play"]').click()
