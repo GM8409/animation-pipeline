@@ -2,13 +2,20 @@
 //
 // 两页互相走：地址必须把"我在编哪个工程 / 哪个 writer"一起带过去，
 // 否则切过去是空工程，人会以为作品没了。这里只测地址的组法，真跳转靠浏览器实测。
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { gotoPage, pageHrefOf, urlParamOf, gotoPaint, rememberSpot, takeSpot } from '../../host/nav.ts';
 import { saveRoot, saveWriter, clearRoot } from '../../host/open-project.ts';
+import { clearWriterAmbient } from '../support/writer';
 
 const at = (url: string): void => {
   history.replaceState(null, '', url);
 };
+
+// 本文件的 `at()` 会往共享窗口里写 `?writer=`、`saveWriter()` 会写会话：
+// `isolate:false` 下这些会漏给后面的文件，每个用例跑完清掉。
+afterEach(() => {
+  clearWriterAmbient();
+});
 
 describe('nav · 剪辑 ↔ 绘画 互相走', () => {
   it('从剪辑去绘画：换成绘画的 index.html，root 与 writer 一起带上', () => {

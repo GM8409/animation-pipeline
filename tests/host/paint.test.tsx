@@ -3,7 +3,8 @@
 //
 // 1. 竖条照 draw：新建素材 / 选择素材 / 图层管理器，**没有去剪辑的出口**——素材页不知道剪辑存在；
 // 2. 台面上不出现"段 / 时间轴 / 播放 / 剪辑"这些词——它们属于剪辑页，回到绘画台就是职责耦合。
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearWriterAmbient } from '../support/writer';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -20,6 +21,12 @@ const dockPolicy = paintPolicy({
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// 用例里会往共享窗口写 `?writer=` 查询（只验按钮不是链接，不真读）：
+// `isolate:false` 下别漏给后面的文件，跑完清环境。
+afterEach(() => {
+  clearWriterAmbient();
+});
 
 let host: HTMLDivElement;
 let root: Root;

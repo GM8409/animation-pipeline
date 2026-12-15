@@ -13,6 +13,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectModal } from '../../host/app/ProjectModal';
+import { clearWriterAmbient } from '../support/writer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,7 +61,8 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  sessionStorage.clear();
+  // 面板渲染时 `readWriter()` 取环境地址：清掉上一个文件的残留，别让它混进 /fs 的 base。
+  clearWriterAmbient();
 });
 
 afterEach(async () => {

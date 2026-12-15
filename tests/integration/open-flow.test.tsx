@@ -18,7 +18,7 @@ import { ProjectModal } from '../../host/app/ProjectModal';
 import { useSceneLoad } from '../../host/app/hooks/useSceneLoad';
 import { useSnap } from '../../host/store/useSnap';
 import { sceneStore } from '../../host/scene-store';
-import { saveWriter } from '../../host/open-project';
+import { pinWriter } from '../support/writer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,6 +48,7 @@ const flush = async (): Promise<void> => {
 /**
  * 等条件成立（最多 `ms`）：这里真起 writer 读盘，等"两个 60ms"是赌机器不忙——
  * 并行跑门禁时被打断过两次。轮询到条件成立就往下走，才是这条测试要的语义。
+ * 超时直接抛：别让"没拉到"滑到断言里炸成一句看不懂的 TypeError。
  */
 const until = async (ok: () => boolean, ms = 3000): Promise<void> => {
   const end = Date.now() + ms;
@@ -56,6 +57,7 @@ const until = async (ok: () => boolean, ms = 3000): Promise<void> => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
   }
+  if (!ok()) throw new Error(`until 超时：条件 ${ms}ms 内未成立`);
 };
 
 beforeAll(async () => {
@@ -63,7 +65,9 @@ beforeAll(async () => {
   // happy-dom 里 `import.meta.url` 不是 file://（是 http://localhost/…），只能拼 cwd
   cpSync(path.join(process.cwd(), 'projects', 'demo'), path.join(work, 'demo'), { recursive: true });
   const started = await startWriterServer({ root: path.join(work, 'demo'), fsRoot: work });
-  saveWriter(started.url);
+  // 只认自己起的这台：`readWriter()` 先看 `?writer=` 查询、再看会话，
+  // `isolate:false` 下同 worker 里别的文件可能残留查询/旧地址，不清掉 `/fs` 就列到别人的根。
+  pinWriter(started.url);
   close = started.close;
 });
 
