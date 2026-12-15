@@ -34,7 +34,20 @@ export function PlayHead({ local, pxPerSec, clipStart, duration }: PlayHeadProps
       ref={headRef}
       data-testid="playhead"
       data-at={local}
-      style={{ position: 'absolute', left: local * pxPerSec, top: 0, bottom: 0, width: 1, background: '#f0a35e', pointerEvents: 'none' }}
-    />
+      style={{ position: 'absolute', left: local * pxPerSec, top: 0, bottom: 0, width: 1, background: 'var(--danger)', pointerEvents: 'none' }}
+    >
+      {/* 顶部 9×6 把手：播放头的抓手，静态时也看得见 */}
+      <span
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: -4,
+          width: 9,
+          height: 6,
+          borderRadius: 2,
+          background: 'var(--danger)',
+        }}
+      />
+    </div>
   );
 }

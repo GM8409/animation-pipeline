@@ -20,7 +20,14 @@ export function CanvasArea({ stage }: { readonly stage: Stage }) {
     <div
       ref={hostRef}
       data-testid="canvas-area"
-      style={{ flex: 1, minWidth: 0, overflow: 'hidden', background: '#0b0b0f' }}
-    />
+      style={{ flex: 1, minWidth: 0, overflow: 'hidden', background: '#0b0b0f', position: 'relative' }}
+    >
+      {/* 摄像头竖框 9:16 + 框外半透明蒙版：纯装饰层，pointer-events 全关，不挡画布命中 */}
+      <div className="cam-frame" aria-hidden="true">
+        <div className="cam-frame__box">
+          <span className="cam-frame__tag">摄像头 1080×1920</span>
+        </div>
+      </div>
+    </div>
   );
 }

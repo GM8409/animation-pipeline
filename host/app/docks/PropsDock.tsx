@@ -28,7 +28,7 @@ export interface PropsDockProps {
 
 export function PropsDock({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRemove, onDelete, status, onSubPatch, onSubRemove, at }: PropsDockProps) {
   return (
-    <DockFrame id="props" title="属性">
+    <DockFrame id="props" title="属性" page="clip">
       <Inspector
         clip={clip}
         instanceId={instanceId}

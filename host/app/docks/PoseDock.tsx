@@ -23,7 +23,7 @@ export interface PoseDockProps {
 
 export function PoseDock(props: PoseDockProps) {
   return (
-    <DockFrame id="pose" title="姿态通道">
+    <DockFrame id="pose" title="姿态通道" page="clip">
       <PoseChannels {...props} />
     </DockFrame>
   );

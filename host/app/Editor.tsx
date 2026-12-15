@@ -6,19 +6,16 @@
 // 2026-12-13：剪辑页去掉三态与骨架结构编辑。素材内部（三态、骨树、绑定、权重）回绘画台；
 // 这里只剩“一个素材 = 一个实例”的摆位、时间轴、行为、播放，以及 `pose:<骨>` 只读通道。
 import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
 import type { Clip } from '../../contract/schema/clip.ts';
 import { clipAt } from '../../runtime/render.ts';
-import { sceneStore } from '../scene-store.ts';
 import { dispatchSession } from './commands.ts';
 import type { useStage } from './hooks/useStage.ts';
 import type { Shell } from './hooks/useShell.ts';
-import { CanvasArea } from './CanvasArea.tsx';
+import { ClipRail } from './ClipRail.tsx';
+import { ClipStage } from './ClipStage.tsx';
 import { SideColumn } from './side/SideColumn.tsx';
 import { TimelineRow } from './side/TimelineRow.tsx';
-import { Rail } from './Rail.tsx';
 import { ToolBar } from './ToolBar.tsx';
-import { clearRoot } from '../open-project.ts';
 import { gotoPaint } from '../nav.ts';
 import { protoOfSelection } from '../lookup.ts';
 import { useSubEdit } from './hooks/useSubEdit.ts';
@@ -27,22 +24,6 @@ import { spansOf } from './spans.ts';
 import { useStatus } from './status.ts';
 import { textBlocksOf } from '../../runtime/channels.ts';
 import { PlaybackOverlay } from './playback/PlaybackOverlay.tsx';
-
-/** 空段提示的样式：压在画布中央、不挡命中（画布上的点击仍要落到岛上）。 */
-const EMPTY_HINT: CSSProperties = {
-  position: 'absolute',
-  left: '50%',
-  top: '50%',
-  transform: 'translate(-50%, -50%)',
-  margin: 0,
-  padding: '10px 14px',
-  borderRadius: 8,
-  border: '1px dashed #3a3a46',
-  background: 'rgba(20,20,26,0.85)',
-  color: '#9aa3b2',
-  fontSize: 13,
-  pointerEvents: 'none',
-};
 
 /** 右栏宽度的持久化键：只存这一个数，不进工程文件、不进 store。 */
 const SIDE_W_KEY = 'anim.editor.sideW';
@@ -93,30 +74,33 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       data-sel-shapes={selection.shapes.length}
       data-side={sideOpen ? view : 'closed'}
       style={{
-        gridTemplateColumns: `152px minmax(0, 1fr)${sideOpen ? ` ${sideW}px` : ''}`,
+        gridTemplateColumns: `48px minmax(0, 1fr)${sideOpen ? ` ${sideW}px` : ''}`,
         gridTemplateRows: `var(--h-toolbar) minmax(0, 1fr) ${timelineH}px`,
       }}
     >
-      <Rail
+      <ClipRail
         view={view}
+        open={sideOpen}
+        count={state.scene?.prototypes.length ?? 0}
+        t={t}
+        selectedId={selectedId}
+        stage={stage}
         onView={(next) => {
           setView(next);
           setSideOpen(true);
         }}
-        onOpen={() => {
-          clearRoot();
-          sceneStore.set((prev) => ({ ...prev, root: null }));
-        }}
-        onPaint={() => gotoPaint(t, selectedId, protoOfSelection(stage, t, selectedId))}
         onToggle={() => setSideOpen((prev) => !prev)}
-        open={sideOpen}
-        count={state.scene?.prototypes.length ?? 0}
       />
       <ToolBar playing={playing} t={t} total={total} onUndo={() => void undo.undo()} status={status} onOpenPlayback={() => setPlayback(true)} />
-      <main className="stage" style={{ position: 'relative' }}>
-        {stage === null ? <p className="empty">建素材…</p> : <CanvasArea stage={stage} />}
-        {isBlankCut(cut.clip) ? <p data-testid="stage-empty" style={EMPTY_HINT}>这一段还是空的 —— 右侧「段与素材」里点一个素材，就能在这儿造实例</p> : null}
-      </main>
+      <ClipStage
+        stage={stage}
+        blank={isBlankCut(cut.clip)}
+        onPick={() => {
+          setView('projects');
+          setSideOpen(true);
+        }}
+        onPaint={() => gotoPaint(t, selectedId, protoOfSelection(stage, t, selectedId))}
+      />
       {sideOpen ? <SideColumn shell={shell} onSelectBid={onSelectBid} sideW={sideW} onSideResize={setSideW} /> : null}
       <TimelineRow
         clip={cut.clip}

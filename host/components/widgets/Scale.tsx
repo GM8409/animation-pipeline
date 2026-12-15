@@ -62,7 +62,7 @@ export function Scale({ duration, pxPerSec, step = 1, beats = [] }: ScaleProps) 
             top: 0,
             bottom: 0,
             width: 1,
-            background: '#6b7280',
+            background: 'var(--fg-faint)',
           }}
         />
       ))}

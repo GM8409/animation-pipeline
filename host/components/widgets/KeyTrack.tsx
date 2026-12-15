@@ -35,8 +35,8 @@ export function KeyTrack({ duration, keys, selected, onSelect, t }: KeyTrackProp
             width: 12,
             height: 18,
             padding: 0,
-            background: key.at === selected ? '#59d0ff' : '#6b7280',
-            border: '1px solid #0b0b0f',
+            background: key.at === selected ? 'var(--accent)' : 'var(--fg-faint)',
+            border: '1px solid var(--bg-canvas)',
             borderRadius: 3,
             cursor: 'pointer',
           }}
@@ -45,7 +45,7 @@ export function KeyTrack({ duration, keys, selected, onSelect, t }: KeyTrackProp
       {t === undefined ? null : (
         <div
           data-testid="key-playhead"
-          style={{ position: 'absolute', left: `${(t / span) * 100}%`, top: 0, bottom: 0, width: 1, background: '#e8e8ef' }}
+          style={{ position: 'absolute', left: `${(t / span) * 100}%`, top: 0, bottom: 0, width: 1, background: 'var(--fg)' }}
         />
       )}
     </div>

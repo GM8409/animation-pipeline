@@ -31,7 +31,7 @@ export function blockStyle(at: number, dur: number, pxPerSec: number, action: st
     height: BLOCK_H,
     cursor: 'grab',
     background: TINT[action] ?? '#33333f',
-    borderRadius: 4,
+    borderRadius: 6,
     color: '#e6e6ef',
     fontSize: 11,
     lineHeight: `${BLOCK_H}px`,
@@ -39,7 +39,7 @@ export function blockStyle(at: number, dur: number, pxPerSec: number, action: st
     boxSizing: 'border-box',
     overflow: 'hidden',
     whiteSpace: 'nowrap',
-    outline: selected ? '2px solid #6ea8fe' : '1px solid #3c3c4a',
+    outline: selected ? '2px solid var(--accent)' : '1px solid var(--line-strong)',
     outlineOffset: 1,
     userSelect: 'none',
   };

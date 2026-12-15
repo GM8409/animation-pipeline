@@ -8,16 +8,18 @@
     <title>anim · 剪辑</title>
     <link rel="stylesheet" href="/host/ui/tokens.css" />
     <link rel="stylesheet" href="/host/ui/base.css" />
+    <!-- UI v2 控件观感（按钮 / 坞 / 竖条 48 / 空态 / Toast / Banner）：base 之后加载才盖得住 -->
+    <link rel="stylesheet" href="/host/ui/controls.css" />
     <style>
       /* 四层布局（arch-4 G1）：竖条 | 工具条 / 画布 / 时间轴 | 右栏。
          F11-1 起竖条只管"打开哪个面板"（draw 的 `aside.rail`），模式与播放挪到画布顶上的工具条。
          2026-12-15：底部只留时间轴（高度可拖），属性 / 姿态通道常驻右栏下半。
          不做主题系统、不做响应式（G12）——只有这几个尺寸。 */
       .shell {
-        grid-template-columns: 152px minmax(0, 1fr) 308px;
+        grid-template-columns: 48px minmax(0, 1fr) 308px;
         grid-template-rows: var(--h-toolbar) minmax(0, 1fr) 200px;
       }
-      .rail { grid-row: 1 / 4; grid-column: 1; }
+      .rail48 { grid-row: 1 / 4; grid-column: 1; }
       .toolbar { grid-row: 1; grid-column: 2; }
       .toolbar-gap { flex: 1; }
       .stage { grid-column: 2; grid-row: 2; }
@@ -26,14 +28,49 @@
       .side-column { grid-column: 3; grid-row: 1 / 4; display: flex; flex-direction: column; overflow: hidden; position: relative; border-left: 1px solid var(--line); background: var(--bg-panel); }
       .side-column .side { flex: 1; overflow: auto; border-left: 0; }
       .side-column .docks { border-top: 1px solid var(--line); overflow: auto; max-height: 44%; }
+      /* 右栏分区标题：28 高标题行，与 dock__head 同观感（工程 / 段 / 素材 / 图层 / 选中） */
+      .side h2 {
+        height: 28px;
+        display: flex;
+        align-items: center;
+        margin: 6px 0 2px;
+        padding: 0 6px;
+        color: var(--fg);
+        font-size: var(--t-md);
+        font-weight: 600;
+      }
+      .side h2:first-child { margin-top: 0; }
       /* 时间轴行：只占第三行，高度由壳的内联样式定（可拖）。 */
       .timeline-row { grid-column: 2; grid-row: 3; overflow: hidden; position: relative; border-top: 1px solid var(--line); background: var(--bg-panel); }
+      /* 摄像头竖框 9:16 + 框外半透明蒙版：纯装饰层，pointer-events 全关，不挡画布命中 */
+      .cam-frame { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 1; }
+      .cam-frame__box {
+        position: relative;
+        height: 86%;
+        max-width: 72%;
+        aspect-ratio: 9 / 16;
+        border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+        border-radius: var(--r);
+        box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+      }
+      .cam-frame__tag {
+        position: absolute;
+        top: -24px;
+        left: 4px;
+        color: var(--fg-faint);
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      /* 空段 EmptyState：压在画布中央，整层不挡命中，只有按钮可点 */
+      .stage-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 2; }
+      .stage-empty .empty { pointer-events: none; }
+      .stage-empty__actions { display: flex; gap: 6px; pointer-events: auto; }
       /* 就地放映遮罩：全屏盖住坞与侧栏，渲染走 host/play/playback.ts。 */
-      .playback-mask { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .playback-mask { position: fixed; inset: 0; background: var(--bg-canvas); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; }
       .playback-stage { display: flex; align-items: center; justify-content: center; }
       .playback-stage canvas { max-width: 92vw; max-height: 84vh; display: block; }
-      .playback-error { color: #ef5b5b; padding: 0 16px; text-align: center; }
-      .playback-hint { position: fixed; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center; color: #6b7280; font-size: 11px; }
+      .playback-error { color: var(--danger); padding: 0 16px; text-align: center; }
+      .playback-hint { position: fixed; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center; color: var(--fg-faint); font-size: 11px; }
     </style>
   </head>
   <body>

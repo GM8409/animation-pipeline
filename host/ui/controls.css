@@ -769,6 +769,28 @@
 .rail48__gap { flex: 1; }
 .rail48__sep { width: 20px; height: 1px; margin: var(--gap-1) 0; background: var(--line); }
 .rail48 .rail-ico { width: 16px; height: 16px; display: block; }
+/* 收起 / 展开：测试断言按钮文字含这两个词，9px 小字塞在 32 钮里 */
+.rail48__toggle-word { font-size: 9px; line-height: 1; color: var(--fg-dim); }
+.rail48__item[data-on='1'] .rail48__toggle-word { color: var(--fg); }
+
+/* ── 时间轴：块右端手柄 hover 才显形；热区 8px 保存在组件内联 ──────────────── */
+.behavior-edge { opacity: 0; transition: opacity 120ms linear; }
+.behavior-block:hover .behavior-edge,
+.behavior-edge:hover { opacity: 1; }
+.behavior-edge::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fg-dim);
+}
+
+/* 刻度：10px 极弱字；拍子参考线 1px */
+.scale-tick { color: var(--fg-faint); line-height: 20px; }
+.scale-beat { color: var(--fg-faint); }
 
 /* 检查器左缘的拖宽把手：6px 热区压在边框上，鼠标进来才显形 */
 .grip-v {
