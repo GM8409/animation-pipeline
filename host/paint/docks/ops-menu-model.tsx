@@ -34,7 +34,6 @@ export function menuItem(label: string, run: () => void, disabled = false, reaso
       className="paint-ops-item"
       disabled={disabled}
       title={disabled && reason !== '' ? reason : label}
-      style={{ display: 'block', width: '100%', textAlign: 'left', margin: 0 }}
       onClick={() => {
         if (disabled) return;
         run();

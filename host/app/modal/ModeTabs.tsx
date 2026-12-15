@@ -5,21 +5,22 @@ import type { Mode } from './modes.ts';
 export function ModeTabs({ mode, onSwitch }: { readonly mode: Mode; readonly onSwitch: (next: Mode) => void }) {
   return (
     <>
-      <nav style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+      <nav className="btns mb-8">
         {MODES.map((item) => (
           <button
             key={item.id}
             type="button"
+            className="btn"
             data-testid={`mode-${item.id}`}
             aria-pressed={mode === item.id}
+            data-on={mode === item.id ? '1' : undefined}
             onClick={() => onSwitch(item.id)}
-            style={{ background: mode === item.id ? '#26262f' : 'none', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '2px 8px', cursor: 'pointer' }}
           >
             {item.label}
           </button>
         ))}
       </nav>
-      <p style={{ color: '#6f6f7a', margin: '0 0 6px' }}>{MODES.find((item) => item.id === mode)?.hint}</p>
+      <p className="note">{MODES.find((item) => item.id === mode)?.hint}</p>
     </>
   );
 }

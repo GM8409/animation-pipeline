@@ -24,7 +24,7 @@ export function EdgeSubdivide({ shape, edges, onSubdivide }: {
   };
   return (
     <>
-      <span className="muted" style={{ marginLeft: 4 }}>
+      <span className="muted">
         段数
       </span>
       <input
@@ -39,9 +39,8 @@ export function EdgeSubdivide({ shape, edges, onSubdivide }: {
           const next = Math.round(Number(event.target.value));
           if (Number.isFinite(next)) setN(Math.min(32, Math.max(2, next)));
         }}
-        style={{ width: 52 }}
       />
-      <button type="button" data-testid="paint-subdivide" disabled={!live && edges.length === 0} onClick={run}>
+      <button type="button" className="btn" data-testid="paint-subdivide" disabled={!live && edges.length === 0} onClick={run}>
         细分边
       </button>
     </>

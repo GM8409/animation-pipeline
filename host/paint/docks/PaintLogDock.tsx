@@ -16,11 +16,11 @@ export function PaintLogDock({ entries }: { readonly entries: readonly PaintLogE
       <div
         ref={box}
         data-testid="paint-log"
-        style={{ maxHeight: 160, overflowY: 'auto', fontFamily: 'ui-monospace, monospace', fontSize: 11, lineHeight: '16px' }}
+        className="logbox"
       >
-        {entries.length === 0 ? <p className="muted" style={{ margin: 0 }}>还没有记录：写盘、撤销、建/删都会记一条。</p> : null}
+        {entries.length === 0 ? <p className="muted m0">还没有记录：写盘、撤销、建/删都会记一条。</p> : null}
         {entries.map((entry, index) => (
-          <p key={`${entry.at}-${index}`} data-testid="paint-log-entry" style={{ margin: 0 }}>
+          <p key={`${entry.at}-${index}`} data-testid="paint-log-entry" className="m0">
             <span className="muted">{entry.at}</span> {entry.text}
           </p>
         ))}

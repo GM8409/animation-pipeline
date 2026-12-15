@@ -3,8 +3,8 @@
 // 两个格的给法不一样：静息角 `null` 与 `undefined` 都算没给；骨名只判 `undefined`
 // （`name` 可以显式为 `null`，那是"原型里没写名字"，不是"拿不到原型"）。
 import type { BoneEdit } from '../../../runtime/bones.ts';
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 
 export interface BoneIdentityBlockProps {
@@ -20,7 +20,7 @@ export function BoneIdentityBlock({ bone, path, restAng, name, onBone }: BoneIde
     <>
       {path !== null && restAng !== null && restAng !== undefined && onBone !== undefined ? (
         <Field label="静息角">
-          <NumberInput
+          <NumberField
             label={`${bone} 静息角`}
             testId={`ang-${bone}`}
             value={restAng}

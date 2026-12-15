@@ -2,6 +2,7 @@
 //
 // "（不填）"那一项对应 `undefined`：`ease` / `align` 这类键不填就是默认行为，
 // 硬塞一个默认值写进文件，会把"没说过"变成"说过等于这个"——两种作者意图不该被抹平。
+// 观感走 controls.css 的 .sel + base.css 的原生 select，不写死色值。
 import type { ReactNode } from 'react';
 
 export interface EnumSelectProps {
@@ -17,10 +18,10 @@ const BLANK = '';
 export function EnumSelect({ value, options, onCommit, label, testId }: EnumSelectProps): ReactNode {
   return (
     <select
+      className="sel"
       aria-label={label}
       data-testid={testId}
       value={value ?? BLANK}
-      style={{ background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 2px' }}
       onChange={(event) => onCommit(event.target.value === BLANK ? null : event.target.value)}
     >
       <option value={BLANK}>（不填）</option>

@@ -41,14 +41,14 @@ export function EditPointDock(props: EditPointDockProps) {
         <p className="muted">这块没有最终点集（紧凑矩形或 path）：先展开成 points 才能编辑。</p>
       ) : (
         <>
-          <p className="muted" data-testid="edit-selected-count" style={{ margin: '0 0 2px' }}>
+          <p className="note" data-testid="edit-selected-count">
             已选 {picked} / {total} {unit}
           </p>
-          <p className="muted" style={{ margin: '0 0 6px' }}>
+          <p className="note">
             {editSummaryOf({ name: target.name ?? target.id, count, faceTotal, editSub, point, point2, edges, faces })}
           </p>
           {editSub === 'point' && field !== null ? <FieldBlock field={field} /> : null}
-          <div className="row" style={{ marginBottom: 6, flexWrap: 'wrap', rowGap: 4 }}>
+          <div className="row mb-6 wrap rg-4">
             {editSub === 'point' ? (
               <PointActions point={point} point2={point2} addMode={addMode} add={add} onConnect={props.onConnect} />
             ) : editSub === 'edge' ? (
@@ -80,7 +80,7 @@ export function EditPointDock(props: EditPointDockProps) {
               />
             )}
           </div>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="note">
             {editHintOf(editSub, addMode)}
           </p>
         </>

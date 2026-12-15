@@ -17,26 +17,19 @@ const label = (duration: number): string => `${Number(duration.toFixed(2))}s`;
 export function ClipBar({ spans, currentId, onPick }: ClipBarProps) {
   if (spans.length < 2) return null;
   return (
-    <div className="clip-bar" data-testid="clip-bar" style={{ display: 'flex', gap: 4, alignItems: 'center', marginBottom: 4 }}>
+    <div className="clip-bar pair mb-4" data-testid="clip-bar">
       {spans.map((span) => (
         <button
           key={span.id}
           type="button"
+          className="btn btn--sm"
           data-testid={`clip-chip-${span.id}`}
           data-current={span.id === currentId ? '1' : '0'}
+          data-on={span.id === currentId ? '1' : undefined}
           title={`${span.id}：${span.start.toFixed(2)}s 起，长 ${label(span.duration)}`}
           onClick={() => onPick(span)}
-          style={{
-            background: span.id === currentId ? '#2f2f3a' : 'transparent',
-            color: 'inherit',
-            border: '1px solid #33333d',
-            borderRadius: 4,
-            padding: '1px 6px',
-            fontSize: 11,
-            cursor: 'pointer',
-          }}
         >
-          {span.id} <span style={{ color: '#8a8a96' }}>{label(span.duration)}</span>
+          {span.id} <span className="muted">{label(span.duration)}</span>
         </button>
       ))}
     </div>

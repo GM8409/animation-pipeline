@@ -11,7 +11,7 @@ export function OpsMenuStep({ step, targetName, onStep }: {
       data-testid="paint-ops-step"
       style={{ borderTop: '1px solid #343442', marginTop: 3, padding: '5px 6px 0' }}
     >
-      <label className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+      <label className="muted pair">
         步长
         <input
           type="number"
@@ -23,11 +23,10 @@ export function OpsMenuStep({ step, targetName, onStep }: {
           value={step}
           title="方向键每次移动多少屏幕像素"
           onChange={(event) => onStep(Number(event.target.value))}
-          style={{ width: 62 }}
         />
         px
       </label>
-      <p className="muted" data-testid="paint-ops-step-hint" style={{ margin: '3px 0 0', fontSize: 11 }}>
+      <p className="note" data-testid="paint-ops-step-hint">
         {`方向键移动 ${targetName === '' ? '选中内容' : targetName}`}
       </p>
     </div>

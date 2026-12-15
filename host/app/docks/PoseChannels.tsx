@@ -58,14 +58,15 @@ export function PoseChannels({ clip, instanceId, proto, bones, at, onPose, onCle
 
   return (
     <div data-testid="pose-channels" data-instance={instanceId}>
-      <p style={{ color: '#6f6f7a', margin: '0 0 4px' }}>只读通道：写的是本段行为，不是素材结构。</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }} data-testid="pose-channel-list">
+      <p className="note">只读通道：写的是本段行为，不是素材结构。</p>
+      <div className="btns" data-testid="pose-channel-list">
         {bones.map((bone) => (
           <button
             key={bone.id}
             type="button"
+            className="btn"
             data-testid={`pose-channel-${bone.id}`}
-            data-on={bone.id === picked ? '1' : '0'}
+            data-on={bone.id === picked ? '1' : undefined}
             onClick={() => setPicked(bone.id)}
           >
             {bone.name ?? bone.id}
@@ -73,16 +74,16 @@ export function PoseChannels({ clip, instanceId, proto, bones, at, onPose, onCle
         ))}
       </div>
       {channel === null ? null : (
-        <div style={{ marginTop: 6 }} data-testid="pose-channel-body" data-bone={channel.id}>
-          <div style={{ color: '#6f6f7a' }}>
+        <div className="mt-6" data-testid="pose-channel-body" data-bone={channel.id}>
+          <div className="muted">
             {channel.name ?? channel.id} · 本段 {spans.length} 块
           </div>
           {spans.map((span) => (
             <button
               key={span.bid}
               type="button"
+              className="blockhead"
               data-testid={`pose-track-${span.bid}`}
-              style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', color: 'inherit', border: 0, cursor: 'pointer' }}
               onClick={() => {
                 onSelectBid(span.bid);
                 onSeekLocal(span.at);

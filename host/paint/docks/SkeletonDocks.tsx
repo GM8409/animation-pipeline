@@ -45,8 +45,9 @@ export function SkeletonTreeDock({
           <li key={item.id}>
             <button
               type="button"
+              className="btn"
               data-testid={`paint-bone-${item.id}`}
-              data-on={item.id === bone ? '1' : '0'}
+              data-on={item.id === bone ? '1' : undefined}
               style={{ paddingLeft: 6 + item.depth * 12 }}
               title={`${item.id}｜长 ${Math.round(item.len)}｜静息角 ${Math.round(item.ang)}°`}
               onClick={() => onPick(item.id)}
@@ -107,7 +108,7 @@ export function SkeletonPoseDock({
   const bound = bone === null ? [] : parts.filter((item) => item.bone === bone);
   return (
     <DockFrame id="pose" title="姿态">
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted">
         {tree.length === 0 ? '空骨架：先进入骨架编辑，添加第一条根骨。' : node === null ? '在骨架树里选一根骨，再看它的姿态。' : `当前骨：${node.name ?? node.id}`}
       </p>
       {node === null ? null : (
@@ -117,21 +118,21 @@ export function SkeletonPoseDock({
         </div>
       )}
       <div className="btns">
-        <button type="button" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
+        <button type="button" className="btn" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
           复位姿态
         </button>
-        <button type="button" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
+        <button type="button" className="btn" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
           设为 IK 链
         </button>
-        <button type="button" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
+        <button type="button" className="btn" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
           取消 IK
         </button>
-        <button type="button" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : '0'} disabled={ik === null} onClick={onToggleIk}>
+        <button type="button" className="btn" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : undefined} disabled={ik === null} onClick={onToggleIk}>
           IK {ikOn ? '开' : '关'}
         </button>
       </div>
       {ik === null ? null : (
-        <p className="muted" data-testid="paint-ik-chain">
+        <p className="note" data-testid="paint-ik-chain">
           链：{ik.join(' → ')}
         </p>
       )}
@@ -148,12 +149,12 @@ export function SkeletonPoseDock({
       </button>
       {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件，逐行解绑。
           以前只能在骨架结构坞里翻列表（而且那条路径没接线），这里给的是同一份 `partBindsOf`。 */}
-      <div data-testid="paint-pose-binds" style={{ marginTop: 6 }}>
-        <p className="muted" style={{ margin: '0 0 2px' }}>
+      <div data-testid="paint-pose-binds" className="mt-6">
+        <p className="note">
           已绑定部件
         </p>
         {bound.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="note">
             {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
           </p>
         ) : (
@@ -194,7 +195,7 @@ export function RigDock({
       {tree.length === 0 ? (
         <div>
           <p className="muted">空骨架：点「添加根骨」创建第一条独立骨；骨架可以没有主骨，也可以有多根根骨。</p>
-          <button type="button" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(path, { k: 'root' }) : onAddRoot())}>
+          <button type="button" className="btn" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(path, { k: 'root' }) : onAddRoot())}>
             添加根骨
           </button>
         </div>

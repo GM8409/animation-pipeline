@@ -11,20 +11,22 @@ export function PaintWeightDock({ weight, node, path, onBone }: PaintWeightDockP
   const summary = weight.view;
   return (
     <DockFrame id="weight" title="归点">
-      <div className="row" style={{ alignItems: 'center' }}>
+      <div className="row">
         <span className="muted">方式</span>
         <button
           type="button"
+          className="btn"
           data-testid="paint-weight-method-range"
-          data-on={weight.method === 'range' ? '1' : '0'}
+          data-on={weight.method === 'range' ? '1' : undefined}
           onClick={() => weight.setMethod('range')}
         >
           范围
         </button>
         <button
           type="button"
+          className="btn"
           data-testid="paint-weight-brush"
-          data-on={weight.method === 'brush' ? '1' : '0'}
+          data-on={weight.method === 'brush' ? '1' : undefined}
           disabled={!weight.active && !weight.canActivate}
           title={weight.active ? '退出归点笔刷（回范围）' : (weight.canActivate ? '进入归点笔刷' : weight.reason)}
           onClick={() => weight.setMethod('brush')}
@@ -35,9 +37,9 @@ export function PaintWeightDock({ weight, node, path, onBone }: PaintWeightDockP
           {summary.total} 点 · 单 {summary.one} / 多 {summary.multi} / 空 {summary.off}
         </span>
       </div>
-      {!weight.canActivate && !weight.active ? <p className="muted" style={{ margin: '4px 0' }}>{weight.reason}</p> : null}
+      {!weight.canActivate && !weight.active ? <p className="note">{weight.reason}</p> : null}
       {weight.message === null ? null : (
-        <p className="muted" data-testid="paint-weight-message" style={{ margin: '4px 0', color: '#d8b46a' }}>
+        <p className="note" data-testid="paint-weight-message" style={{ color: 'var(--warn)' }}>
           {weight.message}
         </p>
       )}
@@ -47,7 +49,7 @@ export function PaintWeightDock({ weight, node, path, onBone }: PaintWeightDockP
         <WeightRangeFields weight={weight} node={node} path={path} onBone={onBone} />
       )}
       <WeightOverlays weight={weight} />
-      {node === null ? <p className="muted" style={{ margin: '6px 0 0' }}>先在骨架树里选一根骨。</p> : null}
+      {node === null ? <p className="note">先在骨架树里选一根骨。</p> : null}
     </DockFrame>
   );
 }

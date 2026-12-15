@@ -1,5 +1,5 @@
 // 素材自带透明度（M3-07）：拖动只改本地预览，松手/失焦/键盘松手才写一次盘（一次编辑 = 一步撤销）。
-import { Field } from '../../components/atoms/Field.tsx';
+import { Field } from '../../components/ui/Field.tsx';
 
 export function PartAlphaField({
   part,
@@ -16,9 +16,10 @@ export function PartAlphaField({
   const read = (event: { currentTarget: EventTarget & { value: string } }): number => Number(event.currentTarget.value) / 100;
   return (
     <Field label="透明度">
-      <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <span className="pair">
         <input
           type="range"
+          className="grow"
           data-testid="part-alpha"
           aria-label={`${part} 透明度`}
           title="素材自带的整体透明度（draw `shape.alpha`）：与剪辑里的实例透明度相乘"
@@ -29,9 +30,8 @@ export function PartAlphaField({
           onPointerUp={(event) => onAlphaEnd?.(part, read(event))}
           onKeyUp={(event) => onAlphaEnd?.(part, read(event))}
           onBlur={(event) => onAlphaEnd?.(part, read(event))}
-          style={{ flex: 1 }}
         />
-        <span className="muted" data-testid="part-alpha-value" style={{ width: 38, textAlign: 'right' }}>
+        <span className="muted val" data-testid="part-alpha-value">
           {pct}%
         </span>
       </span>

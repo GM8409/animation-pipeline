@@ -13,8 +13,8 @@ import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Behavior } from '../../../contract/schema/behavior.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
 import { EnumSelect } from '../../components/atoms/EnumSelect.tsx';
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import type { BehaviorPatch } from '../patch.ts';
 import type { SubPatch } from '../patch-subs.ts';
@@ -104,7 +104,6 @@ function MaybeNumber({ field, testId, onCommit }: { field: ParamField; testId: s
       data-testid={testId}
       defaultValue={text}
       placeholder={field.blank ? '未填' : undefined}
-      style={{ width: 72, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
       onChange={(event) => {
         draft.current = event.target.value;
       }}
@@ -135,7 +134,7 @@ function ParamControl({ field, onPatch }: { field: ParamField; onPatch: (path: r
   if (field.kind === 'pair') {
     const pair = Array.isArray(field.value) ? field.value : [null, null];
     return (
-      <span style={{ display: 'flex', gap: 4 }}>
+      <span className="pair">
         {[0, 1].map((i) => (
           <MaybeNumber
             key={i}
@@ -165,7 +164,7 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
   };
 
   if (fields.length === 0) {
-    return <p style={{ color: '#6f6f7a', margin: '2px 0' }}>“{behavior.action}” 没有参数面板（不在 IMPLEMENTED_VERBS 里）</p>;
+    return <p className="note">“{behavior.action}” 没有参数面板（不在 IMPLEMENTED_VERBS 里）</p>;
   }
   return (
     <div data-testid="params-form">
@@ -182,13 +181,12 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
 function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void }) {
   const [verb, setVerb] = useState<AddableVerb>('move');
   return (
-    <div data-testid="add-block-row" style={{ display: 'flex', gap: 4, alignItems: 'center', padding: '4px 0' }}>
+    <div data-testid="add-block-row" className="pair mt-2">
       <select
         aria-label="新块动作"
         data-testid="add-verb"
+        className="sel"
         value={verb}
-        className="control"
-        style={{ flex: 1 }}
         onChange={(event) => setVerb(isAddableVerb(event.target.value) ? event.target.value : 'move')}
       >
         {ADDABLE_VERBS.map((item) => (
@@ -197,13 +195,13 @@ function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void 
           </option>
         ))}
       </select>
-      <button type="button" data-testid="add-block" className="control" onClick={() => onAdd(verb)}>
+      <button type="button" className="btn" data-testid="add-block" onClick={() => onAdd(verb)}>
         加一块
       </button>
       {verb === 'emphasize' ? (
         // `emphasize` 目前只进账本与 `callHash`（`runtime/evaluate.ts` 自注"画面上暂时看不出差别"）。
         // 不说一句的话，人选"强调"、加块、画面纹丝不动，会当成坏了。
-        <span data-testid="verb-note" style={{ color: '#8a8a96', fontSize: 11 }}>
+        <span data-testid="verb-note" className="note">
           暂无画面
         </span>
       ) : null}
@@ -220,53 +218,54 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRe
 
   return (
     <div data-testid="props-dock" data-instance={instanceId} data-count={behaviors.length}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 4 }}>
+      <div className="row">
         <strong data-testid="inspector-title">
-          {instanceId} <span style={{ color: '#6f6f7a' }}>· {proto}</span>
+          {instanceId} <span className="muted">· {proto}</span>
         </strong>
         {onDelete === undefined ? null : (
-          <button type="button" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
+          <button type="button" className="btn btn--danger" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
             删除
           </button>
         )}
       </div>
       {onAdd === undefined ? null : <AddBlockRow onAdd={onAdd} />}
       {behaviors.map((behavior) => (
-        <div key={behavior.bid} data-bid={behavior.bid} style={{ borderTop: '1px solid #1d1d24', padding: '3px 0' }}>
+        <div key={behavior.bid} data-bid={behavior.bid} className="divide">
           <button
             type="button"
+            className="blockhead"
             data-testid={`block-${behavior.bid}`}
             data-open={bid === behavior.bid ? '1' : '0'}
-            style={{ width: '100%', display: 'flex', justifyContent: 'space-between', background: bid === behavior.bid ? '#22222b' : 'transparent', color: 'inherit', border: 0, padding: '2px 0', cursor: 'pointer' }}
+            style={{ background: bid === behavior.bid ? 'var(--bg-hover)' : 'transparent' }}
             onClick={() => onSelectBid(bid === behavior.bid ? null : behavior.bid)}
           >
             <span>{behavior.action}</span>
-            <span style={{ color: '#6f6f7a' }}>
+            <span className="muted">
               {behavior.bid} · {behavior.at}s / {behavior.dur}s
             </span>
           </button>
           {bid === behavior.bid ? (
-            <div style={{ paddingLeft: 6 }} data-testid={`block-form-${behavior.bid}`}>
+            <div className="pl-6" data-testid={`block-form-${behavior.bid}`}>
               <Field label="at">
-                <NumberInput label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
+                <NumberField label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
               </Field>
               <Field label="dur">
-                <NumberInput label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
+                <NumberField label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
               </Field>
               <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
               {behavior.action === 'emphasize' || behavior.action === 'point' ? (
                 // 这两种动作只进账本（`runtime/evaluate.ts` 有自注），参数改了画面也不动。
                 // demo 的 body 段就有一条 `point`、outro 段有一条 `emphasize`：不点明就是"改了没反应"。
-                <p data-testid={`no-picture-${behavior.bid}`} style={{ color: '#8a8a96', fontSize: 11, margin: '2px 0' }}>
+                <p data-testid={`no-picture-${behavior.bid}`} className="note">
                   这个动作只记进账本，画面上暂时看不出来
                 </p>
               ) : null}
               {onRemove === undefined ? null : (
                 <button
                   type="button"
+                  className="btn btn--danger btn--sm mt-4"
                   data-testid={`del-${behavior.bid}`}
                   onClick={() => onRemove(behavior.bid)}
-                  style={{ fontSize: 11, color: '#d16a6a', background: 'transparent', border: '1px solid #3a2a2a', borderRadius: 3, padding: '0 6px', cursor: 'pointer', marginTop: 4 }}
                 >
                   删除这块
                 </button>
@@ -276,7 +275,7 @@ function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRe
         </div>
       ))}
       {status === undefined ? null : (
-        <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
+        <p data-testid="props-status" className="note mt-6">
           {status}
         </p>
       )}

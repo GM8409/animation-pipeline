@@ -30,27 +30,27 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
 
   return (
     <div data-testid="pose-row">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }} data-testid="pose-here" data-bid={here?.bid ?? ''} data-held={held?.bid ?? ''}>
-        <button type="button" data-testid="pose-prev-frame" title="播放头往前一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, -1))}>
+      <div className="pair mt-4" data-testid="pose-here" data-bid={here?.bid ?? ''} data-held={held?.bid ?? ''}>
+        <button type="button" className="btn btn--sm" data-testid="pose-prev-frame" title="播放头往前一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, -1))}>
           ‹ 帧
         </button>
-        <span style={{ color: '#6f6f7a' }}>{(at * 1000).toFixed(0)}ms</span>
-        <button type="button" data-testid="pose-next-frame" title="播放头往后一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, 1))}>
+        <span className="muted">{(at * 1000).toFixed(0)}ms</span>
+        <button type="button" className="btn btn--sm" data-testid="pose-next-frame" title="播放头往后一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, 1))}>
           帧 ›
         </button>
-        <span style={{ color: '#6f6f7a' }}>{here === null ? '此刻无块：写入会新建' : `此刻覆盖 ${here.bid}`}</span>
+        <span className="muted">{here === null ? '此刻无块：写入会新建' : `此刻覆盖 ${here.bid}`}</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+      <div className="pair mt-4">
         <input
           type="number"
           aria-label="姿态角"
           data-testid="pose-deg"
           value={deg}
           onChange={(event) => onDeg(event.target.value)}
-          style={{ width: 64, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
         />
         <button
           type="button"
+          className="btn"
           data-testid="pose-reuse"
           disabled={!canReuse}
           title={held === null ? '此刻之前没有姿态块，无从沿用' : `沿用 ${held.bid} 的 ${held.deg}°（不改播放头）`}
@@ -62,6 +62,7 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
         </button>
         <button
           type="button"
+          className="btn"
           data-testid="pose-write"
           onClick={() => {
             const value = num(deg);
@@ -70,12 +71,12 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
         >
           {here === null ? '在此时刻写姿态' : `改写 ${here.bid}`}
         </button>
-        <button type="button" data-testid="pose-clear" title="删掉本段全部 pose:<骨> 行为块（不只这个实例）" onClick={onClearPose}>
+        <button type="button" className="btn" data-testid="pose-clear" title="删掉本段全部 pose:<骨> 行为块（不只这个实例）" onClick={onClearPose}>
           复位本段姿态
         </button>
       </div>
       {status === undefined ? null : (
-        <p style={{ color: '#6f6f7a', margin: '4px 0 0' }} data-testid="pose-status">
+        <p className="note" data-testid="pose-status">
           {status}
         </p>
       )}

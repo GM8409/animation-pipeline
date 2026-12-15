@@ -5,7 +5,7 @@
 import type { Clip } from '../../contract/schema/clip.ts';
 import type { Box } from '../../contract/types.ts';
 import { Empty } from '../components/atoms/Empty.tsx';
-import { NumberInput } from '../components/atoms/NumberInput.tsx';
+import { NumberField } from '../components/ui/NumberField.tsx';
 import { camBlocksOf } from '../../runtime/channels.ts';
 
 export interface CamDockProps {
@@ -33,23 +33,16 @@ export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, 
   return (
     <section className="cam-dock" data-testid="cam-dock">
       <h2>取景关键帧</h2>
-      <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px' }}>
+      <ul className="list-clean mb-8">
         {blocks.map((item) => (
           <li key={item.at}>
             <button
               type="button"
+              className="btn"
               data-testid="cam-key"
               data-at={item.at}
+              data-on={item.at === keyAt ? '1' : undefined}
               onClick={() => onSelect(item.at)}
-              style={{
-                background: item.at === keyAt ? '#1d3a4a' : '#1e1e26',
-                color: 'inherit',
-                border: '1px solid #2c2c36',
-                borderRadius: 4,
-                padding: '1px 6px',
-                marginRight: 4,
-                cursor: 'pointer',
-              }}
             >
               {item.at}s
             </button>
@@ -61,11 +54,11 @@ export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, 
         <Empty>左边选一个关键帧，或点"在当前时刻加一个"</Empty>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="pair wrap">
             {FIELDS.map((field) => (
-              <label key={field.key} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+              <label key={field.key} className="pair">
                 {field.label}
-                <NumberInput
+                <NumberField
                   label={`cam-${field.key}`}
                   testId={`cam-${field.key}`}
                   value={key.rect[field.key]}
@@ -76,22 +69,22 @@ export function CamDock({ clip, keyAt, onSelect, onPatch, onAdd, onDel, status, 
               </label>
             ))}
           </div>
-          <p className="muted" style={{ margin: '6px 0' }}>
+          <p className="muted">
             {clip.id} · 改数只改这一个关键帧
           </p>
         </>
       )}
 
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button type="button" data-testid="cam-add" onClick={onAdd} disabled={busy}>
+      <div className="btns">
+        <button type="button" className="btn" data-testid="cam-add" onClick={onAdd} disabled={busy}>
           在当前时刻加一个
         </button>
-        <button type="button" data-testid="cam-del" onClick={onDel} disabled={busy || blocks.length <= 1}>
+        <button type="button" className="btn" data-testid="cam-del" onClick={onDel} disabled={busy || blocks.length <= 1}>
           删掉这个
         </button>
       </div>
       {status === undefined ? null : (
-        <p className="muted" data-testid="cam-status" style={{ margin: '6px 0 0' }}>
+        <p className="muted mt-6" data-testid="cam-status">
           {status}
         </p>
       )}

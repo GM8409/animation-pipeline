@@ -1,7 +1,7 @@
 // 描边 / 线宽 / 平滑：P2 从 `PartBox.tsx` 切出。三块都只读 `shape` 与 `stroke`。
 import { useRef } from 'react';
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { parseColor, toHex6, withAlpha } from '../ops/paint-color.ts';
 import type { PartStyle, PartPaint } from './part-box-model.ts';
 
@@ -29,7 +29,7 @@ export function PartStrokeFields({
   return (
     <>
       <Field label="描边">
-        <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <span className="pair">
           <input
             type="checkbox"
             data-testid="part-stroke-on"
@@ -39,17 +39,17 @@ export function PartStrokeFields({
           />
           <input
             type="color"
+            className="swatch"
             data-testid="part-stroke-color"
             aria-label={`${part} 描边色`}
             disabled={stroke === null}
             value={toHex6(stroke ?? parseColor(FALLBACK_STROKE)!)}
             onChange={(event) => onStyle(part, { stroke: withAlpha(event.target.value, stroke?.a ?? 1) })}
-            style={{ width: 34, height: 24, padding: 0, border: 'none', background: 'none' }}
           />
         </span>
       </Field>
       <Field label="线宽">
-        <NumberInput
+        <NumberField
           label={`${part} 线宽`}
           testId="part-line-width"
           value={shape.lineWidth ?? 1}
@@ -60,9 +60,10 @@ export function PartStrokeFields({
       </Field>
       {shape.points === undefined ? null : (
         <Field label="平滑">
-          <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <span className="pair">
             <input
               type="range"
+              className="grow"
               data-testid="part-tension"
               aria-label={`${part} 平滑`}
               min={0}
@@ -75,9 +76,8 @@ export function PartStrokeFields({
               onPointerUp={() => {
                 if (lastTension.current !== null) onStyleCommit?.(part, { tension: lastTension.current });
               }}
-              style={{ flex: 1 }}
             />
-            <span className="muted" style={{ width: 38, textAlign: 'right' }}>
+            <span className="muted val">
               {tensionPct}%
             </span>
           </span>

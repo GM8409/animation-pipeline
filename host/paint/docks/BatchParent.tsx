@@ -22,13 +22,13 @@ export function BatchParent({ picked, nodes, path, onBone }: BatchParentProps) {
   const current = parents.size === 1 ? ([...parents][0] ?? '') : '';
   const value = target ?? current;
   return (
-    <div style={{ margin: '4px 0' }} data-testid="parent-all">
-      <span style={{ color: '#8a8a96', marginRight: 8 }}>{picked.map((ref) => ref.bone).join('、')}</span>
+    <div className="pair my-4" data-testid="parent-all">
+      <span className="muted">{picked.map((ref) => ref.bone).join('、')}</span>
       <select
+        className="sel"
         data-testid="parent-all-select"
         value={value}
         onChange={(event) => setTarget(event.target.value)}
-        style={{ background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
       >
         {options.map((id) => (
           <option key={id} value={id}>
@@ -38,6 +38,7 @@ export function BatchParent({ picked, nodes, path, onBone }: BatchParentProps) {
       </select>
       <button
         type="button"
+        className="btn"
         data-testid="parent-all-apply"
         disabled={path === null || onBone === undefined}
         title={`把 ${picked.length} 根骨一起挂到 ${value === '' ? '根' : value} 下（各自的世界姿态不动）`}
@@ -45,7 +46,6 @@ export function BatchParent({ picked, nodes, path, onBone }: BatchParentProps) {
           if (path === null || onBone === undefined) return;
           onBone(path, { k: 'parentAll', bones: picked.map((ref) => ref.bone), parent: value === '' ? null : value });
         }}
-        style={{ marginLeft: 6, background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 8px' }}
       >
         挂过去
       </button>

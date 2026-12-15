@@ -1,7 +1,7 @@
 // 点状态 / 权重 / 拆出面 / 删除：P2 从 `PartBox.tsx` 切出。
 //
 // 「点状态」两行：上面是拓扑（点 / 面 / 线），下面是权重（draw 的单骨 / 混合 / 无权重）。
-import { Field } from '../../components/atoms/Field.tsx';
+import { Field } from '../../components/ui/Field.tsx';
 import { weightStatusOf } from '../../../runtime/interpreters/fig-weight.ts';
 import type { PartWeightState } from '../../../runtime/interpreters/fig-weight.ts';
 import type { FigProto } from '../../../contract/fig-types.ts';
@@ -47,8 +47,8 @@ export function PartPointFields({
       {faceCount < 2 ? null : (
         <button
           type="button"
+          className="btn btn--block mt-6"
           data-testid="part-face-split"
-          style={{ width: '100%', marginTop: 6 }}
           title="在这块实例上点一个面，它会被拆出新部件（Esc 取消）。要整件复制用「复制部件」"
           onClick={() => onSplitFacePick?.(part)}
         >
@@ -57,8 +57,8 @@ export function PartPointFields({
       )}
       <button
         type="button"
+        className="btn btn--block mt-6"
         data-testid="part-delete"
-        style={{ width: '100%', marginTop: 6 }}
         disabled={deleteAction?.enabled === false}
         title={deleteAction?.reason || '删除选中实例'}
         onClick={() => onDelete(part)}

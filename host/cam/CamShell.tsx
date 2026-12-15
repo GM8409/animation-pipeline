@@ -116,8 +116,8 @@ function CamBody({ stage }: { stage: Stage }) {
         />
       </main>
       <aside className="cam-side">
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10 }}>
-          <button type="button" data-testid="cam-play" onClick={() => dispatchCam({ k: playing ? 'pause' : 'play' })}>
+        <div className="pair mt-10">
+          <button type="button" className="btn" data-testid="cam-play" onClick={() => dispatchCam({ k: playing ? 'pause' : 'play' })}>
             {playing ? '暂停' : '播放'}
           </button>
           <span className="muted">

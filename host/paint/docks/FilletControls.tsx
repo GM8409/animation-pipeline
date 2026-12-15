@@ -87,7 +87,7 @@ function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply }:
 }) {
   return (
     <>
-      <span className="muted" style={{ marginLeft: 4, whiteSpace: 'nowrap' }}>
+      <span className="muted ml-4 nowrap">
         圆角
       </span>
       <input
@@ -119,9 +119,8 @@ function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply }:
           const next = Math.round(Number(event.target.value));
           if (Number.isFinite(next)) onSegs(Math.min(32, Math.max(1, next)));
         }}
-        style={{ width: 52 }}
       />
-      <button type="button" data-testid="paint-fillet-apply" disabled={!canApply} onClick={onApply}>
+      <button type="button" className="btn" data-testid="paint-fillet-apply" disabled={!canApply} onClick={onApply}>
         应用
       </button>
     </>

@@ -25,23 +25,23 @@ export function ViewDock({
 }) {
   return (
     <DockFrame id="view" title="显示 / 视图">
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span className="muted">其他图层</span>
         <input type="checkbox" data-testid="paint-show-others" checked={show.others} disabled title="这份素材还没有图层：不假装有" onChange={() => undefined} />
       </label>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span>坐标轴</span>
         <input type="checkbox" data-testid="paint-show-axes" checked={show.axes} onChange={() => onShow({ ...show, axes: !show.axes })} />
       </label>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span>网格</span>
         <input type="checkbox" data-testid="paint-show-grid" checked={show.grid} onChange={() => onShow({ ...show, grid: !show.grid })} />
       </label>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span>日志</span>
         <input type="checkbox" data-testid="paint-show-log" checked={show.log} onChange={() => onShow({ ...show, log: !show.log })} />
       </label>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span>实色预览</span>
         <input
           type="checkbox"

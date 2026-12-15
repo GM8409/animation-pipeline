@@ -61,27 +61,26 @@ export function SubLane({ clip, pxPerSec, local, selectedBid = null, onSelect, o
   const { laneOf, lanes } = place(shown);
 
   return (
-    <div data-testid="sub-lane" data-count={blocks.length} style={{ marginTop: 6 }}>
+    <div data-testid="sub-lane" data-count={blocks.length} className="mt-6">
       {/* 这一行是坞里的控件，不是轨道：pointerdown 必须挡住。
           轨道的 `trackHandlers` 在 pointerdown 上 `setPointerCapture`，捕获之后按钮收不到
           pointerup、click 根本不会派发——2026-12-15 手测里"点＋字幕没反应"就是这个。 */}
       <div
-        style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 3 }}
+        className="pair pb-3"
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <span style={{ color: '#6f6f7a', fontSize: 11 }}>字幕</span>
+        <span className="note">字幕</span>
         {onAdd === undefined ? null : (
           <button
             type="button"
+            className="btn btn--sm"
             data-testid="add-sub"
-            className="control"
-            style={{ fontSize: 11, padding: '0 6px' }}
             onClick={() => onAdd(local)}
           >
             ＋ 字幕
           </button>
         )}
-        {blocks.length === 0 ? <span style={{ color: '#4f4f58', fontSize: 11 }}>这一段还没有字幕</span> : null}
+        {blocks.length === 0 ? <span className="note">这一段还没有字幕</span> : null}
       </div>
       <BehaviorTrack
         kind="sub"

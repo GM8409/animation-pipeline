@@ -101,7 +101,7 @@ export function TimelineDock({
           {...trackHandlers({ clip, pxPerSec: px, scrubbing, onSeek })}
         >
           <Scale duration={clip.duration} step={stepFor(px)} pxPerSec={px} beats={beats} />
-          <div style={{ marginTop: 6 }}>
+          <div className="mt-6">
             {behaviors.length === 0 ? (
               <Empty>{emptyHint}</Empty>
             ) : (

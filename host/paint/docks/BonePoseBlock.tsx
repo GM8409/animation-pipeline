@@ -4,8 +4,8 @@
 // 所以不出现"这一段没有 pose 行为"的提示——那句话是给剪辑页说的。
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { BehaviorPatch } from '../../app/patch.ts';
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { poseActionOf } from './bone-panel-model.ts';
 
 export interface BonePoseBlockProps {
@@ -21,13 +21,13 @@ export function BonePoseBlock({ clip, bone, behavior, deg, onEdit }: BonePoseBlo
   if (clip === null) return null;
   if (behavior === undefined) {
     return (
-      <p style={{ color: '#6f6f7a', margin: '4px 0' }}>这一段没有 “{action}” 行为：骨选中了，但没人给它姿态。</p>
+      <p className="note">这一段没有 “{action}” 行为：骨选中了，但没人给它姿态。</p>
     );
   }
   return (
     <>
       <Field label="deg">
-        <NumberInput
+        <NumberField
           label={`${bone} deg`}
           testId={`deg-${bone}`}
           value={deg}
@@ -35,7 +35,7 @@ export function BonePoseBlock({ clip, bone, behavior, deg, onEdit }: BonePoseBlo
           onCommit={(next) => onEdit(clip.id, behavior.bid, { params: { deg: next } })}
         />
       </Field>
-      <p style={{ color: '#6f6f7a', margin: '4px 0' }}>
+      <p className="note">
         {behavior.bid} · {behavior.at}s → {behavior.at + behavior.dur}s
       </p>
     </>

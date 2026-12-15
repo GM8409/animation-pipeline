@@ -50,23 +50,24 @@ export function ProtoList({ prototypes, disabled, onCreate, stage, t, selectedId
   return (
     <>
       <h2>素材（点一行 = 在本段造一个实例）</h2>
-      <div data-testid="proto-list" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div data-testid="proto-list" className="stack">
         {prototypes.map((proto) => (
-          <div key={proto.kind} data-testid={`proto-row-${proto.kind}`} style={{ display: 'flex', gap: 4, alignItems: 'stretch' }}>
+          <div key={proto.kind} data-testid={`proto-row-${proto.kind}`} className="pair">
             <button
               type="button"
+              className="btn btn--fill"
               data-testid={`create-${proto.kind}`}
               disabled={disabled}
               onClick={() => onCreate(proto.kind)}
-              style={{ flex: 1, textAlign: 'left', background: 'transparent', border: '1px solid #2c2c36', borderRadius: 4, color: 'inherit', padding: '4px 8px', cursor: disabled ? 'default' : 'pointer' }}
             >
-              <span style={{ fontWeight: 600 }}>{proto.kind}</span> <span className="muted">{proto.engine}</span>
-              <div className="muted" style={{ fontSize: 11 }}>
+              <strong>{proto.kind}</strong> <span className="muted">{proto.engine}</span>
+              <div className="note">
                 {metaOf(proto)} · 本段 {usedOf(proto.kind)} 个实例
               </div>
             </button>
             <button
               type="button"
+              className="btn"
               data-testid={`paint-${proto.kind}`}
               title="去绘画台改这份素材（骨 / 部件 / 绑定都在那边）"
               onClick={() => gotoPaint(t, selectedId, proto.kind)}
@@ -77,10 +78,10 @@ export function ProtoList({ prototypes, disabled, onCreate, stage, t, selectedId
         ))}
       </div>
       <h2>素材入口</h2>
-      <button type="button" data-testid="new-proto" onClick={() => gotoPaint(t, null, null)}>
+      <button type="button" className="btn" data-testid="new-proto" onClick={() => gotoPaint(t, null, null)}>
         从绘画台新建素材
       </button>
-      <p className="muted" style={{ fontSize: 11, margin: '4px 0 0' }}>
+      <p className="note">
         位图 / 视频素材要等原型契约（schema）扩出对应类型才能导入；现在素材都在绘画台里做。
       </p>
     </>

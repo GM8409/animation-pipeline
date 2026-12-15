@@ -56,7 +56,6 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }
           data-testid={`duration-${id}`}
           title="段长（秒）：改小会把越界的块夹到段尾"
           defaultValue={String(duration)}
-          style={{ width: 58, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '0 4px' }}
           onChange={(event) => {
             draft.current = event.target.value;
           }}
@@ -78,10 +77,10 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }
       {onDelete === undefined ? null : (
         <button
           type="button"
+          className="btn btn--sm btn--danger"
           data-testid={`del-segment-${id}`}
           title="删掉这一段（文件留在磁盘，Ctrl+Z 可还原登记）"
           onClick={onDelete}
-          style={{ marginLeft: 6, background: 'transparent', border: '1px solid #2c2c36', borderRadius: 4, color: '#c8c8d0', cursor: 'pointer', padding: '0 5px' }}
         >
           ×
         </button>
@@ -108,15 +107,15 @@ function CarryToggle({
   return (
     <label
       data-testid={`carry-${id}`}
+      className="pair"
       title={count === 0 ? '上一段收尾时没有人在场上：这一段没得接' : '接上一段：把上一段收尾时在场的人接过来（名单现算，不手打）'}
-      style={{ marginLeft: 6, cursor: count === 0 && !on ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}
+      style={{ marginLeft: 6, whiteSpace: 'nowrap', cursor: count === 0 && !on ? 'not-allowed' : 'pointer' }}
     >
       <input
         type="checkbox"
         checked={on}
         disabled={count === 0 && !on}
         onChange={(event) => onChange(event.target.checked)}
-        style={{ marginRight: 2 }}
       />
       接上段
     </label>

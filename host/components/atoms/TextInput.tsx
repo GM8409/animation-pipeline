@@ -2,6 +2,7 @@
 //
 // 多一条：**空串等于"这一项没填"**。`params` 里的可选键（`move.to.mark`、`appear.depth`）
 // 删掉与写成空串是两件事——schema 会拒空串，求值器会把空串当落点名去找。清空就删键。
+// 观感走 controls.css 的 .txt，不写死色值。
 import { useState } from 'react';
 
 export interface TextInputProps {
@@ -28,11 +29,11 @@ export function TextInput({ value, onCommit, label, testId, placeholder }: TextI
     <input
       key={`${label ?? ''}:${value ?? ''}`}
       type="text"
+      className="txt"
       aria-label={label}
       data-testid={testId}
       placeholder={placeholder}
       defaultValue={text}
-      style={{ width: 132, background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 4px' }}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {

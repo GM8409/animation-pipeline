@@ -22,22 +22,22 @@ export function PartBinds({
   readonly path: string | null;
   readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
 }) {
-  if (parts.length === 0) return <p style={{ color: '#6f6f7a', margin: '2px 0' }}>这份素材没有部件</p>;
+  if (parts.length === 0) return <p className="note">这份素材没有部件</p>;
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '2px 0' }}>
-      <span style={{ width: 56, flex: 'none', color: '#8a8a96' }}>部件</span>
-      <div data-testid="part-binds" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+    <div className="field">
+      <span className="field__label">部件</span>
+      <div data-testid="part-binds" className="grow">
         {parts.map((part) => (
-          <div key={part.id} data-testid={`part-${part.id}`} data-bone={part.bone ?? ''} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div key={part.id} data-testid={`part-${part.id}`} data-bone={part.bone ?? ''} className="pair">
             <span style={{ minWidth: 72 }}>{part.id}</span>
-            <span style={{ color: '#6f6f7a', flex: 1 }}>{part.bone ?? '未绑骨'}</span>
+            <span className="muted grow">{part.bone ?? '未绑骨'}</span>
             {bone !== null && onBindPart !== undefined && path !== null ? (
               part.bone === bone ? (
                 <button
                   type="button"
+                  className="btn btn--danger btn--sm"
                   data-testid={`unbind-part-${part.id}`}
                   title={`把 ${part.id} 从 ${bone} 上解绑（几何停在原处，不再跟姿态）`}
-                  style={{ background: '#2b1c1c', color: 'inherit', border: '1px solid #4a2a2a', borderRadius: 4, padding: '1px 6px' }}
                   onClick={() => onBindPart(path, part.id, null)}
                 >
                   解绑
@@ -45,9 +45,9 @@ export function PartBinds({
               ) : (
                 <button
                   type="button"
+                  className="btn btn--sm"
                   data-testid={`bind-part-${part.id}`}
                   title={`把 ${part.id} 绑到 ${bone}（几何不动）`}
-                  style={{ background: '#1c2620', color: 'inherit', border: '1px solid #2a4a34', borderRadius: 4, padding: '1px 6px' }}
                   onClick={() => onBindPart(path, part.id, bone)}
                 >
                   绑到 {bone}

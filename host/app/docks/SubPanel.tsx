@@ -7,8 +7,8 @@
 // 撤销栈会被打字塞满（与 `MaybeNumber` 同一条理由，那头注释里有完整因果）。
 import { useRef } from 'react';
 import type { TextBlock } from '../../../contract/schema/channel.ts';
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { SubStyleFields } from './SubStyleFields.tsx';
 import type { SubPatch } from '../patch-subs.ts';
 
@@ -33,13 +33,13 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
 
   return (
     <div data-testid="sub-panel" data-bid={block.bid} data-live={live ? '1' : '0'}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 4 }}>
+      <div className="row">
         <strong data-testid="inspector-title">
-          字幕 <span style={{ color: '#6f6f7a' }}>· {block.bid}</span>
-          {live ? <span style={{ color: '#f0a35e' }}> · 在播</span> : null}
+          字幕 <span className="muted">· {block.bid}</span>
+          {live ? <span style={{ color: 'var(--warn)' }}> · 在播</span> : null}
         </strong>
         {onRemove === undefined ? null : (
-          <button type="button" data-testid={`del-sub-${block.bid}`} onClick={() => onRemove(block.bid)} style={{ fontSize: 11, color: '#d16a6a' }}>
+          <button type="button" className="btn btn--danger btn--sm" data-testid={`del-sub-${block.bid}`} onClick={() => onRemove(block.bid)}>
             删除
           </button>
         )}
@@ -47,11 +47,11 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
       <Field label="文字">
         <textarea
           key={`${block.bid}:${block.text}`}
+          className="ta"
           data-testid={`sub-text-${block.bid}`}
           aria-label="字幕文字"
           rows={2}
           defaultValue={block.text}
-          style={{ width: '100%', background: '#16161c', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '2px 4px', resize: 'vertical' }}
           onChange={(event) => {
             draft.current = event.target.value;
           }}
@@ -71,15 +71,15 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
         />
       </Field>
       <Field label="at">
-        <NumberInput label={`${block.bid} at`} testId={`sub-at-${block.bid}`} value={block.at} min={0} onCommit={(at) => onPatch({ at })} />
+        <NumberField label={`${block.bid} at`} testId={`sub-at-${block.bid}`} value={block.at} min={0} onCommit={(at) => onPatch({ at })} />
       </Field>
       <Field label="dur">
-        <NumberInput label={`${block.bid} dur`} testId={`sub-dur-${block.bid}`} value={block.dur} min={0.05} onCommit={(dur) => onPatch({ dur })} />
+        <NumberField label={`${block.bid} dur`} testId={`sub-dur-${block.bid}`} value={block.dur} min={0.05} onCommit={(dur) => onPatch({ dur })} />
       </Field>
       <SubStyleFields block={block} onPatch={onPatch} />
-      <p style={{ color: '#4f4f58', margin: '2px 0', fontSize: 11 }}>改文字按回车或点空白处生效（不会每敲一个字写一次盘）。</p>
+      <p className="note">改文字按回车或点空白处生效（不会每敲一个字写一次盘）。</p>
       {status === undefined ? null : (
-        <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
+        <p data-testid="props-status" className="note mt-6">
           {status}
         </p>
       )}

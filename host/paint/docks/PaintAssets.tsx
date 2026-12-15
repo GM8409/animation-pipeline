@@ -29,7 +29,7 @@ export function PaintAssets({
       <ul className="paint-list" data-testid="paint-assets-list">
         {(scene?.prototypes ?? []).map((proto) => (
           <li key={proto.kind}>
-            <button type="button" data-testid={`asset-${proto.kind}`} data-on={proto.kind === kind ? '1' : '0'} onClick={() => onPick(proto.kind)}>
+            <button type="button" className="btn" data-testid={`asset-${proto.kind}`} data-on={proto.kind === kind ? '1' : undefined} onClick={() => onPick(proto.kind)}>
               {proto.kind}
               <span className="badge">{proto.engine === 'fig' ? `${proto.parts.length} 部件` : proto.engine}</span>
             </button>
@@ -37,26 +37,26 @@ export function PaintAssets({
         ))}
         {(scene?.prototypes.length ?? 0) === 0 ? <li className="muted">这个工程还没有素材</li> : null}
       </ul>
-      <div className="row" style={{ marginTop: 6 }}>
-        <button type="button" data-testid="paint-proto-dup" title="复制这份素材（目录一起复制，选中副本）" disabled={kind === null} onClick={() => onProtoDup(kind)}>
+      <div className="btns">
+        <button type="button" className="btn" data-testid="paint-proto-dup" title="复制这份素材（目录一起复制，选中副本）" disabled={kind === null} onClick={() => onProtoDup(kind)}>
           复制
         </button>
-        <button type="button" data-testid="paint-proto-rename" title="重命名这份素材（目录与登记表同名）" disabled={kind === null} onClick={() => onProtoRename(kind)}>
+        <button type="button" className="btn" data-testid="paint-proto-rename" title="重命名这份素材（目录与登记表同名）" disabled={kind === null} onClick={() => onProtoRename(kind)}>
           重命名…
         </button>
-        <button type="button" data-testid="paint-proto-delete" title={count <= 1 ? '至少留一份素材' : '删除这份素材（目录一起删除）'} disabled={kind === null || count <= 1} onClick={() => onProtoDelete(kind)}>
+        <button type="button" className="btn btn--danger" data-testid="paint-proto-delete" title={count <= 1 ? '至少留一份素材' : '删除这份素材（目录一起删除）'} disabled={kind === null || count <= 1} onClick={() => onProtoDelete(kind)}>
           删除
         </button>
       </div>
       <h2>所属工程</h2>
-      <p className="muted" style={{ margin: 0 }} data-testid="paint-project">
+      <p className="muted" data-testid="paint-project">
         {state.root ?? '—'}
       </p>
-      <div className="row" style={{ marginTop: 6 }}>
-        <button type="button" data-testid="paint-new" title="新建工程：开一个空工程（再自己建素材）" onClick={onNewProject}>
+      <div className="btns">
+        <button type="button" className="btn" data-testid="paint-new" title="新建工程：开一个空工程（再自己建素材）" onClick={onNewProject}>
           新建工程
         </button>
-        <button type="button" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpenProject}>
+        <button type="button" className="btn" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpenProject}>
           打开…
         </button>
       </div>

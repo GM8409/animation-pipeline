@@ -32,12 +32,12 @@ export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer 
     if (patches.length > 0) onEdit({ k: 'weightsAll', edits: patches });
   };
   return (
-    <details open style={{ marginTop: 10 }}>
+    <details open className="mt-10">
       <summary>骨架共同能力</summary>
-      <p className="muted" data-testid="paint-bone-batch-count" style={{ margin: '6px 0' }}>
+      <p className="note" data-testid="paint-bone-batch-count">
         {bones.length > 0 ? `共同作用于 ${bones.length} 根骨` : '先选择至少一根骨'}
       </p>
-      <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <label className="row">
         <span>影响半径</span>
         <input
           type="number"
@@ -51,12 +51,13 @@ export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer 
           onChange={(event) => setRadius(event.target.value)}
         />
       </label>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+      <div className="row mt-6">
         <span>
           半径内 <b data-testid="paint-bone-batch-range">{count > 0 ? `${count} 点` : '—'}</b>
         </span>
         <button
           type="button"
+          className="btn"
           data-testid="paint-bone-batch-apply"
           disabled={!enabled || rangedEmpty || count === 0}
           title={applyReason}
@@ -65,7 +66,7 @@ export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer 
           应用
         </button>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+      <label className="row mt-6">
         <span>显示缓冲区</span>
         <input
           type="checkbox"
@@ -74,7 +75,7 @@ export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer 
           onChange={(event) => onShowBuffer(event.target.checked)}
         />
       </label>
-      <p className="muted" style={{ margin: '6px 0 0' }}>
+      <p className="note">
         应用 = 按半径把选中的每根骨写进它绑定实例的点，半径外摘掉这根骨；取消选择不会清掉缓冲区勾选。
       </p>
     </details>

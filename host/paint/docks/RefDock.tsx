@@ -8,7 +8,7 @@ import type { PaintRefHandle } from '../hooks/usePaintRef.ts';
 export function RefDock({ refs }: { readonly refs: PaintRefHandle }) {
   return (
     <DockFrame id="ref" title="参考图">
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
@@ -20,32 +20,33 @@ export function RefDock({ refs }: { readonly refs: PaintRefHandle }) {
             event.currentTarget.value = '';
           }}
         />
-        <span className="muted" data-testid="paint-ref-name" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="muted grow ellipsis" data-testid="paint-ref-name">
           {refs.name}
         </span>
-        <button type="button" data-testid="paint-ref-pick" title="选一张参考图（png / jpg / webp / gif，≤12 MB）" onClick={(event) => {
+        <button type="button" className="btn" data-testid="paint-ref-pick" title="选一张参考图（png / jpg / webp / gif，≤12 MB）" onClick={(event) => {
           const input = event.currentTarget.parentElement?.querySelector<HTMLInputElement>('[data-testid="paint-ref-file"]');
           input?.click();
         }}>
           选择…
         </button>
       </label>
-      <div className="row" style={{ margin: '2px 0' }}>
-        <button type="button" data-testid="paint-ref-cal" title="三线定标：依次点头顶、脚底、身体中线" onClick={refs.startCal} disabled={!refs.ready}>
+      <div className="btns">
+        <button type="button" className="btn" data-testid="paint-ref-cal" title="三线定标：依次点头顶、脚底、身体中线" onClick={refs.startCal} disabled={!refs.ready}>
           三线定标
         </button>
-        <button type="button" data-testid="paint-ref-clear" title="移除参考图（工程文件里也删掉）" onClick={refs.clear} disabled={refs.ref === null}>
+        <button type="button" className="btn" data-testid="paint-ref-clear" title="移除参考图（工程文件里也删掉）" onClick={refs.clear} disabled={refs.ref === null}>
           移除
         </button>
       </div>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span>显示</span>
         <input type="checkbox" data-testid="paint-ref-show" checked={refs.show} onChange={() => refs.setShow(!refs.show)} />
       </label>
-      <label className="row" style={{ margin: '2px 0' }}>
+      <label className="row">
         <span className="muted">透明度</span>
         <input
           type="range"
+          className="grow"
           min={0}
           max={100}
           step={5}
@@ -53,9 +54,9 @@ export function RefDock({ refs }: { readonly refs: PaintRefHandle }) {
           data-testid="paint-ref-alpha"
           onChange={(event) => refs.setAlpha(Number(event.currentTarget.value) / 100)}
         />
-        <span className="muted" data-testid="paint-ref-alpha-value">{Math.round(refs.alpha * 100)}%</span>
+        <span className="muted val" data-testid="paint-ref-alpha-value">{Math.round(refs.alpha * 100)}%</span>
       </label>
-      <p className="muted" style={{ margin: '4px 0 0' }} data-testid="paint-ref-note">
+      <p className="note" data-testid="paint-ref-note">
         {refs.note}
       </p>
     </DockFrame>

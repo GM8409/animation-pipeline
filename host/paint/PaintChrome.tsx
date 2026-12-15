@@ -8,7 +8,7 @@
 // 这个文件只剩"按态挑坞 + 摆公共块（参考图 / 日志 / 视图）"。
 export type PaintView = 'assets' | 'layers';
 
-export { PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
+export { PaintLayoutChrome, PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
 
 export { PaintStage } from './canvas/PaintStage.tsx';
 

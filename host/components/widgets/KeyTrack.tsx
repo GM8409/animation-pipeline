@@ -18,7 +18,7 @@ export function KeyTrack({ duration, keys, selected, onSelect, t }: KeyTrackProp
   return (
     <div
       data-testid="key-track"
-      style={{ position: 'relative', height: 34, background: '#12121a', border: '1px solid #24242c', borderRadius: 4 }}
+      className="key-track"
     >
       {keys.map((key) => (
         <button

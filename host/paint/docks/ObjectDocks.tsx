@@ -31,11 +31,11 @@ export function ObjectDocks(props: PaintDocksProps) {
               : null}
           </ul>
           {found.proto.engine === 'fig' && found.proto.parts.length === 0 ? (
-            <p className="muted" style={{ margin: '6px 0 0' }}>
+            <p className="note">
               空白素材：没有部件可改。加骨在骨架姿态「进入骨架编辑」；加部件属绘画工具组，未做。
             </p>
           ) : part === null ? (
-            <p className="muted" style={{ margin: '6px 0 0' }}>
+            <p className="note">
               点画布上的一块部件（或上面一行）：改它的盒（点集会跟着缩放）。
             </p>
           ) : (

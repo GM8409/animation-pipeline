@@ -4,9 +4,9 @@
 // 而且"字号是比例"这条最容易被人当成 px——单独一个文件好写清。
 import { useRef } from 'react';
 import type { TextBlock } from '../../../contract/schema/channel.ts';
-import { Field } from '../../components/atoms/Field.tsx';
+import { Field } from '../../components/ui/Field.tsx';
 import { EnumSelect } from '../../components/atoms/EnumSelect.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import type { SubPatch } from '../patch-subs.ts';
 
 export interface SubStyleFieldsProps {
@@ -50,7 +50,7 @@ export function SubStyleFields({ block, onPatch }: SubStyleFieldsProps) {
       {/* 字号是"占输出高度的比例"：0.055 ≈ 1080 高的 59px。用相对值而不是 px，
           同一句字幕在 1080 与 720 的输出上都该长得一样大。 */}
       <Field label="字号">
-        <NumberInput
+        <NumberField
           label={`${block.bid} 字号`}
           testId={`sub-size-${block.bid}`}
           value={block.size ?? 0.055}

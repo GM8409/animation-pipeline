@@ -24,7 +24,7 @@ export function LayerOpacity({ layer, onPreview, onCommit }: {
   };
   return (
     <div className="layer-tools" data-testid="paint-layer-opacity-row">
-      <span className="muted" style={{ whiteSpace: 'nowrap' }}>不透明度</span>
+      <span className="muted nowrap">不透明度</span>
       <input
         type="range"
         data-testid="paint-layer-opacity"

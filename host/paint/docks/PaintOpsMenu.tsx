@@ -42,7 +42,7 @@ export function PaintOpsMenu(props: PaintOpsMenuProps) {
           boxShadow: '0 10px 28px rgba(0,0,0,.45)',
         }}
       >
-        <p className="muted" style={{ margin: '2px 6px 4px' }}>
+        <p className="note">
           {count > 0 ? `已选 ${count} 项` : '未选中'}
         </p>
         {menuItem('超级选择', props.onSuperPick)}

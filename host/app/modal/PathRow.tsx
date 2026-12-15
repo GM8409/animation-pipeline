@@ -11,9 +11,10 @@ export function PathRow({
   readonly onEnter: (path: string) => void;
 }) {
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+    <div className="pair mb-6">
       <button
         type="button"
+        className="btn"
         data-testid="up"
         disabled={listing?.parent == null}
         onClick={() => {
@@ -22,7 +23,7 @@ export function PathRow({
       >
         上一级
       </button>
-      <code data-testid="cwd" style={{ color: '#8a8a96', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <code data-testid="cwd" className="muted grow ellipsis">
         {loading ? '…' : (listing?.path ?? '（拿不到路径）')}
       </code>
     </div>

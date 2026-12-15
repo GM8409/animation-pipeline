@@ -52,18 +52,18 @@ export function BonePanel({
         <BonePoseBlock clip={clip} bone={bone} behavior={behavior} deg={deg} onEdit={onEdit} />
       )}
       {diag === null || many ? null : (
-        <p data-testid="bone-diag" style={{ color: '#6f6f7a', margin: '2px 0' }}>
+        <p data-testid="bone-diag" className="note">
           {diag}
         </p>
       )}
       {onClearPose === undefined ? null : (
-        <div style={{ margin: '4px 0' }}>
+        <div className="my-4">
           <button
             type="button"
+            className="btn"
             data-testid="pose-reset"
             title="删掉这一段的全部姿态块（pose:<骨>），骨架回静息"
             onClick={onClearPose}
-            style={{ background: '#22222b', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, padding: '1px 8px' }}
           >
             复位姿态
           </button>
@@ -87,7 +87,7 @@ export function BonePanel({
       {/* 绑定入口只在素材侧（2026-12-12）：clip 里已经没有 `binds` 这个字段，
           剪辑侧不该为了绑一根骨去读骨架结构。 */}
       {status === undefined ? null : (
-        <p data-testid="props-status" style={{ color: '#6f6f7a', marginTop: 6 }}>
+        <p data-testid="props-status" className="note mt-6">
           {status}
         </p>
       )}

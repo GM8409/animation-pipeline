@@ -40,7 +40,7 @@ export interface ScaleProps {
 export function Scale({ duration, pxPerSec, step = 1, beats = [] }: ScaleProps) {
   const ticks = ticksOf(duration, step);
   return (
-    <div className="scale" data-testid="scale" style={{ position: 'relative', height: 20 }}>
+    <div className="scale" data-testid="scale">
       {ticks.map((tick) => (
         <span
           key={tick.at}

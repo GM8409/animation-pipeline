@@ -33,7 +33,7 @@ export function SegmentList({ clips, onJump, onDuration, onAdd, onRemove, canRem
   let start = 0;
   return (
     <>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} data-testid="segment-list" data-count={clips.length}>
+      <ul className="list-clean" data-testid="segment-list" data-count={clips.length}>
         {clips.map((clip, index) => {
           const at = start;
           start += clip.duration;
@@ -60,8 +60,8 @@ export function SegmentList({ clips, onJump, onDuration, onAdd, onRemove, canRem
         })}
       </ul>
       {onAdd === undefined ? null : (
-        <p style={{ margin: '4px 0 0' }}>
-          <button type="button" data-testid="add-segment" disabled={busy} onClick={onAdd} style={{ background: '#1e1e26', color: 'inherit', border: '1px solid #2c2c36', borderRadius: 4, cursor: busy ? 'wait' : 'pointer' }}>
+        <p className="muted">
+          <button type="button" className="btn" data-testid="add-segment" disabled={busy} onClick={onAdd}>
             ＋ 段
           </button>{' '}
           <span className="muted">接到末尾 · 3s</span>

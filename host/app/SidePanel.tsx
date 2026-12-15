@@ -71,15 +71,16 @@ export function SidePanel({
       ) : (
         <>
           <h2>图层（本段）</h2>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} data-testid="instance-list">
+          <ul className="list-clean" data-testid="instance-list">
             {views.length === 0 ? <li className="muted">这一帧没有实例</li> : null}
             {views.map((entry) => (
               <li key={entry.id}>
                 <button
                   type="button"
+                  className="blockhead"
                   data-testid={`instance-${entry.id}`}
                   data-on={selectedIds.includes(entry.id) ? '1' : '0'}
-                  style={{ width: '100%', textAlign: 'left', background: selectedIds.includes(entry.id) ? '#26262f' : 'transparent', color: 'inherit', border: 0, cursor: 'pointer' }}
+                  style={{ background: selectedIds.includes(entry.id) ? 'var(--bg-hover)' : 'transparent' }}
                   onClick={(event) => dispatchSession({ k: 'select', id: entry.id, additive: event.shiftKey })}
                 >
                   {entry.id} <span className="muted">{entry.proto}</span>

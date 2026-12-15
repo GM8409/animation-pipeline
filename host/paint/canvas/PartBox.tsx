@@ -6,8 +6,8 @@
 //
 // P2 再拆：类型与样式推导 → `part-box-model.ts`，填色 / 描边 / 点状态三组字段各一份组件。
 // 这里只剩"外壳"：名称、透明度、盒、绑定行、圆角，再把三组字段按顺序摆好。
-import { Field } from '../../components/atoms/Field.tsx';
-import { NumberInput } from '../../components/atoms/NumberInput.tsx';
+import { Field } from '../../components/ui/Field.tsx';
+import { NumberField } from '../../components/ui/NumberField.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import { PartAlphaField } from './PartAlphaField.tsx';
 import { PartFillFields } from './PartFillFields.tsx';
@@ -30,7 +30,7 @@ export function PartBox(props: PartBoxProps) {
   const radius = def.paint.type === 'shape' ? def.paint.radius : undefined;
   const binds = def.binds !== undefined && def.binds.length > 0 ? def.binds : def.bone === undefined ? [] : [def.bone];
   return (
-    <div data-testid="part-box" data-part={part} style={{ marginTop: 6 }}>
+    <div data-testid="part-box" data-part={part} className="mt-6">
       <Field label="名称">
         <TextInput
           label={`${part} 名称`}
@@ -43,7 +43,7 @@ export function PartBox(props: PartBoxProps) {
       <PartAlphaField part={part} alpha={def.alpha ?? 1} onAlpha={onAlpha} onAlphaEnd={onAlphaEnd} />
       {KEYS.map((key) => (
         <Field key={key} label={key}>
-          <NumberInput
+          <NumberField
             label={`${part} ${key}`}
             testId={`part-${key}`}
             value={box[key]}
@@ -53,22 +53,20 @@ export function PartBox(props: PartBoxProps) {
           />
         </Field>
       ))}
-      {/* 绑定行（draw 的 `#bindInfo` + `#unbindBtn`）：这块实例挂在哪根骨上，能不能一键解除。
-          列表用 div 不用 Field——Field 是 label，里面放按钮会双触发。 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0' }}>
-        <span style={{ width: 56, flex: 'none', color: '#8a8a96' }}>绑定</span>
-        <span className="muted" data-testid="part-bind-status" style={{ flex: 1 }}>
+      {/* 绑定行（draw 的 `#bindInfo` + `#unbindBtn`）：这块实例挂在哪根骨上，能不能一键解除。 */}
+      <Field label="绑定">
+        <span className="muted grow" data-testid="part-bind-status">
           {binds.length === 0 ? '未绑骨（不跟姿态）' : binds.join('、')}
         </span>
         {binds.length === 0 || onUnbind === undefined ? null : (
-          <button type="button" data-testid="part-unbind" title={`把 ${part} 解绑：几何停在原处，不再跟姿态`} onClick={() => onUnbind(part)}>
+          <button type="button" className="btn btn--danger" data-testid="part-unbind" title={`把 ${part} 解绑：几何停在原处，不再跟姿态`} onClick={() => onUnbind(part)}>
             解除
           </button>
         )}
-      </div>
+      </Field>
       {radius === undefined ? null : (
         <Field label="圆角">
-          <NumberInput label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
+          <NumberField label={`${part} 圆角`} testId="part-radius" value={radius} step={2} min={0} onCommit={(next) => onRadius(part, next)} />
         </Field>
       )}
       <PartFillFields part={part} paint={paint} onStyle={onStyle} />

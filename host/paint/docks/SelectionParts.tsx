@@ -2,8 +2,6 @@
 import { AREA_LABEL, AREA_OPS } from './selection-model.ts';
 import type { AreaOp } from '../../../runtime/bones.ts';
 
-const ROW = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } as const;
-
 export function SelectionList({ parts, bones, partLabel, boneLabel, onRemovePart, onRemoveBone }: {
   readonly parts: readonly string[];
   readonly bones: readonly string[];
@@ -13,19 +11,19 @@ export function SelectionList({ parts, bones, partLabel, boneLabel, onRemovePart
   readonly onRemoveBone: (id: string) => void;
 }) {
   return (
-    <ul className="paint-list" data-testid="paint-selection-list" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+    <ul className="paint-list list-clean" data-testid="paint-selection-list">
       {parts.map((id) => (
-        <li key={`p-${id}`} style={ROW}>
+        <li key={`p-${id}`} className="row">
           <span>实例 {partLabel(id)}</span>
-          <button type="button" data-testid={`paint-selection-remove-${id}`} onClick={() => onRemovePart(id)}>
+          <button type="button" className="btn btn--sm" data-testid={`paint-selection-remove-${id}`} onClick={() => onRemovePart(id)}>
             移除
           </button>
         </li>
       ))}
       {bones.map((id) => (
-        <li key={`b-${id}`} style={ROW}>
+        <li key={`b-${id}`} className="row">
           <span>骨 {boneLabel(id)}</span>
-          <button type="button" data-testid={`paint-selection-remove-${id}`} onClick={() => onRemoveBone(id)}>
+          <button type="button" className="btn btn--sm" data-testid={`paint-selection-remove-${id}`} onClick={() => onRemoveBone(id)}>
             移除
           </button>
         </li>
@@ -41,11 +39,11 @@ export function GroupButtons({ groupReason, ungroupReason, onGroup, onUngroup }:
   readonly onUngroup: () => void;
 }) {
   return (
-    <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-      <button type="button" data-testid="paint-selection-group" style={{ flex: 1 }} title={groupReason === '' ? '把选中实例组合' : groupReason} disabled={groupReason !== ''} onClick={onGroup}>
+    <div className="btns btns--grow">
+      <button type="button" className="btn" data-testid="paint-selection-group" title={groupReason === '' ? '把选中实例组合' : groupReason} disabled={groupReason !== ''} onClick={onGroup}>
         组合
       </button>
-      <button type="button" data-testid="paint-selection-ungroup" style={{ flex: 1 }} title={ungroupReason === '' ? '拆开选中的组合' : ungroupReason} disabled={ungroupReason !== ''} onClick={onUngroup}>
+      <button type="button" className="btn" data-testid="paint-selection-ungroup" title={ungroupReason === '' ? '拆开选中的组合' : ungroupReason} disabled={ungroupReason !== ''} onClick={onUngroup}>
         解组
       </button>
     </div>
@@ -58,11 +56,11 @@ export function AreaButtons({ areaReason, onArea, parts }: {
   readonly parts: readonly string[];
 }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 4 }}>
+    <div className="grid-2 mt-4">
       {AREA_OPS.map((op) => {
         const reason = areaReason(op);
         return (
-          <button key={op} type="button" data-testid={`paint-selection-${op}`} title={reason === '' ? AREA_LABEL[op] : reason} disabled={reason !== ''} onClick={() => onArea(op, parts)}>
+          <button key={op} type="button" className="btn" data-testid={`paint-selection-${op}`} title={reason === '' ? AREA_LABEL[op] : reason} disabled={reason !== ''} onClick={() => onArea(op, parts)}>
             {AREA_LABEL[op]}
           </button>
         );

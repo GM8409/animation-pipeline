@@ -46,7 +46,7 @@ export function EditDocks(props: PaintDocksProps) {
       {part !== null && brush !== undefined ? (
         <DockFrame id="edit-brush" title="手绘">
           <BrushPanel brush={brush} onFinish={props.onBrushFinish ?? (() => undefined)} />
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <p className="note">
             {paintPart ? '手绘实例：继续画会追加到这一件（点 / 线 / 面不适用）。' : '几何实例：继续画会作为笔迹挂在它上面。'}
           </p>
         </DockFrame>
