@@ -34,11 +34,14 @@ export interface WriterTarget {
 
 export class SceneError extends Error {
   readonly issues: readonly { path: string; message: string }[];
+  /** 后端响应状态码（409 = 乐观锁撞了）；拿不到就是 undefined。 */
+  readonly status?: number;
 
-  constructor(message: string, issues: readonly { path: string; message: string }[] = []) {
+  constructor(message: string, issues: readonly { path: string; message: string }[] = [], status?: number) {
     super(message);
     this.name = 'SceneError';
     this.issues = issues;
+    this.status = status;
   }
 }
 
@@ -94,7 +97,7 @@ export async function postJson(
     ok?: boolean;
     errors?: { path: string; message: string }[];
   };
-  if (!response.ok || body.ok !== true) throw new SceneError(`${route} ${response.status}`, body.errors ?? []);
+  if (!response.ok || body.ok !== true) throw new SceneError(`${route} ${response.status}`, body.errors ?? [], response.status);
   return body as unknown as Record<string, unknown>;
 }
 

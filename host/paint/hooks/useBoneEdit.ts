@@ -3,11 +3,17 @@
 // 与四个 clip hook 的差别只在"写哪份文件"：这里按 `path` 找原型、改完整份递回 `postDoc`，
 // 写回的那份替换 `scene.prototypes` 里的同一项。**不重载整个工程**——重载会把姿态、播放头
 // 一起打回起点，改一根骨长不该有这种副作用。
+//
+// 2026-12-15：**先上屏、再落盘**。以前是"POST 回来才换内存"，几十到几百毫秒里画布还是旧
+// 原型——拖完部件一松手就弹回起手位置（写盘慢时看着像卡死）。现在本地算出的那份先认，
+// 写盘回来换成服务端回执；写失败才回滚。写盘本身按文件串行（`host/write-queue.ts`），
+// 否则第二次写带着上一次的 base 会被 409 拒掉，画面又"拉回"一次。
 import { useCallback, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../../open-project.ts';
 import { commitProto } from '../../app/commit-proto.ts';
 import { findProto } from '../../lookup.ts';
+import { serialized } from '../../write-queue.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 import { describeShapeEdit } from './bone-edit-text-shape.ts';
@@ -40,6 +46,7 @@ export function useBoneEdit(): BoneEditHandle {
     }
     // 解释器里的拒绝（如“暂不支持绑定多骨”）是同步 throw，必须一起兜住；
     // 只 try 落盘的话它会变成未捕获的 promise rejection，界面上一个字都不显示。
+    let optimistic: Prototype | null = null;
     try {
       const out = editBoneOf(found.proto, change);
       if (out === null) {
@@ -48,21 +55,21 @@ export function useBoneEdit(): BoneEditHandle {
       }
 
       setBusy(true);
-      const result = await commitProto(target, found.path, out.proto, state.hashes[found.path], found.proto);
-      sceneStore.set((prev) => {
-        if (prev.scene === null) return prev;
-        const prototypes = prev.scene.prototypes.map((item) =>
-          item.kind === kind ? result.proto : item,
-        );
-        return {
-          ...prev,
-          scene: { ...prev.scene, prototypes },
-          hashes: { ...prev.hashes, [found.path]: result.hash },
-        };
+      // 先上屏：本地算出来的这份就是人刚拖出来的样子，没有理由让它等网络。
+      optimistic = out.proto;
+      applyProto(kind, out.proto, found.path);
+      // 排队：同一份文件的上一次写还没回来就等着（`base` 是乐观锁，撞上会被 409 拒）。
+      // `base` 在排到队时才读，所以拿到的是上一次写完之后的最新 hash。
+      const result = await serialized(found.path, () => {
+        const fresh = sceneStore.get();
+        return commitProto(target, found.path, out.proto, fresh.hashes[found.path], found.proto);
       });
+      applyProto(kind, result.proto, found.path, result.hash);
       setStatus(describe(change, out.bone, result.ms));
       return { ok: true, bone: out.bone, select: out.select };
     } catch (error) {
+      // 写失败就把上屏那份撤掉（只有内存里还是我们那份时才回滚，别盖掉别人后来的编辑）。
+      if (optimistic !== null) rollbackProto(kind, optimistic, found.proto);
       const text = error instanceof Error ? error.message : String(error);
       setStatus(text.startsWith('绑定失败') ? text : `没写进去：${text}`);
       return { ok: false, bone: null };
@@ -81,6 +88,30 @@ export function useBoneEdit(): BoneEditHandle {
   return { edit, editResult, write, status, busy };
 }
 
+/** 把某份原型换进内存（`hash` 不给就只换内容：乐观上屏时服务端 hash 还不知道）。 */
+function applyProto(kind: string, proto: Prototype, path: string, hash?: string): void {
+  sceneStore.set((prev) => {
+    if (prev.scene === null) return prev;
+    const prototypes = prev.scene.prototypes.map((item) => (item.kind === kind ? proto : item));
+    return {
+      ...prev,
+      scene: { ...prev.scene, prototypes },
+      hashes: hash === undefined ? prev.hashes : { ...prev.hashes, [path]: hash },
+    };
+  });
+}
+
+/** 写盘失败：只在内存里还是"我们上屏的那份"时才退回写之前的版本，别盖掉后来的编辑。 */
+function rollbackProto(kind: string, applied: Prototype, before: Prototype): void {
+  const current = sceneStore.get().scene?.prototypes.find((item) => item.kind === kind);
+  if (current !== applied) return;
+  sceneStore.set((prev) => {
+    if (prev.scene === null) return prev;
+    const prototypes = prev.scene.prototypes.map((item) => (item.kind === kind ? before : item));
+    return { ...prev, scene: { ...prev.scene, prototypes } };
+  });
+}
+
 /** 整份原型的提交（编辑事务「完成」）：从当前 scene 取路径与 hash，写回后替换那一份。 */
 function useProtoWrite(
   setStatus: (value: string | undefined) => void,
@@ -97,22 +128,18 @@ function useProtoWrite(
       return false;
     }
     setBusy(true);
+    // 整份提交也先上屏：点「完成」到写盘回来这一下不该让刚画的东西退回草稿前的样子。
+    applyProto(kind, proto, found.path);
     try {
-      const result = await commitProto(target, found.path, proto, state.hashes[found.path], found.proto);
-      sceneStore.set((prev) => {
-        if (prev.scene === null) return prev;
-        const prototypes = prev.scene.prototypes.map((item) =>
-          item.kind === kind ? result.proto : item,
-        );
-        return {
-          ...prev,
-          scene: { ...prev.scene, prototypes },
-          hashes: { ...prev.hashes, [found.path]: result.hash },
-        };
+      const result = await serialized(found.path, () => {
+        const fresh = sceneStore.get();
+        return commitProto(target, found.path, proto, fresh.hashes[found.path], found.proto);
       });
+      applyProto(kind, result.proto, found.path, result.hash);
       setStatus(`已提交「${kind}」这一轮编辑（${result.ms} ms）`);
       return true;
     } catch (error) {
+      rollbackProto(kind, proto, found.proto);
       const text = error instanceof Error ? error.message : String(error);
       setStatus(text.startsWith('绑定失败') ? text : `没写进去：${text}`);
       return false;

@@ -2,16 +2,17 @@
 //
 // 两件事共用一份 hook：它们是同一个"实例表在文件里"的两端——
 // `addInstance` 加一条 `appear`，`removeInstance` 把它全部行为删掉。
-import { useCallback, useState } from 'react';
+//
+// 2026-12-15 晚：并入 `useWriteThrough` 那条骨架（串行队列 + 409 重读重试）。
+// 以前自己取 `state.hashes[file]` 当 base、不排队，连点两次「＋card」第二次就撞 409。
+import { useCallback } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
-import { sceneStore } from '../../scene-store.ts';
-import { targetOf } from '../../open-project.ts';
 import { commitCreate, commitGroup, commitRemove } from '../commit.ts';
-import { findClip } from '../../lookup.ts';
 import type { CommitResult } from '../commit.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import type { NewInstance } from '../patch.ts';
-import { useSay } from '../status.ts';
+import { landClip } from './land.ts';
+import { useWriteThrough } from './write-through.ts';
 
 export interface InstanceHandle {
   /** 造一个实例；`id` 不给就用 `proto` 名（重名会被 `freshId` 顺延成 `A-2`）。 */
@@ -24,40 +25,25 @@ export interface InstanceHandle {
 }
 
 export function useInstanceEdit(): InstanceHandle {
-  const [say, status] = useSay();
-  const [busy, setBusy] = useState(false);
+  const { run, status, busy } = useWriteThrough();
 
-  /** 三条入口共用的壳：找文件 → 写 → 用写回的那份替换内存 → 记一句状态。`base` 一并透传给 `/op`。 */
+  /** 三条入口共用的壳：骨架排队 + 取当下 base，这里只做 patch → 写 → 用写回的那份替换内存。 */
   const apply = useCallback(
     async (
       clipId: string,
       make: (target: WriterTarget, clip: Clip, file: string, base: string | undefined) => Promise<CommitResult>,
       ok: string,
     ): Promise<boolean> => {
-      const state = sceneStore.get();
-      if (state.scene === null || state.root === null) return false;
-      const target = targetOf(state.root);
-      if (target === null) return false;
-      const { clip, file } = findClip(state.scene, clipId);
-
-      setBusy(true);
-      try {
-        const result = await make(target, clip, file, state.hashes[file]);
-        sceneStore.set((prev) => {
-          if (prev.scene === null) return prev;
-          const clips = prev.scene.clips.map((item) => (item.id === result.clip.id ? result.clip : item));
-          return { ...prev, scene: { ...prev.scene, clips }, hashes: { ...prev.hashes, [file]: result.hash } };
-        });
-        say(`${ok}（${result.ms} ms）`);
-        return true;
-      } catch (error) {
-        say(`没写进去：${error instanceof Error ? error.message : String(error)}`);
-        return false;
-      } finally {
-        setBusy(false);
-      }
+      let okFlag = false;
+      await run(clipId, async ({ clip, file, target, base }) => {
+        const result = await make(target, clip, file, base);
+        landClip(file, result.clip, result.hash);
+        okFlag = true;
+        return `${ok}（${result.ms} ms）`;
+      });
+      return okFlag;
     },
-    [],
+    [run],
   );
 
   const create = useCallback(
