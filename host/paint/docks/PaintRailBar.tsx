@@ -52,7 +52,7 @@ const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 
 /** 胶片：两排孔 + 中间画格。 */
 const ICON_CLIP = 'M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5';
 
-/** 左侧竖条：照 draw 只留 新建素材 / 选择素材 / 图层管理器 / 收起；工程动作归侧栏。 */
+/** 左侧竖条 48（UI v2）：纯图标 + 原生 title 提示，计数做成右下角小角标（稿子 01 帧同款）。 */
 export function PaintRail({
   open,
   view,
@@ -73,50 +73,93 @@ export function PaintRail({
   readonly onNewProto: () => void;
 }) {
   return (
-    <nav className="rail" aria-label="面板" data-testid="paint-rail">
+    <nav className="rail48" aria-label="面板" data-testid="paint-rail">
       <button
         type="button"
-        className="rail-item"
+        className="rail48__item"
         data-testid="paint-new-proto"
         title="新建素材：在这个工程里再建一份空白原型（0 骨 0 部件，再自己画）"
+        aria-label="新建素材"
         onClick={onNewProto}
       >
-        <Icon path={ICON_NEW} />新建素材
+        <Icon path={ICON_NEW} />
       </button>
       <button
         type="button"
-        className="rail-item"
+        className="rail48__item"
         data-testid="paint-assets"
         data-on={open && view === 'assets' ? '1' : '0'}
-        title="选择素材：这一部片用到的原型（一份素材一张骨）"
+        title="选择素材：这一部片用到的原型（一份素材一张骨）· Ctrl+B 收放素材树"
+        aria-label="选择素材"
         onClick={() => onView('assets')}
       >
-        <Icon path={ICON_ASSETS} />选择素材 <span className="rail-count">{count}</span>
+        <Icon path={ICON_ASSETS} />
+        <span className="rail48__badge">{count}</span>
       </button>
       <button
         type="button"
-        className="rail-item"
+        className="rail48__item"
         data-testid="paint-layers"
         data-on={open && view === 'layers' ? '1' : '0'}
         title="图层管理器：这份素材的部件与骨"
+        aria-label="图层管理器"
         onClick={() => onView('layers')}
       >
-        <Icon path={ICON_LAYERS} />图层管理器
+        <Icon path={ICON_LAYERS} />
       </button>
       <button
         type="button"
-        className="rail-item"
+        className="rail48__item"
         data-testid="paint-clip"
         title="去剪辑页：把这份素材放进片子里排（摆位 / 时间轴 / 行为）"
+        aria-label="剪辑 · 排片子"
         onClick={onClip}
       >
-        <Icon path={ICON_CLIP} />剪辑 · 排片子
+        <Icon path={ICON_CLIP} />
       </button>
-      <span className="rail-gap" />
-      <button type="button" className="rail-item rail-collapse" data-testid="paint-toggle" title={open ? '收起主侧栏' : '展开主侧栏'} onClick={onToggle}>
+      <span className="rail48__gap" />
+      <button
+        type="button"
+        className="rail48__item"
+        data-testid="paint-toggle"
+        title={open ? '收起素材树（Ctrl+B）' : '展开素材树（Ctrl+B）'}
+        aria-label={open ? '收起素材树' : '展开素材树'}
+        onClick={onToggle}
+      >
         {open ? '‹' : '›'}
       </button>
     </nav>
+  );
+}
+
+/** 版面零件：检查器左缘的拖宽把手 + 素材树收起后画布左缘的展开把手（UI v2）。 */
+export function PaintLayoutChrome({
+  dockW,
+  treeOpen,
+  onToggleTree,
+}: {
+  readonly dockW: { readonly width: number; readonly dragging: boolean; readonly onGripDown: (event: React.PointerEvent<HTMLElement>) => void };
+  readonly treeOpen: boolean;
+  readonly onToggleTree: () => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className="grip-v"
+        data-testid="paint-docks-grip"
+        data-drag={dockW.dragging ? '1' : undefined}
+        style={{ right: dockW.width }}
+        title="拖动调整检查器宽度（260–360）"
+        aria-label="调整检查器宽度"
+        onPointerDown={dockW.onGripDown}
+      />
+      {treeOpen ? null : (
+        <button type="button" className="tree-reopen" data-testid="paint-tree-reopen" title="展开素材树（Ctrl+B）" onClick={onToggleTree}>
+          ›
+        </button>
+      )}
+    </>
   );
 }
 
@@ -142,7 +185,7 @@ export function PaintToolbar(props: PaintToolbarProps) {
         选择
       </span>
       {!skeleton && !edit ? <BindButton part={part} bindPick={bindPick} bindAction={props.bindAction} onBind={props.onBind ?? (() => undefined)} /> : null}
-      <span className="muted" style={{ marginLeft: 8 }} data-testid="paint-breadcrumb">
+      <span className="muted ml-8" data-testid="paint-breadcrumb">
         {current === null ? '没有素材' : part === null ? current : `${current} · ${part}`}
       </span>
       <span className="toolbar-gap" />

@@ -33,13 +33,14 @@ import type { Box } from '../../contract/types.ts';
 import { PaintCanvas } from './canvas/PaintCanvas.tsx';
 import { ProjectModal } from '../app/ProjectModal.tsx';
 import { PaintSide } from './docks/PaintSide.tsx';
-import { PaintDocks, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
+import { PaintDocks, PaintLayoutChrome, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
 import { docksPropsOf } from './docks/paint-right-props.tsx';
 import { PaintSideBlock } from './docks/PaintSideBlock.tsx';
 import type { PaintView } from './PaintChrome.tsx';
 import type { PaintAddMode, PaintEditSub } from './canvas/paint-points.ts';
 import type { PaintCreateTool } from './ops/paint-create.ts';
 import { usePaintKeys } from './hooks/paint-keys.ts';
+import { useDockWidth, usePaintTree } from './hooks/use-paint-layout.ts';
 import type { PaintMode } from './hooks/paint-keys.ts';
 import { usePaintMode } from './hooks/usePaintMode.ts';
 import { hintOf, statusOf } from './ops/paint-status.ts';
@@ -97,7 +98,7 @@ function PaintEarly() {
 function usePaintState() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   const [kind, setKind] = useState<string | null>(() => urlParamOf('proto'));
-  const [view, setView] = useState<PaintView>('assets'); const [open, setOpen] = useState(true);
+  const [view, setView] = useState<PaintView>('assets'); const { open, setOpen, toggle: toggleTree } = usePaintTree(); const dockW = useDockWidth();
   const [point, setPoint] = useState<number | null>(null); const [point2, setPoint2] = useState<number | null>(null);
   const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]); const [faces, setFaces] = useState<readonly number[]>([]);
   /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
@@ -171,7 +172,7 @@ function usePaintState() {
   const { pull, pullMsg, togglePull, pullPart } = usePaintPull(mode, kind, actions.onPartPull);
   /** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
   const focusLayer = (layerId: string): void => focusLayerOf(scene, pose, setFocus, layerId);
-  return { state, kind, setKind, view, setView, open, setOpen, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, dockW, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, setCreateTool, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: draft.commit, cancelDraft: draft.cancel, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, scene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) draft.reset(); }); } };
 }
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
 export type PaintState = ReturnType<typeof usePaintState>;
@@ -181,7 +182,7 @@ export type PaintState = ReturnType<typeof usePaintState>;
  */
 function PaintBody() {
   const paint = usePaintState();
-  const { view, setView, open, setOpen, bone, part, setPart, selParts, selBones, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
+  const { view, setView, open, setOpen, toggleTree, dockW, bone, part, setPart, selParts, selBones, layer, mode, setMode, skeleton, edit, editSub, setEditSub, fit, newProto, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
   const { current, total } = scene;
   // M3-10 日志：状态栏每出一条新话就记一条（去重与上限在 `usePaintLog`，这里只递文案）。
   const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? paint.createNote ?? statusOf(paint)));
@@ -193,23 +194,29 @@ function PaintBody() {
   useEffect(() => { if (detail !== undefined) pushLog(detail); }, [detail, pushLog]);
   return (
     <div
-      className="shell" data-testid="paint-shell" data-state="ready"
+      className="shell"
+      data-testid="paint-shell"
+      data-state="ready"
       data-kind={current ?? ''}
       data-bone={bone ?? ''}
       data-part={part ?? ''}
       data-mode={mode}
       data-side={open ? view : 'closed'}
-      style={{ gridTemplateColumns: `120px ${open ? '220px' : '0px'} minmax(0, 1fr) 300px` }}
+      /* 树收起来（Ctrl+B）画布从 892 撑到 1092；检查器宽度用户拖过就按拖的来（260–360）。 */
+      data-tree={open ? 'on' : 'off'}
+      style={{ gridTemplateColumns: `48px ${open ? '200px' : '0px'} minmax(0, 1fr) ${dockW.width}px` }}
     >
       <PaintRail
         open={open}
         view={view}
         count={total}
         onView={(next) => { setView(next); setOpen(true); }}
-        onToggle={() => setOpen((prev) => !prev)}
+        onToggle={toggleTree}
         onClip={() => gotoPage('app')}
         onNewProto={newProto}
       />
+      {/* 检查器左缘的拖宽把手 + 树收起后的展开把手 */}
+      <PaintLayoutChrome dockW={dockW} treeOpen={open} onToggleTree={toggleTree} />
       <PaintToolbar
         skeleton={skeleton}
         edit={edit}

@@ -49,9 +49,13 @@ describe('绘画台', () => {
   it('竖条照 draw：新建素材 / 选择素材 / 图层管理器 / 去剪辑，没有模式键与工程动作', () => {
     mount(createElement(PaintRail, { open: true, view: 'assets', count: 3, onView: () => undefined, onToggle: () => undefined, onClip: () => undefined, onNewProto: () => undefined }));
     const rail = document.querySelector('[data-testid="paint-rail"]') as HTMLElement;
-    expect(rail.textContent).toContain('新建素材');
-    expect(rail.textContent).toContain('选择素材');
-    expect(rail.textContent).toContain('图层管理器');
+    // UI v2 起竖条 48 是纯图标（文字只留 title / aria-label），所以这四条按无障碍名核，
+    // 不再按 textContent 核——"这四件事在不在"没变，变的是它们怎么显示。
+    const nameOf = (id: string): string | null => rail.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-label') ?? null;
+    expect(nameOf('paint-new-proto')).toBe('新建素材');
+    expect(nameOf('paint-assets')).toBe('选择素材');
+    expect(nameOf('paint-layers')).toBe('图层管理器');
+    expect(nameOf('paint-clip')).toBe('剪辑 · 排片子');
     expect(rail.querySelector('[data-testid="paint-to-edit"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-new"]')).toBeNull();
     expect(rail.querySelector('[data-testid="paint-object"]')).toBeNull();

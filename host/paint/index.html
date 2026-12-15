@@ -8,21 +8,27 @@
     <!-- 变量层与共用外壳（host/ui/）：配色/字阶/控件观感只在那边定义一次 -->
     <link rel="stylesheet" href="/host/ui/tokens.css" />
     <link rel="stylesheet" href="/host/ui/base.css" />
+    <!-- UI v2 的控件观感（按钮 / 段控 / 输入 / 坞 / 竖条 48 / 拖宽把手）：base 之后加载才盖得住 -->
+    <link rel="stylesheet" href="/host/ui/controls.css" />
     <style>
-      /* 四层（B8f 起与 draw 同向）：竖条 | 侧栏 | 画布 | 右侧坞；工具条在画布顶上。
+      /* 四层（UI v2）：竖条 48 | 素材树 200 | 画布 | 检查器 300（可拖到 360）；工具条在画布顶上。
          坞按模式切（对象态 = 素材概览；骨架态 = 骨架树 / 姿态；编辑·骨架 = 骨架结构）。
-         这里只写"这一页怎么摆"，配色与控件观感在 host/ui/。 */
+         这里只写"这一页怎么摆"，配色与控件观感在 host/ui/ 里。 */
       .shell {
-        grid-template-columns: 120px 220px minmax(0, 1fr) 300px;
+        position: relative;
+        grid-template-columns: 48px 200px minmax(0, 1fr) 300px;
         grid-template-rows: var(--h-toolbar) minmax(0, 1fr) var(--h-status);
       }
+      /* 树收起（Ctrl+B）：第二列收成 0，画布从 892 撑到 1092 */
+      .shell[data-tree='off'] { grid-template-columns: 48px 0 minmax(0, 1fr) 300px; }
+      .shell[data-tree='off'] .side { display: none; }
       .rail { grid-row: 1 / 4; grid-column: 1; }
       .toolbar { grid-row: 1; grid-column: 3; }
       .toolbar-gap { flex: 0 0 0; }
       .toolbar [data-testid="paint-breadcrumb"] { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .toolbar [data-testid="paint-selected"] { flex: 0 0 auto; white-space: nowrap; }
-      /* 底部状态行：左边一句提示，右边当前状态；与 draw 的 stats / hint 同位置。 */
-      .statusbar { grid-column: 2 / 5; grid-row: 3; display: flex; align-items: center; gap: var(--gap-3);
+      /* 底部状态行只压在画布列上（竖条 + 树 + 检查器各自到底）。 */
+      .statusbar { grid-column: 3; grid-row: 3; display: flex; align-items: center; gap: var(--gap-3);
         padding: 0 10px; border-top: 1px solid var(--line); background: var(--bg-panel); min-width: 0; font-size: var(--t-sm); }
       .statusbar .hint-text { color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .statusbar .status-main { margin-left: auto; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -33,8 +39,12 @@
       .docks .dock { border-top: 1px solid var(--line); }
       .docks .dock:first-child { border-top: 0; }
       .docks button { white-space: nowrap; }
-      .side { grid-row: 1 / 4; grid-column: 2; border-right: 1px solid var(--line); }
-      .side-head { display: flex; align-items: center; justify-content: space-between; }
+      /* 素材树 200：头部与工具条同高，列表行 24，滚动只发生在树身上（检查器与画布各自滚） */
+      .side { grid-row: 1 / 4; grid-column: 2; display: flex; flex-direction: column; padding: 0;
+        border-right: 1px solid var(--line); }
+      .side-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2);
+        height: var(--h-toolbar); padding: 0 var(--gap-2) 0 10px; border-bottom: 1px solid var(--line); }
+      .side-head h2, .side-head strong { margin: 0; color: var(--fg); font-size: var(--t-md); font-weight: 600; }
       .side-add { padding: 0 6px; line-height: 18px; font-size: var(--t-lg); }
       .side button[data-on="1"] { border-color: var(--accent); background: var(--accent-weak); color: var(--fg); }
       .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
