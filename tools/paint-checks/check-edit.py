@@ -5,17 +5,36 @@
 ⑨ 滚轮缩放后进编辑 fit 一次；编辑态内部点选不重 fit（__paintView vs __paintFit）。
 ⑩ 实色勾选框对象态可勾、编辑态禁用；编辑态当前件 0.6 半透明。
 ⑪ 拖边 = 两端点一起平移；拖面 = 整面顶点一起平移（__paintPoints 读位移）。
+
+素材口径（m0check 夹具 · proto=arm）：upperArm 32 点单面，边 0-1 在左端尖部。
 """
+import os
 import pathlib
-import shutil
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "docs" / "shots"))
+
+# runner 经 --vite-port / --writer-port 传 SHOTS_VITE_PORT / SHOTS_WRITER_PORT；本地手跑给默认 5288 / 5180
+os.environ.setdefault("SHOTS_VITE", "http://localhost:" + os.environ.get("SHOTS_VITE_PORT", "5288"))
+os.environ.setdefault("SHOTS_WRITER", "http://127.0.0.1:" + os.environ.get("SHOTS_WRITER_PORT", "5180"))
 
 from playwright.sync_api import sync_playwright
+from _stage import (
+    click_part,
+    click_scene,
+    drag_scene,
+    fit_of,
+    move_scene,
+    paint_url,
+    part_center,
+    scene_center,
+    view_of,
+)
 
-REPO = pathlib.Path(r"E:\github\animation-pipeline")
-DEMO = REPO / "projects" / "demo"
-CHECK = REPO / "projects" / "_paintcheck"
-BASE = "http://localhost:5299/host/paint/index.html"
-WRITER = "&writer=http://127.0.0.1:5181&proto=badge"
+ROOT = os.environ.get("SHOTS_PROJECT", "E:/github/animation-pipeline/projects/_m0check")
+if not pathlib.Path(ROOT).is_absolute():
+    ROOT = str(REPO / ROOT)
 SHOTS = REPO / "docs" / "shots"
 
 results = []
@@ -30,18 +49,6 @@ def shot(page, name):
     page.screenshot(path=str(SHOTS / f"2026-12-15-paint-{name}.png"))
 
 
-def fit_of(page):
-    return page.evaluate("() => window.__paintFit || null")
-
-
-def view_of(page):
-    return page.evaluate("() => window.__paintView || null")
-
-
-def local_to_page(page, box, fit, x, y):
-    return (box["x"] + x * fit["scale"] + fit["ox"], box["y"] + y * fit["scale"] + fit["oy"])
-
-
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=2)
@@ -49,25 +56,21 @@ with sync_playwright() as p:
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
 
-    if CHECK.exists():
-        shutil.rmtree(CHECK)
-    shutil.copytree(DEMO, CHECK)
-    page.goto(f"{BASE}?root={CHECK}{WRITER}")
+    page.goto(paint_url(ROOT, proto="arm"))
+    page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
     page.wait_for_timeout(1500)
 
-    box = page.locator('[data-testid=paint-canvas]').bounding_box()
     fit = fit_of(page)
-    body = page.evaluate("() => window.__paintPart && window.__paintPart('body')")
 
     # ── ⑦ 对象态不画骨点：截图留证 ──────────────────────────────
     shot(page, "object-no-bones")
 
     # ── ⑨ 先滚轮放大，再进编辑 → fit 一次回来 ──────────────────
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    move_scene(page, *scene_center(page))
     page.mouse.wheel(0, -600)
     page.wait_for_timeout(300)
     zoomed = view_of(page)
-    page.mouse.click(*local_to_page(page, box, zoomed, body["x"], body["y"]))
+    click_part(page, "upperArm")
     page.wait_for_timeout(200)
     page.click('[data-testid=paint-edit]')
     page.wait_for_timeout(400)
@@ -78,9 +81,8 @@ with sync_playwright() as p:
           f"zoom={zoomed and round(zoomed['scale'],3)} edit={after_edit and round(after_edit['scale'],3)} fit={round(fit['scale'],3)}")
 
     # 编辑态内部点选不重 fit
-    pts = page.evaluate("() => window.__paintPoints && window.__paintPoints('body')")
-    px, py = local_to_page(page, box, after_edit, pts[0][0], pts[0][1])
-    page.mouse.click(px, py)
+    pts = page.evaluate("() => window.__paintPoints && window.__paintPoints('upperArm')")
+    click_scene(page, pts[0][0], pts[0][1])
     page.wait_for_timeout(300)
     after_pick = view_of(page)
     check("⑨ 编辑态点选不重 fit", after_pick is not None and abs(after_pick["scale"] - after_edit["scale"]) < 1e-6,
@@ -96,21 +98,17 @@ with sync_playwright() as p:
     page.keyboard.press("Digit2")
     page.wait_for_timeout(200)
     mid = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]
-    ex, ey = local_to_page(page, box, after_edit, mid[0], mid[1])
-    page.mouse.click(ex, ey)
+    click_scene(page, mid[0], mid[1])
     page.wait_for_timeout(200)
     shot(page, "edge-highlight")
 
     # ── ⑪ 拖边 = 两端点一起平移 ────────────────────────────────
-    before = page.evaluate("() => window.__paintPoints && window.__paintPoints('body')")
-    page.mouse.move(ex, ey)
-    page.mouse.down()
-    page.wait_for_timeout(80)
-    page.mouse.move(ex + 20, ey, steps=4)
-    page.wait_for_timeout(80)
-    page.mouse.up()
+    before = page.evaluate("() => window.__paintPoints && window.__paintPoints('upperArm')")
+    fit = fit_of(page)
+    # 原口径：屏幕右移 20 CSS px；局部位移 = 20 / scale（拖起点即边中点）
+    drag_scene(page, mid[0], mid[1], 20 / fit["scale"], 0, steps=4)
     page.wait_for_timeout(500)
-    after = page.evaluate("() => window.__paintPoints && window.__paintPoints('body')")
+    after = page.evaluate("() => window.__paintPoints && window.__paintPoints('upperArm')")
     moved = [i for i, (a, b) in enumerate(zip(before, after)) if abs(b[0] - a[0]) > 1e-4 or abs(b[1] - a[1]) > 1e-4]
     check("⑪ 拖边只动两端点（0、1）", moved == [0, 1], f"moved={moved}")
     if moved == [0, 1]:
@@ -122,16 +120,12 @@ with sync_playwright() as p:
     # ── ⑪ 拖面 = 整面顶点一起平移 ──────────────────────────────
     page.keyboard.press("Digit3")
     page.wait_for_timeout(200)
-    before = page.evaluate("() => window.__paintPoints && window.__paintPoints('body')")
-    cx, cy = local_to_page(page, box, after_edit, body["x"], body["y"])
-    page.mouse.move(cx, cy)
-    page.mouse.down()
-    page.wait_for_timeout(80)
-    page.mouse.move(cx + 15, cy - 10, steps=4)
-    page.wait_for_timeout(80)
-    page.mouse.up()
+    before = page.evaluate("() => window.__paintPoints && window.__paintPoints('upperArm')")
+    cx, cy = part_center(page, "upperArm")
+    # 原口径：屏幕右移 15、上移 10 CSS px；局部位移 = 像素 / scale
+    drag_scene(page, cx, cy, 15 / fit["scale"], -10 / fit["scale"], steps=4)
     page.wait_for_timeout(500)
-    after = page.evaluate("() => window.__paintPoints && window.__paintPoints('body')")
+    after = page.evaluate("() => window.__paintPoints && window.__paintPoints('upperArm')")
     deltas = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(before, after)]
     nonzero = [i for i, d in enumerate(deltas) if abs(d[0]) > 1e-4 or abs(d[1]) > 1e-4]
     check("⑪ 拖面整面 32 点都动", len(nonzero) == len(before), f"moved={len(nonzero)}/{len(before)}")

@@ -1,0 +1,394 @@
+[shots] writer 重启：projects/_m0check @ 5180
+[shots] vite 起了：5288
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m0/m0-check.py … open {"kind": "arm"}
+bind-row {"text": "upper", "has-unbind": true}
+pose-binds {"text": "已绑定部件\n\n部件\nupperArm\nupper\n解绑"}
+edit-mode {"mode": "edit"}
+after-edit {"status": "编辑中 · 未保存（点「完成」才写盘）", "done-enabled": true}
+after-ctrl-z {"mode": "edit", "status": "已撤销一步（编辑会话）", "redo-disabled": false}
+after-ctrl-shift-z {"status": "编辑中 · 未保存（点「完成」才写盘）", "redo-disabled": true}
+object-undo {"status": "还没有可撤销的写盘（工程层不进撤销，只有文档层有 .bak）"}
+green（15s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-dissolve.py … before {"count": "已选 1 / 7 边", "dock": "▾ 线属性  已选 1 / 7 边  board：6 个点 · 2 个面（0-1）  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+after {"status": "编辑中 · 未保存（点「完成」才写盘）", "count": "已选 0 / 6 边", "dock": "▾ 线属性  已选 0 / 6 边  board：6 个点 · 1 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+undo {"count": "已选 0 / 7 边", "dock": "▾ 线属性  已选 0 / 7 边  board：6 个点 · 2 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+green（11s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-edge-points.py … before {"count": "已选 1 / 7 边", "dock": "▾ 线属性  已选 1 / 7 边  board：6 个点 · 2 个面（0-1）  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+after {"count": "已选 0 / 3 边", "dock": "▾ 线属性  已选 0 / 3 边  board：4 个点 · 0 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+undo {"count": "已选 0 / 7 边", "dock": "▾ 线属性  已选 0 / 7 边  board：6 个点 · 2 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。"}
+green（10s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-face-delete.py … picked {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：6 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑（面）：点面内选中 · Delete 只删面，边界留成 wire"}
+delete {"count": "已选 0 / 1 面", "dock": "▾ 面属性  已选 0 / 1 面  board：6 个点 · 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo1 {"count": "已选 0 / 2 面", "dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "已撤销一步（编辑会话）"}
+repicked {"count": "已选 1 / 2 面", "status": "已撤销一步（编辑会话）"}
+clean {"count": "已选 0 / 1 面", "dock": "▾ 面属性  已选 0 / 1 面  board：6 个点 · 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo2 {"count": "已选 0 / 2 面", "dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "已撤销一步（编辑会话）"}
+green（12s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-face-melt.py … pick-first {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：6 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。"}
+pick-second {"count": "已选 2 / 2 面", "dock": "▾ 面属性  已选 2 / 2 面  board：6 个点 · 2 个面，第 1 / 2 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire"}
+dissolve {"count": "已选 0 / 1 面", "dock": "▾ 面属性  已选 0 / 1 面  board：6 个点 · 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo-dissolve {"dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "已撤销一步（编辑会话）"}
+repick {"count": "已选 1 / 2 面"}
+melt {"dock": "▾ 面属性  已选 0 / 1 面  board：4 个点 · 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo-melt {"dock": "▾ 面属性  已选 0 / 2 面  board：6 个点 · 2 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "已撤销一步（编辑会话）"}
+green（11s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-face-pick.py … select {"part": "board", "rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"]]}
+button: 拆出面…
+enter {"label": "点一个面…（Esc 取消）"}
+pick {"rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part4", "board · 分片shape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"]], "part": "part4", "status": "已提交一次编辑（146.5 ms）"}
+label-after {"label": null}
+undo {"rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"]], "part": "", "status": "已撤销上一版（78 ms）"}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-face-split.py … pick {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：6 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "parts": []}
+split {"dock": "▾ 面属性  已选 0 / 1 面  board · 分片：4 个点 · 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "parts": [], "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo {"dock": null, "parts": [], "status": "已撤销一步（编辑会话）"}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-fill.py … idle {"count": "已选 0 / 7 边", "disabled": true}
+subdivided {"count": "已选 0 / 14 边"}
+one-edge {"disabled": true}
+three-edges {"count": "已选 3 / 14 边", "disabled": false}
+reject {"status": "选中的边里有面边：只能从独立边（wire）建面", "count": "已选 0 / 14 边"}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-fillet.py … before {"count": "已选 2 / 7 边", "dock": "▾ 线属性  已选 2 / 7 边  board：6 个点 · 2 个面（0-1 / 1-2）  增加中点 自由加点 删除内面 段数 细分边 圆角 20% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细", "status": "编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线"}
+two-edges {"edges": [[0, 1], [1, 2]], "count": "已选 2 / 7 边", "status": "编辑（线）：点线选中 · Shift 加减选 · 成环后「删除内面」· Delete 删线"}
+pct30 {"count": "已选 0 / 11 边", "dock": "▾ 线属性  已选 0 / 11 边  board：10 个点 · 2 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 30% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+pct40 {"count": "已选 0 / 11 边", "dock": "▾ 线属性  已选 0 / 11 边  board：10 个点 · 2 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 40% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo1 {"count": "已选 0 / 7 边", "dock": "▾ 线属性  已选 0 / 7 边  board：6 个点 · 2 个面  增加中点 自由加点 删除内面 段数 细分边 圆角 40% 应用 融并边 删边+端点 从选中边建面  点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围", "status": "已撤销一步（编辑会话）"}
+face-picked {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：6 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 20% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "已撤销一步（编辑会话）"}
+face-pct30 {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：16 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 30% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+face-apply-then-40 {"count": "已选 1 / 2 面", "dock": "▾ 面属性  已选 1 / 2 面  board：76 个点 · 2 个面，第 1 个面  删除整面 删面清边 消融面 融并面 拆出选中面 圆角 40% 应用  点面内选中；Delete 只删面，边界留成 wire。", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+green（13s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m1/m1-subdivide.py … before {"count": "已选 0 / 7 边", "dock": "细分边"}
+edge-hit {"count": "已选 1 / 7 边", "has-sub": true}
+after-8 {"detail": "已选 0 / 14 边", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+after-4 {"detail": "已选 0 / 10 边", "status": "编辑中 · 未保存（点「完成」才写盘）"}
+undo {"once": "已选 0 / 14 边", "twice": "已选 0 / 7 边"}
+green（10s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-brush-append.py … start {"part1_strokes": 3, "rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"]]}
+hand-append-on {"note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批", "mode": "edit", "point_disabled": ""}
+hand-drawn {"note": "1 笔待处理 · 完成后追加到「手绘 1」"}
+hand-append {"before": 3, "after": 4, "status": "已提交「twoquad」这一轮编辑（52.8 ms）"}
+geo-append-on {"note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批"}
+geo-append {"board_strokes": 4, "status": "已提交「twoquad」这一轮编辑（38.9 ms）"}
+green（13s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-brush.py … brush-on {"note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批", "rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"]]}
+strokes {"note": "1 笔待处理 · 完成后生成手绘实例"}
+done {"rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"], ["dock-part-part4", "手绘 4paint"]], "part": "part4", "status": "已提交一次编辑（38.9 ms）"}
+clear {"rows": [["dock-part-part2", "手绘 2paint"], ["dock-part-board", "boardshape"], ["dock-part-part1", "手绘 1paint"], ["dock-part-part3", "手绘 3paint"], ["dock-part-part4", "手绘 4paint"]], "same": true, "note": "按住左键作画；完成后生成手绘实例，或清空丢弃本批"}
+green（10s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-eraser.py … two {"note": "1 笔待处理 · 完成后生成手绘实例"}
+eraser-on {"note": "按住左键在笔迹上擦：整笔删除（半径 = 粗细 4）。", "brush_on": null}
+whole {"note": "1 笔待处理 · 完成后生成手绘实例"}
+fine {"note": "1 笔待处理 · 完成后生成手绘实例"}
+done {"status": "已提交一次编辑（79.4 ms）", "ink_before": 3, "ink_after": 4}
+edit-erase {"before": 3, "after": 2, "status": "已提交「twoquad」这一轮编辑（26.9 ms）"}
+green（11s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-field.py … before {"points": [[12.810626600000006, -2.9839075199999883], [112.8106266, -2.9839075199999883], [112.8106266, 97.01609248000001], [12.810626600000006, 97.01609248000001], [212.8106266, -2.9839075199999883], [212.8106266, 97.01609248000001]]}
+dock {"field_btn": true}
+field-on {"r": "14", "note": "编辑（点）：拖点移动 · Shift 点第二个点可连接 · 双击边加中点 · Delete 删选中点"}
+dragged {"status": "编辑中 · 未保存（点「完成」才写盘）"}
+after {"status": "已提交「twoquad」这一轮编辑（31 ms）", "moved": true, "points": [[48.4755, 23.7648], [112.8106, -2.9839], [112.8106, 97.0161], [12.8106, 97.0161], [212.8106, -2.9839], [212.8106, 97.0161]]}
+undo {"disabled": false, "reverted": true, "points": [[12.810626600000006, -2.9839075199999883], [112.8106266, -2.9839075199999883], [112.8106266, 97.01609248000001], [12.810626600000006, 97.01609248000001], [212.8106266, -2.9839075199999883], [212.8106266, 97.01609248000001]]}
+paint-part {"field_btn": false}
+edge-sub {"field_btn": false}
+back-point {"field_btn": true}
+green（14s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-stroke-rotate.py … before {"box": {"x": 0, "y": 0, "w": 72, "h": 88}, "rot": null, "pivot": null}
+selected {"data_part": "part1"}
+after {"snap": {"box": {"x": 0, "y": 0, "w": 72, "h": 88}, "rot": 90, "pivot": [36, 44]}, "status": "已提交一次编辑（50.8 ms）"}
+undo {"snap": {"box": {"x": 0, "y": 0, "w": 72, "h": 88}, "rot": null, "pivot": null}, "status": "已撤销上一版（76 ms）"}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-stroke-transform.py … before {"box": {"x": 0, "y": 0, "w": 72, "h": 88}, "strokes": 3, "first": [[2, 2], [17.999999999999993, 18]], "width": 4}
+selected {"data_part": "part1"}
+after-resize {"after": {"box": {"x": 0, "y": 0, "w": 100, "h": 110}, "strokes": 3, "first": [[2.7777777777777777, 2.5], [24.99999999999999, 22.5]], "width": 5.270462766947299}, "boards": {"part2": {"x": 44, "y": 41.52000000000001, "w": 32.8, "h": 11.200000000000003}, "board": {"x": 12.810626600000006, "y": -2.9839075199999883, "w": 200, "h": 100}, "part1": {"x": 0, "y": 0, "w": 100, "h": 110}, "part3": {"x": 66.158656, "y": 4.565092079999986, "w": 66.5757148, "h": 55.5329416}}, "status": "已改部件 part1 的盒 → 100×110（42.6 ms）"}
+shrink {"after": {"box": {"x": -20.000004529209285, "y": -18.000012463757706, "w": 100, "h": 110}, "strokes": 3, "first": [[-17.222226751431506, -15.500012463757706], [4.999995470790704, 4.499987536242294]], "width": 5.270462766947299}, "status": "已改部件 part1 的盒 → 100×110（38.2 ms）"}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m2/m2-stroke-undo.py … start {"strokes": 3}
+draft {"disk": 3}
+committed {"strokes": 5}
+undo-commit {"strokes": 3, "status": "已撤销上一版（75 ms）"}
+erased {"before": 3, "after": 2}
+undo-erase {"strokes": 3}
+batch {"before": 2, "after": 3, "status": "已撤销上一版（91 ms）"}
+undo-batch {"ids": ["upperArm", "foreArm"], "status": "已撤销上一版（58 ms）"}
+green（17s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-layer-batch.py … start {"layers": [["layer2", true, false], ["layer1", true, false], ["layer3", null, false]]}
+hide {"layers": [["layer2", false, false], ["layer1", false, false], ["layer3", false, false]], "status": "已提交一次编辑（37.2 ms）"}
+show {"layers": [["layer2", true, false], ["layer1", true, false], ["layer3", true, false]]}
+lock {"layers": [["layer2", true, true], ["layer1", true, true], ["layer3", true, true]], "status": "已提交一次编辑（38.4 ms）"}
+unlock {"layers": [["layer2", true, false], ["layer1", true, false], ["layer3", true, false]]}
+undo-unlock {"layers": [["layer2", true, true], ["layer1", true, true], ["layer3", true, true]]}
+redo-unlock {"redo_disabled": true, "layers": [["layer2", true, true], ["layer1", true, true], ["layer3", true, true]]}
+before-move {"up_disabled": false, "down_disabled": false}
+moved {"layers": ["layer2", "layer3", "layer1"], "status": "已撤销上一版（69 ms）"}
+green（13s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-layer-focus.py … rows {"count": 3, "ids": ["paint-layer-focus-layer3", "paint-layer-focus-layer1", "paint-layer-focus-layer2"]}
+empty-layer {"buttons": [["paint-layer-focus-layer4", true], ["paint-layer-focus-layer3", true], ["paint-layer-focus-layer1", false], ["paint-layer-focus-layer2", false]]}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-layer-opacity.py … start {"layers": [["layer2", null], ["layer1", null], ["layer3", null]], "slider": "100", "center": "122,162,255"}
+dragging-30 {"on_disk": [["layer2", null], ["layer1", null], ["layer3", null]], "label": "30%", "center": "49,63,95"}
+set-30 {"layers": [["layer2", null], ["layer1", 0.3], ["layer3", null]], "label": "30%", "center": "49,63,95", "status": "已提交一次编辑（38.8 ms）"}
+undo {"layers": [["layer2", null], ["layer1", null], ["layer3", null]], "label": "100%", "center": "122,162,255"}
+green（11s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-layer-pull.py … start {"parts": {"part2": "layer2", "board": "layer1", "part1": "layer1", "part3": "layer1"}, "pull_disabled": false}
+pick-mode {"status": "滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态", "on": "1"}
+pulled {"parts": {"part2": "layer2", "part1": "layer1", "part3": "layer1", "board": "layer2"}, "status": "已提交一次编辑（32.5 ms）", "on": "0"}
+undo {"parts": {"part2": "layer2", "board": "layer1", "part1": "layer1", "part3": "layer1"}}
+locked {"pull_disabled": true, "title": "当前图层已锁定，先解锁"}
+green（12s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-log.py … default {"logPanel": 0, "checkbox": false}
+shown {"entries": 1, "text": "17:44:53 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态"}
+deleted {"parts": ["part2", "part1", "part3"], "logTail": "17:44:53 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n17:44:55 已提交一次编辑（51.2 ms）"}
+undone {"parts": ["part2", "board", "part1", "part3"], "logTail": "17:44:53 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n17:44:55 已提交一次编辑（51.2 ms）\n\n17:44:56 已撤销上一版（74 ms）"}
+hidden-again {"logPanel": 0, "canvas": 1}
+{
+  "default_hidden": true,
+  "shown_after_check": true,
+  "delete_logged": true,
+  "delete_changed_fixture": true,
+  "undo_restored": true,
+  "undo_logged": true,
+  "hidden_again": true
+}
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-nudge.py … menu-no-selection {"menu": 0, "step_row": 0}
+pick {"part": "board"}
+menu-selected {"step_row": 1, "step": "1", "hint": "方向键移动 board"}
+arrows {"before": {"x": 12.810626600000006, "y": -2.9839075199999883, "w": 200, "h": 100}, "after_right2": {"x": 16.26, "y": -2.9839, "w": 200, "h": 100}, "after_left1": {"x": 14.5144, "y": -2.9839, "w": 200, "h": 100}}
+undo-one-press {"box": {"x": 16.26, "y": -2.9839, "w": 200, "h": 100}}
+locked-layer {"selected": "board", "before": {"x": 16.26, "y": -2.9839, "w": 200, "h": 100}, "after": {"x": 16.26, "y": -2.9839, "w": 200, "h": 100}}
+edit-no-point {"mode": "edit", "points_unchanged": true}
+edit-pick-point {"spot": [16.26, -2.9839], "count": "已选 1 / 6 点"}
+edit-nudged {"points": [[16.26, -2.9839], [116.26, -2.9839], [116.26, 97.0161], [16.26, 97.0161], [216.26, -2.9839]]}
+green（18s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-palette.py … start {"fill": "#7aa2ff", "token": "", "px": [122, 162, 255], "blue_px": 152197}
+pick-navy {"fill": "#2f4d6e", "token": "", "px": [47, 77, 110], "blue_px": 117, "status": "已改部件 board 的画法（78.2 ms）"}
+undo {"fill": "#7aa2ff", "px": [122, 162, 255]}
+read-token {"fill": "white", "token": "white", "px": [255, 255, 255]}
+green（12s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-part-alpha.py … start {"alpha": null, "slider": "100", "blue_px": 152197}
+during-drag {"alpha_on_disk": null, "label": "40%", "blue_px": 179, "status": "滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态"}
+drag-40 {"alpha": 0.4, "label": "40%", "blue_px": 179, "status": "已提交一次编辑（30.6 ms）"}
+undo-one-write {"alpha": null, "label": "100%", "blue_px": 152197, "selection_after_undo": ""}
+alpha-0 {"alpha": 0, "blue_px": 8}
+green（12s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-part-move.py … start {"parts": ["part2", "board", "part1", "part3"], "by_layer": {"layer2": ["part2"], "layer1": ["board", "part1", "part3"]}, "groups": {"layer2": [], "layer1": [], "layer3": []}}
+cross-layer {"dt_types": ["application/x-paint-part"], "parts": ["board", "part1", "part3", "part2"], "by_layer": {"layer1": ["board", "part1", "part3", "part2"]}, "groups": {"layer2": [], "layer1": [], "layer3": []}, "status": "已提交一次编辑（82 ms）"}
+undo-cross {"parts": ["part2", "board", "part1", "part3"], "by_layer": {"layer2": ["part2"], "layer1": ["board", "part1", "part3"]}, "groups": {"layer2": [], "layer1": [], "layer3": []}}
+same-layer-below {"status": "已撤销上一版（77 ms）", "parts": ["part2", "part1", "board", "part3"], "by_layer": {"layer2": ["part2"], "layer1": ["part1", "board", "part3"]}, "groups": {"layer2": [], "layer1": [], "layer3": []}}
+same-layer-above {"parts": ["part2", "board", "part1", "part3"], "by_layer": {"layer2": ["part2"], "layer1": ["board", "part1", "part3"]}, "groups": {"layer2": [], "layer1": [], "layer3": []}}
+locked {"part2_draggable": "false"}
+green（13s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m3/m3-ref.py … dock {"fileName": "选择图片…", "note": "定标：依次点头顶、脚底、身体中线，自动换算出角色空间。", "alpha": "45%"}
+uploaded {"ref": {"url": "media/ref/62127fa79e051dbf.png", "name": "ref-fixture.png", "calibrated": false, "scale": 1, "x0": 0, "y0": 0}, "note": "定标 1/3：点头顶位置", "files": ["62127fa79e051dbf.png"]}
+during-cal {"note": "脚底 y=560，再点中线"}
+calibrated {"ref": {"url": "media/ref/62127fa79e051dbf.png", "name": "ref-fixture.png", "calibrated": true, "scale": 0.21739131014113752, "x0": -289.46436695615023, "y0": 113.72593776655344}, "note": "定标完成：图身高对齐素材高（0.22×）"}
+pixels {"before": 0, "after": 1118, "median": 259}
+show-alpha {"hidden": 0, "back": 1118, "zero": 0, "full": 1136, "label": "100%"}
+zoom-follows-view {"median": 259, "zoom_median": 243}
+cleared {"has_ref": false, "files": [], "note": "已移除参考图"}
+page-errors {"errors": []}
+{
+  "uploaded_calibrated_false": true,
+  "uploaded_in_media": true,
+  "calibrated_true": true,
+  "behind_changed": true,
+  "behind_green": true,
+  "hidden_back_to_bg": true,
+  "zero_back_to_bg": true,
+  "full_green": true,
+  "clear_removes_ref": true,
+  "zoom_follows_view": true,
+  "clear_removes_file": true,
+  "no_page_errors": true
+}
+green（16s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/m4/m4-proto.py … loaded {"kind": "arm", "dup": false, "rename": false}
+selected {"kind": "arm", "dup": false, "delete": false}
+duplicated {"kinds": ["arm", "twoquad", "arm 副本"], "dir": true, "copyKind": "arm 副本", "selected": "arm 副本"}
+renamed {"kinds": ["arm", "twoquad", "limb"], "oldGone": true, "newDir": true, "newKind": "limb", "selected": "limb"}
+deleted {"kinds": ["arm", "twoquad"], "dirGone": true, "listCount": 0, "selected": "arm", "log": "17:46:15 滚轮缩放 · 空白拖框选 · 中键 / 空格拖平移 · 双击适配 · Tab 切态\n\n17:46:16 复制素材完成：arm 副本\n\n17:46:17 重命名素材完成：limb\n\n17:46:18 删除素材完成：limb"}
+{
+  "auto_selected_on_load": true,
+  "enabled_with_selection": true,
+  "dup_dir_and_kind": true,
+  "dup_selected": true,
+  "rename_four_places": true,
+  "delete_dir_and_row": true,
+  "delete_falls_back": true,
+  "logged": true
+}
+green（8s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/p2/baseline-frames.py … baseline-t1_854.png {'canvas': [1920, 1080]}
+baseline-t2_562.png {'canvas': [1920, 1080]}
+baseline-t3_0.png {'canvas': [1920, 1080]}
+green（7s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] docs/shots/p2/ops-menu.py … object-rmb {"open": false, "text": ""}
+click-outside {"open": false}
+esc-close {"opened": false, "after": false}
+step-changed {"before": "1", "after": "4", "menu": true}
+green（8s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-bind.py …   ok   探针：upperArm 中心可读  {'x': 60, 'y': 0}
+  ok   A 进拾取骨态：状态栏=拾取骨  status=对象 · 拾取骨 · 点骨架上的骨完成绑定
+  ok   A 进拾取骨态：提示=点骨  hint=绑定拾取（点骨）：点骨架上的骨，把已选实例挂上去；Esc / 右键 / 点空退出。
+  ok   A 拾取态光标=crosshair  crosshair
+  ok   A Esc 退出拾取  bind data-on=0
+  ok   A 右键退出拾取  bind data-on=0
+  ok   A2 点骨后退出拾取态并落绑 upper  status=已把 1 块绑到 upper（几何没动，41.5 ms）
+  ok   B 进拾取实例态：状态栏=拾取实例  status=对象 · 拾取实例 · 点画布上的实例完成绑定
+  ok   B 进拾取实例态：提示=点实例  hint=绑定拾取（点实例）：点画布上的实例，把已选骨挂上去；Esc / 右键 / 点空退出。
+  ok   B 点实例后退出拾取态并落绑  status=已把 1 块绑到 fore（几何没动，47.9 ms）
+page errors: []
+
+=== 10/10 条通过 ===
+green（13s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-dpr.py …   ok   后备缓冲宽 ≈ CSS × dpr  backing=1784 css=892 ratio=2.000 dpr=2
+  ok   后备缓冲高 ≈ CSS × dpr  backing=1872 css=936 ratio=2.000 dpr=2
+page errors: []
+对比图已存：2026-12-15-paint-check-dpr-compare.png
+
+=== 2/2 条通过 ===
+green（7s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-edit.py …   ok   ⑨ 进编辑 fit 一次（scale 回到适配）  zoom=3.097 edit=2.816 fit=2.816
+  ok   ⑨ 编辑态点选不重 fit  scale=2.816
+  ok   ⑩ 实色勾选框存在
+  ok   ⑩ 编辑态实色框禁用  disabled=True
+  ok   ⑪ 拖边只动两端点（0、1）  moved=[0, 1]
+  ok   ⑪ 两端点位移相同（整体平移）  d0=(7.1031, 0) d1=(7.1030999999999995, 0.0)
+  ok   ⑪ 拖面整面 32 点都动  moved=32/32
+  ok   ⑪ 整面顶点同一位移（整体平移）  d0=(5.3274, -3.5516000000000005)
+page errors: []
+
+=== 8/8 条通过 ===
+green（11s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-field.py …   ok   探针：upperArm 中心可读  {'x': 60, 'y': 0}
+  ok   引力场开关打开（data-on=1）  data-on=1
+  ok   探针：upperArm 点集可读（32 点）
+  ok   落盘后点集仍可读
+
+  圈半径 R = 124.9 px（fieldR=14% × 短边 892）
+  已动 16 点，最大屏幕距离 63.0 px（应 ≤ R）
+    点0: dist=  16.6px  位移=  8.50
+    点1: dist=  16.7px  位移=  8.48
+    点2: dist=  16.9px  位移=  8.43
+    点3: dist=  17.1px  位移=  8.35
+    点4: dist=  17.4px  位移=  8.25
+    点5: dist=  17.6px  位移=  8.14
+  未动 16 点，最小屏幕距离 313.5 px（应 > R）
+    点8: dist= 313.5px  位移=  0.00
+    点9: dist= 317.3px  位移=  0.00
+    点10: dist= 320.9px  位移=  0.00
+    点11: dist= 324.1px  位移=  0.00
+    点12: dist= 326.8px  位移=  0.00
+    点13: dist= 328.7px  位移=  0.00
+  ok   已动点全部在圈内（max dist ≤ R）
+  ok   圈外点一步未动（min dist > R）
+  ok   至少有 1 点被带动
+page errors: []
+
+=== 7/7 条通过 ===
+green（10s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-live.py …   ok   平滑滑块存在
+  ok   12 步 input 不落盘（POST /op = 0）  writes=0
+  ok   松手只落 1 次盘  writes=1
+  ok   落盘 tension 已写（拖到近满 → 1.4~1.6）  tension=1.57
+  ok   撤销一层即回原值（无 12 层堆叠）  tension=None
+page errors: []
+
+=== 5/5 条通过 ===
+green（9s）
+[shots] 夹具复位：fixtures\m0check → projects/_m0check
+
+[shots] tools/paint-checks/check-small.py …   ok   kind 兜底：标题不是「未选素材」  title=图层（arm）
+  ok   kind 兜底：图层列表非空  rows=3
+  ok   ?proto= 时 arm 选中  asset-arm on=True
+  ok   ?proto= 时标题为 arm  title=图层（arm）
+  ok   ① 矩形落件后工具退出（data-on=0）  rect data-on=False
+  ok   ① 状态栏不再报矩形工具  status=已生成「矩形 1」 · 未保存（完成才写盘）
+  ok   ① 完成后再点画布工具不复活  rect data-on=False
+  ok   ① 丢弃：工具保留  rect data-on=True
+  ok   ① 丢弃：状态栏有提示  status=没有落下部件：拖框要拉出明显尺寸，工具仍在
+  ok   ② 中键拖动没拖出笔迹（无「笔待处理」）  note=按住左键作画；完成后生成手绘实例，或清空丢弃本批
+  ok   光标：对象 hover = default  default
+  ok   光标：按住空格 = grab  grab
+  ok   光标：画笔激活 = default  default
+  ok   光标：创建矩形 = default  default
+  ok   光标：骨架 hover = default  default
+page errors: []
+
+=== 15/15 条通过 ===
+green（19s）
+
+[shots] 36 条：绿 36 / 已知红 0 / 意外 0 / 已知红转绿 0
+[shots] 明细：C:\Users\Lenovo\AppData\Local\Temp\shots-last-run.json
+[shots] 跑完记得 `git checkout -- docs/shots` 并清掉脚本副产物 png

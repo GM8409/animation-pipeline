@@ -2,18 +2,27 @@
 
 口径：拖动滑块只进预览（preview.show），不写盘；松手 onStyleCommit 才 bones.edit 一次。
 旧行为是每 input 一次 POST /op（36 步 = 36 条撤销）。
+
+素材口径（m0check 夹具 · proto=arm）：upperArm 32 点单面，平滑滑块在对象态属性坞。
 """
 import json
+import os
 import pathlib
-import shutil
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "docs" / "shots"))
+
+# runner 经 --vite-port / --writer-port 传 SHOTS_VITE_PORT / SHOTS_WRITER_PORT；本地手跑给默认 5288 / 5180
+os.environ.setdefault("SHOTS_VITE", "http://localhost:" + os.environ.get("SHOTS_VITE_PORT", "5288"))
+os.environ.setdefault("SHOTS_WRITER", "http://127.0.0.1:" + os.environ.get("SHOTS_WRITER_PORT", "5180"))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_part, paint_url
 
-REPO = pathlib.Path(r"E:\github\animation-pipeline")
-DEMO = REPO / "projects" / "demo"
-CHECK = REPO / "projects" / "_paintcheck"
-BASE = "http://localhost:5299/host/paint/index.html"
-WRITER = "&writer=http://127.0.0.1:5181&proto=badge"
+ROOT = os.environ.get("SHOTS_PROJECT", "E:/github/animation-pipeline/projects/_m0check")
+if not pathlib.Path(ROOT).is_absolute():
+    ROOT = str(REPO / ROOT)
 
 results = []
 
@@ -24,13 +33,13 @@ def check(name, ok, detail=""):
 
 
 def proto_points():
-    p = CHECK / "prototypes" / "badge" / "proto.json"
+    p = pathlib.Path(ROOT) / "prototypes" / "arm" / "proto.json"
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def body_tension(proto):
+def part_tension(proto):
     for part in proto["parts"]:
-        if part["id"] == "body":
+        if part["id"] == "upperArm":
             return part["paint"].get("tension")
     return None
 
@@ -42,21 +51,14 @@ with sync_playwright() as p:
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
 
-    if CHECK.exists():
-        shutil.rmtree(CHECK)
-    shutil.copytree(DEMO, CHECK)
-    page.goto(f"{BASE}?root={CHECK}{WRITER}")
+    page.goto(paint_url(ROOT, proto="arm"))
+    page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
     page.wait_for_timeout(1500)
 
     writes = []
     page.on("request", lambda r: writes.append(r.url) if r.method == "POST" and "/op" in r.url else None)
 
-    fit = page.evaluate("() => window.__paintFit")
-    body = page.evaluate("() => window.__paintPart && window.__paintPart('body')")
-    box = page.locator('[data-testid=paint-canvas]').bounding_box()
-    bx = box["x"] + body["x"] * fit["scale"] + fit["ox"]
-    by = box["y"] + body["y"] * fit["scale"] + fit["oy"]
-    page.mouse.click(bx, by)
+    click_part(page, "upperArm")
     page.wait_for_timeout(300)
 
     slider = page.locator('[data-testid=part-tension]')
@@ -64,6 +66,7 @@ with sync_playwright() as p:
 
     writes.clear()
     # 12 步 input（真拖滑块，逐步）：只预览，不落盘
+    # 滑块是 UI 控件（非画布），起手/落点都从滑块盒派生相对量，不写死像素
     sbox = slider.bounding_box()
     page.mouse.move(sbox["x"] + sbox["width"] * 0.2, sbox["y"] + sbox["height"] / 2)
     page.mouse.down()
@@ -81,13 +84,13 @@ with sync_playwright() as p:
     commit_writes = len(writes) - drag_writes
     check("松手只落 1 次盘", commit_writes == 1, f"writes={commit_writes}")
 
-    t_after = body_tension(proto_points())
+    t_after = part_tension(proto_points())
     check("落盘 tension 已写（拖到近满 → 1.4~1.6）", t_after is not None and 1.4 < t_after < 1.6, f"tension={t_after}")
 
     # 撤销只退一层：点一次撤销，tension 回到未改
     page.click('[data-testid=paint-undo]') if page.locator('[data-testid=paint-undo]').count() else None
     page.wait_for_timeout(600)
-    t_undo = body_tension(proto_points())
+    t_undo = part_tension(proto_points())
     check("撤销一层即回原值（无 12 层堆叠）", t_undo is None or abs((t_undo or 0) - 0) < 0.02, f"tension={t_undo}")
 
     print("page errors:", errors[:5])

@@ -3,19 +3,27 @@
 - 后备缓冲宽/高 ≈ CSS 矩形 × devicePixelRatio（chromium 2x）。
 - 清晰度对比图：左=修复前旧代码（A 阶段 repro 留证），右=修复后同画布截图。
 - ⑤ 引力场"圈半径 = 实际带动范围"的拖点位移对照在 ⑤ 任务里实测（本脚本不拖场）。
+
+本脚本无鼠标操作，只改端口与 URL 来源。
 """
+import os
 import pathlib
-import shutil
-from urllib.parse import quote
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "docs" / "shots"))
+
+# runner 经 --vite-port / --writer-port 传 SHOTS_VITE_PORT / SHOTS_WRITER_PORT；本地手跑给默认 5288 / 5180
+os.environ.setdefault("SHOTS_VITE", "http://localhost:" + os.environ.get("SHOTS_VITE_PORT", "5288"))
+os.environ.setdefault("SHOTS_WRITER", "http://127.0.0.1:" + os.environ.get("SHOTS_WRITER_PORT", "5180"))
 
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
+from _stage import paint_url
 
-REPO = pathlib.Path(r"E:\github\animation-pipeline")
-DEMO = REPO / "projects" / "demo"
-CHECK = REPO / "projects" / "_paintcheck"
-BASE = "http://localhost:5299/host/paint/index.html"
-WRITER = "&writer=http://127.0.0.1:5181&proto=badge"
+ROOT = os.environ.get("SHOTS_PROJECT", "E:/github/animation-pipeline/projects/_m0check")
+if not pathlib.Path(ROOT).is_absolute():
+    ROOT = str(REPO / ROOT)
 SHOTS = REPO / "docs" / "shots"
 
 results = []
@@ -32,11 +40,8 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
 
-    if CHECK.exists():
-        shutil.rmtree(CHECK)
-    shutil.copytree(DEMO, CHECK)
-
-    page.goto(f"{BASE}?root={quote(str(CHECK), safe='')}{WRITER}")
+    page.goto(paint_url(ROOT, proto="arm"))
+    page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
     page.wait_for_timeout(1500)
     canvas = page.locator('[data-testid=paint-canvas]')
 

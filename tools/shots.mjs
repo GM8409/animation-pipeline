@@ -171,6 +171,8 @@ async function runScript(target = script) {
         ...process.env,
         SHOTS_VITE: `http://localhost:${vitePort}`,
         SHOTS_WRITER: `http://127.0.0.1:${writerPort}`,
+        SHOTS_VITE_PORT: String(vitePort),
+        SHOTS_WRITER_PORT: String(writerPort),
         SHOTS_PROJECT: project,
       },
       windowsHide: true,
@@ -190,6 +192,8 @@ async function runScriptWithTimeout(target, seconds) {
       ...process.env,
       SHOTS_VITE: `http://localhost:${vitePort}`,
       SHOTS_WRITER: `http://127.0.0.1:${writerPort}`,
+      SHOTS_VITE_PORT: String(vitePort),
+      SHOTS_WRITER_PORT: String(writerPort),
       SHOTS_PROJECT: project,
     },
     windowsHide: true,
@@ -213,6 +217,7 @@ async function runScriptWithTimeout(target, seconds) {
 function scriptList() {
   const found = [];
   const walk = (dir) => {
+    if (!existsSync(dir)) return;
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
@@ -220,6 +225,8 @@ function scriptList() {
     }
   };
   walk(path.join(ROOT, 'docs', 'shots'));
+  // 转正后的假门禁：tools/paint-checks（docs/shots 是产物目录，会被 clean/restore 干掉）
+  walk(path.join(ROOT, 'tools', 'paint-checks'));
   return found.sort();
 }
 
