@@ -1,16 +1,23 @@
 """M1-08 手测：消融面 / 融并面（Shift 加选面）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m1\\m1-face-melt.py
-前提：vite dev（5199）+ writer（5180，project=projects/_m0check）；工程里备了 prototypes/twoquad（两个共用边的方块）。
+跑法：node tools/shots.mjs docs/shots/m1/m1-face-melt.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）；工程里备了 prototypes/twoquad（两个共用边的方块）。
+
+修法说明（2026-12-15）：旧脚本按画布横向 frac 扫第二面，布局一变就落空；改成点契约面心
+（face_centroid，骨局部）——左方面心 plain 点选，右方面心 Shift 加选。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, face_centroid, open_proto, paint_url
 
-PORT = 5199
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:{port}/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(port=PORT, root=ROOT.replace("/", "%2F"))
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 report = []
 
@@ -38,49 +45,27 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
+        open_proto(page)
         page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-sub-face"]')
         page.wait_for_timeout(200)
-        fit = page.query_selector('[data-testid="paint-fit"]')
-        if fit is not None:
-            fit.click()
-            page.wait_for_timeout(300)
 
-        box = page.query_selector("canvas").bounding_box()
-        mid = box["y"] + box["height"] / 2
+        # 左方面心 plain 点选 → 已选 1；右方面心 Shift 加选 → 已选 2
+        click_scene(page, *face_centroid(PROTO, "board", 0))
+        page.wait_for_timeout(250)
+        note("pick-first", {"count": text(page, "edit-selected-count"), "dock": dock(page)[:110]})
+        if not (text(page, "edit-selected-count") or "").startswith("已选 1"):
+            raise SystemExit("没点中左方面")
 
-        def pick(x_frac):
-            page.mouse.click(box["x"] + box["width"] * x_frac, mid)
-            page.wait_for_timeout(250)
-            return text(page, "edit-selected-count") or ""
-
-        first = None
-        for i in range(30, 71):
-            frac = i / 100
-            got = pick(frac)
-            if got.startswith("已选 1"):
-                first = frac
-                break
-        note("pick-first", {"frac": first, "count": text(page, "edit-selected-count"), "dock": dock(page)[:110]})
-        if first is None:
-            raise SystemExit("没点中左半面")
-
-        second = None
-        for i in range(int(first * 100) + 4, 90):
-            frac = i / 100
-            page.keyboard.down("Shift")
-            got = pick(frac)
-            page.keyboard.up("Shift")
-            if got.startswith("已选 2"):
-                second = frac
-                break
-        note("pick-second", {"frac": second, "count": text(page, "edit-selected-count"), "dock": dock(page)[:110]})
-        if second is None:
+        page.keyboard.down("Shift")
+        click_scene(page, *face_centroid(PROTO, "board", 1))
+        page.keyboard.up("Shift")
+        page.wait_for_timeout(250)
+        note("pick-second", {"count": text(page, "edit-selected-count"), "dock": dock(page)[:110]})
+        if not (text(page, "edit-selected-count") or "").startswith("已选 2"):
             raise SystemExit("Shift 没加选到第二面")
         page.screenshot(path=str(OUT / "24-twofaces.png"))
 
@@ -93,7 +78,9 @@ def main():
         page.wait_for_timeout(600)
         note("undo-dissolve", {"dock": dock(page)[:130], "status": text(page, "paint-status")})
 
-        pick(first)
+        # 重新点左方面心，走融并面
+        click_scene(page, *face_centroid(PROTO, "board", 0))
+        page.wait_for_timeout(250)
         note("repick", {"count": text(page, "edit-selected-count")})
         page.click('[data-testid="paint-face-melt"]')
         page.wait_for_timeout(700)

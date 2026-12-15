@@ -1,16 +1,20 @@
 """M1-05 / M1-06 手测：圆角实时预览 + 一步撤销 + 「应用」后叠加第二刀。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m1\\m1-fillet.py
-前提：vite dev（本机占用在 localhost:5199，脚本里 PORT 可改）+ writer（127.0.0.1:5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m1/m1-fillet.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, edge_midpoint, face_centroid, open_proto, paint_url
 
-PORT = 5199
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:{port}/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(port=PORT, root=ROOT.replace("/", "%2F"))
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 
 report = []
@@ -48,19 +52,6 @@ def set_range(page, tid, value):
     page.wait_for_timeout(700)
 
 
-def pick_edge(page):
-    box = page.query_selector("canvas").bounding_box()
-    cx = box["x"] + box["width"] / 2
-    y = box["y"] + 20
-    while y < box["y"] + box["height"] - 20:
-        page.mouse.click(cx, y)
-        page.wait_for_timeout(40)
-        if (text(page, "edit-selected-count") or "").startswith("已选 1 /"):
-            return (cx, y)
-        y += 6
-    return None
-
-
 def picked_edges(page):
     """从坞文案里抠出「（7-8 / 8-9）」这组选中边。"""
     import re
@@ -68,37 +59,6 @@ def picked_edges(page):
     if m is None:
         return []
     return [tuple(int(v) for v in item.split("-")) for item in m.group(1).split(" / ")]
-
-
-def adjacent(pair):
-    if len(pair) != 2:
-        return False
-    a, b = pair
-    return len(set(a) & set(b)) == 1
-
-
-def pick_adjacent(page, spot):
-    """在第一条边附近 Shift 点，凑出两条共端点的边（圆角要两条邻边共一个角）。"""
-    cx, y0 = spot
-    for dx in range(-40, 41, 5):
-        for dy in (-14, -8, -4, 0, 4, 8, 14):
-            page.keyboard.down("Shift")
-            page.mouse.click(cx + dx, y0 + dy)
-            page.keyboard.up("Shift")
-            page.wait_for_timeout(80)
-            count = text(page, "edit-selected-count") or ""
-            pair = picked_edges(page)
-            if count.startswith("已选 2 /"):
-                if adjacent(pair):
-                    return pair
-                page.keyboard.down("Shift")
-                page.mouse.click(cx + dx, y0 + dy)
-                page.keyboard.up("Shift")
-                page.wait_for_timeout(80)
-            elif count.startswith("已选 0 /"):
-                page.mouse.click(cx, y0)
-                page.wait_for_timeout(80)
-    return picked_edges(page)
 
 
 def main():
@@ -109,21 +69,25 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.query_selector('[data-testid^="dock-part-"]').click()
+        open_proto(page)
+        page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-sub-edge"]')
         page.wait_for_timeout(200)
-        spot = pick_edge(page)
-        if spot is None:
-            note("pick", {"ok": False, "dock": dock(page)})
-            browser.close()
-            return
+
+        # 先点上边 [0,1]，再 Shift 点 [1,2]（共顶点 1 的两条邻边，圆角要共一个角）
+        click_scene(page, *edge_midpoint(PROTO, "board", [0, 1]))
+        page.wait_for_timeout(150)
+        page.keyboard.down("Shift")
+        click_scene(page, *edge_midpoint(PROTO, "board", [1, 2]))
+        page.keyboard.up("Shift")
+        page.wait_for_timeout(150)
         note("before", {"count": text(page, "edit-selected-count"), "dock": dock(page)[:120], "status": status(page)})
         page.screenshot(path=str(OUT / "14-fillet-before.png"))
 
-        pair = pick_adjacent(page, spot)
+        pair = picked_edges(page)
         note("two-edges", {"edges": pair, "count": text(page, "edit-selected-count"), "status": status(page)})
         set_range(page, "paint-fillet-segs", 2)
         set_range(page, "paint-fillet-pct", 30)
@@ -139,11 +103,10 @@ def main():
         note("undo1", {"count": text(page, "edit-selected-count"), "dock": dock(page)[:140], "status": status(page)})
         page.screenshot(path=str(OUT / "17-fillet-undo.png"))
 
-        # 面圆角：切面态，点面中心选中，再拖幅度
+        # 面圆角：切面态，点面心选中，再拖幅度
         page.click('[data-testid="paint-sub-face"]')
         page.wait_for_timeout(200)
-        box = page.query_selector("canvas").bounding_box()
-        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        click_scene(page, *face_centroid(PROTO, "board", 0))
         page.wait_for_timeout(300)
         note("face-picked", {"count": text(page, "edit-selected-count"), "dock": dock(page, "edit-face")[:120], "status": status(page)})
         set_range(page, "paint-fillet-pct", 30)

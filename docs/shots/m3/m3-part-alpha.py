@@ -6,15 +6,19 @@
   3. 0% → 整件不画（`drawFig` 直接跳件，蓝面像素 0）。
 脚本结束前把 board.alpha 删掉、复位夹具。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m3\\m3-part-alpha.py
+跑法：node tools/shots.mjs docs/shots/m3/m3-part-alpha.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
 OUT = pathlib.Path(__file__).parent
 report = []
@@ -56,8 +60,7 @@ def main():
         page.wait_for_timeout(600)
         page.click('[data-testid="asset-twoquad"]')
         page.wait_for_timeout(500)
-        canvas = page.query_selector('[data-testid="paint-shell"] canvas').bounding_box()
-        page.mouse.click(canvas["x"] + 560, canvas["y"] + 430)  # board 右半面
+        click_scene(page, 162.81, 47.02)  # board 右半面心（局部坐标，不写画布像素）
         page.wait_for_timeout(600)
         note("start", {"alpha": board_alpha(), "slider": page.input_value('[data-testid="part-alpha"]'), "blue_px": page.evaluate(COUNT)})
         page.screenshot(path=str(OUT / "19-part-alpha-100.png"))
@@ -77,7 +80,7 @@ def main():
         page.wait_for_timeout(1200)
         # 注意：撤销会清掉对象态选中（改填色也一样，是既有口径，不是本项引入）——重选 board 再读面板
         selected_after_undo = page.get_attribute('[data-testid="paint-shell"]', 'data-part')
-        page.mouse.click(canvas["x"] + 560, canvas["y"] + 430)
+        click_scene(page, 162.81, 47.02)
         page.wait_for_timeout(600)
         note("undo-one-write", {"alpha": board_alpha(), "label": page.inner_text('[data-testid="part-alpha-value"]'), "blue_px": page.evaluate(COUNT), "selection_after_undo": selected_after_undo})
 

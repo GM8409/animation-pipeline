@@ -1,16 +1,19 @@
 """M2-01 手测：画笔 → 画两笔 → 完成生成手绘实例；清空不落盘。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m2\\m2-brush.py
-前提：vite dev（5199）+ writer（5180，project=projects/_m0check）+ prototypes/twoquad。
+跑法：node tools/shots.mjs docs/shots/m2/m2-brush.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）+ prototypes/twoquad。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import open_proto, paint_url, stroke_scene
 
-PORT = 5199
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:{port}/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(port=PORT, root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 OUT.mkdir(parents=True, exist_ok=True)
 report = []
@@ -31,15 +34,6 @@ def rows(page):
     return [(e.get_attribute("data-testid"), (e.inner_text() or "").strip().replace("\n", " ")) for e in els]
 
 
-def draw(page, box, pts):
-    page.mouse.move(box["x"] + pts[0][0], box["y"] + pts[0][1])
-    page.mouse.down()
-    for x, y in pts[1:]:
-        page.mouse.move(box["x"] + x, box["y"] + y, steps=6)
-    page.mouse.up()
-    page.wait_for_timeout(250)
-
-
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -48,19 +42,14 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
-        fit = page.query_selector('[data-testid="paint-fit"]')
-        if fit is not None:
-            fit.click()
-            page.wait_for_timeout(300)
+        open_proto(page)
         page.click('[data-testid="paint-brush"]')
         page.wait_for_timeout(200)
         note("brush-on", {"note": text(page, "paint-brush-note"), "rows": rows(page)})
 
-        box = page.query_selector("canvas").bounding_box()
-        draw(page, box, [(300, 300), (360, 340), (430, 320)])
-        draw(page, box, [(320, 420), (400, 440), (470, 410)])
+        # 局部坐标落笔（世界量），不写画布像素
+        stroke_scene(page, [(250, 150), (320, 180), (390, 160)])
+        stroke_scene(page, [(270, 260), (350, 280), (420, 250)])
         note("strokes", {"note": text(page, "paint-brush-note")})
         page.screenshot(path=str(OUT / "01-brush-preview.png"))
 
@@ -74,7 +63,7 @@ def main():
         page.wait_for_timeout(200)
         if (page.get_attribute('[data-testid="paint-brush"]', "data-on") or "") != "1":
             page.click('[data-testid="paint-brush"]')
-        draw(page, box, [(500, 350), (560, 390)])
+        stroke_scene(page, [(450, 200), (510, 240)])
         before = len(rows(page))
         page.click('[data-testid="paint-brush-clear"]')
         page.wait_for_timeout(300)

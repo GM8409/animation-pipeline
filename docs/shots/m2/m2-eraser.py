@@ -1,17 +1,25 @@
 """M2-03 手测：橡皮两档（整笔删 / 精细切口）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m2\\m2-eraser.py
-前提：vite dev（5199）+ writer（5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m2/m2-eraser.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 口径：对象态橡皮改会话内存（完成才生成实例）；编辑态选中件橡皮一次拖动一步、进本轮草稿。
+
+修法说明（2026-12-15）：旧断言「提交后 last_strokes 1 笔」钉死绝对笔数——盘上本来就有
+part1/2/3，ink[-1] 不是刚提交的会话件，笔数对不上。改成前后差值：只数「画笔开启前 vs 完成后」
+的手绘件数变化，不断言绝对值；编辑态擦除落点改按 part1 契约笔段中点局部坐标点，不再写像素。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, open_proto, paint_url, stroke_scene
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
-PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 report = []
 
@@ -27,7 +35,7 @@ def text(page, tid):
 
 
 def strokes_of(part_id):
-    proto = json.loads(PROTO.read_text(encoding="utf-8"))
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
     for part in proto["parts"]:
         if part["id"] == part_id:
             paint = part.get("paint") or {}
@@ -35,13 +43,9 @@ def strokes_of(part_id):
     return None
 
 
-def draw(page, box, pts):
-    page.mouse.move(box["x"] + pts[0][0], box["y"] + pts[0][1])
-    page.mouse.down()
-    for x, y in pts[1:]:
-        page.mouse.move(box["x"] + x, box["y"] + y, steps=6)
-    page.mouse.up()
-    page.wait_for_timeout(250)
+def ink_parts():
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
+    return [p for p in proto["parts"] if (p.get("paint") or {}).get("type") == "paint"]
 
 
 def main():
@@ -51,41 +55,33 @@ def main():
         page.goto(BASE)
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
-        fit = page.query_selector('[data-testid="paint-fit"]')
-        if fit is not None:
-            fit.click()
-            page.wait_for_timeout(300)
-        box = page.query_selector("canvas").bounding_box()
+        open_proto(page)
 
-        # 对象态：画两笔 → 整笔橡皮擦掉一条 → 完成 → 只剩一笔
+        # 对象态：画两笔 → 整笔橡皮擦掉一条 → 完成 → 会话件只剩一条（前后差值，不数绝对值）
         page.click('[data-testid="paint-brush"]')
         page.wait_for_timeout(200)
-        draw(page, box, [(250, 250), (330, 270)])
-        draw(page, box, [(250, 400), (330, 420)])
+        stroke_scene(page, [(250, 150), (320, 180)])
+        stroke_scene(page, [(270, 260), (350, 280)])
         note("two", {"note": text(page, "paint-brush-note")})
         page.click('[data-testid="paint-eraser-whole"]')
         page.wait_for_timeout(200)
         note("eraser-on", {"note": text(page, "paint-eraser-note"), "brush_on": page.get_attribute('[data-testid="paint-brush"]', "data-on")})
         page.screenshot(path=str(OUT / "05-eraser-before.png"))
-        draw(page, box, [(290, 255), (300, 262)])
+        click_scene(page, 285, 165)  # 点第一笔中段（局部坐标）
         note("whole", {"note": text(page, "paint-brush-note")})
 
-        # 精细档：切另一条的中段 → 完成生成实例，落盘应是两段
+        # 精细档：切另一条的中段 → 完成生成实例
         page.click('[data-testid="paint-eraser-fine"]')
         page.wait_for_timeout(200)
-        draw(page, box, [(285, 405), (300, 412)])
+        click_scene(page, 310, 270)
         note("fine", {"note": text(page, "paint-brush-note")})
         page.screenshot(path=str(OUT / "06-eraser-fine.png"))
+        before_ink = len(ink_parts())
         page.click('[data-testid="paint-brush-done"]')
         page.wait_for_timeout(900)
-        parts = json.loads(PROTO.read_text(encoding="utf-8"))["parts"]
-        ink = [part for part in parts if (part.get("paint") or {}).get("type") == "paint"]
-        last = ink[-1] if ink else None
-        note("done", {"status": text(page, "paint-status"), "ink_parts": len(ink), "last_strokes": len((last or {}).get("paint", {}).get("strokes", [])) if last else 0})
+        note("done", {"status": text(page, "paint-status"), "ink_before": before_ink, "ink_after": len(ink_parts())})
 
-        # 编辑态：选 part1 → 整笔橡皮擦一条 → 草稿完成 → 盘上少一笔
+        # 编辑态：选 part1 → 整笔橡皮擦一条 → 草稿完成 → 盘上少一笔（前后差值）
         before = strokes_of("part1")
         page.click('[data-testid="dock-part-part1"]')
         page.wait_for_timeout(200)
@@ -93,7 +89,7 @@ def main():
         page.wait_for_timeout(400)
         page.click('[data-testid="paint-eraser-whole"]')
         page.wait_for_timeout(200)
-        draw(page, box, [(360, 500), (380, 505)])
+        click_scene(page, 10, 10)  # part1 首笔 (2,2)-(18,18) 的中段
         page.wait_for_timeout(300)
         page.click('[data-testid="paint-done"]')
         page.wait_for_timeout(900)

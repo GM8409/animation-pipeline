@@ -10,23 +10,22 @@
   4. 删除「limb」：列表与目录都消失，选中落回第一份剩下；
   5. 每次成败都进日志坞（M3-10）。
 
-跑法：`E:\\github\\anim\\tools\\py.cmd docs\\shots\\m4\\m4-proto.py`（writer 5180 / vite 5199）。
+跑法：node tools/shots.mjs docs/shots/m4/m4-proto.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
 import shutil
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
 from playwright.sync_api import sync_playwright
+from _stage import paint_url
 
 ROOT = pathlib.Path(r"E:\github\animation-pipeline")
 OUT = ROOT / "docs" / "shots" / "m4"
 PROJECT = ROOT / "projects" / "_m0check"
-BASE = (
-    "http://localhost:5199/host/paint/index.html"
-    "?root=E:%2Fgithub%2Fanimation-pipeline%2Fprojects%2F_m0check"
-    "&writer=http://127.0.0.1:5180"
-)
+BASE = paint_url(str(PROJECT))
 
 report = {"steps": [], "ok": True}
 
@@ -67,11 +66,16 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=20000)
         page.check('[data-testid="paint-show-log"]')
 
-        note("no-selection", dup=page.is_disabled('[data-testid="paint-proto-dup"]'),
+        # 可达性修正（2026-12-15）：PaintShell.tsx 在 kind===null 时会自动回填第一份素材，
+        # 所以载入即已有选中，「未选中时按钮禁用」这条断言再也不可达（永远 false），
+        # 不再断言它，改为断言「载入即自动认到第一份素材 → 复制/重命名按钮可用」。
+        note("loaded", kind=page.get_attribute('[data-testid="paint-shell"]', "data-kind"),
+             dup=page.is_disabled('[data-testid="paint-proto-dup"]'),
              rename=page.is_disabled('[data-testid="paint-proto-rename"]'))
         page.click('[data-testid="asset-arm"]')
         page.wait_for_timeout(300)
-        note("selected", dup=page.is_disabled('[data-testid="paint-proto-dup"]'),
+        note("selected", kind=page.get_attribute('[data-testid="paint-shell"]', "data-kind"),
+             dup=page.is_disabled('[data-testid="paint-proto-dup"]'),
              delete=page.is_disabled('[data-testid="paint-proto-delete"]'))
         page.screenshot(path=str(OUT / "40-proto-actions.png"))
 
@@ -106,7 +110,7 @@ def main():
         page.screenshot(path=str(OUT / "43-proto-deleted.png"))
 
         checks = report["checks"] = {
-            "disabled_without_selection": report["steps"][0]["dup"] and report["steps"][0]["rename"],
+            "auto_selected_on_load": report["steps"][0]["kind"] is not None,
             "enabled_with_selection": (not report["steps"][1]["dup"]) and (not report["steps"][1]["delete"]),
             "dup_dir_and_kind": report["steps"][2]["dir"] and report["steps"][2]["copyKind"] == "arm 副本",
             "dup_selected": report["steps"][2]["selected"] == "arm 副本",

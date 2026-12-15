@@ -6,15 +6,19 @@
      色板下拉显示 white、画布是白色（证明读侧 token 解析，画布与产物同一份颜色）。
 两段之间会改夹具，脚本结束前复位成标准形状（fill 回 #7aa2ff）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m3\\m3-palette.py
+跑法：node tools/shots.mjs docs/shots/m3/m3-palette.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
 OUT = pathlib.Path(__file__).parent
 report = []
@@ -54,9 +58,9 @@ def board_fill():
 
 
 def select_board(page):
-    # 点 board 的右半面（左半有手绘 1 的锯齿、中间被 part2 压着，点哪都可能先命中手绘）
-    canvas = page.query_selector('[data-testid="paint-shell"] canvas').bounding_box()
-    page.mouse.click(canvas["x"] + 560, canvas["y"] + 430)
+    # 点 board 右半面心（左半有手绘 1 的锯齿、中间被 part2 压着，点哪都可能先命中手绘）；
+    # 局部坐标 (162.81, 47.02) = face1 面心，不写画布像素。
+    click_scene(page, 162.81, 47.02)
     page.wait_for_timeout(600)
 
 

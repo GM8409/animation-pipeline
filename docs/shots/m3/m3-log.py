@@ -5,23 +5,22 @@
   2. 删部件后日志里有「已删部件」，撤销后夹具恢复 3 块（日志不影响渲染，也不落工程）；
   3. 关掉勾选，面板消失，画布还在。
 
-跑法：`E:\\github\\anim\\tools\\py.cmd docs\\shots\\m3\\m3-log.py`（writer 5180 / vite 5199）。
+跑法：node tools/shots.mjs docs/shots/m3/m3-log.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
 from playwright.sync_api import sync_playwright
+from _stage import paint_url
 
 ROOT = pathlib.Path(r"E:\github\animation-pipeline")
 OUT = ROOT / "docs" / "shots" / "m3"
 PROJECT = ROOT / "projects" / "_m0check"
 PROTO = PROJECT / "prototypes" / "twoquad" / "proto.json"
-BASE = (
-    "http://localhost:5199/host/paint/index.html"
-    "?root=E:%2Fgithub%2Fanimation-pipeline%2Fprojects%2F_m0check"
-    "&writer=http://127.0.0.1:5180"
-)
+BASE = paint_url(str(PROJECT))
 
 report = {"steps": [], "ok": True}
 

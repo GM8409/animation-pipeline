@@ -1,20 +1,23 @@
 """M2-02 手测：编辑态选手绘 / 几何实例后继续画 → 追加进同一件（不新建部件）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m2\\m2-brush-append.py
-前提：vite dev（5199）+ writer（5180，project=projects/_m0check）；先跑过 m2-brush.py 生成 part1。
+跑法：node tools/shots.mjs docs/shots/m2/m2-brush-append.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）；先跑过 m2-brush.py 生成 part1。
 
 口径：编辑态的画笔写进「这一轮编辑草稿」，点工具条「完成」才落盘（与其它编辑一致）；
 所以每一步都：画 → 画笔「完成」（进草稿）→ 工具条「完成」（写盘）→ 读盘核对。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import open_proto, paint_url, scene_center, stroke_scene
 
-PORT = 5199
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:{port}/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(port=PORT, root=ROOT.replace("/", "%2F"))
-PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 report = []
 
@@ -34,17 +37,8 @@ def rows(page):
     return [(e.get_attribute("data-testid"), (e.inner_text() or "").strip().replace("\n", " ")) for e in els]
 
 
-def draw(page, box, pts):
-    page.mouse.move(box["x"] + pts[0][0], box["y"] + pts[0][1])
-    page.mouse.down()
-    for x, y in pts[1:]:
-        page.mouse.move(box["x"] + x, box["y"] + y, steps=6)
-    page.mouse.up()
-    page.wait_for_timeout(250)
-
-
 def strokes_of(part_id):
-    proto = json.loads(PROTO.read_text(encoding="utf-8"))
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
     for part in proto["parts"]:
         if part["id"] == part_id:
             paint = part.get("paint") or {}
@@ -59,12 +53,7 @@ def main():
         page.goto(BASE)
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
-        fit = page.query_selector('[data-testid="paint-fit"]')
-        if fit is not None:
-            fit.click()
-            page.wait_for_timeout(300)
+        open_proto(page)
 
         before = strokes_of("part1")
         note("start", {"part1_strokes": before, "rows": rows(page)})
@@ -77,8 +66,9 @@ def main():
         page.click('[data-testid="paint-brush"]')
         page.wait_for_timeout(200)
         note("hand-append-on", {"note": text(page, "paint-brush-note"), "mode": page.get_attribute('[data-testid="paint-shell"]', "data-mode"), "point_disabled": page.get_attribute('[data-testid="paint-sub-point"]', "disabled")})
-        box = page.query_selector("canvas").bounding_box()
-        draw(page, box, [(360, 500), (430, 540), (500, 500)])
+        # 落笔要落在画布上：取画布中心的世界坐标再小幅摆动，不写屏幕像素
+        cx, cy = scene_center(page)
+        stroke_scene(page, [(cx - 30, cy - 20), (cx, cy + 10), (cx + 30, cy - 10)])
         note("hand-drawn", {"note": text(page, "paint-brush-note")})
         page.click('[data-testid="paint-brush-done"]')
         page.wait_for_timeout(400)
@@ -97,7 +87,8 @@ def main():
         page.click('[data-testid="paint-brush"]')
         page.wait_for_timeout(200)
         note("geo-append-on", {"note": text(page, "paint-brush-note")})
-        draw(page, box, [(600, 300), (660, 360), (720, 320)])
+        cx, cy = scene_center(page)
+        stroke_scene(page, [(cx - 30, cy - 20), (cx, cy + 10), (cx + 30, cy - 10)])
         page.click('[data-testid="paint-brush-done"]')
         page.wait_for_timeout(400)
         page.click('[data-testid="paint-done"]')

@@ -1,15 +1,20 @@
 """M1-01 手测：边细分（2–32 段）+ 改段数从基准重刷 + 一次编辑一步撤销。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m1\\m1-subdivide.py
-前提：vite dev（localhost:5173）+ writer（127.0.0.1:5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m1/m1-subdivide.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, edge_midpoint, open_proto, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5173/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 
 report = []
@@ -33,34 +38,24 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.query_selector('[data-testid^="dock-part-"]').click()
+        open_proto(page)
+        page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-sub-edge"]')
         page.wait_for_timeout(200)
 
-        canvas = page.query_selector("canvas")
-        box = canvas.bounding_box()
-        note("canvas", {"x": box["x"], "y": box["y"], "w": box["width"], "h": box["height"]})
         note("before", {"count": text(page, "edit-selected-count"), "dock": text(page, "paint-subdivide")})
         page.screenshot(path=str(OUT / "01-edge-empty.png"))
 
-        cx = box["x"] + box["width"] / 2
-        y = box["y"] + 20
-        hit = None
-        while y < box["y"] + box["height"] - 20:
-            page.mouse.click(cx, y)
-            page.wait_for_timeout(40)
-            picked = text(page, "edit-selected-count") or ""
-            if picked.startswith("已选 1 /"):
-                hit = y
-                break
-            y += 6
-        note("edge-hit", {"y": hit, "count": text(page, "edit-selected-count"), "has-sub": page.query_selector('[data-testid="paint-subdivide"]') is not None})
+        # 点上边（契约边 [0,1]）中点：局部坐标，不扫画布像素
+        click_scene(page, *edge_midpoint(PROTO, "board", [0, 1]))
+        page.wait_for_timeout(150)
+        note("edge-hit", {"count": text(page, "edit-selected-count"), "has-sub": page.query_selector('[data-testid="paint-subdivide"]') is not None})
         page.screenshot(path=str(OUT / "02-edge-selected.png"))
-        if hit is None:
-            raise SystemExit("没点到边，扫描失败")
+        if not (text(page, "edit-selected-count") or "").startswith("已选 1 /"):
+            raise SystemExit("没点到边")
 
         # 段数 8 → 细分
         page.fill('[data-testid="paint-sub-n"]', "8")
@@ -94,4 +89,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

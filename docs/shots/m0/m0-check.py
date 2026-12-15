@@ -1,16 +1,19 @@
 """M0 手测：绑定入口（M0-03）与撤销/重做（M0-02）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m0\\m0-check.py
-前提：vite dev（localhost:5173）+ writer（PORT=5180，root=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m0/m0-check.py --reset
+前提：runner 起 vite（SHOTS_VITE，默认 5199）+ writer（SHOTS_WRITER，默认 5180）。
 """
 import json
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
 from playwright.sync_api import sync_playwright
+from _stage import paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5173/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 
 report = []

@@ -1,16 +1,20 @@
 """M2-04 手测：引力场（编辑 · 点，几何实例）。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m2\\m2-field.py
-前提：vite dev（5199）+ writer（5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m2/m2-field.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import drag_scene, open_proto, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
-PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 report = []
 
@@ -26,7 +30,7 @@ def text(page, tid):
 
 
 def board_points():
-    proto = json.loads(PROTO.read_text(encoding="utf-8"))
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
     for part in proto["parts"]:
         if part["id"] == "board":
             return (part.get("paint") or {}).get("points")
@@ -40,12 +44,7 @@ def main():
         page.goto(BASE)
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
-        fit = page.query_selector('[data-testid="paint-fit"]')
-        if fit is not None:
-            fit.click()
-            page.wait_for_timeout(300)
+        open_proto(page)
         before = board_points()
         note("before", {"points": before})
 
@@ -61,12 +60,8 @@ def main():
         note("field-on", {"r": page.get_attribute('[data-testid="paint-field-r"]', "value"), "note": text(page, "paint-status")})
         page.screenshot(path=str(OUT / "08-field-on.png"))
 
-        box = page.query_selector("canvas").bounding_box()
-        # 板子的一个角大致在画布左上偏内；从左往右拖，半径内点会跟着走
-        page.mouse.move(box["x"] + 122, box["y"] + 279)
-        page.mouse.down()
-        page.mouse.move(box["x"] + 200, box["y"] + 340, steps=8)
-        page.mouse.up()
+        # 从 board 左上角点 (12.81, -2.98) 起手，向右下拖（局部坐标，不写画布像素）
+        drag_scene(page, 12.81, -2.98, 40, 30, steps=8)
         page.wait_for_timeout(300)
         note("dragged", {"status": text(page, "paint-status")})
         page.screenshot(path=str(OUT / "09-field-drag.png"))
@@ -97,8 +92,7 @@ def main():
         page.goto(BASE)
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(500)
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(400)
+        open_proto(page)
         page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')

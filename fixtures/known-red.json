@@ -1,31 +1,6 @@
 {
-  "about": "冻结基线 fixtures/m0check 上本来就红、且已定性为『脚本侧硬编码』的脚本。口径见 docs/reviews/2026-12-15-fixture-spec.md §8。改夹具或修脚本后，`node tools/shots.mjs --all --reset` 会把这批里转绿的单独点出来，点出来就删掉对应条目。",
+  "about": "冻结基线 fixtures/m0check 上本来就红、且已定性为『脚本侧硬编码』的脚本。口径见 docs/reviews/2026-12-15-fixture-spec.md §8。改夹具或修脚本后，`node tools/shots.mjs --all --reset` 会把这批里转绿的单独点出来，点出来就删掉对应条目。2026-12-15：全部 6 条已在脚本侧按根因修掉（端口 env 化、局部坐标 API、可达性/旧几何断言修正），清单清空。",
   "fixture": "fixtures/m0check",
   "generatedAt": "2026-12-15",
-  "reds": [
-    {
-      "script": "docs/shots/m1/m1-face-melt.py",
-      "reason": "断言 board 第二面落在 frac 0.3；夹具的 board 已是 6 点 2 面，第二面不在这儿（Shift 加选拿到 0/2）"
-    },
-    {
-      "script": "docs/shots/m1/m1-face-pick.py",
-      "reason": "断言 part3 有 2 个面（要『拆出选中面』按钮）；夹具的 part3 只有 1 个面"
-    },
-    {
-      "script": "docs/shots/m1/m1-face-split.py",
-      "reason": "按旧 board 形状点选源片，拆完 parts 拿到空；源片几何已不是脚本当时的形状"
-    },
-    {
-      "script": "docs/shots/m2/m2-eraser.py",
-      "reason": "断言『提交后 last_strokes 1 笔』；board 上本来有残留笔迹，笔数从 1 变 2"
-    },
-    {
-      "script": "docs/shots/m2/m2-stroke-undo.py",
-      "reason": "擦的那一笔按固定像素落点，已落空（paint-done 一直禁用）；夹具起点也不是 0 笔"
-    },
-    {
-      "script": "docs/shots/m3/m3-ref.py",
-      "reason": "断言缩放后参考图中心偏离 268 至少 6px（旧布局常量）；实测 266，缩放跟随本身是生效的（带 5px→34px）"
-    }
-  ]
+  "reds": []
 }

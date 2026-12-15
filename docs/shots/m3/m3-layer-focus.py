@@ -1,15 +1,19 @@
 """M3-01 手测：图层行准星 → 视角锚定到这一层。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m3\\m3-layer-focus.py
-前提：vite dev（5199）+ writer（5180）；twoquad 已分两层（layer1: board/part1，layer2: part2）。
+跑法：node tools/shots.mjs docs/shots/m3/m3-layer-focus.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
+前提：twoquad 已分两层（layer1: board/part1，layer2: part2）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 OUT.mkdir(parents=True, exist_ok=True)
 report = []
@@ -29,7 +33,7 @@ def main():
         page.wait_for_timeout(600)
         page.click('[data-testid="asset-twoquad"]')
         page.wait_for_timeout(500)
-        page.click('[data-testid="paint-rail"] button:has-text("图层管理器")')
+        page.click('[data-testid="paint-layers"]')
         page.wait_for_timeout(400)
         page.screenshot(path=str(OUT / "01-layers.png"))
 

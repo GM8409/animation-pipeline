@@ -1,15 +1,20 @@
 """M1-02 手测：线坞「从选中边建面」的门槛与错误提示。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m1\\m1-fill.py
-前提：vite dev（localhost:5173）+ writer（127.0.0.1:5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m1/m1-fill.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, edge_midpoint, open_proto, paint_url, subdivided_midpoints
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5173/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 
 report = []
@@ -33,57 +38,37 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.query_selector('[data-testid^="dock-part-"]').click()
+        open_proto(page)
+        page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-sub-edge"]')
         page.wait_for_timeout(200)
 
-        canvas = page.query_selector("canvas")
-        box = canvas.bounding_box()
         note("idle", {
             "count": text(page, "edit-selected-count"),
             "disabled": page.get_attribute('[data-testid="paint-fill-edges"]', "disabled") is not None,
         })
 
-        # 先把上边细分成 8 段，好在线模式里凑出 3 条不同的边（大形状的直边很长，一条边只能点中一次）
-        cx = box["x"] + box["width"] / 2
-        y = box["y"] + 20
-        hit = None
-        while y < box["y"] + box["height"] - 20:
-            page.mouse.click(cx, y)
-            page.wait_for_timeout(40)
-            if (text(page, "edit-selected-count") or "").startswith("已选 1 /"):
-                hit = y
-                break
-            y += 6
-        if hit is None:
-            raise SystemExit("没扫到边")
+        # 先把上边（契约边 [0,1]）细分成 8 段，好在线模式里凑出 3 条不同的边
+        click_scene(page, *edge_midpoint(PROTO, "board", [0, 1]))
+        page.wait_for_timeout(150)
         page.fill('[data-testid="paint-sub-n"]', "8")
         page.click('[data-testid="paint-subdivide"]')
         page.wait_for_timeout(700)
         note("subdivided", {"count": text(page, "edit-selected-count")})
 
-        # 三条相邻子边：同在细分数后的上边，x 各隔 ~14px
-        hits = []
-        for dx in (-42, -14, 14):
-            x = cx + dx
-            page.mouse.click(x, hit)
-            page.wait_for_timeout(80)
-            if (text(page, "edit-selected-count") or "").startswith("已选 1 /"):
-                hits.append((x, hit))
-        note("hits", {"pairs": hits})
-
-        # 1 条边时仍禁用
+        # 三条相邻子边：细分后上边的第 2/3/4 段中点（局部坐标）
+        mids = subdivided_midpoints(PROTO, "board", [0, 1], 8)
+        click_scene(page, *mids[2])
+        page.wait_for_timeout(150)
         note("one-edge", {"disabled": page.get_attribute('[data-testid="paint-fill-edges"]', "disabled") is not None})
 
         # Shift 累加到 3 条
-        page.mouse.click(hits[0][0], hits[0][1])
-        page.wait_for_timeout(80)
         page.keyboard.down("Shift")
-        for x, yy in hits[1:]:
-            page.mouse.click(x, yy)
+        for mid in (mids[1], mids[3]):
+            click_scene(page, *mid)
             page.wait_for_timeout(80)
         page.keyboard.up("Shift")
         page.wait_for_timeout(150)

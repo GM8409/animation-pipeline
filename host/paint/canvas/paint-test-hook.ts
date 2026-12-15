@@ -24,6 +24,23 @@ interface Hooks {
   __paintPart?: (partId: string) => { x: number; y: number } | null;
   /** 部件显式点集（骨局部，⑪/⑤ 实测读点位移用）；没有点集 = null。 */
   __paintPoints?: (partId: string) => readonly (readonly [number, number])[] | null;
+  /** 别名组：`fit` 就是 `{scale, ox, oy}`，给新脚本一把统一钥匙；旧钩子保留不删。 */
+  __paint?: {
+    readonly fit: Fit;
+    readonly view: Fit;
+    readonly part: ((partId: string) => { x: number; y: number } | null) | null;
+    readonly points: ((partId: string) => readonly (readonly [number, number])[] | null) | null;
+  };
+}
+
+/** 每次暴露后把别名组刷新一遍：四个钩子各自到齐的时机不一样，别假设顺序。 */
+function publish(target: Hooks): void {
+  target.__paint = {
+    fit: target.__paintFit ?? { scale: 1, ox: 0, oy: 0 },
+    view: target.__paintView ?? { scale: 1, ox: 0, oy: 0 },
+    part: target.__paintPart ?? null,
+    points: target.__paintPoints ?? null,
+  };
 }
 
 function hooks(): Hooks | null {
@@ -33,22 +50,30 @@ function hooks(): Hooks | null {
 
 export function exposeFit(fit: Fit): void {
   const target = hooks();
-  if (target !== null) target.__paintFit = fit;
+  if (target === null) return;
+  target.__paintFit = fit;
+  publish(target);
 }
 
 export function exposePartFinder(find: (partId: string) => { x: number; y: number } | null): void {
   const target = hooks();
-  if (target !== null) target.__paintPart = find;
+  if (target === null) return;
+  target.__paintPart = find;
+  publish(target);
 }
 
 export function exposeView(view: Fit): void {
   const target = hooks();
-  if (target !== null) target.__paintView = view;
+  if (target === null) return;
+  target.__paintView = view;
+  publish(target);
 }
 
 export function exposePointsReader(
   find: (partId: string) => readonly (readonly [number, number])[] | null,
 ): void {
   const target = hooks();
-  if (target !== null) target.__paintPoints = find;
+  if (target === null) return;
+  target.__paintPoints = find;
+  publish(target);
 }

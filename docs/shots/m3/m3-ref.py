@@ -7,26 +7,43 @@
   4. 取消"显示" / 透明度 0 时那块像素回到底色；恢复后回来；
   5. 移除后 `project.json` 没有 `ref`，`media/ref` 里那张文件也没了。
 
-跑法：`E:\\github\\anim\\tools\\py.cmd docs\\shots\\m3\\m3-ref.py`（writer 5180 / vite 5199 都要在）。
+跑法：node tools/shots.mjs docs/shots/m3/m3-ref.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from _stage import canvas_box, paint_url
 
 ROOT = pathlib.Path(r"E:\github\animation-pipeline")
 OUT = ROOT / "docs" / "shots" / "m3"
 PROJECT = ROOT / "projects" / "_m0check"
 PROJECT_JSON = PROJECT / "project.json"
 REF_DIR = PROJECT / "media" / "ref"
-CANDIDATES = [(400, 268), (395, 272), (408, 270), (300, 330), (560, 520)]
-BASE = (
-    "http://localhost:5199/host/paint/index.html"
-    "?root=E:%2Fgithub%2Fanimation-pipeline%2Fprojects%2F_m0check"
-    "&writer=http://127.0.0.1:5180"
-)
+BASE = paint_url(str(PROJECT))
+
+def green_scan(page):
+    """整张画布数绿像素、取绿行中位（截图法，避开跨源污染 getImageData；不写死候选点）。"""
+    path = OUT / "_green-scan.png"
+    page.locator('[data-testid="paint-shell"] canvas').screenshot(path=str(path))
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    count = 0
+    rows = []
+    for y in range(h):
+        r = 0
+        for x in range(w):
+            px = img.getpixel((x, y))
+            if px[1] > px[0] + 40 and px[1] > px[2] + 20:
+                r += 1
+        if r:
+            rows.append(y)
+        count += r
+    return {"count": count, "median": rows[len(rows) // 2] if rows else None}
 
 report = {"steps": [], "ok": True}
 
@@ -60,14 +77,6 @@ def read_project():
     return json.loads(PROJECT_JSON.read_text(encoding="utf-8"))
 
 
-def canvas_px(page, x, y, tag):
-    """画布截图里取一点（跨源图片会把 getImageData 判死，截图不受影响）。"""
-    path = OUT / f"_pixel-{tag}.png"
-    page.locator('[data-testid="paint-shell"] canvas').screenshot(path=str(path))
-    img = Image.open(path).convert("RGB")
-    return list(img.getpixel((int(x), int(y))))
-
-
 def main():
     ref_png = make_ref_image(OUT / "ref-fixture.png")
     if REF_DIR.exists():
@@ -93,7 +102,7 @@ def main():
              alpha=page.inner_text('[data-testid="paint-ref-alpha-value"]'))
         page.screenshot(path=str(OUT / "25-ref-empty.png"))
 
-        before = {key: canvas_px(page, *key, "before") for key in CANDIDATES}
+        green_before = green_scan(page)["count"]
         page.set_input_files('[data-testid="paint-ref-file"]', str(ref_png))
         page.wait_for_timeout(900)
         first = read_project().get("ref")
@@ -101,37 +110,38 @@ def main():
              files=[f.name for f in REF_DIR.iterdir()] if REF_DIR.exists() else [])
         page.screenshot(path=str(OUT / "26-ref-uploaded.png"))
 
-        # 未定标：86% 居中，400×600 在 800×836 的画布里 → s≈1.198，x≈160.5，y≈58.5
-        box = page.locator('[data-testid="paint-shell"] canvas').bounding_box()
-        canvas_origin = (box["x"], box["y"])
-        def click_canvas(cx, cy):
-            page.mouse.click(canvas_origin[0] + cx, canvas_origin[1] + cy)
+        # 未定标预览按 refFitRect（86% 居中）：屏幕点 = 预览矩形原点 + 图像像素 × s，
+        # s 由画布盒实时算，不写死 400,178 这类屏幕像素（布局一变就点空）。
+        box = canvas_box(page)
 
-        click_canvas(400, 178)  # 头顶（图像 y≈100）
+        def ref_click(ix, iy):
+            w, h = box["width"], box["height"]
+            s = min(0.86 * w / 400, 0.86 * h / 600)
+            rx = (w - 400 * s) / 2
+            ry = (h - 600 * s) / 2
+            page.mouse.click(box["x"] + rx + ix * s, box["y"] + ry + iy * s)
+
+        ref_click(200, 100)  # 头顶（图像 y≈100）
         page.wait_for_timeout(150)
-        click_canvas(400, 729)  # 脚底（图像 y≈560）
+        ref_click(200, 560)  # 脚底（图像 y≈560）
         page.wait_for_timeout(150)
         note("during-cal", note=page.inner_text('[data-testid="paint-ref-note"]'))
         page.screenshot(path=str(OUT / "27-ref-cal-lines.png"))
-        click_canvas(400, 418)  # 中线（图像 x≈200，鞋底上方）
+        ref_click(200, 300)  # 中线（图像 x≈200，鞋底上方）
         page.wait_for_timeout(900)
 
         calibrated = read_project().get("ref")
         note("calibrated", ref=calibrated, note=page.inner_text('[data-testid="paint-ref-note"]'))
         page.screenshot(path=str(OUT / "28-ref-calibrated.png"))
-        after = {key: canvas_px(page, *key, "behind") for key in CANDIDATES}
-        green = [key for key in CANDIDATES if after[key][1] > after[key][0] + 12 and after[key][1] > after[key][2] + 12]
-        spot = green[0] if green else CANDIDATES[0]
-        note("pixels", before={str(k): v for k, v in before.items()}, after={str(k): v for k, v in after.items()}, green=green, spot=spot)
-        behind = after[spot]
-        before = before[spot]
+        green_after = green_scan(page)
+        note("pixels", before=green_before, after=green_after["count"], median=green_after["median"])
 
         page.uncheck('[data-testid="paint-ref-show"]')
         page.wait_for_timeout(300)
-        hidden = canvas_px(page, *spot, "hidden")
+        hidden = green_scan(page)["count"]
         page.check('[data-testid="paint-ref-show"]')
         page.wait_for_timeout(300)
-        back = canvas_px(page, *spot, "back")
+        back = green_scan(page)["count"]
 
         page.evaluate("""() => {
           const el = document.querySelector('[data-testid="paint-ref-alpha"]');
@@ -140,7 +150,7 @@ def main():
           el.dispatchEvent(new Event('input', { bubbles: true }));
         }""")
         page.wait_for_timeout(300)
-        zero = canvas_px(page, *spot, "zero")
+        zero = green_scan(page)["count"]
         page.evaluate("""() => {
           const el = document.querySelector('[data-testid="paint-ref-alpha"]');
           const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -148,19 +158,16 @@ def main():
           el.dispatchEvent(new Event('input', { bubbles: true }));
         }""")
         page.wait_for_timeout(300)
-        full = canvas_px(page, *spot, "full")
+        full = green_scan(page)["count"]
         note("show-alpha", hidden=hidden, back=back, zero=zero, full=full,
              label=page.inner_text('[data-testid="paint-ref-alpha-value"]'))
 
-        # 底图跟随视图：在画布中心滚轮放大，绿点应沿中线往上走（同一世界点 → 屏幕位置变）。
-        page.mouse.move(canvas_origin[0] + 400, canvas_origin[1] + 418)
+        # 底图跟随视图：在画布中心滚轮放大，绿行中位线应平移（同一世界点 → 屏幕位置变）。
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         page.mouse.wheel(0, -240)
         page.wait_for_timeout(400)
-        zoom_shot = OUT / "_pixel-zoom.png"
-        page.locator('[data-testid="paint-shell"] canvas').screenshot(path=str(zoom_shot))
-        zoom_img = Image.open(zoom_shot).convert("RGB")
-        green_rows = [y for y in range(100, 400) if (lambda c: c[1] > c[0] + 12 and c[1] > c[2] + 12)(zoom_img.getpixel((400, y)))]
-        note("zoom-follows-view", green_rows=(green_rows[0], green_rows[-1]) if green_rows else None)
+        zoom_med = green_scan(page)["median"]
+        note("zoom-follows-view", median=green_after["median"], zoom_median=zoom_med)
         page.screenshot(path=str(OUT / "28b-ref-zoomed.png"))
 
         page.click('[data-testid="paint-ref-clear"]')
@@ -177,13 +184,13 @@ def main():
         "uploaded_calibrated_false": first is not None and first.get("calibrated") is False,
         "uploaded_in_media": first is not None and str(first.get("url", "")).startswith("media/ref/"),
         "calibrated_true": calibrated is not None and calibrated.get("calibrated") is True and calibrated.get("scale", 0) > 0,
-        "behind_changed": before[:3] != behind[:3],
-        "behind_green": behind[1] > behind[0] and behind[1] > behind[2],
-        "hidden_back_to_bg": abs(hidden[0] - before[0]) <= 3 and abs(hidden[1] - before[1]) <= 3,
-        "zero_back_to_bg": abs(zero[0] - before[0]) <= 3 and abs(zero[1] - before[1]) <= 3,
-        "full_green": full[1] > full[0],
+        "behind_changed": green_after["count"] > green_before,
+        "behind_green": green_after["count"] > 0,
+        "hidden_back_to_bg": hidden == 0,
+        "zero_back_to_bg": zero == 0,
+        "full_green": full > 0,
         "clear_removes_ref": "ref" not in after,
-        "zoom_follows_view": bool(green_rows) and abs((green_rows[0] + green_rows[-1]) / 2 - 268) >= 6,
+        "zoom_follows_view": green_after["median"] is not None and zoom_med is not None and abs(zoom_med - green_after["median"]) >= 5,
         "clear_removes_file": after is not None and not any(REF_DIR.iterdir()) if REF_DIR.exists() else True,
         "no_page_errors": not page_errors,
     }

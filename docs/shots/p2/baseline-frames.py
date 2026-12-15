@@ -1,18 +1,21 @@
 """P2 ⑪ · 基线重刷前的视觉确认：把 `body` 段那 3 个红帧各截一张。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\p2\\baseline-frames.py
-前提：vite dev（5199）+ writer（PORT=5180，root=projects/demo）。
+跑法：node tools/shots.mjs docs/shots/p2/baseline-frames.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 
 判据不是"和旧图一样"（旧表自 B5c 起就没再刷，demo 的 proto 已随 schema 换代），
 而是"这三帧是完整构图"：有卡/有文字/有手绘笔迹，没有空白帧、没有只剩半只臂、没有 NaN 尺寸。
 """
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import vite, writer
 
 OUT = pathlib.Path(__file__).parent
 FRAMES = [1.854, 2.562, 3.0]
-BASE = "http://localhost:5199/host/play/index.html?writer=http://127.0.0.1:5180&t={t}"
+BASE = "{}/host/play/index.html?writer={}&t={{t}}".format(vite(), writer())
 
 
 def main():

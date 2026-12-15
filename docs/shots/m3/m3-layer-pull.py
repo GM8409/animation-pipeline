@@ -3,15 +3,19 @@
 夹具：twoquad 的两层 —— 图层 1（board / 手绘 1）在上，图层 2（手绘 2）在下。
 做法：当前层选「图层 2」，点「迁入」，再点 board（点哪算哪，取命中的那一件），把 board 从图层 1 迁进图层 2。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m3\\m3-layer-pull.py
+跑法：node tools/shots.mjs docs/shots/m3/m3-layer-pull.py --reset（runner 起 vite SHOTS_VITE / writer SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import click_scene, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+BASE = paint_url(ROOT)
 PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
 OUT = pathlib.Path(__file__).parent
 report = []
@@ -36,7 +40,7 @@ def main():
         page.wait_for_timeout(600)
         page.click('[data-testid="asset-twoquad"]')
         page.wait_for_timeout(500)
-        page.click('[data-testid="paint-rail"] button:has-text("图层管理器")')
+        page.click('[data-testid="paint-layers"]')
         page.wait_for_timeout(400)
         # 当前层 = 图层 2（目标层）
         page.click('[data-testid="paint-layer-layer2"] summary')
@@ -47,9 +51,8 @@ def main():
         page.wait_for_timeout(300)
         note("pick-mode", {"status": page.inner_text('[data-testid="paint-status"]'), "on": page.get_attribute('[data-testid="paint-layer-pull"]', 'data-on')})
 
-        # 点 board 内部（点哪算哪：命中的那一件搬进当前层）
-        canvas = page.query_selector('[data-testid="paint-shell"] canvas').bounding_box()
-        page.mouse.click(canvas["x"] + 280, canvas["y"] + 410)
+        # 点 board 右半面心（点哪算哪：命中的那一件搬进当前层；局部坐标，不写画布像素）
+        click_scene(page, 162.81, 47.02)
         page.wait_for_timeout(1200)
         note("pulled", {"parts": part_layers(), "status": page.inner_text('[data-testid="paint-status"]'), "on": page.get_attribute('[data-testid="paint-layer-pull"]', 'data-on')})
         page.screenshot(path=str(OUT / "12-pulled.png"))

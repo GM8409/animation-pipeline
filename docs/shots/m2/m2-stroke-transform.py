@@ -1,15 +1,23 @@
 """M2-05 手绘实例整体变换的现状探测：外框手柄拖动后笔迹是否跟着缩放。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m2\\m2-stroke-transform.py
+跑法：node tools/shots.mjs docs/shots/m2/m2-stroke-transform.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
+
+修法说明（2026-12-15）：旧脚本按画布像素抓右下角柄；改成按 part1 盒的局部右下角
+(72,88) 起手拖（drag_scene 局部单位），不写像素。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import drag_scene, open_proto, paint_url
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5199/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
-PROTO = pathlib.Path("E:/github/animation-pipeline/projects/_m0check/prototypes/twoquad/proto.json")
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 report = []
 
@@ -20,7 +28,7 @@ def note(name, detail):
 
 
 def part_snapshot(pid):
-    proto = json.loads(PROTO.read_text(encoding="utf-8"))
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
     for part in proto["parts"]:
         if part["id"] == pid:
             paint = part.get("paint") or {}
@@ -34,7 +42,7 @@ def part_snapshot(pid):
 
 
 def all_boxes():
-    proto = json.loads(PROTO.read_text(encoding="utf-8"))
+    proto = json.loads(pathlib.Path(PROTO).read_text(encoding="utf-8"))
     return {part["id"]: part["box"] for part in proto["parts"]}
 
 
@@ -45,8 +53,7 @@ def main():
         page.goto(BASE)
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
-        page.click('[data-testid="asset-twoquad"]')
-        page.wait_for_timeout(500)
+        open_proto(page)
         before = part_snapshot("part1")
         note("before", before)
 
@@ -55,23 +62,16 @@ def main():
         note("selected", {"data_part": page.get_attribute('[data-testid="paint-shell"]', "data-part")})
         page.screenshot(path=str(OUT / "11-stroke-select.png"))
 
-        box = page.query_selector('[data-testid="paint-shell"] canvas').bounding_box()
-        # 图中 part1 的右下角手柄在画布像素 (333,530)
-        page.mouse.move(box["x"] + 333, box["y"] + 530)
-        page.mouse.down()
-        page.mouse.move(box["x"] + 400, box["y"] + 590, steps=10)
-        page.mouse.up()
+        # part1 盒 (0,0,72,88)：右下角柄 (72,88) 起手，拖到 (100,110)
+        drag_scene(page, 72, 88, 28, 22, steps=10)
         page.wait_for_timeout(1200)
         after = part_snapshot("part1")
         note("after-resize", {"after": after, "boards": all_boxes(), "status": page.inner_text('[data-testid="paint-status"]')})
         page.screenshot(path=str(OUT / "12-stroke-resized.png"))
 
         # 拖动中的预览也要跟着缩（松手前后一致）
-        page.mouse.move(box["x"] + 352, box["y"] + 588)
-        page.mouse.down()
-        page.mouse.move(box["x"] + 300, box["y"] + 520, steps=8)
+        drag_scene(page, 72, 88, -20, -18, steps=8)
         page.screenshot(path=str(OUT / "13-stroke-preview.png"))
-        page.mouse.up()
         page.wait_for_timeout(900)
         note("shrink", {"after": part_snapshot("part1"), "status": page.inner_text('[data-testid="paint-status"]')})
         page.screenshot(path=str(OUT / "14-stroke-shrunk.png"))

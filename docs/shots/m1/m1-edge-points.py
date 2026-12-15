@@ -1,15 +1,20 @@
 """M1-04 手测：线坞「删边+端点」——边与两端点一起没、面随之销毁，一次 Ctrl+Z 复原。
 
-跑法：E:\\github\\anim\\tools\\py.cmd E:\\github\\animation-pipeline\\docs\\shots\\m1\\m1-edge-points.py
-前提：vite dev（localhost:5173）+ writer（127.0.0.1:5180，project=projects/_m0check）。
+跑法：node tools/shots.mjs docs/shots/m1/m1-edge-points.py --reset
+前提：runner 起 vite（SHOTS_VITE）+ writer（SHOTS_WRITER）。
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from playwright.sync_api import sync_playwright
+from _stage import edge_candidates, open_proto, paint_url, scan_click
 
 ROOT = "E:/github/animation-pipeline/projects/_m0check"
-BASE = "http://localhost:5173/host/paint/index.html?root={root}&writer=http://127.0.0.1:5180".format(root=ROOT.replace("/", "%2F"))
+PROTO = ROOT + "/prototypes/twoquad/proto.json"
+BASE = paint_url(ROOT)
 OUT = pathlib.Path(__file__).parent
 
 report = []
@@ -38,22 +43,17 @@ def main():
         page.wait_for_selector('[data-testid="paint-shell"][data-state="ready"]', timeout=15000)
         page.wait_for_timeout(600)
 
-        page.query_selector('[data-testid^="dock-part-"]').click()
+        open_proto(page)
+        page.click('[data-testid="dock-part-board"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-edit"]')
         page.wait_for_timeout(200)
         page.click('[data-testid="paint-sub-edge"]')
         page.wait_for_timeout(200)
 
-        box = page.query_selector("canvas").bounding_box()
-        cx = box["x"] + box["width"] / 2
-        y = box["y"] + 20
-        while y < box["y"] + box["height"] - 20:
-            page.mouse.click(cx, y)
-            page.wait_for_timeout(40)
-            if (text(page, "edit-selected-count") or "").startswith("已选 1 /"):
-                break
-            y += 6
+        # 边模式：按契约边中点（骨局部）逐个点，谁被选中就停——不写画布像素
+        scan_click(page, edge_candidates(PROTO, "board"),
+                   lambda: (text(page, "edit-selected-count") or "").startswith("已选 1 /"))
         note("before", {"count": text(page, "edit-selected-count"), "dock": dock(page)})
         page.screenshot(path=str(OUT / "11-edge-points-before.png"))
 
