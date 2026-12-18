@@ -4,14 +4,24 @@
 // 只有这里一处。换 canvas / 换 skia / 换离屏渲染，都只改这一个文件。
 import type { Raster } from '../../../contract/types.ts';
 
-let scratchCanvas: HTMLCanvasElement | null = null;
+// 隔离层临时画布按嵌套深度池化：同一帧里 A 件 isolate 尚未合回时又画 B 件（或将来分组再套 isolate），
+// 各层拿到自己的 canvas，不会互相清掉内容。深度用完归还，正常渲染只复用固定几张。
+const scratchPool: HTMLCanvasElement[] = [];
+let scratchDepth = 0;
 
-function scratchOf(width: number, height: number): HTMLCanvasElement | null {
+function acquireScratch(width: number, height: number): { readonly canvas: HTMLCanvasElement; readonly ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined' || width <= 0 || height <= 0) return null;
-  if (scratchCanvas === null) scratchCanvas = document.createElement('canvas');
-  if (scratchCanvas.width !== width) scratchCanvas.width = width;
-  if (scratchCanvas.height !== height) scratchCanvas.height = height;
-  return scratchCanvas;
+  const canvas = scratchPool[scratchDepth] ?? (scratchPool[scratchDepth] = document.createElement('canvas'));
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) return null;
+  scratchDepth += 1;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  return { canvas, ctx };
+}
+
+function releaseScratch(): void {
+  scratchDepth = Math.max(0, scratchDepth - 1);
 }
 
 export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
@@ -25,23 +35,24 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
       ctx.globalAlpha = value;
     },
     isolate: (draw) => {
-      const scratch = scratchOf(ctx.canvas.width, ctx.canvas.height);
-      const sctx = scratch?.getContext('2d') ?? null;
-      if (scratch === null || sctx === null) {
-        draw(contextRaster(ctx));
-        return;
+      const slot = acquireScratch(ctx.canvas.width, ctx.canvas.height);
+      if (slot === null) throw new Error('当前环境拿不到 2D 隔离临时画布：无法渲染擦除掩码');
+      const { canvas: scratch, ctx: sctx } = slot;
+      try {
+        const m = ctx.getTransform();
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalAlpha = 1;
+        sctx.globalCompositeOperation = 'source-over';
+        sctx.clearRect(0, 0, scratch.width, scratch.height);
+        sctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        draw(contextRaster(sctx));
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(scratch, 0, 0);
+        ctx.restore();
+      } finally {
+        releaseScratch();
       }
-      const m = ctx.getTransform();
-      sctx.setTransform(1, 0, 0, 1, 0, 0);
-      sctx.globalAlpha = 1;
-      sctx.globalCompositeOperation = 'source-over';
-      sctx.clearRect(0, 0, scratch.width, scratch.height);
-      sctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-      draw(contextRaster(sctx));
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(scratch, 0, 0);
-      ctx.restore();
     },
     cutPath: (d, lineWidth) => {
       ctx.save();

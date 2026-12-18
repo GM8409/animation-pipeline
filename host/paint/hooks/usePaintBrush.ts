@@ -3,32 +3,14 @@ import type { Part } from '../../../contract/fig-types.ts';
 import { makeStrokePart, hasPaintedStroke } from '../../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
 import { beginFineCut, eraseWholeOps, extendCut } from '../../../runtime/interpreters/fig-stroke-erase.ts';
-
-export type EraseMode = 'off' | 'whole' | 'fine';
-
-/** 与 draw 的 `#brushWidth` 同一段：值以窗口高度为基准，落笔时再除以视图缩放换成素材单位。 */
-export const BRUSH_WIDTH_MIN = 0.002;
-export const BRUSH_WIDTH_MAX = 0.08;
-export const BRUSH_WIDTH_STEP = 0.002;
-export const BRUSH_WIDTH_DEFAULT = 0.012;
-
-const viewHeightPx = (): number =>
-  typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 720;
-
-/** 窗口比例粗细 → 当前画布缩放下写到 stroke.width 的素材单位。 */
-export function brushWorldWidthOf(rawWidth: number, scale: number): number {
-  return Math.max(1e-4, (rawWidth * viewHeightPx()) / Math.max(scale, 1e-6));
-}
-
-/** 橡皮半径（屏幕 CSS px）：同 draw `drawBrushGhost` / `eraseAt` 的 `max(5, 粗细px * 0.8 + 4)`。 */
-export function eraserScreenRadiusOf(rawWidth: number): number {
-  return Math.max(5, rawWidth * viewHeightPx() * 0.8 + 4);
-}
-
-/** 橡皮半径（素材单位）：光标圈按屏幕 px 画，落点换算成当前缩放下的世界半径。 */
-export function eraserWorldRadiusOf(rawWidth: number, scale: number): number {
-  return eraserScreenRadiusOf(rawWidth) / Math.max(scale, 1e-6);
-}
+import {
+  BRUSH_WIDTH_DEFAULT,
+  BRUSH_WIDTH_MAX,
+  BRUSH_WIDTH_MIN,
+  brushWorldWidthOf,
+  eraserWorldRadiusOf,
+} from '../ops/paint-brush-metrics.ts';
+import type { EraseMode } from '../ops/paint-brush-metrics.ts';
 
 /**
  * 手绘会话（M2-01/03，draw 的 `state.paintSession`）：笔迹先攒在内存里，点「完成」或离开手绘才写盘。

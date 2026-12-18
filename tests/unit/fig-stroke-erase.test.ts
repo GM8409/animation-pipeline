@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { FigProto } from '../../contract/schema/fig.ts';
+import { paintFramePart } from '../../runtime/interpreters/fig-paint.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
 import { beginFineCut, eraseWholeOps, extendCut } from '../../runtime/interpreters/fig-stroke-erase.ts';
 import { strokeNear } from '../../runtime/interpreters/fig-stroke-hit.ts';
-import { appendStrokes, makeStrokePart } from '../../runtime/interpreters/fig-strokes.ts';
+import { appendStrokes, makeStrokePart, strokesOfPart } from '../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../runtime/interpreters/fig-strokes.ts';
+import type { Raster } from '../../contract/types.ts';
 
 const stroke = (points: readonly (readonly [number, number])[], width = 4): Stroke => ({
   color: '#000',
@@ -50,15 +52,18 @@ describe('手绘命中', () => {
 });
 
 describe('橡皮纯操作', () => {
-  it('整笔档只删命中的颜料笔，擦除掩码保留；没碰到返回原引用', () => {
+  it('整笔档只删命中的颜料笔；前序颜料删掉后的死掩码一并清掉，没碰到返回原引用', () => {
     const a = stroke([[0, 0], [10, 0]]);
     const b = stroke([[0, 20], [10, 20]]);
     const m = mask([[0, 0], [0, 20]]);
     const ops = [a, m, b];
     const out = eraseWholeOps(ops, [5, 0], 1);
     expect(out.changed).toBe(true);
-    expect(out.ops).toEqual([m, b]);
+    expect(out.ops).toEqual([b]);
     expect(ops).toHaveLength(3);
+    const keepMask = eraseWholeOps(ops, [5, 20], 1);
+    expect(keepMask.changed).toBe(true);
+    expect(keepMask.ops).toEqual([a, m]);
     const miss = eraseWholeOps(ops, [5, 100], 1);
     expect(miss.changed).toBe(false);
     expect(miss.ops).toBe(ops);
@@ -93,6 +98,30 @@ describe('擦除掩码进入编辑与包围盒', () => {
 
   it('只有擦除掩码的笔迹不能造块', () => {
     expect(() => makeStrokePart('ink', [mask([[0, 0], [1, 1]])])).toThrow(/至少要有一笔/);
+  });
+
+  it('strokesOfPart 统一读取口径：paint 补回盒原点，shape 原样返回', () => {
+    const ink = makeStrokePart('ink', [stroke([[10, 20], [90, 20]], 10)]);
+    expect(strokesOfPart(ink)[0]!.points[0]).toEqual([10, 20]);
+    const geo = proto().parts.find((part) => part.id === 'geo')!;
+    expect(strokesOfPart(geo)[0]!.points[0]).toEqual([0, 0]);
+  });
+
+  it('Raster 缺 isolate/cutPath 时带掩码的手绘直接报错，不静默丢挖洞', () => {
+    const part = appendStrokes(makeStrokePart('ink', [stroke([[0, 0], [20, 0]], 10)]), [mask([[10, 0], [10, 0]], 6)]);
+    const bare: Raster = {
+      save: () => {},
+      restore: () => {},
+      translate: () => {},
+      rotate: () => {},
+      scale: () => {},
+      alpha: () => {},
+      rect: () => {},
+      path: () => {},
+      mesh: () => {},
+      text: () => {},
+    };
+    expect(() => paintFramePart(part, bare, undefined)).toThrow(/isolate\/cutPath/);
   });
 
   it('strokeCutAll 追加掩码并保留原盒；结果能过 schema', () => {

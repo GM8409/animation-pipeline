@@ -36,6 +36,13 @@ export function paintedStrokes(strokes: readonly Stroke[]): Stroke[] {
   return strokes.filter((stroke) => !isEraseStroke(stroke));
 }
 
+/** 丢掉排在第一条颜料笔之前的擦除掩码：有序操作语义下它们永远挖不到任何东西（整笔删掉前序颜料后留下的死掩码）。 */
+export function pruneLeadingMasks(ops: readonly Stroke[]): readonly Stroke[] {
+  let i = 0;
+  while (i < ops.length && isEraseStroke(ops[i]!)) i += 1;
+  return i === 0 ? ops : ops.slice(i);
+}
+
 /** 笔迹包围盒（含半个线宽的出血，否则线会被盒边裁掉半个像素）；擦除掩码不撑大盒。 */
 export function strokeBoxOf(strokes: readonly Stroke[]): Box {
   let x0 = Infinity;
@@ -87,9 +94,10 @@ export function makeStrokePart(
   strokes: readonly Stroke[],
   extra: { readonly name?: string; readonly layer?: string; readonly bone?: string } = {},
 ): Part {
-  if (!hasPaintedStroke(strokes)) throw new Error('手绘实例至少要有一笔');
-  const box = strokeBoxOf(strokes);
-  const local = shiftStrokes(strokes, -box.x, -box.y);
+  const live = pruneLeadingMasks(strokes);
+  if (!hasPaintedStroke(live)) throw new Error('手绘实例至少要有一笔');
+  const box = strokeBoxOf(live);
+  const local = shiftStrokes(live, -box.x, -box.y);
   return {
     id,
     box: { x: box.x, y: box.y, w: box.w, h: box.h },
@@ -98,6 +106,19 @@ export function makeStrokePart(
     ...(extra.bone === undefined ? {} : { bone: extra.bone }),
     paint: { type: 'paint', strokes: local },
   };
+}
+
+/**
+ * 部件里全部手绘操作（颜料笔 + 擦除掩码），统一换成**部件所在坐标系**（原型 / 骨局部）：
+ * - `paint` 实例内部存盒局部坐标，这里补回盒原点；
+ * - `shape` 上挂的笔迹本来就写在同一套坐标里，原样返回。
+ * host / 编辑 / 渲染任何要读笔迹的地方都走这一条，别各自记坐标口径。
+ */
+export function strokesOfPart(part: Part): readonly Stroke[] {
+  const paint = part.paint;
+  if (paint.type === 'paint') return shiftStrokes(paint.strokes, part.box.x, part.box.y);
+  if (paint.type === 'shape') return paint.strokes ?? [];
+  return [];
 }
 
 /**
@@ -112,8 +133,8 @@ export function appendStrokes(part: Part, extra: readonly Stroke[]): Part {
   if (extra.length === 0) return part;
   const paint = part.paint;
   if (paint.type === 'paint') {
-    // `extra` 与 `inkOf` 都是原型坐标；旧笔迹先从盒局部补回盒原点，合并后统一重算盒。
-    const existing = shiftStrokes(paint.strokes, part.box.x, part.box.y);
+    // `extra` 与 `strokesOfPart` 都是原型坐标；旧笔迹先从盒局部补回盒原点，合并后统一重算盒。
+    const existing = shiftStrokes(pruneLeadingMasks(paint.strokes), part.box.x, part.box.y);
     const made = makeStrokePart(part.id, [...existing, ...extra], {
       name: part.name,
       layer: part.layer,
@@ -122,7 +143,7 @@ export function appendStrokes(part: Part, extra: readonly Stroke[]): Part {
     return { ...part, ...made };
   }
   if (paint.type === 'shape') {
-    return { ...part, paint: { ...paint, strokes: [...(paint.strokes ?? []), ...extra] } };
+    return { ...part, paint: { ...paint, strokes: [...pruneLeadingMasks(paint.strokes ?? []), ...extra] } };
   }
   throw new Error(`部件 "${part.id}" 是 ${paint.type} 画法：不能挂手绘笔迹`);
 }

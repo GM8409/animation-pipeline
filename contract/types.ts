@@ -164,12 +164,13 @@ export interface Raster {
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
   /**
-   * 可选：把 `draw` 画进一张隔离的临时层，再按当前变换 / 透明度合回主画布。
+   * 把 `draw` 画进一张隔离的临时层，再按当前变换 / 透明度合回主画布。
    * 给带橡皮挖洞（erase 笔）的手绘用：临时层里可以 `cutPath` 只擦自己这件的像素，
-   * 不会把背景或后面的部件一起擦掉。没实现这一项的记录器退回不挖洞的普通画法。
+   * 不会把背景或后面的部件一起擦掉。渲染擦除掩码时必须同时实现 `isolate` 与 `cutPath`；
+   * 没实现时运行时直接报错，不会静默丢掉挖洞。
    */
   isolate?(draw: (raster: Raster) => void): void;
-  /** 可选：在 `isolate` 的临时层里用 destination-out 擦掉一条圆头描边路径。 */
+  /** 在 `isolate` 的临时层里用 destination-out 擦掉一条圆头描边路径。 */
   cutPath?(d: string, lineWidth: number): void;
   /**
    * 量一段文字在给定字体下的宽度（当前坐标系单位）。

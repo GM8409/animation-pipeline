@@ -30,7 +30,7 @@ import { editViewOf, emptyEditView } from './paint-test-edit.ts';
 import type { PaintEditView, PaintFieldView } from './paint-test-edit.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
-import { BRUSH_WIDTH_DEFAULT, eraserScreenRadiusOf } from '../hooks/usePaintBrush.ts';
+import { BRUSH_WIDTH_DEFAULT, eraserScreenRadiusOf } from '../ops/paint-brush-metrics.ts';
 import type { PaintCreateTool } from '../ops/paint-create.ts';
 import type { SuperHot } from './paint-super-pick.ts';
 

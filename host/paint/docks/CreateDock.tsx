@@ -5,7 +5,7 @@
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { Check } from '../../components/ui/Check.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
-import { BRUSH_WIDTH_MAX, BRUSH_WIDTH_MIN, BRUSH_WIDTH_STEP } from '../hooks/usePaintBrush.ts';
+import { BRUSH_WIDTH_MAX, BRUSH_WIDTH_MIN, BRUSH_WIDTH_STEP } from '../ops/paint-brush-metrics.ts';
 import { CREATE_LABELS } from '../ops/paint-create.ts';
 import type { CreateOptions, PaintCreateTool } from '../ops/paint-create.ts';
 
@@ -70,14 +70,14 @@ function Options({
 
 export interface BrushDock {
   readonly on: boolean;
-  readonly eraser: import('../hooks/usePaintBrush.ts').EraseMode;
+  readonly eraser: import('../ops/paint-brush-metrics.ts').EraseMode;
   readonly color: string;
   readonly width: number;
   readonly alpha: number;
   readonly count: number;
   readonly target: string | null;
   readonly toggle: () => void;
-  readonly setEraser: (next: import('../hooks/usePaintBrush.ts').EraseMode) => void;
+  readonly setEraser: (next: import('../ops/paint-brush-metrics.ts').EraseMode) => void;
   readonly setColor: (next: string) => void;
   readonly setWidth: (next: number) => void;
   readonly setAlpha: (next: number) => void;

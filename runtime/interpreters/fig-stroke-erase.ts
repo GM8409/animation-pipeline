@@ -3,11 +3,11 @@
 //
 // 坐标口径与传入的 `ops` 一致（调用方负责把指针换算到同一套坐标）。
 import type { Stroke } from './fig-strokes.ts';
-import { hasPaintedStroke, isEraseStroke } from './fig-strokes.ts';
+import { hasPaintedStroke, isEraseStroke, pruneLeadingMasks } from './fig-strokes.ts';
 import { strokeNear } from './fig-stroke-hit.ts';
 import type { Pt } from './fig-stroke-hit.ts';
 
-/** 整笔档：擦掉命中的颜料笔，保留擦除掩码；没碰到返回原数组引用与 changed=false。 */
+/** 整笔档：擦掉命中的颜料笔，保留有效擦除掩码；没碰到返回原数组引用与 changed=false。 */
 export function eraseWholeOps(
   ops: readonly Stroke[],
   point: Pt,
@@ -17,7 +17,7 @@ export function eraseWholeOps(
   if (!hasPaintedStroke(ops)) return { ops, changed: false };
   const kept = ops.filter((stroke) => isEraseStroke(stroke) || !strokeNear(stroke, point, radius, minHalf));
   if (kept.length === ops.length) return { ops, changed: false };
-  return { ops: kept, changed: true };
+  return { ops: pruneLeadingMasks(kept), changed: true };
 }
 
 /** 精细档起笔：光标圈命中有颜料笔时造一条直径 2*radius 的擦除掩码；没命中返回 null。

@@ -90,17 +90,19 @@ type StrokeOp = {
  */
 function paintStrokeOps(raster: Raster, strokes: readonly StrokeOp[]): void {
   const hasErase = strokes.some((stroke) => stroke.erase === true);
-  if (!hasErase || raster.isolate === undefined) {
-    for (const stroke of strokes) {
-      if (stroke.erase === true) continue;
-      paintStroke(raster, stroke);
-    }
+  if (!hasErase) {
+    for (const stroke of strokes) paintStroke(raster, stroke);
     return;
   }
+  if (raster.isolate === undefined || raster.cutPath === undefined) {
+    throw new Error('当前 Raster 未实现 isolate/cutPath：无法渲染擦除掩码（不能静默丢掉挖洞）');
+  }
   raster.isolate((layer) => {
+    const cutPath = layer.cutPath;
+    if (cutPath === undefined) throw new Error('当前 Raster 的 isolate 临时层未实现 cutPath：无法渲染擦除掩码');
     for (const stroke of strokes) {
       if (stroke.erase === true) {
-        layer.cutPath?.(strokeD(stroke.points), stroke.width);
+        cutPath.call(layer, strokeD(stroke.points), stroke.width);
       } else {
         paintStroke(layer, stroke);
       }
