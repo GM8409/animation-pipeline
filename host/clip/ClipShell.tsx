@@ -2,17 +2,19 @@
 //
 // 与绘画台在同一个 app 里（顶部区域切换），共用同一个 `sceneStore`、同一个工程目录。
 // 素材 = 工程里的原型；这里只读它们，不改素材本身。
-// 快捷键：空格 = 按住抓手平移 / 没拖松手 = 播放·暂停；Ctrl+Z = 撤销；F = 适配选中实例（没选就适配画幅）；Ctrl+0 = 适配画幅。
+// 快捷键：空格 = 按住抓手平移 / 没拖松手 = 播放·暂停；Ctrl+Z = 撤销；F = 适配选中实例（没选就适配画幅）；Ctrl+0 = 适配画幅；
+// Delete / Backspace = 删选中的关键帧 / 镜头帧，没选帧时删选中的实例块（输入框里让路）。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
 import { commitProject } from '../app/commit-project.ts';
+import { removeCoreCameraKey, removeCorePoseKey } from '../app/core-edit.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { readClipDoc, writeClipDoc } from './clip-doc.ts';
 import { cameraKeyTimes } from '../../runtime/camera.ts';
-import { addCardInstance, addInstanceOf, addTextInstance, emptyClipOf, newClipEntry, roundT } from './clip-ops.ts';
+import { addCardInstance, addInstanceOf, addTextInstance, emptyClipOf, newClipEntry, removeInstance, roundT } from './clip-ops.ts';
 import { localTimeOf, pinPoseKey } from './clip-pose.ts';
 import type { PendingPose } from './clip-pose.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
@@ -44,6 +46,21 @@ const isTypingTarget = (target: EventTarget | null): boolean => {
   const tag = element.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable;
 };
+
+/** 正在往文本/数字控件里输入时，Delete/Backspace 归输入框自己；复选框这类非文本控件不拦。 */
+const isTextEntryTarget = (target: EventTarget | null): boolean => {
+  const element = target as HTMLElement | null;
+  if (element === null) return false;
+  if (element.isContentEditable) return true;
+  const tag = element.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag !== 'INPUT') return false;
+  const type = (element as HTMLInputElement).type;
+  return type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'range';
+};
+
+const isDeleteKey = (event: KeyboardEvent): boolean =>
+  event.key === 'Delete' || event.key === 'Backspace' || event.code === 'Delete' || event.code === 'Backspace';
 
 const SIDE_PREFS_KEY = 'anim.clip.sidebars.v1';
 const LEFT_MIN = 140;
@@ -378,13 +395,66 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     setPlaying(true);
   }, []);
 
-  // 全局快捷键：空格（按住=抓手，未拖松手=播放/暂停）、Ctrl+Z、F、Ctrl+0。焦点在按钮上也生效，只有输入框里让路。
-  const liveRef = useRef({ selectedId, undo: session.undo, requestFocus, togglePlay });
-  liveRef.current = { selectedId, undo: session.undo, requestFocus, togglePlay };
+  // Delete / Backspace：选中的关键帧 > 选中的镜头帧 > 选中的实例块；删帧后保留实例选择，再按一次才删实例。
+  const deleteSelection = useCallback((): void => {
+    const current = clipRef.current;
+    if (current === null) return;
+    if (cameraSelected && selectedCameraKey !== null) {
+      if (!cameraKeyTimes(current).some((key) => Math.abs(key - selectedCameraKey) <= 1e-6)) {
+        setSelectedCameraKey(null);
+        return;
+      }
+      try {
+        const next = removeCoreCameraKey(current, selectedCameraKey);
+        session.commit(next, `删镜头帧 ${selectedCameraKey.toFixed(2)}s`);
+        setSelectedCameraKey(null);
+        setCameraPending(null);
+        setProblem(null);
+      } catch (error) {
+        setProblem(`删镜头帧失败：${messageOf(error)}`);
+      }
+      return;
+    }
+    if (selectedId === null) return;
+    const instance = current.instances.find((item) => item.id === selectedId);
+    if (instance === undefined) return;
+    if (selectedKey !== null) {
+      if (!coreKeyTimes(instance).some((key) => Math.abs(key - selectedKey) <= 1e-6)) {
+        setSelectedKey(null);
+        return;
+      }
+      try {
+        const next = removeCorePoseKey(current, selectedId, selectedKey);
+        session.commit(next, `删关键帧 ${selectedKey}s`);
+        setSelectedKey(null);
+        setPending(null);
+        setProblem(null);
+      } catch (error) {
+        setProblem(`删关键帧失败：${messageOf(error)}`);
+      }
+      return;
+    }
+    session.commit(removeInstance(current, selectedId), `删实例 ${selectedId}`);
+    setSelectedId(null);
+    setSelectedKey(null);
+    setPending(null);
+    setProblem(null);
+  }, [cameraSelected, selectedCameraKey, selectedId, selectedKey, session]);
+
+  // 全局快捷键：空格（按住=抓手，未拖松手=播放/暂停）、Ctrl+Z、F、Ctrl+0、Delete/Backspace 删选中。焦点在按钮上也生效，只有输入框里让路。
+  const liveRef = useRef({ selectedId, undo: session.undo, requestFocus, togglePlay, deleteSelection });
+  liveRef.current = { selectedId, undo: session.undo, requestFocus, togglePlay, deleteSelection };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target)) return;
       const mod = event.ctrlKey || event.metaKey;
+      if (!mod && !event.altKey && !isTextEntryTarget(event.target) && isDeleteKey(event)) {
+        event.preventDefault();
+        // 按住 Delete 的自动重复不连删第二层（删完关键帧后别顺手把实例也删了）。
+        if (event.repeat) return;
+        liveRef.current.deleteSelection();
+        return;
+      }
+      if (isTypingTarget(event.target)) return;
       if (event.code === 'Space') {
         event.preventDefault();
         if (event.repeat) return;

@@ -236,7 +236,7 @@ export function CameraInspector({
                 <button
                   type="button"
                   className="ci-key-del"
-                  title="删掉这一刻的镜头关键帧"
+                  title="删掉这一刻的镜头关键帧（Delete / Backspace）"
                   onClick={() => {
                     const ok = run(() => removeCoreCameraKey(clip, key), `删镜头帧 ${key.toFixed(2)}s`);
                     if (ok && keySel !== null && Math.abs(key - keySel) <= 1e-6) onSelectKey(null);

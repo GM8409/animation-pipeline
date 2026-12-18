@@ -575,7 +575,7 @@ export function ClipInspector({
                 <button
                   type="button"
                   className="ci-key-del"
-                  title="删掉这一刻的关键帧"
+                  title="删掉这一刻的关键帧（Delete / Backspace）"
                   onClick={() => {
                     const ok = run('keys', () => removeCorePoseKey(clip, instance.id, key), `删关键帧 ${key}s`);
                     if (ok && keyAt(key)) onSelectKey(null);
@@ -666,6 +666,7 @@ export function ClipInspector({
         <button
           type="button"
           className="ci-btn ci-danger"
+          title="删掉这个实例（Delete / Backspace）"
           onClick={() => onCommit(removeInstance(clip, instance.id), `删实例 ${instance.id}`)}
         >
           删掉这个实例
