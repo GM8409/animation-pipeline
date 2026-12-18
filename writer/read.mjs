@@ -5,9 +5,8 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
+import { ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { checkPrototypeRegistry } from '../contract/registry.ts';
-import { legacyClipHint } from '../contract/legacy.ts';
 import { validate } from '../contract/validate.ts';
 import { PathError, resolveInside } from './paths.mjs';
 
@@ -66,11 +65,32 @@ function parseOrThrow(schema, doc, file) {
 }
 
 /**
- * 读整份工程：project.json → 登记表 ↔ 磁盘 → 每个 clip → 每个原型。
- * 顺序是刻意的：先验登记表，再读 clip，否则一个删掉的原型会在半边读完之后才炸。
+ * 读一份单独的文档（剪辑文档 `clips/*.json` 走这条）。
+ *
+ * 为什么不放进 `/scene`：工程与素材是"打开工程就有"的那一份，剪辑文档是"进剪辑区才需要"的
+ * 那一份。混在一起读，任何一份坏掉的旧 clip 都会让整个应用打不开（2026-12-18 洗牌前就是这个症状）。
+ * 剪辑区自己读、自己按 `ClipCoreSchema` 校验，坏文档只坏那一段。
+ *
+ * 不校验 schema：writer 只保证"这是合法 JSON"，校验交给读它的那一层（它知道该用哪份 schema）。
+ * 返回 hash 是为了 `/op` 的乐观锁：读与写之间的版本由同一个数说清。
+ * @returns {Promise<{ doc: unknown, hash: string }>}
+ */
+export async function readDoc(rootDir, file) {
+  if (typeof file !== 'string' || file === '') {
+    throw new PathError('读文档缺 file：GET /doc 需要 ?file=clips/<id>.json', '');
+  }
+  /** @type {Record<string, string>} */
+  const hashes = {};
+  const doc = await readJson(rootDir, file, hashes);
+  return { doc, hash: hashes[file] ?? '' };
+}
+
+/**
+ * 读整份工程：project.json → 登记表 ↔ 磁盘 → 每个原型。
+ * 2026-12-18 洗牌：/scene 只服务绘画台（工程 + 素材）；剪辑文档（ClipCore）等剪辑区重建后再单独读取，
+ * 这里不再把旧 clips/*.json 当场景的一部分，避免旧格式片子阻塞绘画台打开工程。
  * @returns {Promise<{
  *   project: import('../contract/schema/index.ts').Project,
- *   clips: import('../contract/schema/index.ts').Clip[],
  *   prototypes: { path: string, proto: import('../contract/schema/index.ts').Prototype }[],
  *   hashes: Record<string, string>,
  * }>}
@@ -86,37 +106,11 @@ export async function readProject(rootDir) {
     throw new ReadError('原型登记表与磁盘不一致', registryIssues);
   }
 
-  /** @type {object[]} */
-  const clips = [];
-  const seen = new Set();
-  for (const [i, slot] of project.clips.entries()) {
-    const raw = await readJson(rootDir, slot.file, hashes);
-    // 旧契约（根上有 `cam`）先给一句能执行的提示，别让人对着一串 zod 错猜（debt: schema-v1-unbumped）。
-    const legacy = legacyClipHint(raw);
-    if (legacy !== null) throw new ReadError(`${slot.file} 是旧契约的片子`, [{ path: slot.file, message: legacy }]);
-    const clip = parseOrThrow(ClipSchema, raw, slot.file);
-    if (clip.id !== slot.clip) {
-      throw new ReadError(`clip id 与表里不一致：${slot.file}`, [
-        {
-          path: `project.json → clips[${i}].clip`,
-          message: `表里写 "${slot.clip}"，${slot.file} 里是 "${clip.id}"`,
-        },
-      ]);
-    }
-    if (seen.has(clip.id)) {
-      throw new ReadError(`clip id 重复：${clip.id}`, [
-        { path: `project.json → clips[${i}].clip`, message: `同一部片里出现两次 "${clip.id}"` },
-      ]);
-    }
-    seen.add(clip.id);
-    clips.push(clip);
-  }
-
   const prototypes = [];
   for (const file of project.prototypes) {
     const proto = parseOrThrow(PrototypeSchema, await readJson(rootDir, file, hashes), file);
     prototypes.push({ path: file, proto });
   }
 
-  return { project, clips, prototypes, hashes };
+  return { project, prototypes, hashes };
 }

@@ -1,10 +1,7 @@
 // 2026-12-12 · 绑定落到文件：真 writer，不 mock（绑定在**素材**上，写 proto.json）
 //
-// draw 的 `shape.binds` 是 shape 自己的字段；我们的对应物是 `part.bone`。所以"绑定落盘"
-// = 改 `prototypes/arm/proto.json`，与剪辑侧的 clip 文件无关——这条同时守住那个边界：
-// 解绑之后 `pose.json` 一个字节都不该变。
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// 绑定 = 改 `prototypes/arm/proto.json`；夹具由代码生成，不读真实工程。
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
@@ -14,11 +11,11 @@ import { commitProto } from '../../host/app/commit-proto';
 import { findProto } from '../../host/lookup';
 import { editBoneOf, partBindsOf } from '../../runtime/bones';
 import { measureFig } from '../../runtime/interpreters/fig';
+import { createArmFixture } from '../support/fixtures.ts';
 
-const bonesRoot = new URL('../../projects/bones/', import.meta.url);
 const PROTO = 'prototypes/arm/proto.json';
-const CLIP = 'clips/pose.json';
 
+let proj: ReturnType<typeof createArmFixture>;
 let work: string;
 let target: WriterTarget;
 let close: () => Promise<void>;
@@ -26,16 +23,16 @@ let close: () => Promise<void>;
 const onDisk = (file: string): string => readFileSync(path.join(work, file), 'utf8');
 
 beforeAll(async () => {
-  work = mkdtempSync(path.join(tmpdir(), 'anim-bind-'));
-  cpSync(bonesRoot, work, { recursive: true });
-  const started = await startWriterServer({ root: work, fsRoot: work });
+  proj = createArmFixture();
+  work = proj.root;
+  const started = await startWriterServer({ root: work, fsRoot: proj.base });
   target = { base: started.url, root: work };
   close = started.close;
 });
 
 afterAll(async () => {
   await close?.();
-  rmSync(work, { recursive: true, force: true });
+  proj?.dispose();
 });
 
 const bindOf = async (part: string, bone: string | null) => {
@@ -51,7 +48,6 @@ const bindOf = async (part: string, bone: string | null) => {
 
 describe('绑定落盘（素材侧）', () => {
   it('把 upperArm 解绑：proto.json 里它没有 bone 了，几何量出来一格不差', async () => {
-    const clipBefore = onDisk(CLIP);
     const { result, before } = await bindOf('upperArm', null);
     expect(partBindsOf(result.proto)).toEqual([
       { id: 'upperArm', bone: null },
@@ -60,8 +56,6 @@ describe('绑定落盘（素材侧）', () => {
     expect(onDisk(PROTO)).toContain('"foreArm"');
     // 解绑要能还原成原样：静息盒子不变（`part.rot` 记朝向、`box` 换算到实例局部）
     expect(measureFig(result.proto as Parameters<typeof measureFig>[0], {})).toEqual(before);
-    // 剪辑侧不动：绑定与 clip 无关
-    expect(onDisk(CLIP)).toBe(clipBefore);
   });
 
   it('重载之后解绑还在（不是只改了内存）', async () => {

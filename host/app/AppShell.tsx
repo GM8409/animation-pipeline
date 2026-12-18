@@ -1,72 +1,88 @@
-// B3b · 壳：四态分派 + 键盘；就绪后的整棵树交给 `Editor.tsx`
+// 应用外壳：**一个 app 两个区域**（绘画台 / 剪辑）。
 //
-// 2026-12-13：剪辑页只保留“空格播放/暂停”。Tab / Esc / 1/2/3 是绘画台的三态与编辑子面，
-// 不属于剪辑页；这里不再转发模式快捷键。
-import { useEffect } from 'react';
-import { clipAt } from '../../runtime/render.ts';
-import { dispatchSession } from './commands.ts';
-import { EarlyShell } from './EarlyShell.tsx';
-import { Editor } from './Editor.tsx';
-import { useShell } from './hooks/useShell.ts';
-import type { Shell } from './hooks/useShell.ts';
+// 这不是两套页面：同一个入口、同一个 `sceneStore`、同一个工程目录。顶栏只负责切区域；
+// 两边的读盘都走同一个 writer（`/scene` 给工程 + 素材，`/doc` 给剪辑文档）。
+import { useState } from 'react';
+import type { Project } from '../../contract/schema/project.ts';
+import { useSnap } from '../store/useSnap.ts';
+import { sceneStore } from '../scene-store.ts';
+import { targetOf } from '../open-project.ts';
+import { useSceneLoad } from './hooks/useSceneLoad.ts';
+import { PaintArea, PaintEarly } from '../paint/PaintShell.tsx';
+import { ClipShell } from '../clip/ClipShell.tsx';
+
+type Area = 'paint' | 'clip';
+
+const AREA_KEY = 'anim.area';
+
+const readArea = (): Area => {
+  try {
+    const saved = globalThis.localStorage?.getItem(AREA_KEY);
+    return saved === 'paint' ? 'paint' : 'clip';
+  } catch {
+    return 'clip';
+  }
+};
 
 export function AppShell() {
-  const shell = useShell();
-  useKeys(shell, () => void shell.undo.undo());
-  if (shell.state.root === null || shell.state.loading || shell.state.error !== null) {
-    return <EarlyShell state={shell.state} />;
-  }
-  return <Editor shell={shell} />;
-}
+  const state = useSnap(sceneStore, (snapshot) => snapshot);
+  useSceneLoad(state.root);
+  const [area, setArea] = useState<Area>(readArea);
 
-/**
- * 空格播放/暂停、Ctrl/⌘+Z 撤销上一次写盘、Delete/Backspace 删掉选中的那一块、
- * 方向键微移选中的实例（Shift = 10 像素）。
- *
- * 都与按钮同源：播放走 `dispatchSession`、撤销走同一个 `undo`、删块走 `edits.remove`、
- * 位移走拖动那条 `commitInstance`。删块只在"选中了一块"时生效——没选中时按 Delete 不该动任何东西
- * （画布上的实例删除走属性坞的按钮）。
- */
-function useKeys(shell: Shell, onUndo: () => void): void {
-  const { playing, bid, stage, t, edits, nudge } = shell;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyZ') {
-        event.preventDefault();
-        onUndo();
-        return;
-      }
-      if ((event.code === 'Delete' || event.code === 'Backspace') && bid !== null) {
-        event.preventDefault();
-        if (stage !== null) {
-          const clipId = clipAt(stage, t).clip.id;
-          void edits.remove(clipId, bid);
-          dispatchSession({ k: 'select.bid', bid: null });
-        }
-        return;
-      }
-      // 方向键微移：画布上小实例很难一次拖准，键盘一步一次写盘、一层撤销。
-      const step = event.shiftKey ? 10 : 1;
-      const arrows: Readonly<Record<string, readonly [number, number]>> = {
-        ArrowLeft: [-step, 0],
-        ArrowRight: [step, 0],
-        ArrowUp: [0, -step],
-        ArrowDown: [0, step],
+  const pick = (next: Area): void => {
+    setArea(next);
+    try {
+      globalThis.localStorage?.setItem(AREA_KEY, next);
+    } catch {
+      /* 无痕模式：这一次会话里仍然有效 */
+    }
+  };
+
+  const ready = state.root !== null && !state.loading && state.error === null && state.scene !== null;
+  // 工程文档被子区域写完：换内存里的工程，顺手把 project.json 的新 hash 记回 hashes（下一次写的乐观锁）。
+  const setProject = (project: Project, hash?: string): void => {
+    sceneStore.set((prev) => {
+      if (prev.scene === null) return prev;
+      return {
+        ...prev,
+        scene: { ...prev.scene, project },
+        hashes: hash === undefined ? prev.hashes : { ...prev.hashes, 'project.json': hash },
       };
-      const delta = arrows[event.code];
-      if (delta !== undefined) {
-        event.preventDefault();
-        nudge(delta[0], delta[1]);
-        return;
-      }
-      if (event.code !== 'Space') return;
-      event.preventDefault();
-      dispatchSession({ k: playing ? 'pause' : 'play' });
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [playing, bid, stage, t, edits, onUndo, nudge]);
-}
+    });
+  };
 
+  return (
+    <div className="anim-app">
+      <header className="anim-bar">
+        <span className="anim-brand">anim</span>
+        <nav className="anim-tabs" aria-label="区域">
+          <button type="button" className={area === 'paint' ? 'on' : ''} onClick={() => pick('paint')}>
+            绘画台
+          </button>
+          <button type="button" className={area === 'clip' ? 'on' : ''} onClick={() => pick('clip')}>
+            剪辑
+          </button>
+        </nav>
+        <span className="anim-root" title={state.root ?? ''}>
+          {state.root ?? '未打开工程'}
+        </span>
+      </header>
+      <div className="anim-body">
+        {!ready ? (
+          <PaintEarly />
+        ) : area === 'paint' ? (
+          <PaintArea key={state.root} />
+        ) : (
+          <ClipShell
+            key={state.root}
+            project={state.scene!.project}
+            prototypes={state.scene!.prototypes}
+            target={targetOf(state.root)}
+            hashes={state.hashes}
+            onProjectChange={setProject}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

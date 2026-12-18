@@ -5,6 +5,9 @@
 // 只要它们不越过那条边界，"骨架语义错了"的代价就是改这一个文件加一份样例，
 // 而不是重写变换链。隔离靠这条边界，不靠自觉。
 import { z } from 'zod';
+
+/** fig 骨姿态动作参数（`pose:<骨>` 的 `deg` 增量度）；原先住在旧 verbs 表里，洗牌后归 fig 私有契约。 */
+export const PoseParamsSchema = z.object({ deg: z.number().finite() }).strict();
 import { BoxSchema, IdSchema, RelPathSchema } from './primitives.ts';
 import { LayerShape } from './fig-layer.ts';
 

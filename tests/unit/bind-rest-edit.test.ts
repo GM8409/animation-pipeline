@@ -7,7 +7,7 @@ import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import { bindPartOf, dragOriginOf, dragTipOf } from '../../runtime/interpreters/fig-struct';
 import { figEdit, measureFig } from '../../runtime/interpreters/fig';
-import { cornersOf, frameOfPart, framesOf } from '../../runtime/interpreters/fig-frames';
+import { partPointsInSpaceOf, skinFramesOf } from '../../runtime/interpreters/fig-skin';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 
@@ -36,7 +36,8 @@ const rigProto = (): FigProto =>
 function cornersOfPart(p: FigProto, id: string): [number, number][] {
   const part = p.parts.find((item) => item.id === id);
   if (part === undefined) throw new Error(`missing part ${id}`);
-  return cornersOf(part, frameOfPart(framesOf(p, {}), part), p.unit ?? 1);
+  // 取画布实际渲染用的静息世界点（骨帧 rest → now 已算进去），而不是再叠一次静息骨帧。
+  return partPointsInSpaceOf(part, skinFramesOf(p, {}), p.unit ?? 1).map(([x, y]) => [x, y]);
 }
 
 function expectWorldSame(before: FigProto, after: FigProto, ids: readonly string[] = ['free', 'bound']): void {

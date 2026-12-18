@@ -63,13 +63,14 @@ describe('手绘实例 · 几何', () => {
     expect(() => makeStrokePart('ink', [])).toThrow(/至少/);
   });
 
-  it('手绘实例追加：笔迹坐标先落到旧盒原点再合并，盒按合并结果重算', () => {
+  it('手绘实例追加：旧笔迹补回原型坐标再合并，盒按合并结果重算', () => {
     const base = makeStrokePart('ink', [stroke([[0, 0], [10, 0]])]);
     expect(base.box).toEqual({ x: -2, y: -2, w: 14, h: 4 });
     const next = appendStrokes(base, [stroke([[0, 0], [0, 30]], { width: 2 })]);
     if (next.paint.type !== 'paint') throw new Error('不是手绘');
     expect(next.paint.strokes).toHaveLength(2);
-    expect(next.box).toEqual({ x: 0, y: 0, w: 14, h: 33 });
+    // 合并后的包围盒：x -2..12、y -2..31（旧笔宽 4 出血 + 新笔宽 2 出血）
+    expect(next.box).toEqual({ x: -2, y: -2, w: 14, h: 33 });
     expect(next.paint.strokes[1]?.points).toEqual([[2, 2], [2, 32]]);
   });
 

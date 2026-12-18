@@ -228,9 +228,7 @@ export function RigDock({
         <p className="note">在骨架树里选一根骨再改结构。</p>
       ) : (
         <BonePanel
-          clip={null}
           bone={node.id}
-          onEdit={() => undefined}
           path={path}
           len={node.len}
           restAng={node.ang}

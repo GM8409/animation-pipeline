@@ -16,8 +16,8 @@ export interface ProjectModalProps {
 /** 后端原话贴出来；非 Error 就 String()。 */
 export const sayError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** 出片 / 另存同一个路由（`POST /export`），mode 分两种。 */
-export const exportModeOf = (mode: Mode): ExportMode => (mode === 'export' ? 'film' : 'project');
+/** 面板复用同一个导出路由；洗牌后只剩另存工程。 */
+export const exportModeOf = (_mode: Mode): ExportMode => 'project';
 
 /** 导出的"从哪拷"：当前工程根优先，没有就拿列表路径，再没有就是空（前端拦掉，不发请求）。 */
 export const exportFromOf = (root: string | null, listing: Listing | null): string => root ?? listing?.path ?? '';

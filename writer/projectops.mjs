@@ -11,7 +11,7 @@ import { cpSync, existsSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClipSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
+import { ClipCoreSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { validate } from '../contract/validate.ts';
 import { SCHEMA_VERSION } from '../contract/version.ts';
 import { isInside, resolveWithin } from './paths.mjs';
@@ -62,6 +62,7 @@ export async function initProject(targetDir, options = {}) {
     title: options.title ?? id,
     clips: [{ clip: 'intro', file: 'clips/intro.json' }],
     output,
+    fps: 30,
     framing: { aspect: output.w / output.h, lock: true },
     prototypes: [protoFile],
   };
@@ -96,22 +97,14 @@ export async function initProject(targetDir, options = {}) {
   const clip = {
     id: 'intro',
     duration: 3,
-    entry: [],
     exit: { kind: 'cut' },
-    channels: [
-      {
-        id: 'cam',
-        channel: 'cam',
-        blocks: [{ bid: 'k0', at: 0, rect: { x: -output.w / 2, y: -output.h / 2, w: output.w, h: output.h } }],
-      },
-    ],
-    behaviors: [],
+    instances: [],
   };
 
   // 骨架先过自己的 schema：init 写出一份读不回来的工程，比 init 失败更贵
   const checks = [
     [ProjectSchema, project, 'project.json'],
-    [ClipSchema, clip, 'clips/intro.json'],
+    [ClipCoreSchema, clip, 'clips/intro.json'],
     [PrototypeSchema, proto, protoFile],
   ];
   for (const [schema, doc, file] of checks) {
@@ -211,27 +204,7 @@ export async function exportFilm(rootDir, options = {}, ctx = {}) {
     return { ok: true, mode, out };
   }
 
-  if (mode !== 'film') {
-    throw new ProjectOpError(`不认识的导出模式：${mode}`, [
-      { path: '(export)', message: "mode 只有 'film'（调编译）| 'project'（另存整份工程）" },
-    ]);
-  }
-
-  const compile = fileURLToPath(new URL('../tools/compile.mjs', import.meta.url));
-  const result = await run(process.execPath, [compile, root, '--out', out]);
-  const message = (result.stderr || result.stdout || '').trim();
-  if (result.code !== 0) {
-    throw new ProjectOpError('编译失败', [
-      { path: '(export)', message: message || `compile.mjs 退出码 ${result.code}` },
-    ], 500);
-  }
-  if (!existsSync(path.join(out, 'index.html'))) {
-    throw new ProjectOpError('编译没有产出 index.html', [
-      {
-        path: '(export)',
-        message: 'compile.mjs 退出了 0，但没写 index.html——B5c 之前它是占位，不许当成功（R22 假绿）',
-      },
-    ], 500);
-  }
-  return { ok: true, mode, out };
+  throw new ProjectOpError(`不认识的导出模式：${mode}`, [
+    { path: '(export)', message: "洗牌后只保留 mode: 'project'（另存整份工程）；成片编译待新剪辑模型接入" },
+  ]);
 }

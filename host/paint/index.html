@@ -4,13 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>anim · 素材</title>
-    <!-- 样式来源：draw（E:\github\anim\apps\paint\web）的两份 CSS，原样拷进 host/ui/draw/，一个字符不改。
+    <title>anim</title>
+    <!-- 设计变量：两个区域共用这一份（绘画台 / 剪辑都吃它）。 -->
+    <link rel="stylesheet" href="/host/ui/tokens.css" />
+    <!-- 绘画台：draw（E:\github\anim\apps\paint\web）的两份 CSS，原样拷进 host/ui/draw/，一个字符不改。
          要做视觉改动就去改那两份原文件再拷，不在这里覆盖——一旦允许局部覆盖，就又变成"自己那一套"。 -->
     <link rel="stylesheet" href="/host/ui/draw/part-lab.css" />
     <link rel="stylesheet" href="/host/ui/draw/app.css" />
-    <!-- 补丁表：只放 draw 里没有的那几条（竖条分组线），每一条都写了理由。 -->
+    <!-- 补丁表：只放 draw 里没有的那几条，每一条都写了理由。 -->
     <link rel="stylesheet" href="/host/paint/paint-shell-extra.css" />
+    <!-- 应用外壳（32px 顶栏 + 区域体）与剪辑区（时间轴 / 实例属性）。 -->
+    <link rel="stylesheet" href="/host/app/app-shell.css" />
+    <link rel="stylesheet" href="/host/clip/clip.css" />
   </head>
   <body>
     <div id="root" style="height: 100%"></div>

@@ -5,7 +5,7 @@
 //
 // P2：工具条入参 → `paint-toolbar-model.ts`；三组按钮 → `ToolbarGroups.tsx`；
 // 三个坞（`PaintDocks` 等）已搬去 `PaintChrome.tsx`，这个文件里那批死 import 一并删掉。
-export type PaintView = 'assets' | 'layers' | 'clips';
+export type PaintView = 'assets' | 'layers';
 
 import { ProjectModal } from '../../app/ProjectModal.tsx';
 import { BrushButton, EditSession, EditTools, ModeButtons, ObjectTools, SkeletonTools, ToolbarSep } from './ToolbarGroups.tsx';
@@ -52,8 +52,6 @@ const ICON_OPEN = 'M2.5 4.5h4l1.2 1.5h5.8v6.5h-11zM2.5 6h11';
 /** 素材：一张画框（山 + 太阳）。原来跟「打开」一样是个文件夹，收成 52px 图标条后两个并排认不出来。 */
 const ICON_ASSETS = 'M2.5 3.5h11v9h-11zM2.5 10.2l3.1-3.1 2.5 2.5 1.8-1.8 3.1 3.1M11 5.2a1 1 0 1 0 0 2a1 1 0 1 0 0-2';
 const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3';
-/** 胶片：两排孔 + 中间画格。 */
-const ICON_CLIP = 'M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5';
 
 /**
  * 主侧栏（draw 的 `.rail`）：172px 带字，能收成 52px 图标条。
@@ -68,30 +66,19 @@ const ICON_CLIP = 'M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 
 export function PaintRail({
   open,
   view,
-  area,
   mini,
   onView,
   onToggleRail,
-  onClip,
-  onClips,
   onNewProject,
   onOpenProject,
 }: {
   readonly open: boolean;
   readonly view: PaintView;
-  /** 当前工作区：'paint' 素材台面 / 'clip' 剪辑区（空白画布，不再跳旧剪辑 URL）。 */
-  readonly area: 'paint' | 'clip';
-  /** 素材件数：竖条上不显示（draw 的 rail 没有角标，收成 52px 图标条后数字只会挤在图外）。 */
-  readonly count?: number;
   /** 主侧栏是否已收成 52px 图标条。 */
   readonly mini: boolean;
   readonly onView: (next: PaintView) => void;
   /** 收 / 放主侧栏本身（draw 的 `railToggle`）。 */
   readonly onToggleRail: () => void;
-  /** 进剪辑区：在绘画台里切到空白画布（不再跳转旧剪辑页）。 */
-  readonly onClip: () => void;
-  /** 片段：展开副栏的片段清单（clip 列表）。 */
-  readonly onClips: () => void;
   /** 新建工程：挑一个空文件夹当工程根（工程只是一个文件夹，没有工程列表）。 */
   readonly onNewProject: () => void;
   /** 打开工程：挑一个已有工程文件夹。 */
@@ -108,14 +95,11 @@ export function PaintRail({
         <RailItem testId="paint-new-project" label="新建" ariaLabel="新建工程" path={ICON_NEW} title="新建工程：挑一个文件夹当工程根（工程就是一个文件夹，再自己建素材）" onClick={onNewProject} />
         <RailItem testId="paint-open-project" label="打开" ariaLabel="打开工程" path={ICON_OPEN} title="打开工程：挑一个已有工程文件夹" onClick={onOpenProject} />
         <div className="rail-sep" role="separator" />
-        {/* 下半：页内。素材 / 剪辑各带一个缩进的子项（图层 / 片段）；主侧栏收成 mini 时子项隐藏，只留父项 */}
-        <RailItem testId="paint-assets" label="素材" ariaLabel="素材" path={ICON_ASSETS} on={area === 'paint' && open && view === 'assets'} title="素材：这一部片用到的原型（一份素材一张骨）· Ctrl+B 收放左栏" onClick={() => onView('assets')} />
+        {/* 下半：页内。素材带一个缩进的子项（图层）；主侧栏收成 mini 时子项隐藏，只留父项。
+            2026-12-18 洗牌：旧剪辑区整套 UI/数据模型已移出，等核心模型重建后再接回来。 */}
+        <RailItem testId="paint-assets" label="素材" ariaLabel="素材" path={ICON_ASSETS} on={open && view === 'assets'} title="素材：这一部片用到的原型（一份素材一张骨）· Ctrl+B 收放左栏" onClick={() => onView('assets')} />
         <div className="rail-child" data-testid="paint-rail-assets-children">
-          <RailItem testId="paint-layers" label="图层" ariaLabel="图层" path={ICON_LAYERS} on={area === 'paint' && open && view === 'layers'} title="图层：这份素材的部件与骨（素材的子项）" onClick={() => onView('layers')} />
-        </div>
-        <RailItem testId="paint-clip" label="剪辑" ariaLabel="剪辑" path={ICON_CLIP} on={area === 'clip' && !(open && view === 'clips')} title="剪辑：展开一块空白画布（片段见下面的子项）" onClick={onClip} />
-        <div className="rail-child" data-testid="paint-rail-clip-children">
-          <RailItem testId="paint-clips" label="片段" ariaLabel="片段" path={ICON_CLIP} on={area === 'clip' && open && view === 'clips'} title="片段：工程里的 clip 清单" onClick={onClips} />
+          <RailItem testId="paint-layers" label="图层" ariaLabel="图层" path={ICON_LAYERS} on={open && view === 'layers'} title="图层：这份素材的部件与骨（素材的子项）" onClick={() => onView('layers')} />
         </div>
       </div>
       <div className="rail-spacer" />

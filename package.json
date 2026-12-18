@@ -3,21 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "动画视频制作管线：确定性重放的 clip 序列，可手控可写回",
+  "description": "动画素材与原型管线：绘画台 + 原型解释器 + 最小 ClipCore 剪辑数据模型",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit && node tools/check-layers.mjs && node tools/check-size.mjs && node tools/check-migrate.mjs && node tools/check-debt.mjs && vitest run",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit && node tools/check-layers.mjs && node tools/check-size.mjs && vitest run",
     "check:types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit",
-    "check:debt": "node tools/check-debt.mjs",
-    "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test && node tools/check-migrate.mjs --self-test",
-    "probe": "node tools/probe.mjs",
-    "verify": "npm run probe && npm run check",
-    "build:film": "node --experimental-strip-types tools/compile.mjs projects/demo --out dist",
+    "gate:self": "node tools/check-layers.mjs --self-test && node tools/check-size.mjs --self-test",
     "init": "node tools/init.mjs",
-    "test": "vitest run",
-    "shots": "node tools/shots.mjs",
-    "bench": "node tools/bench-scene.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "^19.3.1",

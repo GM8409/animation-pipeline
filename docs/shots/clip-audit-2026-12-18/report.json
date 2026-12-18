@@ -1,0 +1,4202 @@
+{
+ "url": "http://localhost:5199/host/paint/index.html?root=C%3A%5CUsers%5CLenovo%5CAppData%5CLocal%5CTemp%5Canim-audit&writer=http://127.0.0.1:5181",
+ "steps": [
+  {
+   "step": "s00_open",
+   "note": "打开副本工程，进剪辑页签",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 220,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s01_clip_intro",
+   "note": "点左栏片段 intro",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 220,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s02_click_instance",
+   "note": "点左栏实例 card（点名字，不点 →）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 220,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": true
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） 播放头 0.00s 不在这个实例的存在区间 [2.89, 4.89] 里，姿态不能改。 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s03_goto_arrow",
+   "note": "点 card 行的 → 把播放头放到起点",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "2.89 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 2.89s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 480,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s04_click_stage_center",
+   "note": "画布中央点一下（画框中心，不是物体）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "2.89 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 2.89s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 480,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s05_dblclick_stage",
+   "note": "画布中央双击（旧版双击=适配）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "2.89 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 2.89s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 480,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s06_wheel_stage",
+   "note": "画布滚轮上推 400",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "2.89 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 2.89s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 480,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s07_drag_stage_left",
+   "note": "画布左键拖 80,40（旧版左键拖=平移）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "2.89 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 2.89s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 480,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s08_playing",
+   "note": "点播放，等 0.9s",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.08 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "暂停",
+    "badge": "1920×1080 4.08s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 587,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.19s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s09_paused",
+   "note": "点暂停",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 2.89–4.89s"
+    ],
+    "instances": [
+     "card 2.89–4.89s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.15 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.15s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 480,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 593,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "2.892",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.25s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s10_drag_block_mid",
+   "note": "按住存在块中段向右拖 60px（拖动中）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.00–5.00s"
+    ],
+    "instances": [
+     "card 3.00–5.00s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.15 / 5.00s",
+    "status": "已读 clips/intro.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.15s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "1",
+      "x": 490,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 593,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.15s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s11_block_dropped",
+   "note": "松手落盘后",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.00–5.00s"
+    ],
+    "instances": [
+     "card 3.00–5.00s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.15 / 5.00s",
+    "status": "已写入 clips/intro.json（20 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.15s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 490,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 593,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.15s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s12_drag_left_edge",
+   "note": "按住块左缘向右拖 30px",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.15 / 5.00s",
+    "status": "已写入 clips/intro.json（15 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.15s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 593,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.81s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s13_drag_right_edge",
+   "note": "按住块右缘向右拖 30px",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.15 / 5.00s",
+    "status": "已写入 clips/intro.json（14.9 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.15s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 593,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.81s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s14_click_ruler_1s",
+   "note": "点时间轴尺子 1.0s 处",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "1.72 / 5.00s",
+    "status": "已写入 clips/intro.json（14.9 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 1.72s 0 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 375,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": true
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） 播放头 1.72s 不在这个实例的存在区间 [3.33, 5.00] 里，姿态不能改。 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s15_add_proto_card",
+   "note": "点左栏素材 card（按播放头 1.0s 加实例）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "1.72 / 5.00s",
+    "status": "已写入 clips/intro.json（17.1 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 1.72s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 375,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s16_pin_key",
+   "note": "点「在播放头打关键帧」",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "1.72 / 5.00s",
+    "status": "已写入 clips/intro.json（20.2 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 1.72s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 1,
+      "keySel": 1,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 375,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "linear",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.00s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 1 个 0.00s × 0.00s 选中的关键帧（相对出生） x 4153 y 2295 rot 0° scale 1 骨 bone4 0° 骨 bone5 0° 过渡 线性 缓入缓出 保持（定格） 最后一个关键帧后面没有过渡段，ease 不生效。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s17_seek_2s",
+   "note": "点尺子 2.0s",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（20.2 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 1,
+      "keySel": 1,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "linear",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.73s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 1 个 0.00s × 0.00s 选中的关键帧（相对出生） x 4153 y 2295 rot 0° scale 1 骨 bone4 0° 骨 bone5 0° 过渡 线性 缓入缓出 保持（定格） 最后一个关键帧后面没有过渡段，ease 不生效。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s18_edit_x_at_2s",
+   "note": "把姿态 x 改成 1100 回车（预期在 2.0s 打关键帧）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.2 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 2,
+      "keySel": 1,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1100.196",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "linear",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.73s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 2 个 0.00s × 1.73s × 1.73s 选中的关键帧（相对出生） x 1100 过渡 线性 缓入缓出 保持（定格） 最后一个关键帧后面没有过渡段，ease 不生效。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s19_drag_key_mid",
+   "note": "拖最后一颗 ♦ 向右 25px（拖动中）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.2 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 2,
+      "keySel": 1,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1519.788",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "linear",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.73s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 2 个 0.00s × 2.00s × 2.00s 选中的关键帧（相对出生） x 1100 过渡 线性 缓入缓出 保持（定格） 最后一个关键帧后面没有过渡段，ease 不生效。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s20_key_dropped",
+   "note": "♦ 松手落盘后",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card-2 1.72–3.72s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "1",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 2,
+      "keySel": 1,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card-2 card",
+     "fields": [
+      {
+       "v": "1.724",
+       "dis": false
+      },
+      {
+       "v": "2",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1519.788",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "linear",
+       "dis": true
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card-2 card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 1.73s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 2 个 0.00s × 2.00s × 2.00s 选中的关键帧（相对出生） x 1100 过渡 线性 缓入缓出 保持（定格） 最后一个关键帧后面没有过渡段，ease 不生效。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s21_click_stage_blank",
+   "note": "画布空白（左上角）点一下，取消选中",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s22_click_stage_card2",
+   "note": "画布画框中心点一下（新加的 card-2 应居中在此）",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 520,
+      "w": 150,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 375,
+      "w": 180,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 530,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 812
+    },
+    "contentW": 792,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.12s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s23_tl_zoom_in",
+   "note": "时间轴 ＋ 点两下",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 807,
+      "w": 293,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 523,
+      "w": 352,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 827,
+    "scroller": {
+     "left": 0,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.12s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s24_tl_shift_wheel",
+   "note": "时间轴区域 Shift+滚轮 200",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 703,
+      "w": 293,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 419,
+      "w": 352,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 723,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.12s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s25_tl_ctrl_wheel",
+   "note": "时间轴区域 Ctrl+滚轮 -200",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [
+     "card 3.33–5.00s"
+    ],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "3.45 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 3.45s 2 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "1",
+      "drag": "0",
+      "x": 703,
+      "w": 293,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 419,
+      "w": 352,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 723,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-inspector",
+     "head": "card card",
+     "fields": [
+      {
+       "v": "3.333",
+       "dis": false
+      },
+      {
+       "v": "1.667",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "4153",
+       "dis": false
+      },
+      {
+       "v": "2295",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "1",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      },
+      {
+       "v": "0",
+       "dis": false
+      }
+     ],
+     "text": "card card 存在 起点 s 时长 s 渐入 s 渐出 s 渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。 姿态 播放头 0.12s（相对出生） x y 旋转 缩放 在播放头打关键帧 改上面的数值 = 在播放头打一个关键帧 关键帧 0 个 还没有关键帧：定好播放头，点「在播放头打关键帧」。 骨姿态 2 根 删掉这个实例"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s26_tl_blank_click",
+   "note": "时间轴轨道空白点一下",
+   "snap": {
+    "activeClip": "intro",
+    "instanceOn": [],
+    "instances": [
+     "card 3.33–5.00s →",
+     "card-2 1.72–3.72s →"
+    ],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "4.92 / 5.00s",
+    "status": "已写入 clips/intro.json（16.5 ms）",
+    "playBtn": "播放",
+    "badge": "1920×1080 4.92s 1 个在场",
+    "stageEmpty": null,
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [
+     {
+      "id": "card",
+      "sel": "0",
+      "drag": "0",
+      "x": 703,
+      "w": 293,
+      "keys": 0,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     },
+     {
+      "id": "card-2",
+      "sel": "0",
+      "drag": "0",
+      "x": 419,
+      "w": 352,
+      "keys": 2,
+      "keySel": 0,
+      "fadeIn": 0,
+      "fadeOut": 0
+     }
+    ],
+    "playheadX": 982,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": null
+   }
+  },
+  {
+   "step": "s27_switch_intro2",
+   "note": "左栏切到 intro-2（空片段）",
+   "snap": {
+    "activeClip": "intro-2",
+    "instanceOn": [],
+    "instances": [],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro-2.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": "这一段还没有实例 —— 从左侧「素材」里加一个",
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [],
+    "playheadX": 116,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro-2 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro-2 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": "还没有存在块：左侧「素材」里加一个实例"
+   }
+  },
+  {
+   "step": "s28_space",
+   "note": "按空格（预期播放/暂停）",
+   "snap": {
+    "activeClip": "intro-2",
+    "instanceOn": [],
+    "instances": [],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro-2.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": "这一段还没有实例 —— 从左侧「素材」里加一个",
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [],
+    "playheadX": 116,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro-2 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro-2 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": "还没有存在块：左侧「素材」里加一个实例"
+   }
+  },
+  {
+   "step": "s29_new_clip",
+   "note": "点「＋ 新建」",
+   "snap": {
+    "activeClip": "intro-3",
+    "instanceOn": [],
+    "instances": [],
+    "protos": [
+     "card fig ＋",
+     "text fig ＋",
+     "spark code ＋",
+     "badge fig ＋",
+     "scope fig ＋",
+     "bind fig ＋",
+     "proto1 fig ＋"
+    ],
+    "time": "0.00 / 5.00s",
+    "status": "已读 clips/intro-3.json",
+    "playBtn": "播放",
+    "badge": "1920×1080 0.00s 0 个在场",
+    "stageEmpty": "这一段还没有实例 —— 从左侧「素材」里加一个",
+    "hint": "拖块挪存在 · 拖两端改时长 · 拖 ♦ 挪关键帧（吸附刻度与两端）· 点 ♦ 选中 · 点尺子定位",
+    "dur": "5.00s",
+    "blocks": [],
+    "playheadX": 116,
+    "scroller": {
+     "left": 104,
+     "cw": 812,
+     "sw": 916
+    },
+    "contentW": 896,
+    "side": {
+     "which": "clip-panel",
+     "head": "intro-3 片段",
+     "fields": [
+      {
+       "v": "5",
+       "dis": false
+      },
+      {
+       "v": "cut",
+       "dis": false
+      },
+      {
+       "v": "1920",
+       "dis": false
+      },
+      {
+       "v": "1080",
+       "dis": false
+      },
+      {
+       "v": "30",
+       "dis": false
+      }
+     ],
+     "text": "intro-3 片段 片段 时长 s 出口 切（cut） 渐出（fade） 时长 = 整段片子多长；缩短时不能把实例或出口渐出截断。出口渐出 = 片尾最后 N 秒整段淡出。 工程输出 画幅 × px fps 帧/秒 画幅与 fps 存在 project.json（整部片一份）；画幅改了画布立刻按新比例重新适配。"
+    },
+    "layout": {
+     "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 32
+     },
+     "left": {
+      "x": 0,
+      "y": 32,
+      "w": 210,
+      "h": 688
+     },
+     "main": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 688
+     },
+     "toolbar": {
+      "x": 210,
+      "y": 32,
+      "w": 812,
+      "h": 32
+     },
+     "stage": {
+      "x": 210,
+      "y": 64,
+      "w": 812,
+      "h": 442
+     },
+     "tl": {
+      "x": 210,
+      "y": 506,
+      "w": 812,
+      "h": 214
+     },
+     "side": {
+      "x": 1022,
+      "y": 32,
+      "w": 258,
+      "h": 688
+     }
+    },
+    "banner": null,
+    "tlEmpty": "还没有存在块：左侧「素材」里加一个实例"
+   }
+  }
+ ],
+ "console": []
+}

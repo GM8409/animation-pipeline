@@ -5,7 +5,11 @@
 //
 // 组件不知道 `Raster` 之外的东西：它把 2D context 包成 `Raster` 交出去，
 // 于是 runtime 的绘制代码里找不到 `document` / `canvas` 这些字。
-import { useEffect, useRef } from 'react';
+//
+// 高分屏适配：canvas 的后备缓冲按 `devicePixelRatio` 放大（width × dpr），再用
+// `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)` 把逻辑坐标保持成 CSS 像素——`Raster` 的
+// 调用方（ClipStage / runtime）照旧只按 CSS 像素算，像素密度交给这里。
+import { useEffect, useRef, useState } from 'react';
 import type { Raster } from '../../../contract/types.ts';
 import { contextRaster } from './raster2d.ts';
 
@@ -18,21 +22,43 @@ export interface CanvasHostProps {
   readonly paintToken?: number;
 }
 
+function readDpr(): number {
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio;
+  return Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+}
+
 export function CanvasHost({ width, height, paint, paintToken }: CanvasHostProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // paint 每次 render 都是新函数；用 ref 转一手，免得它进了依赖数组、每帧都重挂。
   const paintRef = useRef(paint);
   paintRef.current = paint;
+  const [dpr, setDpr] = useState(readDpr);
+
+  // 浏览器缩放 / 换到另一块屏：dpr 变了要重建后备缓冲，否则又糊回去。
+  useEffect(() => {
+    const update = (): void => setDpr(readDpr());
+    window.addEventListener('resize', update);
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia(`(resolution: ${dpr}dppx)`) : null;
+    media?.addEventListener?.('change', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      media?.removeEventListener?.('change', update);
+    };
+  }, [dpr]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
+    const bw = Math.max(1, Math.round(width * dpr));
+    const bh = Math.max(1, Math.round(height * dpr));
+    if (canvas.width !== bw) canvas.width = bw;
+    if (canvas.height !== bh) canvas.height = bh;
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('拿不到 2d context：画布尺寸或环境不对');
+    // 逻辑坐标 = CSS 像素；后备缓冲乘了 dpr，每次重画前把变换归位到 dpr。
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     paintRef.current(contextRaster(ctx));
-  }, [width, height, paintToken]);
+  }, [width, height, paintToken, dpr]);
 
   return <canvas ref={canvasRef} />;
 }

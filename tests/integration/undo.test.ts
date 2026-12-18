@@ -3,8 +3,7 @@
 // 抄 draw `test_drag_bone_end_changes_length_and_undo` 的后半段：改完 `len` 之后点撤销，
 // 值回到改之前。这里把"点按钮"换成"`undoLast` 走 `/undo` 再读回"，
 // 判据一样：磁盘与重读出来的 proto 都是旧值。
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
@@ -16,10 +15,11 @@ import { forgetWritten, lastWritten } from '../../host/app/last-write';
 import { clearHistory } from '../../host/app/history';
 import { UndoError, undoLast } from '../../host/app/undo';
 import { boneTreeOf, editBoneOf } from '../../runtime/bones';
+import { createArmFixture } from '../support/fixtures.ts';
 
-const bonesRoot = new URL('../../projects/bones/', import.meta.url);
 const FILE = 'prototypes/arm/proto.json';
 
+let proj: ReturnType<typeof createArmFixture>;
 let work: string;
 let target: WriterTarget;
 let close: () => Promise<void>;
@@ -32,9 +32,9 @@ const lenOf = (id: string): number => {
 };
 
 beforeAll(async () => {
-  work = mkdtempSync(path.join(tmpdir(), 'anim-undo-'));
-  cpSync(bonesRoot, work, { recursive: true });
-  const started = await startWriterServer({ root: work, fsRoot: work });
+  proj = createArmFixture();
+  work = proj.root;
+  const started = await startWriterServer({ root: work, fsRoot: proj.base });
   target = { base: started.url, root: work };
   close = started.close;
 });
@@ -46,7 +46,7 @@ beforeEach(() => {
 
 afterAll(async () => {
   await close?.();
-  rmSync(work, { recursive: true, force: true });
+  proj?.dispose();
 });
 
 describe('撤销一次', () => {

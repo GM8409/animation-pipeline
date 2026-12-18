@@ -1,18 +1,57 @@
 // B1 · 原型文档：三支引擎的形状 + H2.2 的四条校验 + 第 ⑨ 条表达力门禁
 //
-// ⑨ 是这一轮加的：每个 engine 一份**从 arch 手抄**的样例，必须能过 validate。
-// 它证的不是"实现能读自己写的文件"，而是"契约装得下 arch 里写的形状"——
-// B0 就是用已有 demo 验契约，于是 fig 的整份形状被拒也没人发现。
-import { readFileSync } from 'node:fs';
+// 样例全部写在代码里（2026-12-18 洗牌：不再读 tests/fixtures 磁盘 JSON）。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import type { Issue } from '../../contract/validate';
 import { validate } from '../../contract/validate';
 
-const doc = (name: string): Record<string, unknown> =>
-  JSON.parse(
-    readFileSync(new URL(`../fixtures/docs/${name}.json`, import.meta.url), 'utf8'),
-  ) as Record<string, unknown>;
+const DOCS: Record<'fig' | 'card' | 'code' | 'host', Record<string, unknown>> = {
+  fig: {
+    kind: 'figure',
+    engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
+    unit: 48,
+    bones: [
+      { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 1 },
+      { id: 'arm', parent: 'root', x: 0, y: 0.5, ang: 90, len: 1, limit: [-170, 60] },
+    ],
+    parts: [
+      {
+        id: 'torso',
+        bone: 'root',
+        box: { x: -0.5, y: -1, w: 1, h: 2 },
+        paint: { type: 'shape', path: 'M0 0 L1 0 L1 2 Z', fill: '#333333' },
+      },
+      {
+        id: 'hand',
+        bone: 'arm',
+        box: { x: 0, y: -0.2, w: 0.4, h: 0.4 },
+        paint: { type: 'media', src: 'media/hand.png', fit: 'intrinsic' },
+      },
+    ],
+    sockets: [{ id: 'grip', bone: 'arm', at: [1, 0] }],
+  },
+  card: {
+    kind: 'card',
+    engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
+    unit: 1,
+    bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
+    parts: [
+      {
+        id: 'body',
+        bone: 'root',
+        box: { x: 0, y: 0, w: 320, h: 200 },
+        paint: { type: 'shape', radius: 12, fill: '#e8e8ef' },
+      },
+    ],
+  },
+  code: { kind: 'spark', engine: 'code', file: 'prototypes/spark/code.js', spec: {} },
+  host: { kind: 'globe', engine: 'host', file: 'prototypes/globe/host.js', spec: {} },
+};
+
+const doc = (name: keyof typeof DOCS): Record<string, unknown> => structuredClone(DOCS[name]);
 
 /** 深拷一份 fig 样例再改一处：用例只表达"哪一处坏了"。 */
 function figWith(mutate: (d: any) => void): unknown {

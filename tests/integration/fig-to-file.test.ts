@@ -1,9 +1,7 @@
 // B7j · 改结构落到 proto.json：改骨长 / 加子骨之后，重读出来的骨链真的变了
 //
-// 与 `pose-to-file` 的区别：那条写 clip（一段片子），这条写**素材**。素材是几只实例共享的，
-// 所以判据不能只是"文件里多了个数"，必须是"重读之后同一根骨变长、新骨出现在树的正确位置"。
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// 夹具由代码生成；素材是几只实例共享的，所以判据是"重读之后同一根骨变长、新骨出现在树的正确位置"。
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
@@ -12,10 +10,11 @@ import type { WriterTarget } from '../../host/store/dispatch';
 import { commitProto } from '../../host/app/commit-proto';
 import { findProto } from '../../host/lookup';
 import { boneSticksOf, boneTreeOf, editBoneOf } from '../../runtime/bones';
+import { createArmFixture } from '../support/fixtures.ts';
 
-const bonesRoot = new URL('../../projects/bones/', import.meta.url);
 const FILE = 'prototypes/arm/proto.json';
 
+let proj: ReturnType<typeof createArmFixture>;
 let work: string;
 let target: WriterTarget;
 let close: () => Promise<void>;
@@ -23,16 +22,16 @@ let close: () => Promise<void>;
 const sceneNow = async () => await loadScene(target);
 
 beforeAll(async () => {
-  work = mkdtempSync(path.join(tmpdir(), 'anim-fig-'));
-  cpSync(bonesRoot, work, { recursive: true });
-  const started = await startWriterServer({ root: work, fsRoot: work });
+  proj = createArmFixture();
+  work = proj.root;
+  const started = await startWriterServer({ root: work, fsRoot: proj.base });
   target = { base: started.url, root: work };
   close = started.close;
 });
 
 afterAll(async () => {
   await close?.();
-  rmSync(work, { recursive: true, force: true });
+  proj?.dispose();
 });
 
 describe('改骨长：写 proto，重读生效', () => {

@@ -15,15 +15,18 @@
 // 正是这一处被 ang=0 的夹具盖住的。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
+import type { ClipCore } from '../../contract/schema/clip-core.ts';
 import type { Prototype } from '../../contract/schema/prototype';
 import { boneSticksOf, editBoneOf } from '../../runtime/bones';
-import { buildStage, frameAt } from '../../runtime/render';
-import { ClipSchema, ProjectSchema } from '../../contract/schema/index';
+import { evaluateClipCore } from '../../runtime/core-eval.ts';
+import { measureFig } from '../../runtime/interpreters/fig';
 
-const proto = (input: unknown): Prototype => {
+type FigProto = Extract<Prototype, { engine: 'fig' }>;
+
+const proto = (input: unknown): FigProto => {
   const result = PrototypeSchema.safeParse(input);
   if (!result.success) throw new Error(JSON.stringify(result.error.issues));
-  return result.data;
+  return result.data as FigProto;
 };
 
 const endOf = (p: Prototype, id: string, pose: Record<string, number>): { x: number; y: number } => {
@@ -141,7 +144,7 @@ describe('角度限制（test_rig.js · limit）', () => {  const limited = (): 
 });
 
 describe('空骨架（test_skeleton.py · 空 rig 保持空）', () => {
-  const bare = (): Prototype =>
+  const bare = (): FigProto =>
     proto({
       kind: 'card',
       engine: 'fig',
@@ -157,31 +160,25 @@ describe('空骨架（test_skeleton.py · 空 rig 保持空）', () => {
     expect(boneSticksOf(p, {})).toEqual([]);
   });
 
-  it('无骨部件按实例局部画：盒子就是 part.box，实例原地不动', async () => {
-    const project = ProjectSchema.parse({
-      version: 1,
-      id: 'p',
-      title: 't',
-      clips: [{ clip: 'c', file: 'clips/c.json' }],
-      output: { w: 1920, h: 1080 },
-      framing: { aspect: 1.7777777777777777, lock: true },
-      background: '#000000',
-      prototypes: ['prototypes/card/proto.json'],
-    });
-    const clip = ClipSchema.parse({
+  it('无骨部件按实例局部画：盒子就是 part.box，实例原地不动', () => {
+    const clip: ClipCore = {
       id: 'c',
       duration: 2,
-      entry: [],
       exit: { kind: 'cut' },
-      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
-      behaviors: [{ bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params: { proto: 'card', x: 0, y: 0 } }],
-    });
-    const stage = await buildStage(project, [clip], [bare()]);
-    const view = frameAt(stage, 1, { edit: true }).instances.find((item) => item.id === 'A')!;
+      instances: [
+        {
+          id: 'A',
+          proto: 'card',
+          existence: { at: 0, dur: 2 },
+          placement: { x: 0, y: 0, rot: 0, scale: 1 },
+        },
+      ],
+    };
+    const state = evaluateClipCore(clip, 1)[0]!;
     // 无骨：盒子的原点就是 part.box 的原点（实例局部），没有被任何骨平移
-    expect(view.box).toMatchObject({ x: 0, y: 0, w: 320, h: 200 });
-    expect(view.at).toMatchObject({ x: 0, y: 0 });
-    // 没有骨可驱动：structure 空，位置只有 appear 给的那一份
-    expect(view.structure).toEqual({});
+    expect(measureFig(bare(), state.pose)).toMatchObject({ x: 0, y: 0, w: 320, h: 200 });
+    expect(state.base).toMatchObject({ x: 0, y: 0, rot: 0, scale: 1 });
+    // 没有骨通道：pose 空
+    expect(state.pose).toEqual({});
   });
 });

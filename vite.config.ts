@@ -3,10 +3,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolveProject } from './tools/project.mjs';
 
-// 工程根的唯一真源在 tools/project.mjs（arch-5 I9）。
-// dev 时缺省落到 projects/demo；writer / compile 各走自己的 argv，但用的是同一个解析函数。
-// vite 自己也有 --port 这类参数，位置参数不能当工程名读（否则工程根会变成 <cwd>/5188）。
-const project = resolveProject(process.argv, { fallback: 'projects/demo', ignorePositionals: true });
+// 工程根的唯一真源在 tools/project.mjs。
+// 2026-12-18 洗牌：页面只保留绘画台（host/paint）；工程根缺省落当前目录，具体工程由页面里的路径面板选择。
+const project = resolveProject(process.argv, { fallback: process.cwd(), ignorePositionals: true });
 
 export default defineConfig({
   plugins: [react()],
@@ -33,10 +32,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        app: 'host/app/index.html',
         paint: 'host/paint/index.html',
-        play: 'host/play/index.html',
-        cam: 'host/cam/index.html',
       },
     },
   },

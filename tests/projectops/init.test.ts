@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { ClipCoreSchema } from '../../contract/schema/index.ts';
 import { initProject } from '../../writer/projectops.mjs';
 import { readProject } from '../../writer/read.mjs';
 import { startWriterServer } from '../../writer/server.mjs';
-import { camBlocksOf } from '../../runtime/channels';
 
 const base = mkdtempSync(path.join(tmpdir(), 'anim-init-'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
@@ -26,7 +26,9 @@ describe('init · 骨架', () => {
     const scene = await readProject(target);
     expect(scene.project.id).toBe('first-film');
     expect(scene.project.clips).toEqual([{ clip: 'intro', file: 'clips/intro.json' }]);
-    expect(camBlocksOf(scene.clips[0]!)).toHaveLength(1);
+    expect(scene.project.fps).toBe(30);
+    const clip = ClipCoreSchema.parse(JSON.parse(readFileSync(path.join(target, 'clips', 'intro.json'), 'utf8')));
+    expect(clip).toEqual({ id: 'intro', duration: 3, exit: { kind: 'cut' }, instances: [] });
     // 新建工程 = 建一份素材：登记表与磁盘各有一份，且能读回一颗能开工的 fig
     expect(scene.project.prototypes).toEqual(['prototypes/first-film/proto.json']);
     expect(scene.prototypes.map((item) => item.proto.kind)).toEqual(['first-film']);
@@ -83,7 +85,8 @@ describe('init · 经 http 走一遍（b2 的验收句）', () => {
       expect(scene.status).toBe(200);
       const body = await scene.json();
       expect(body.project.title).toBe('从 http 建的');
-      expect(body.clips.map((clip: { id: string }) => clip.id)).toEqual(['intro']);
+      expect(body.project.id).toBe('from-http');
+      expect(body.prototypes).toHaveLength(1);
 
       const again = await fetch(`${started.url}/init`, {
         method: 'POST',

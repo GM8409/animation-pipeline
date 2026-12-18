@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "id": "demo",
-  "title": "负例底座 · 缺 output",
-  "clips": [{ "clip": "intro", "file": "clips/intro.json" }],
-  "framing": { "aspect": 1.7777777777777777, "lock": true },
-  "prototypes": ["prototypes/card/proto.json"]
-}

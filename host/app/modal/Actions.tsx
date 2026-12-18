@@ -55,14 +55,13 @@ export function Actions(props: ActionsProps) {
     );
   }
 
-  const isFilm = mode === 'export';
   return (
     <>
       <label className="row">
         <span>路径</span>
         <input
           aria-label="输出路径"
-          placeholder={isFilm ? '出片目录（默认 dist）' : '另存到（空目录）'}
+          placeholder="另存到（空目录）"
           value={props.out}
           onChange={(event) => props.onOut(event.target.value)}
         />
@@ -71,14 +70,13 @@ export function Actions(props: ActionsProps) {
         <button
           type="button"
           className="btn"
-          data-testid={isFilm ? 'export-film' : 'export-project'}
+          data-testid="export-project"
           disabled={busy || props.out.trim() === ''}
           onClick={props.onExport}
         >
-          {isFilm ? '导出成片' : '另存到这里'}
+          另存到这里
         </button>
       </div>
-      {isFilm ? <p className="note">出片链路要到 B5c 才通：现在按会失败，失败原因照原文显示。</p> : null}
     </>
   );
 }

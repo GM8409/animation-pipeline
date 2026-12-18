@@ -409,8 +409,9 @@ describe('partBoxesOf · 世界盒', () => {
   it('无骨件就是实例局部盒；挂骨后随骨走（转 90° 时宽高互换）', () => {
     const flat = partBoxesOf(rigged(0), {})[0]!;
     expect(flat).toEqual({ id: 'hand', box: { x: 0, y: -10, w: 20, h: 20 } });
-    const turned = partBoxesOf(rigged(90), {})[0]!;
-    // 绕骨原点转 90°：(x,y) → (-y,x)，局部 (0..20, -10..10) → 世界 (-10..10, 0..20)
+    const turned = partBoxesOf(rigged(0), { upper: 90 })[0]!;
+    // 几何存静息原型空间；姿态 upper=90 绕骨原点转：(x,y) → (-y,x)，
+    // 局部 (0..20, -10..10) → 世界 (-10..10, 0..20)
     expect(turned.box.w).toBeCloseTo(20, 6);
     expect(turned.box.h).toBeCloseTo(20, 6);
     expect(turned.box.x).toBeCloseTo(-10, 6);

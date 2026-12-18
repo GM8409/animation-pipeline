@@ -8,12 +8,10 @@
 // 守的是一件事：**骨有姿态 ≠ 这块几何跟**。跟不跟由**素材**说（`part.bone`，draw 的
 // `shape.binds`），不由实例说——剪辑侧不出现骨名（用户第 4 次讲的职责线）。
 import { describe, expect, it } from 'vitest';
-import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schema/index';
-import { AppearParamsSchema } from '../../contract/schema/verbs';
+import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import { measureFig } from '../../runtime/interpreters/fig';
 import { boneDiagOf, unbindBonesOf } from '../../runtime/interpreters/fig-bind';
-import { buildStage, frameAt } from '../../runtime/render';
 
 /** a(0,0,len 1) → b(parent a, x 1, len 1)，unit 10：两根 10px 的直臂。 */
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
@@ -103,47 +101,6 @@ describe('解绑：有选中骨只断这些骨，没选骨才整件解绑', () =
 
   it('骨和实例没有关系时整批拒绝，不写半份', () => {
     expect(() => unbindBonesOf(chain(), ['pa'], ['b'])).toThrow('没有可解绑的');
-  });
-});
-
-describe('数据层：`appear.params.binds` 不再存在（schema 直接拒）', () => {
-  const project = ProjectSchema.parse({
-    version: 1,
-    id: 'p',
-    title: 't',
-    clips: [{ clip: 'c', file: 'clips/c.json' }],
-    output: { w: 1920, h: 1080 },
-    framing: { aspect: 1.7777777777777777, lock: true },
-    background: '#000000',
-    prototypes: ['prototypes/chain/proto.json'],
-  });
-
-  const clipOf = (params: Record<string, unknown>) =>
-    ClipSchema.parse({
-      id: 'c',
-      duration: 2,
-      entry: [],
-      exit: { kind: 'cut' },
-      channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
-      behaviors: [
-        { bid: 'b1', id: 'A', action: 'appear', at: 0, dur: 0.1, params },
-        { bid: 'b2', id: 'A', action: 'pose:b', at: 0.2, dur: 0.2, params: { deg: 90 } },
-      ],
-    });
-
-  it('写了 binds 的 appear 参数过不了自己的 schema：剪辑侧不该知道骨名', () => {
-    const bad = AppearParamsSchema.safeParse({ proto: 'chain', x: 0, y: 0, binds: ['a'] });
-    expect(bad.success).toBe(false);
-    expect(AppearParamsSchema.safeParse({ proto: 'chain', x: 0, y: 0 }).success).toBe(true);
-  });
-
-  it('实例只报素材给的姿态：盒子由素材的 `part.bone` 决定，实例上没有 binds 字段', async () => {
-    const stage = await buildStage(project, [clipOf({ proto: 'chain', x: 0, y: 0 })], [chain()]);
-    const view = frameAt(stage, 1, { edit: true }).instances.find((item) => item.id === 'A')!;
-    expect(view.structure).toEqual({ b: 90 });
-    expect('binds' in view).toBe(false);
-    // at=(0,0)，所以世界盒就是姿态下的局部盒
-    expect(view.box).toEqual(measureFig(chain(), { b: 90 }));
   });
 });
 

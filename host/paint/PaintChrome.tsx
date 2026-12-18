@@ -6,7 +6,7 @@
 // P2 再拆：入参类型 → `docks/paint-docks-model.ts`；对象态坞 → `docks/ObjectDocks`，
 // 编辑态坞 → `docks/EditDocks`，骨架/结构坞 → `docks/SkeletonPanels`。
 // 这个文件只剩"按态挑坞 + 摆公共块（参考图 / 日志 / 视图）"。
-export type PaintView = 'assets' | 'layers' | 'clips';
+export type PaintView = 'assets' | 'layers';
 
 export { PaintLayoutChrome, PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
 

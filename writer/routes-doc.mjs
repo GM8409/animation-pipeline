@@ -2,7 +2,7 @@
 // `?root=` 是给 `<img src>` 用的：标签发不出请求头，参考图只能走查询串（头优先）；资产进出走 routes-asset.mjs。
 import { createProto, exportFilm } from './projectops.mjs';
 import { duplicateProto, renameProto, deleteProto } from './proto-ops.mjs';
-import { readProject } from './read.mjs';
+import { readDoc, readProject } from './read.mjs';
 import { WriteError, undo, writeDoc } from './write.mjs';
 import { readBody, send } from './http-io.mjs';
 
@@ -11,6 +11,13 @@ export async function matchDocRoute(req, url, { res, root, fsRoot }) {
   if (req.method === 'GET' && url.pathname === '/scene') {
     const scene = await readProject(root);
     send(res, 200, { ok: true, ...scene });
+    return true;
+  }
+
+  // 单份文档：剪辑区读 `clips/*.json` 用它（`/scene` 只给工程 + 素材，见 read.mjs）。
+  if (req.method === 'GET' && url.pathname === '/doc') {
+    const file = url.searchParams.get('file') ?? '';
+    send(res, 200, { ok: true, ...(await readDoc(root, file)) });
     return true;
   }
 

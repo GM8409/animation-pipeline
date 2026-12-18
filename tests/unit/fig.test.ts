@@ -4,7 +4,6 @@
 //   1. 几何：盒子在多少像素上——手算过一遍才写进来，断言的是数；
 //   2. 指令：画到哪、画多大——用一个记录器收 `Raster` 调用，不启 canvas。
 // "同 t 同 hash" 属于 c 段的整帧验收，这里只保证单帧可复现。
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Box, Raster } from '../../contract/types';
 import { world } from '../../contract/types';
@@ -12,21 +11,15 @@ import type { FigProto } from '../../contract/schema/fig';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
 import { createFig, drawFig, figPartBoxes, measureFig } from '../../runtime/interpreters/fig';
+import { cardProto, textProto } from '../support/fixtures.ts';
 
-const readProto = (relative: string): FigProto => {
-  const raw = JSON.parse(
-    readFileSync(new URL(`../../projects/demo/${relative}`, import.meta.url), 'utf8'),
-  ) as unknown;
-  const result = validate(PrototypeSchema, raw, relative);
-  if (!result.ok) throw new Error(JSON.stringify(result.errors));
-  if (result.data.engine !== 'fig') throw new Error('夹具不是 fig');
-  return result.data;
-};
+const card = (): FigProto => cardProto('card');
+const text = (): FigProto => textProto('text');
 
-const card = (): FigProto => readProto('prototypes/card/proto.json');
-const text = (): FigProto => readProto('prototypes/text/proto.json');
-
-/** 两骨样例：child 在 root 的 (100,0)，部件挂在 child 上。 */
+/**
+ * 两骨样例：child 在 root 的 (100,0)，部件挂在 child 上。
+ * 几何存静息原型空间，因此挂骨部件的 box 直接写在它静息时所在的世界位置（x=100）。
+ */
 const armProto = (): FigProto => ({
   kind: 'arm',
   engine: 'fig',
@@ -35,7 +28,7 @@ const armProto = (): FigProto => ({
     { id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 },
     { id: 'arm', parent: 'root', x: 100, y: 0, ang: 0, len: 50 },
   ],
-  parts: [{ id: 'hand', bone: 'arm', box: { x: 0, y: -10, w: 20, h: 20 }, paint: { type: 'shape' } }],
+  parts: [{ id: 'hand', bone: 'arm', box: { x: 100, y: -10, w: 20, h: 20 }, paint: { type: 'shape' } }],
 });
 
 /**
@@ -226,7 +219,8 @@ describe('几何 · measure 是骨链变换后的包围盒', () => {
       layers: [{ id: 'layer1', name: '图层 1' }],
       unit: 48,
       bones: [{ id: 'root', parent: null, x: 1, y: 0, ang: 0, len: 0 }],
-      parts: [{ id: 'p', bone: 'root', box: { x: 0, y: 0, w: 1, h: 1 }, paint: { type: 'shape' } }],
+      // 几何在静息原型空间：x=1 乘 unit 后落在 48；骨也按同一 unit 换算。
+      parts: [{ id: 'p', bone: 'root', box: { x: 1, y: 0, w: 1, h: 1 }, paint: { type: 'shape' } }],
     };
     expect(measureFig(proto, undefined)).toEqual({ x: 48, y: 0, w: 48, h: 48 });
   });
@@ -288,6 +282,7 @@ describe('绘制 · 位置只认 at，盒子是派生快照', () => {
       'save',
       'translate 0,0',
       'rotate 0.0000',
+      'translate 0,0',
       'scale 1',
       'mesh 32/1/0',
       'restore',

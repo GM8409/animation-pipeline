@@ -3,14 +3,8 @@
 // 只负责把 `paint` 那一包按回调拆给 `PaintSide`；收放走外层 `.leftdock.panel-closed`。
 import { PaintSide } from './PaintSide.tsx';
 import type { PaintState } from '../PaintShell.ts';
-import type { PaintClipsProps } from './PaintClips.tsx';
 
-type ClipProps = Pick<
-  PaintClipsProps,
-  'currentClipId' | 'enteredClipId' | 'onPickClip' | 'onEnterClip' | 'onExitClip' | 'selectedInstanceId' | 'onSelectInstance' | 'onClearInstance'
->;
-
-export function PaintSideBlock({ paint, ...clipProps }: { readonly paint: PaintState } & ClipProps) {
+export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
   const { state, kind, view, open, setOpen, part, setPart, layer, setLayer, setKind, setBone, newProto, actions } = paint;
   const { bone, bonesVisible, toggleBones } = paint;
   return (
@@ -51,7 +45,6 @@ export function PaintSideBlock({ paint, ...clipProps }: { readonly paint: PaintS
       onProtoDelete={paint.deleteProto}
       onNewProject={() => paint.setPicker('new')}
       onOpenProject={() => paint.setPicker('open')}
-      {...clipProps}
     />
   );
 }

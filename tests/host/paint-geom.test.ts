@@ -44,13 +44,13 @@ describe('partHandlesOf · 把手', () => {
     ]);
   });
 
-  it('挂骨且骨转 90°：把手跟着骨转（不是屏幕上的轴对齐盒）', () => {
+  it('挂骨且骨静息角 90°：把手仍在静息原型空间（几何不随静息骨帧转）', () => {
     const handles = partHandlesOf(rig(90), 'hand')!;
-    // (x,y) → (-y,x)：左上 (0,-10) → (10,0)；右上 (20,-10) → (10,20)
-    expect(handles.corners[0]!.x).toBeCloseTo(10, 6);
-    expect(handles.corners[0]!.y).toBeCloseTo(0, 6);
-    expect(handles.corners[1]!.x).toBeCloseTo(10, 6);
-    expect(handles.corners[1]!.y).toBeCloseTo(20, 6);
+    // 2026-12-18 绑定脱钩：几何 / 把手都以静息原型坐标为准，骨静息角只影响姿态变形。
+    expect(handles.corners[0]!.x).toBeCloseTo(0, 6);
+    expect(handles.corners[0]!.y).toBeCloseTo(-10, 6);
+    expect(handles.corners[1]!.x).toBeCloseTo(20, 6);
+    expect(handles.corners[1]!.y).toBeCloseTo(-10, 6);
   });
 
   it('`unit` 要进把手：unit=2 时角点翻倍', () => {
@@ -89,12 +89,12 @@ describe('partHandlesOf · 把手', () => {
     expect(partHandlesOf(rig(), 'nope')).toBeNull();
   });
 
-  it('显式点集同时给世界点与原始点：拖点用同一条骨帧变换', () => {
+  it('显式点集同时给世界点与原始点：静息空间下世界点等于原始点（无骨静息帧变换）', () => {
     const paint = { type: 'shape', points: [[0, -10], [20, -10], [20, 10], [0, 10]], faces: [{ loop: [0, 1, 2, 3] }] };
     const handles = partHandlesOf(rig(90, { paint }), 'hand')!;
     expect(handles.local).toEqual(paint.points);
-    expect(handles.points?.[0]!.x).toBeCloseTo(10, 6);
-    expect(handles.points?.[0]!.y).toBeCloseTo(0, 6);
+    expect(handles.points?.[0]!.x).toBeCloseTo(0, 6);
+    expect(handles.points?.[0]!.y).toBeCloseTo(-10, 6);
   });
 });
 

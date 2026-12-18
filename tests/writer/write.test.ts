@@ -2,27 +2,25 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { ClipCoreSchema } from '../../contract/schema/index.ts';
 import { readProject } from '../../writer/read.mjs';
 import { undo, writeDoc } from '../../writer/write.mjs';
-import { copyDemo } from './fixture';
+import { createDemoFixture } from '../support/fixtures.ts';
 
-const proj = copyDemo();
+const proj = createDemoFixture();
 afterAll(() => proj.dispose());
 
 const CLIP = 'clips/intro.json';
 const clipAbs = path.join(proj.root, CLIP);
 const readClipText = (): string => readFileSync(clipAbs, 'utf8');
 
-async function firstClip() {
-  const scene = await readProject(proj.root);
-  const clip = scene.clips[0];
-  if (clip === undefined) throw new Error('demo 里没有 clip，夹具坏了');
-  return clip;
+function firstClip() {
+  return ClipCoreSchema.parse(JSON.parse(readClipText()));
 }
 
 describe('write · op 往返', () => {
   it('同一份 doc 写两次：hash 相同，磁盘内容就是 doc', async () => {
-    const clip = await firstClip();
+    const clip = firstClip();
     const next = { ...clip, duration: 4 };
 
     const first = await writeDoc(proj.root, CLIP, next);
@@ -30,7 +28,7 @@ describe('write · op 往返', () => {
 
     expect(second.hash).toBe(first.hash);
     expect(JSON.parse(readClipText())).toEqual(next);
-    expect((await firstClip()).duration).toBe(4);
+    expect(firstClip().duration).toBe(4);
   });
 
   it('写 project.json 也走同一套：改 title 后 GET /scene 读得到', async () => {
@@ -41,21 +39,20 @@ describe('write · op 往返', () => {
   });
 
   it('校验失败：报字段路径，文件一个字节都不动', async () => {
-    const clip = await firstClip();
+    const clip = firstClip();
     const before = readClipText();
 
     await expect(
       writeDoc(proj.root, CLIP, { ...clip, duration: -1 }),
     ).rejects.toMatchObject({
       name: 'WriteError',
-      // 段长非法会连带报“取景块超出段长”：这里只要求 duration 那条在（顺序与条数不是契约）。
       issues: expect.arrayContaining([expect.objectContaining({ path: `${CLIP} → duration` })]),
     });
     expect(readClipText()).toBe(before);
   });
 
   it('base 不匹配 → 409；匹配 → 放行', async () => {
-    const clip = await firstClip();
+    const clip = firstClip();
     const { hash } = await writeDoc(proj.root, CLIP, { ...clip, duration: 2.5 });
 
     await expect(
@@ -64,7 +61,7 @@ describe('write · op 往返', () => {
 
     const matched = await writeDoc(proj.root, CLIP, { ...clip, duration: 2 }, { base: hash });
     expect(matched.ok).toBe(true);
-    expect((await firstClip()).duration).toBe(2);
+    expect(firstClip().duration).toBe(2);
   });
 
   it('不认识的文档路径直接拒（op 不是任意文件下载器）', async () => {
@@ -75,7 +72,7 @@ describe('write · op 往返', () => {
 describe('write · undo', () => {
   it('撤销回到写之前，且 .bak 只有一份、连续两次 undo 回到同一状态', async () => {
     const before = readClipText();
-    const clip = await firstClip();
+    const clip = firstClip();
 
     await writeDoc(proj.root, CLIP, { ...clip, duration: 2.75 });
     expect(readClipText()).not.toBe(before);

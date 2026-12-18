@@ -1,0 +1,373 @@
+// 剪辑区核心数据模型（实例 / 存在 / 关键帧）——最小、自洽，不带旧 behaviors 的兼容包袱。
+//
+// 只回答三件事：
+//   1. 这一段里有哪些实例（id + 原型 + 出生时的基础布局）；
+//   2. 每个实例活在哪一段（existence：clip 内绝对时间；渐入渐出贴两端）；
+//   3. 活着的时候姿态怎么变（motion：底层按通道存关键帧，关键帧时间相对存在起点）。
+//
+// 不在这一层的东西：字幕、分组、素材私有动作（type/morph/强调/外部动作）、跨段 carry。
+// 片段级镜头 `camera` 挂在本文件末尾：它不是某个实例的通道，时间用 clip 内绝对秒（不是实例局部秒）。
+// 其他东西各自是独立层，等核心稳定后再挂上来；本文件不为它们留万能字段。
+//
+// 关键帧时间 `t` 是**相对存在起点**的局部秒数，范围 [0, existence.dur]：
+// 整体挪动存在块时关键帧原样跟着走，不需要改每个关键帧的 t。
+import { z } from 'zod';
+import { DurationSchema, IdSchema, InstanceIdSchema, SecsSchema } from './primitives.ts';
+
+/** 相邻两个关键帧之间的过渡：线性 / 缓入缓出 / 定格式保持。`ease` 写在段起点那一帧上。 */
+export const CoreEaseSchema = z.enum(['linear', 'inOut', 'hold']);
+export type CoreEase = z.infer<typeof CoreEaseSchema>;
+
+/** 单条通道上的一个关键帧：`t` 局部秒，`v` 该通道的值，`ease` 决定到下一帧的过渡。 */
+export const TrackKeySchema = z
+  .object({
+    t: SecsSchema,
+    v: z.number().finite(),
+    ease: CoreEaseSchema.optional(),
+  })
+  .strict();
+export type TrackKey = z.infer<typeof TrackKeySchema>;
+
+const trackSchema = z
+  .array(TrackKeySchema)
+  .min(1, '通道要么不写，写了至少一个关键帧')
+  .superRefine((keys, ctx) => {
+    for (let i = 1; i < keys.length; i += 1) {
+      const prev = keys[i - 1];
+      const cur = keys[i];
+      if (prev === undefined || cur === undefined) continue;
+      if (cur.t <= prev.t) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 't'],
+          message: `关键帧时间必须严格递增：${cur.t} 没有大于前一帧 ${prev.t}`,
+        });
+      }
+    }
+  });
+export type CoreTrack = z.infer<typeof trackSchema>;
+
+/**
+ * 基础变换（实例根节点）。所有实例都有这四路：位置 x/y、旋转 rot（度，屏幕 y 向下顺时针为正）、
+ * 等比缩放 scale（> 0）。没有非等比缩放与错切——需要时另立通道，不往这里塞可选字段。
+ *
+ * **x / y 是实例包围盒中心在画幅坐标里的位置**（原点 = 画幅左上角，居中 = 960 / 540）。
+ * rot / scale 都绕这个中心：世界点 = 中心 + R(rot) · scale · (原型局部点 − 原型静息包围盒中心)。
+ * 不再存"原型 (0,0) 落到哪"——原型原点可能离几何几千像素，绕它转/缩会把实例甩出画幅。
+ */
+export const CoreTransformSchema = z
+  .object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    rot: z.number().finite(),
+    scale: z.number().finite().positive('scale 必须大于 0'),
+  })
+  .strict();
+export type CoreTransform = z.infer<typeof CoreTransformSchema>;
+
+/** 存在块两端的透明度过渡；不给 opacity 时渐入按 0→1、渐出按当前→0。 */
+export const CoreFadeSchema = z
+  .object({
+    dur: DurationSchema,
+    opacity: z
+      .tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
+      .optional(),
+  })
+  .strict();
+export type CoreFade = z.infer<typeof CoreFadeSchema>;
+
+/**
+ * 实例的存在区间：clip 内绝对时间 `at` 出生，`dur` 秒后消失。渐入/渐出不能长过存在本身。
+ *
+ * `lane` 是存在块所在的时间轴轨道（0 = 最上面/最前层，越大越靠下）；同一条轨道上的多个存在块
+ * 不允许时间重叠。缺省表示沿旧数据的「一实例一行」自动排轨，编辑/拖拽后会写实成显式 lane。
+ */
+export const CoreExistenceSchema = z
+  .object({
+    at: SecsSchema,
+    dur: DurationSchema,
+    lane: z.number().int().min(0).max(9999).optional(),
+    enter: CoreFadeSchema.optional(),
+    exit: CoreFadeSchema.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    for (const side of ['enter', 'exit'] as const) {
+      const fade = value[side];
+      if (fade !== undefined && fade.dur > value.dur + 1e-9) {
+        const label = side === 'enter' ? '渐入' : '渐出';
+        ctx.addIssue({
+          code: 'custom',
+          path: [side, 'dur'],
+          message: `${label}时长 ${fade.dur}s 超过了存在时长 ${value.dur}s`,
+        });
+      }
+    }
+    // 渐入与渐出不能重叠：同一时刻只能属于一段斜坡，否则"还没淡入完就开始淡出"。
+    const enter = value.enter;
+    const exit = value.exit;
+    if (enter !== undefined && exit !== undefined && enter.dur + exit.dur > value.dur + 1e-9) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['exit', 'dur'],
+        message: `渐入 ${enter.dur}s + 渐出 ${exit.dur}s 超过了存在时长 ${value.dur}s：两段会重叠（还没淡入完就开始淡出）`,
+      });
+    }
+  });
+export type CoreExistence = z.infer<typeof CoreExistenceSchema>;
+
+const baseTracksSchema = z
+  .object({
+    x: trackSchema.optional(),
+    y: trackSchema.optional(),
+    rot: trackSchema.optional(),
+    scale: trackSchema.optional(),
+  })
+  .strict()
+  .superRefine((base, ctx) => {
+    base.scale?.forEach((key, i) => {
+      if (!(key.v > 0)) {
+        ctx.addIssue({ code: 'custom', path: ['scale', i, 'v'], message: 'scale 关键帧的值必须大于 0' });
+      }
+    });
+  });
+
+/**
+ * 运动通道：基础变换四路 + 每根骨一条角度轨道（增量度，0 = 静息）。
+ *
+ * 为什么按通道存而不是每帧一整份快照：基础变换与骨变换、不同骨之间可以各自错峰，
+ * 合成时互不覆盖；界面上同一时刻的多条通道关键帧仍可显示成一个整体菱形（由编辑层聚合）。
+ */
+export const CoreMotionSchema = z
+  .object({
+    base: baseTracksSchema.optional(),
+    bones: z.record(z.string().min(1, '骨 id 不能为空'), trackSchema).optional(),
+  })
+  .strict();
+export type CoreMotion = z.infer<typeof CoreMotionSchema>;
+
+/** 静态骨姿态（实例级）：骨 id → 增量度（相对静息角，0 = 静息）。没有对应骨轨道的骨回落到这里。 */
+export const CorePoseSchema = z.record(z.string().min(1, '骨 id 不能为空'), z.number().finite());
+export type CorePose = z.infer<typeof CorePoseSchema>;
+
+/**
+ * 剪辑区固有文字框（不是 prototype / 绘画台素材）：
+ *   - 宽度限制换行；高度只是下限（minHeight），实际框高 = max(minHeight, 排版内容高)，自动包住文字；
+ *   - 文字永不裁剪；字号是排版量，不随框宽高变化；
+ *   - 对齐方式决定内容在框内的位置（内容少于框高时可见空余；方便以后给框加背景 / 描边）。
+ */
+export const CoreTextSchema = z
+  .object({
+    content: z.string(),
+    fontSize: z.number().finite().positive('fontSize 必须大于 0').max(2000),
+    color: z.string().min(1, '文字颜色不能为空'),
+    weight: z.enum(['normal', 'bold']),
+    lineHeight: z.number().finite().min(0.5).max(4),
+    align: z.enum(['left', 'center', 'right']),
+    vertical: z.enum(['top', 'middle', 'bottom']),
+    width: z.number().finite().positive('文字框宽度必须大于 0').max(20000),
+    minHeight: z.number().finite().nonnegative('文字框高度不能为负').max(20000),
+  })
+  .strict();
+export type CoreText = z.infer<typeof CoreTextSchema>;
+
+/**
+ * 剪辑区固有卡片（不是 prototype / 绘画台素材）：讲解视频里随手用的矩形载体。
+ *   - width / height 是卡片在实例局部坐标里的真实宽高（独立拉伸，不强制等比）；
+ *   - radius 圆角（渲染时夹到 min(w,h)/2）；fill 填充色；borderWidth + borderColor 是描边；
+ *   - 平移 / 旋转 / 等比缩放仍走实例 placement / motion，卡片只描述自身几何与外观。
+ */
+export const CoreCardSchema = z
+  .object({
+    width: z.number().finite().positive('卡片宽度必须大于 0').max(20000),
+    height: z.number().finite().positive('卡片高度必须大于 0').max(20000),
+    radius: z.number().finite().nonnegative('圆角不能为负').max(10000),
+    fill: z.string().min(1, '填充色不能为空'),
+    borderWidth: z.number().finite().nonnegative('描边宽度不能为负').max(2000),
+    borderColor: z.string().min(1, '描边颜色不能为空'),
+  })
+  .strict();
+export type CoreCard = z.infer<typeof CoreCardSchema>;
+
+/** 一个实例：身份 + 出生基础布局（placement）+ 静态骨姿态（pose）+ 存在区间 + 关键帧轨道。没有独立的“动作块”列表。 */
+export const ClipInstanceSchema = z
+  .object({
+    id: InstanceIdSchema,
+    /** 普通实例绑定的原型 kind；固有实例（文字框 / 卡片）不绑原型，写空串 '' 并在 text / card 里带自身数据。 */
+    proto: z.string(),
+    /** 固有文字框数据（仅原生文字框实例有；与 proto、card 互斥）。 */
+    text: CoreTextSchema.optional(),
+    /** 固有卡片数据（仅原生卡片实例有；与 proto、text 互斥）。 */
+    card: CoreCardSchema.optional(),
+    existence: CoreExistenceSchema,
+    placement: CoreTransformSchema,
+    /** 没有关键帧时自由摆的骨角度；缺省 = 所有骨 0°。有骨轨道时以轨道为准。 */
+    pose: CorePoseSchema.optional(),
+    motion: CoreMotionSchema.optional(),
+  })
+  .strict()
+  .superRefine((instance, ctx) => {
+    const intrinsic = (instance.text !== undefined ? 1 : 0) + (instance.card !== undefined ? 1 : 0);
+    if (intrinsic > 1) {
+      ctx.addIssue({ code: 'custom', path: ['card'], message: '固有实例只能带一种自身数据：text 与 card 不能同时存在' });
+    }
+    if (intrinsic === 0 && instance.proto.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['proto'], message: 'proto 不能为空：实例必须绑定一个原型（或写 text / card 成为固有实例）' });
+    }
+    if (intrinsic > 0 && instance.proto !== '') {
+      ctx.addIssue({ code: 'custom', path: ['proto'], message: '固有实例（文字框 / 卡片）不绑定原型：proto 必须是空串 ""' });
+    }
+    const dur = instance.existence.dur;
+    const checkTrack = (keys: readonly TrackKey[] | undefined, path: readonly (string | number)[]): void => {
+      keys?.forEach((key, i) => {
+        if (key.t > dur + 1e-9) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...path, i, 't'],
+            message: `关键帧 t=${key.t}s 超出存在时长 ${dur}s：关键帧只能落在存在区间内`,
+          });
+        }
+      });
+    };
+    const base = instance.motion?.base;
+    checkTrack(base?.x, ['motion', 'base', 'x']);
+    checkTrack(base?.y, ['motion', 'base', 'y']);
+    checkTrack(base?.rot, ['motion', 'base', 'rot']);
+    checkTrack(base?.scale, ['motion', 'base', 'scale']);
+    if (instance.motion?.bones !== undefined) {
+      for (const [bone, keys] of Object.entries(instance.motion.bones)) {
+        checkTrack(keys, ['motion', 'bones', bone]);
+      }
+    }
+  });
+export type ClipInstance = z.infer<typeof ClipInstanceSchema>;
+
+/**
+ * 入口转场：从上一段切进本段时怎么过。挂在**后一段**（跟 clip 文件走、自包含）；
+ * 主轴在两块之间的接缝槽里画标记。`crossfade` = 交叉叠化，`dip` = 压暗过场。
+ *
+ * 目前只有数据与主轴标记，跨段渲染（同时取两段叠化）留到渲染层以后接。
+ */
+export const CoreTransitionSchema = z
+  .object({
+    kind: z.enum(['crossfade', 'dip']),
+    dur: DurationSchema,
+  })
+  .strict();
+export type CoreTransition = z.infer<typeof CoreTransitionSchema>;
+
+/**
+ * 镜头关键帧（clip 级，时刻是 clip 内绝对秒）：在 t 这一刻把成片镜头对准世界坐标 (cx, cy)，
+ * 以 zoom 倍取景（zoom = 1 时正好看到整个输出画幅，2 时看到画幅的一半宽高）。
+ *
+ * 镜头是**片段自己的轨道**，不挂在任一实例上：它可以在全画布上从一个块摇到另一个块，
+ * 不依赖某个实例是否存在。相邻两帧按起点帧的 ease 逐通道插值；首帧之前 / 末帧之后保持端点值。
+ */
+export const CoreCameraKeySchema = z
+  .object({
+    t: SecsSchema,
+    cx: z.number().finite(),
+    cy: z.number().finite(),
+    zoom: z.number().finite().positive('镜头 zoom 必须大于 0').max(120),
+    ease: CoreEaseSchema.optional(),
+  })
+  .strict();
+export type CoreCameraKey = z.infer<typeof CoreCameraKeySchema>;
+
+/** 镜头轨道：静态机位 (cx/cy/zoom) + 可选关键帧；没有关键帧时整段停在静态机位。 */
+export const CoreCameraSchema = z
+  .object({
+    cx: z.number().finite(),
+    cy: z.number().finite(),
+    zoom: z.number().finite().positive('镜头 zoom 必须大于 0').max(120),
+    keys: z
+      .array(CoreCameraKeySchema)
+      .superRefine((keys, ctx) => {
+        for (let i = 1; i < keys.length; i += 1) {
+          const prev = keys[i - 1];
+          const cur = keys[i];
+          if (prev === undefined || cur === undefined) continue;
+          if (cur.t <= prev.t) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [i, 't'],
+              message: `镜头关键帧时间必须严格递增：${cur.t} 没有大于前一帧 ${prev.t}`,
+            });
+          }
+        }
+      })
+      .optional(),
+  })
+  .strict();
+export type CoreCamera = z.infer<typeof CoreCameraSchema>;
+
+/**
+ * 剪辑片段核心：id + 时长 + 入口转场 + 出口缝 + 实例列表 + 可选镜头轨道。
+ *
+ * 实例只属于本段（没有 entry/carry）；需要跨段延续时由更高一层决定怎么合并，
+ * 不在核心模型里放第二份“实例是否还在”的账。
+ *
+ * `instances` 的顺序 = 图层层级 z：**下标 0 是最后层（先画），越靠后越在前**；
+ * 时间轴行从上到下 = 从最前层到最后层（第一行盖在别人上面）。
+ */
+export const ClipCoreSchema = z
+  .object({
+    id: IdSchema,
+    duration: DurationSchema,
+    transitionIn: CoreTransitionSchema.optional(),
+    exit: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('cut') }).strict(),
+      z.object({ kind: z.literal('fade'), dur: DurationSchema }).strict(),
+    ]),
+    instances: z.array(ClipInstanceSchema),
+    /** 片段级镜头轨道；缺省 = 整段看完整画幅（等价于 cx=w/2, cy=h/2, zoom=1）。 */
+    camera: CoreCameraSchema.optional(),
+  })
+  .strict()
+  .superRefine((clip, ctx) => {
+    clip.camera?.keys?.forEach((key, i) => {
+      if (key.t > clip.duration + 1e-9) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['camera', 'keys', i, 't'],
+          message: `镜头关键帧 t=${key.t}s 超出片段时长 ${clip.duration}s`,
+        });
+      }
+    });
+    const seen = new Map<string, number>();
+    clip.instances.forEach((instance, i) => {
+      const first = seen.get(instance.id);
+      if (first !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['instances', i, 'id'],
+          message: `实例 id "${instance.id}" 重复：与 instances[${first}] 相同`,
+        });
+      } else {
+        seen.set(instance.id, i);
+      }
+      const end = instance.existence.at + instance.existence.dur;
+      if (end > clip.duration + 1e-9) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['instances', i, 'existence', 'dur'],
+          message: `实例 "${instance.id}" 活到 ${end}s，超出片段时长 ${clip.duration}s`,
+        });
+      }
+    });
+    if (clip.exit.kind === 'fade' && clip.exit.dur > clip.duration + 1e-9) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['exit', 'dur'],
+        message: `出口渐出 ${clip.exit.dur}s 超过片段时长 ${clip.duration}s`,
+      });
+    }
+    if (clip.transitionIn !== undefined && clip.transitionIn.dur > clip.duration + 1e-9) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['transitionIn', 'dur'],
+        message: `入口转场 ${clip.transitionIn.dur}s 超过片段时长 ${clip.duration}s`,
+      });
+    }
+  });
+export type ClipCore = z.infer<typeof ClipCoreSchema>;

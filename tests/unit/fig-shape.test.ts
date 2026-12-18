@@ -4,7 +4,7 @@ import { FigProtoShape } from '../../contract/schema/fig.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
 import { editPartOf } from '../../runtime/interpreters/fig-part.ts';
-import { cornersOf, frameOfPart, framesOf } from '../../runtime/interpreters/fig-frames.ts';
+import { partPointsInSpaceOf, skinFramesOf } from '../../runtime/interpreters/fig-skin.ts';
 import { bindPartOf } from '../../runtime/interpreters/fig-struct.ts';
 import { meshBoxOf, shapeMeshOf, shapePointsOf } from '../../runtime/interpreters/fig-shape.ts';
 
@@ -190,20 +190,22 @@ describe('盒编辑 / 换绑 · 点集跟着走', () => {
     expect(() => editPartOf(proto, { k: 'partAdd', id: 'part2', box: { x: 0, y: 0, w: 10, h: 10 }, bone: 'nope' })).toThrow('没有骨');
   });
 
-  it('换父/解绑：点集与 box 一起换参照系，世界坐标不动', () => {
+  it('换父/解绑：只改关系，点集 / box 原样、画面世界坐标不动', () => {
     const proto = protoOf(partOf(square));
     const before = proto.parts[0]!;
-    const beforeFrame = frameOfPart(framesOf(proto, undefined), before);
-    const beforeWorld = cornersOf(before, beforeFrame, proto.unit ?? 1).map(([x, y]) => [x, y]);
+    const beforeWorld = partPointsInSpaceOf(before, skinFramesOf(proto, undefined), proto.unit ?? 1).map(([x, y]) => [x, y]);
 
-    // 换骨要先解绑（单骨口径）：解绑不改外观，再绑 `b` 仍要世界坐标不动
+    // 换骨要先解绑（单骨口径）：解绑 / 再绑都不改几何（2026-12-18 绑定脱钩）
     const { proto: next } = bindPartOf(bindPartOf(proto, 'p', null).proto, 'p', 'b');
     const after = next.parts[0]!;
-    const afterFrame = frameOfPart(framesOf(next, undefined), after);
-    const afterWorld = cornersOf(after, afterFrame, next.unit ?? 1).map(([x, y]) => [x, y]);
+    const afterWorld = partPointsInSpaceOf(after, skinFramesOf(next, undefined), next.unit ?? 1).map(([x, y]) => [x, y]);
 
     const round = (points: number[][]): number[][] => points.map(([x, y]) => [Number(x!.toFixed(6)), Number(y!.toFixed(6))]);
     expect(round(afterWorld)).toEqual(round(beforeWorld));
+    expect(after.box).toEqual(before.box);
+    if (after.paint.type === 'shape' && before.paint.type === 'shape') {
+      expect(after.paint.points).toEqual(before.paint.points);
+    }
     expect(() => FigProtoShape.parse(next)).not.toThrow();
   });
 });

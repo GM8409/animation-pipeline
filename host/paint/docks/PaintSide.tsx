@@ -7,7 +7,6 @@
 // （滑到主侧栏底下 + 让出宽度），这一层不再自己 `hidden`。
 import { PaintLayers } from './PaintLayers.tsx';
 import { PaintAssets } from './PaintAssets.tsx';
-import { PaintClips } from './PaintClips.tsx';
 import { assetsOf, layersOf } from './paint-side-model.ts';
 import type { PaintSideProps } from './paint-side-model.ts';
 
@@ -15,7 +14,6 @@ import type { PaintSideProps } from './paint-side-model.ts';
 const SIDE_NOTE = {
   assets: '双击名字改名；点一行选中，再在画布上调',
   layers: '拖动排序；整层不透明度在下面',
-  clips: '点一行进入片段；片段里可导入工程素材',
 } as const;
 
 export function PaintSide(props: PaintSideProps) {
@@ -25,19 +23,6 @@ export function PaintSide(props: PaintSideProps) {
       <div className="panel-body">
         {props.view === 'assets' ? <PaintAssets {...assets} /> : null}
         {props.view === 'layers' ? <PaintLayers {...layersOf(props)} /> : null}
-        {props.view === 'clips' ? (
-          <PaintClips
-            state={props.state}
-            currentClipId={props.currentClipId}
-            enteredClipId={props.enteredClipId}
-            onPickClip={props.onPickClip}
-            onEnterClip={props.onEnterClip}
-            onExitClip={props.onExitClip}
-            selectedInstanceId={props.selectedInstanceId}
-            onSelectInstance={props.onSelectInstance}
-            onClearInstance={props.onClearInstance}
-          />
-        ) : null}
       </div>
       <div className="panel-foot">
         <span className="panel-foot-note">{SIDE_NOTE[props.view]}</span>

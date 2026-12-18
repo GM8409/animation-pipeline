@@ -40,9 +40,10 @@ describe('手绘实例随盒缩放（M2-05）', () => {
     const sy = to.h / old.h;
     expect(paint.type).toBe('paint');
     if (paint.type === 'paint') {
+      // 手绘笔迹存的是盒局部坐标（原点 0,0）：新盒原点不写进点里，只按宽高缩放。
       expect(paint.strokes[0]!.points).toEqual([
-        [to.x + (0 - old.x) * sx, to.y + (0 - old.y) * sy],
-        [to.x + (10 - old.x) * sx, to.y + (10 - old.y) * sy],
+        [(0 - old.x) * sx, (0 - old.y) * sy],
+        [(10 - old.x) * sx, (10 - old.y) * sy],
       ]);
     }
     expect(out.parts[0]!.box).toEqual(to);

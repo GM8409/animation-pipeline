@@ -214,8 +214,8 @@ describe('editBoneOf · 拖末端', () => {
 });
 
 // 抄 draw 的 `deleteBone`（`test_pose_deforms_bound_instance_and_unbind_restores` 尾部）：
-// 有子骨先拒；骨上的部件**解绑成无骨**（几何精确停在原位，靠 `part.rot` 保朝向）——2026-12-12 改口，
-// 旧注释写的是"改挂父骨"（会把部件拖到另一根骨的姿态里）。
+// 有子骨先拒；骨上的部件**解绑成无骨**，几何留在静息原型空间一个数都不动（2026-12-18 绑定脱钩，
+// 不再把骨局部坐标搬到世界 / 写 `part.rot`）。
 describe('editBoneOf · 删骨', () => {
   it('删一根没有子骨、没有部件的末骨：只少这一根，别的骨与部件一个数都不动', () => {
     // 部件挂在 upper 上，tail 是"光骨"——这才是能删的那种
@@ -248,20 +248,18 @@ describe('editBoneOf · 删骨', () => {
     expect(boneTreeOf(proto).map((node) => node.id)).toEqual(['root', 'upper', 'fore']);
   });
 
-  it('末骨上挂着部件也能删：部件解绑成无骨、几何一个数都不动（draw 的 shape 解绑后仍在）', () => {
-    // `three()` 的末骨 fore 上挂着 hand（box 左上 (0,-10)，20×20 → 中心相对 fore 原点 (10,0)）
+  it('末骨上挂着部件也能删：部件解绑成无骨，几何留在静息原型空间不动', () => {
     const proto = three();
     const out = editBoneOf(proto, { k: 'delete', bone: 'fore' });
     const after = asFig(out!.proto);
     expect(boneTreeOf(after).map((node) => node.id)).toEqual(['root', 'upper']);
     const part = after.parts.find((item) => item.id === 'hand')!;
-    // fore 静息在 (120,0)、ang 0、unit 1 → 中心原样落在实例局部 (130,0)
     expect(part.bone).toBeUndefined();
-    expect(part.box).toMatchObject({ x: 120, y: -10, w: 20, h: 20 });
+    expect(part.box).toEqual({ x: 0, y: -10, w: 20, h: 20 });
     expect(part.rot).toBeUndefined();
   });
 
-  it('骨有转角时解绑要带 `rot`：世界朝向不丢（不然矩形会被摆歪）', () => {
+  it('骨有静息转角：解绑也不改 rot / 几何（几何本来就存静息原型空间）', () => {
     const result = PrototypeSchema.safeParse({
       kind: 'arm',
       engine: 'fig',
@@ -277,10 +275,9 @@ describe('editBoneOf · 删骨', () => {
     const out = editBoneOf(asFig(result.data), { k: 'delete', bone: 'fore' });
     const part = asFig(out!.proto).parts.find((item) => item.id === 'hand')!;
     expect(part.bone).toBeUndefined();
-    // 中心 (10,0) 绕 fore 原点转 90° → (0,10)，再加 fore 原点 (120,0) → (120,10)
-    expect(part.box.x).toBeCloseTo(110, 6);
-    expect(part.box.y).toBeCloseTo(0, 6);
-    expect(part.rot).toBeCloseTo(90, 6);
+    // 几何不存骨局部系：删骨不搬 box、不补 rot，静息外观保持不变
+    expect(part.box).toEqual({ x: 0, y: -10, w: 20, h: 20 });
+    expect(part.rot).toBeUndefined();
   });
 
   it('根骨也能删：它的部件一样解绑成无骨（没有"必须先挪走"这一说）', () => {

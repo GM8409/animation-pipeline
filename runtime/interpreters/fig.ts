@@ -8,8 +8,7 @@
 import type { Box, Material, Raster, World } from '../../contract/types.ts';
 import round4 from '../round.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
-import { FigSpecSchema } from '../../contract/schema/fig.ts';
-import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
+import { FigSpecSchema, PoseParamsSchema } from '../../contract/schema/fig.ts';
 import { isLayerEdit, layerEditOf, layerIdOf, layersOf, orderedPartsOf } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。

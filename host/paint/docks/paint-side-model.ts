@@ -24,16 +24,6 @@ export type PaintSideProps = PaintLayersProps & {
   readonly onProtoDup: (kind: string | null) => void;
   readonly onProtoRename: (kind: string | null) => void;
   readonly onProtoDelete: (kind: string | null) => void;
-  /** 剪辑区「片段」副栏：当前片段（时间轴同步）、已进入的片段与进入/返回回调。 */
-  readonly currentClipId: string | null;
-  readonly enteredClipId: string | null;
-  readonly onPickClip: (id: string | null) => void;
-  readonly onEnterClip: (id: string) => void;
-  readonly onExitClip: () => void;
-  /** 当前片段素材列表里选中的实例（画布 fit / 实例属性面板同一条状态）。 */
-  readonly selectedInstanceId: string | null;
-  readonly onSelectInstance: (id: string) => void;
-  readonly onClearInstance: () => void;
 };
 
 export type AssetsProps = {

@@ -5,24 +5,14 @@
 //
 // 为什么每个请求都带 `X-Project-Root`：后端不存状态（A8），"现在编辑哪个工程"
 // 是前端会话里的事（G11 会话档），路由层不接受"上次打开的那个"这种隐含输入。
-import type { Clip } from '../../contract/schema/clip.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import { ClipSchema, ProjectSchema, PrototypeSchema } from '../../contract/schema/index.ts';
+import { ProjectSchema, PrototypeSchema } from '../../contract/schema/index.ts';
 import { validate } from '../../contract/validate.ts';
 
 export interface Scene {
   readonly project: Project;
-  readonly clips: Clip[];
   readonly prototypes: Prototype[];
-  /**
-   * 组表：成员 id → 整组成员（含自己）。由各 clip 的 `groups` 摊平而来。
-   *
-   * 为什么摊平而不是让调用方去翻 clip：`session.select` 是纯函数、只该认"这一堆 id 属于谁"，
-   * 让指针层每点一下都去找"当前是哪一段、那段有没有组"会把段的归属漏进交互层。
-   * 组不跨段（schema 已保证），所以摊平不会撞车。
-   */
-  readonly groups: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface WriterTarget {
@@ -51,24 +41,14 @@ const checked = <T>(schema: Parameters<typeof validate<T>>[0], raw: unknown, fil
   return result.data;
 };
 
-/** writer 回的 `{ project, clips, prototypes: [{path, proto}] }` → 校验过的三份。 */
+/** writer 回的 `{ project, prototypes: [{path, proto}] }` → 校验过的两份。 */
 const toScene = (raw: {
   project: unknown;
-  clips: unknown[];
   prototypes: { path: string; proto: unknown }[];
 }): Scene => {
-  const clips = raw.clips.map((clip, index) => checked<Clip>(ClipSchema, clip, `clips[${index}]`));
-  const groups = new Map<string, readonly string[]>();
-  for (const clip of clips) {
-    for (const group of clip.groups ?? []) {
-      for (const id of group.ids) groups.set(id, group.ids);
-    }
-  }
   return {
     project: checked<Project>(ProjectSchema, raw.project, 'project.json'),
-    clips,
     prototypes: raw.prototypes.map((entry) => checked<Prototype>(PrototypeSchema, entry.proto, entry.path)),
-    groups,
   };
 };
 

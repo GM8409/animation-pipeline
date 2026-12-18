@@ -95,10 +95,13 @@ describe('filletFaces · 面圆角', () => {
     expect(out.skipped).toBe(2);
   });
 
-  it('有面没选中 / pct 为 0 都拒绝', () => {
+  it('有面没选中拒绝；pct 为 0 原样返回（对齐 draw 的还原基准）', () => {
     const proto = protoOf(squarePaint());
-    expect(() => filletFaces(shapeOf(proto), [], 20, 2)).toThrow(/先选中要圆角的面/);
-    expect(() => filletFaces(shapeOf(proto), [0], 0, 2)).toThrow(/圆角幅度为 0/);
+    const shape = shapeOf(proto);
+    expect(() => filletFaces(shape, [], 20, 2)).toThrow(/先选中要圆角的面/);
+    const same = filletFaces(shape, [0], 0, 2);
+    expect(same.corners).toBe(0);
+    expect(same.paint).toEqual(shape);
   });
 
   it('洞环也倒：外环 4 角 + 洞环 4 角 = 8 个角', () => {

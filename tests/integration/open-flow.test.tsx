@@ -7,9 +7,7 @@
 //
 // 不渲染 `AppShell`：它要 2D context，happy-dom 没有。壳里除了这条接线，其余都被
 // 探针（真浏览器）覆盖，所以这里用最小 Harness 只拼这一段。
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { createDemoFixture } from '../support/fixtures.ts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -22,7 +20,7 @@ import { pinWriter } from '../support/writer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let work: string;
+let proj: ReturnType<typeof createDemoFixture>;
 let close: () => Promise<void>;
 let host: HTMLDivElement;
 let root: Root;
@@ -61,10 +59,8 @@ const until = async (ok: () => boolean, ms = 3000): Promise<void> => {
 };
 
 beforeAll(async () => {
-  work = mkdtempSync(path.join(tmpdir(), 'anim-open-'));
-  // happy-dom 里 `import.meta.url` 不是 file://（是 http://localhost/…），只能拼 cwd
-  cpSync(path.join(process.cwd(), 'projects', 'demo'), path.join(work, 'demo'), { recursive: true });
-  const started = await startWriterServer({ root: path.join(work, 'demo'), fsRoot: work });
+  proj = createDemoFixture();
+  const started = await startWriterServer({ root: proj.root, fsRoot: proj.base });
   // 只认自己起的这台：`readWriter()` 先看 `?writer=` 查询、再看会话，
   // `isolate:false` 下同 worker 里别的文件可能残留查询/旧地址，不清掉 `/fs` 就列到别人的根。
   pinWriter(started.url);
@@ -73,7 +69,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await close?.();
-  rmSync(work, { recursive: true, force: true });
+  proj?.dispose();
 });
 
 beforeEach(() => {
@@ -101,7 +97,7 @@ describe('没有工程 → 面板 → 打开 → store 有段', () => {
     expect(document.querySelector('[data-testid="dir-demo"]')?.getAttribute('data-project')).toBe('1');
   });
 
-  it('点 demo：/scene 真拉回来，store 里 1 段、无错误', async () => {
+  it('点 demo：/scene 真拉回来，store 里有 2 份素材、无错误', async () => {
     await act(async () => {
       root.render(<Harness />);
     });
@@ -113,8 +109,8 @@ describe('没有工程 → 面板 → 打开 → store 有段', () => {
     await until(() => sceneStore.get().scene !== null);
     const state = sceneStore.get();
     expect(state.error).toBeNull();
-    expect(state.root).toBe(path.join(work, 'demo'));
-    expect(state.scene?.clips.map((clip) => clip.id)).toEqual(['intro', 'body', 'outro']);
+    expect(state.root).toBe(proj.root);
+    expect(state.scene?.prototypes.map((proto) => proto.kind)).toEqual(['card', 'text']);
     // 面板消失的前提是 root 已就位（壳据此切 ready）
     expect(state.loading).toBe(false);
   });

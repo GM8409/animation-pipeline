@@ -2,13 +2,11 @@
 // 素材 = 本工程里的一份原型（`proto.json`），每份素材自己一张骨；一工程多素材由**选择**解决。
 // 剪辑从工程拿素材、按 `pose:<骨>` 编排，是另一页（用户第 4 次讲的职责线）。
 import { useEffect, useRef } from 'react';
-import type { CSSProperties } from 'react';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../scene-store.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { stagePropsOf } from './canvas/paint-stage-props.ts';
 import { ProjectModal } from '../app/ProjectModal.tsx';
-import { dispatchSession } from '../app/commands.ts';
 import { PaintDocks, PaintLayoutChrome, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
 import { PageOverlays } from '../components/ui/PageOverlays.tsx';
 import { docksPropsOf } from './docks/paint-right-props.tsx';
@@ -23,9 +21,6 @@ import { DockMenu } from './docks/DockMenu.tsx';
 import { hintOf, statusOf } from './ops/paint-status.ts';
 import { isPaintPart } from './canvas/paint-scene.ts';
 import { usePaintLab } from './hooks/usePaintLab.ts';
-import { ClipArea } from './clip/ClipArea.tsx';
-import { ClipRight } from './clip/ClipRight.tsx';
-import { usePaintClip } from './clip/usePaintClip.ts';
 import { usePaintState } from './hooks/usePaintState.ts';
 import type { PaintState } from './hooks/usePaintState.ts';
 export type { PaintState };
@@ -34,7 +29,7 @@ export function PaintShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   useSceneLoad(state.root);
   const hasRoot = state.root !== null && !state.loading && state.error === null;
-  return hasRoot ? <PaintBody key={state.root} /> : <PaintEarly />;
+  return hasRoot ? <PaintArea key={state.root} /> : <PaintEarly />;
 }
 
 /**
@@ -42,7 +37,7 @@ export function PaintShell() {
  * 不是一句"URL 带 ?root="——draw 的 `railNew` 就是"新建工程 = 建一份素材"，
  * 这里如果只剩一个死说明，竖条上的"新建…/打开…"就没有落点。
  */
-function PaintEarly() {
+export function PaintEarly() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   if (state.root === null) {
     return (
@@ -61,17 +56,14 @@ function PaintEarly() {
 /**
  * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
  * 快捷键与按钮同源：Tab 对象↔编辑，Esc 逐级退，1 进编辑（draw 的 Tab / Esc / 1/2/3，见 draw-interact §10）。
+ *
+ * 导出给 `AppShell`：区域切换只换这一块，读盘（`/scene`）在壳里做一次。
  */
-function PaintBody() {
+export function PaintArea() {
   const paint = usePaintState();
   const rail = usePaintRail();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   useDocksTop(wrapRef);
-  const clip = usePaintClip(paint);
-  const {
-    area, setArea, timelineH, clipDocks, activeClipId, activeEnteredId, selectedInstanceId, setEnteredClipId,
-    pickClip, enterClip, exitClip, selectInstance, clearInstance,
-  } = clip;
   const docks = useDockLayout();
   useDockEvents(docks, {
     mode: paint.mode,
@@ -114,8 +106,7 @@ function PaintBody() {
       data-bone={bone ?? ''}
       data-part={part ?? ''}
       data-mode={mode}
-      data-area={area}
-      style={{ '--paint-timeline-h': `${area === 'clip' && clipDocks.isOpen('timeline') ? timelineH : 0}px` } as CSSProperties}
+      data-area="paint"
       data-side={open ? view : 'closed'}
       data-tree={open ? 'on' : 'off'}
     >
@@ -127,55 +118,20 @@ function PaintBody() {
         <PaintRail
           open={open}
           view={view}
-          area={area}
-          count={total}
           mini={rail.mini}
           onView={(next) => {
-            if (next === 'clips') {
-              setArea('clip');
-              setView('clips');
-              setOpen(true);
-              setEnteredClipId(null);
-              return;
-            }
-            // 离开剪辑区先停下播放：回来时不会带着后台时钟跑。
-            dispatchSession({ k: 'pause' });
-            setArea('paint');
             setView(next);
             setOpen(true);
           }}
           onToggleRail={rail.toggleMini}
-          onClip={() => {
-            // 不再跳旧剪辑页 URL：就在绘画台里切出一块空白画布。
-            setArea('clip');
-            setOpen(false);
-          }}
-          onClips={() => {
-            setArea('clip');
-            setView('clips');
-            setOpen(true);
-            setEnteredClipId(null);
-          }}
           onNewProject={() => paint.setPicker('new')}
           onOpenProject={() => paint.setPicker('open')}
         />
         <PaintLayoutChrome />
-        <PaintSideBlock
-          paint={paint}
-          currentClipId={activeClipId}
-          enteredClipId={activeEnteredId}
-          onPickClip={pickClip}
-          onEnterClip={enterClip}
-          onExitClip={exitClip}
-          selectedInstanceId={selectedInstanceId}
-          onSelectInstance={selectInstance}
-          onClearInstance={clearInstance}
-        />
+        <PaintSideBlock paint={paint} />
       </div>
-      <main id="cvBox" data-area={area}>
-        {area === 'paint' ? (
-          <>
-            <PaintToolbar
+      <main id="cvBox" data-area="paint">
+        <PaintToolbar
           dockMenu={
             <DockMenu
               layout={docks}
@@ -256,17 +212,9 @@ function PaintBody() {
           subLocked={isPaintPart(scene.found, part)}
         />
         <PaintStageBlock paint={paint} />
-            <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />
-          </>
-        ) : (
-          <ClipArea paint={paint} clip={clip} />
-        )}
+        <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />
       </main>
-      {area === 'paint' ? (
-        <PaintRight paint={paint} docks={docks} />
-      ) : (
-        <ClipRight paint={paint} clip={clip} />
-      )}
+      <PaintRight paint={paint} docks={docks} />
       <PageOverlays />
     </div>
   );

@@ -1,6 +1,0 @@
-{
-  "kind": "spark",
-  "engine": "code",
-  "file": "prototypes/spark/code.js",
-  "spec": {}
-}

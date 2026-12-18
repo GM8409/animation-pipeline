@@ -28,7 +28,10 @@ export type Secs = number;
 export type InstanceId = string;
 export type ClipId = string;
 
-/** 属性组：同轨同刻两条行为 writes 交集非空即冲突（arch-1.7 D7）。 */
+/**
+ * 程序化原型能力表沿用的属性组词汇（`code.ts` 校验 `actions[].writes` 用）。
+ * 它只描述"素材能力声明能改哪类量"，不是新的剪辑存储模型；剪辑核心见 clip-core.ts。
+ */
 export const ATTR_GROUPS = [
   'position',
   'shape',
@@ -41,13 +44,7 @@ export const ATTR_GROUPS = [
 
 export type AttrGroup = (typeof ATTR_GROUPS)[number];
 
-/**
- * 通用动词表（arch-1.7 D7 的表）。素材的能力表里**不许**出现这些名字：
- * 它们由账本分派，素材再声明一次就变成"两条路写同一个属性组"。
- *
- * 计数留了个口径问题：D7 的行是 8 条，正文写"A12 的七个动词"。
- * 这里按表来（8 条），不改文档——等 B2 求值器真要用计数时再定。
- */
+/** 程序化原型能力表不许复用的保留名（由运行时统一处理，不让素材自己再声明一遍）。 */
 export const GENERAL_VERBS = [
   'appear',
   'vanish',
@@ -58,23 +55,6 @@ export const GENERAL_VERBS = [
   'derive',
   'point',
 ] as const;
-
-/**
- * D7 的表：动词 → 它写哪几个属性组。冲突检测（同轨同刻，交集非空即冲突）照这张表判。
- *
- * 与 `GENERAL_VERBS` 是两个问题：那张管"这些名字不许出现在素材的能力表里"，
- * 这张管"这条行为动了什么"。已实现的动词必须在两张表里都有——由测试守，不靠人记。
- */
-export const VERB_WRITES: Readonly<Record<string, readonly AttrGroup[]>> = {
-  appear: ['position', 'opacity'],
-  vanish: ['position', 'opacity'],
-  move: ['position'],
-  morph: ['shape'],
-  type: ['content'],
-  emphasize: ['attention'],
-  derive: ['structure'],
-  point: ['relation'],
-};
 
 /**
  * 素材（原型）拿到的快照：只读，改它不生效——想改就发动作（arch-1.7 D6）。
@@ -110,25 +90,6 @@ export interface InstanceView {
   readonly depth: number;
   readonly z: number;
   readonly spec: Readonly<Record<string, unknown>>;
-  /**
-   * 指向（relation 组）。`point` 写它。**B5 没有任何渲染面读它**（arch-1.6：relation 归 B8），
-   * 它只进账本与 `callHash`——加这个字段是为了"写进去的东西看得见"，不是为了画面。
-   * 可选：没有 `point` 的实例不带这个键，`callHash` 里也不会多一个 `null`。
-   */
-  readonly relation?: Relation;
-}
-
-/** `point` 的目标：一个实例 / 落点名，或一个世界点。 */
-export interface Relation {
-  readonly target: string | { readonly x: number; readonly y: number };
-}
-
-/** 一次绘制调用："调了哪个原型的哪个入口 + 入参的规范化快照"，不记函数引用（arch-1.7 D10）。 */
-export interface DrawCall {
-  readonly proto: string;
-  readonly entry: 'draw' | 'measure';
-  readonly id: InstanceId;
-  readonly args: readonly unknown[];
 }
 
 /**
@@ -208,10 +169,3 @@ export interface Material {
   inspect?(view: InstanceView): readonly InspectorGroup[];
 }
 
-/** `frameAt(t)` 的返回：基线网只存 callHash，失败时靠 calls 与 instances 能 diff 出"哪一条多了"。 */
-export interface FrameInfo {
-  readonly t: Secs;
-  readonly callHash: string;
-  readonly calls: readonly DrawCall[];
-  readonly instances: readonly InstanceView[];
-}

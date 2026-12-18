@@ -6,18 +6,17 @@
 //
 // 守四条：
 //   1. 绑 / 解绑**几何一格不动**（draw 的 bind 不改变外观）；
-//   2. 换到父角非 0 的骨也一样（局部坐标换算 + 朝向差额记进 `part.rot`）；
+//   2. 几何存静息原型空间：绑 / 解绑只写关系，不改 box / points / pivot / rot；
 //   3. `partBindsOf` / `boundKindsOf` 是宿主看到的素材事实（骨架态可见面用它）；
 //   4. 删骨时 clip 侧只剩 `pose:<骨>` 轨道要清。
 import { describe, expect, it } from 'vitest';
-import { ClipSchema, PrototypeSchema } from '../../contract/schema/index';
+import { PrototypeSchema } from '../../contract/schema/index';
 import type { Prototype } from '../../contract/schema/prototype';
 import { bindPartOf, dragTipOf } from '../../runtime/interpreters/fig-struct';
 import { bindChainOf } from '../../runtime/interpreters/fig-bind';
 import { figEdit, figPartBinds, measureFig } from '../../runtime/interpreters/fig';
 import { boundKindsOf, partBindsOf } from '../../runtime/bones';
-import { dropBoneTracks } from '../../host/app/patch-bind';
-import { cornersOf, frameOfPart, framesOf } from '../../runtime/interpreters/fig-frames';
+import { partPointsInSpaceOf, skinFramesOf } from '../../runtime/interpreters/fig-skin';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 
@@ -42,16 +41,6 @@ const arm = (): FigProto =>
       { id: 'p1', box: { x: 0, y: 0, w: 20, h: 20 }, paint: { type: 'shape', fill: '#111' } },
       { id: 'p2', bone: 'b', box: { x: 0, y: -5, w: 30, h: 10 }, paint: { type: 'shape', fill: '#222' } },
     ],
-  });
-
-const clipOf = (actions: readonly { readonly action: string; readonly params: unknown }[]) =>
-  ClipSchema.parse({
-    id: 'c',
-    duration: 2,
-    entry: [],
-    exit: { kind: 'cut' },
-    channels: [{ id: 'cam', channel: 'cam', blocks: [{ bid: 'k0', at: 0, rect: { x: -960, y: -540, w: 1920, h: 1080 } }] }],
-    behaviors: actions.map((item, i) => ({ bid: `b${i + 1}`, id: 'A', action: item.action, at: i * 0.1, dur: 0.1, params: item.params })),
   });
 
 describe('bindPartOf：绑 / 解绑不改外观（draw 的 bind 不改变外观）', () => {
@@ -317,30 +306,13 @@ describe('素材侧的绑定事实（宿主只看到 id 与骨名）', () => {
   });
 });
 
-describe('删骨时 clip 侧只剩姿态轨道（绑定已经不是 clip 的事）', () => {
-  it('清掉 `pose:<骨>` 轨道并报数', () => {
-    const clip = clipOf([
-      { action: 'appear', params: { proto: 'arm2', x: 0, y: 0 } },
-      { action: 'pose:b', params: { deg: 30 } },
-      { action: 'pose:a', params: { deg: 10 } },
-    ]);
-    const out = dropBoneTracks(clip, 'b');
-    expect(out.tracks).toBe(1);
-    expect(out.clip.behaviors.some((item) => item.action === 'pose:b')).toBe(false);
-    expect(out.clip.behaviors.some((item) => item.action === 'pose:a')).toBe(true);
-  });
-
-  it('没有轨道就返回同一份（调用方据此跳过写盘）', () => {
-    const clip = clipOf([{ action: 'appear', params: { proto: 'arm2', x: 0, y: 0 } }]);
-    expect(dropBoneTracks(clip, 'b').clip).toBe(clip);
-  });
-});
-
-/** 世界四角 + 中心：核对绑 / 解绑前后实例外观一格不飞。 */
+/** 世界四角 + 中心：取画布实际渲染的静息世界点，核对绑 / 解绑前后实例外观一格不飞。 */
 const worldOf = (p: FigProto, partId: string) => {
   const part = p.parts.find((item) => item.id === partId);
   if (part === undefined) throw new Error(`没有部件 ${partId}`);
-  const corners = cornersOf(part, frameOfPart(framesOf(p, undefined), part), p.unit ?? 1);
+  const corners = partPointsInSpaceOf(part, skinFramesOf(p, undefined), p.unit ?? 1).map(
+    ([x, y]) => [x, y] as [number, number],
+  );
   const center = corners.reduce(
     (sum, [x, y]) => [sum[0] + x / corners.length, sum[1] + y / corners.length] as [number, number],
     [0, 0] as [number, number],
@@ -357,8 +329,8 @@ const expectSameWorld = (before: { corners: [number, number][]; center: [number,
   expect(after.center[1]).toBeCloseTo(before.center[1], 4);
 };
 
-/** 2026-12-16 绑定飞位置：参照骨换到非零角骨时，显式 pivot 与点集 / 盒都必须一起换算。 */
-describe('rebind：绑定/解绑世界四角与中心严格保持', () => {
+/** 2026-12-18 绑定与几何脱钩：关系怎么换，box / points / pivot / rot 和世界外观都不动。 */
+describe('rebind：绑 / 解绑只改关系，世界四角与中心严格保持', () => {
   const twoBones = (): FigProto =>
     proto({
       kind: 'bind2',
@@ -409,22 +381,30 @@ describe('rebind：绑定/解绑世界四角与中心严格保持', () => {
     expect(back.bones).toEqual(p.bones);
   });
 
-  it('带 rot + 显式 pivot 的紧凑盒绑到子骨：pivot 随参照系换算，不甩飞', () => {
+  it('带 rot + 显式 pivot 的紧凑盒绑到子骨：几何 / pivot / rot 都不动，不甩飞', () => {
     const p = twoBones();
     const before = worldOf(p, 'rotBox');
     const bound = bindPartOf(p, 'rotBox', 'bone2').proto;
     expectSameWorld(before, worldOf(bound, 'rotBox'));
     expect(bound.bones).toEqual(p.bones);
+    const part = bound.parts.find((item) => item.id === 'rotBox');
+    expect(part?.box).toEqual({ x: 6, y: 3, w: 28, h: 14 });
+    expect(part?.pivot).toEqual([18, 8]);
+    expect(part?.rot).toBe(18);
   });
 
-  it('带 rot + pivot 的点集 shape 绑到子骨再解绑：points / pivot / box 同步换算', () => {
+  it('带 rot + pivot 的点集 shape 绑到子骨再解绑：只增删关系，points / pivot / box 不动', () => {
     const p = twoBones();
     const before = worldOf(p, 'pts');
     const bound = bindPartOf(p, 'pts', 'bone2').proto;
     expectSameWorld(before, worldOf(bound, 'pts'));
     const part = bound.parts.find((item) => item.id === 'pts');
-    expect(part?.pivot).toBeDefined();
-    expect(part?.pivot).not.toEqual([18, 8]);
+    expect(part?.pivot).toEqual([18, 8]);
+    expect(part?.rot).toBe(18);
+    expect(part?.box).toEqual({ x: 6, y: 3, w: 28, h: 14 });
+    if (part?.paint.type === 'shape') {
+      expect(part.paint.points).toEqual([[6, 3], [34, 3], [34, 17], [6, 17]]);
+    }
     expect(bound.bones).toEqual(p.bones);
     const back = bindPartOf(bound, 'pts', null).proto;
     expectSameWorld(before, worldOf(back, 'pts'));

@@ -1,21 +1,17 @@
-// 骨架面板的入参形状与纯判定：`BonePanel` 只负责摆块，"选中了几根 / 有没有 pose 行为"在这里算。
+// 骨架面板的入参形状与纯判定：`BonePanel` 只负责摆块，"选中了几根"在这里算。
 //
-// 类型里不带 `= 默认值`：默认值（`diag = null`）留在分发处，避免两处默认。
-import type { Clip } from '../../../contract/schema/clip.ts';
-import type { BehaviorPatch } from '../../app/patch.ts';
+// 2026-12-18 洗牌：旧剪辑区 `pose:<骨>` 行为块已移除；绘画台骨架坞只保留素材事实
+// （骨身份 / 骨长 / 换父 / 删骨 / 部件绑定 / 权重），不再读写 clip。
 import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
 import type { BoneRef } from '../session.ts';
 import type { PartRow } from './PartBinds.tsx';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
 
 export interface BonePanelProps {
-  readonly clip: Clip | null;
   readonly bone: string;
-  readonly onEdit: (clipId: string, bid: string, patch: BehaviorPatch) => void;
-  readonly status?: string;
   readonly path: string | null;
   readonly len: number | null;
-  /** 静息角（原型里的 `ang`，相对父骨；F7 的 `#skAng`）。与姿态 `deg` 是两个概念。 */
+  /** 静息角（原型里的 `ang`，相对父骨；F7 的 `#skAng`）。 */
   readonly restAng?: number | null;
   /** 骨名（`name` 可空；F7 抄 draw 的 `boneNameInp`）。`id` 永远不变。 */
   readonly name?: string | null;
@@ -32,8 +28,6 @@ export interface BonePanelProps {
   readonly picked?: readonly BoneRef[];
   /** 这份素材的整棵树：批量换父的候选从它里面剪（自己与后代不许当父）。 */
   readonly nodes?: readonly BoneNode[];
-  /** 复位姿态（F7，draw 的 `#skPoseReset`）：删掉这一段全部 `pose:<骨>` 块。 */
-  readonly onClearPose?: () => void;
   /** 加子骨 / 删骨的可做性与原因；绘画台读状态策略，剪辑页可不传。 */
   readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
   readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
@@ -45,19 +39,6 @@ export interface BonePanelProps {
   readonly onBoneLive?: (path: string, change: BoneEdit, session: string) => void;
   readonly onBoneLiveEnd?: () => void;
 }
-
-/** `pose:<骨>` 的动作名（deg 块与"没有行为"提示都用它）。 */
-export const poseActionOf = (bone: string): string => `pose:${bone}`;
-
-/** 从这段 clip 里找出当前骨的 `pose:<骨>` 行为；素材侧（clip === null）找不到。 */
-export const poseBehaviorOf = (
-  clip: Clip | null,
-  bone: string,
-): Clip['behaviors'][number] | undefined => clip?.behaviors.find((item) => item.action === poseActionOf(bone));
-
-/** deg：行为没挂上按 0 算（非受控输入读得出 0，不是空）。 */
-export const degOf = (behavior: Clip['behaviors'][number] | undefined): number =>
-  behavior === undefined ? 0 : Number((behavior.params as { deg?: number }).deg ?? 0);
 
 /** 多选（多于一根）：整面板换成批量换父面。 */
 export const manyOf = (picked?: readonly BoneRef[]): boolean => (picked?.length ?? 0) > 1;

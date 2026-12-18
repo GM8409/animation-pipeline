@@ -98,6 +98,9 @@ export const CameraSchema = z
 
 export type ProjectCamera = z.infer<typeof CameraSchema>;
 
+/** `project.json` 没写 `fps` 时的缺省帧率（剪辑区面板、导出共用这一个数）。 */
+export const DEFAULT_FPS = 30;
+
 export const ProjectSchema = z
   .object({
     version: z.literal(SCHEMA_VERSION),
@@ -110,6 +113,8 @@ export const ProjectSchema = z
       w: z.number().int('w 必须是整数像素').positive(),
       h: z.number().int('h 必须是整数像素').positive(),
     }),
+    /** 输出帧率（帧/秒）。缺省按 `DEFAULT_FPS`（30）算；只影响导出与时间网格，不改剪辑数据。 */
+    fps: z.number().int('fps 必须是整数').min(1, 'fps 至少为 1').max(240, 'fps 最大 240').optional(),
     /** 取景宽高比与是否锁定（arch-3 F4）。放工程一级：换一段不改画幅。 */
     framing: z.object({ aspect: z.number().finite().positive(), lock: z.boolean() }),
     beats: BeatMapSchema.optional(),

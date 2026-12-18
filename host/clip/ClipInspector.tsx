@@ -1,0 +1,676 @@
+// 实例属性面板：存在的两端（出生 / 时长 / 渐变）+ 播放头这一刻的姿态 + 关键帧清单与选中帧详情。
+//
+// 一条口径：**改姿态本身不自动打关键帧**。
+//   - 播放头这一局部时刻已经有关键帧 → 改数值 / 拖画布 = 直接改这一帧；
+//   - 还没有关键帧 → 改动只是未落帧的预览姿态，点「在播放头打关键帧」才把它写进 clip；
+//   - 换播放头 / 换实例 / 换片段会丢掉未落帧的预览。
+// 播放头不在这个实例的存在区间里时，姿态一格都不给改（灰掉并说明原因），
+// 免得"改了没反应"或"改到了别的时刻"。
+//
+// 选中一个关键帧（时间轴上的 ♦ 或下面的时间胶囊）→ 高亮它 + 显示这一帧实际写了哪些通道的值，
+// 并可改它到下一帧的 ease（linear / inOut / hold）。
+//
+// 报错就近显示：哪一区改坏了（被 core-edit 拒绝）就在那一区下面出原因，不藏到面板最底下。
+import { useEffect, useRef, useState } from 'react';
+import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform } from '../../contract/schema/clip-core.ts';
+import type { Prototype } from '../../contract/schema/prototype.ts';
+import { coreEasesAt, coreKeyChannels, coreKeyTimes } from '../../contract/core-motion.ts';
+import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
+import {
+  CoreEditError,
+  MIN_DUR,
+  patchCoreCard,
+  patchCoreExistence,
+  patchCoreFade,
+  patchCorePlacement,
+  patchCorePose,
+  patchCoreText,
+  removeCorePoseKey,
+  setCoreKeyEase,
+  writeCorePoseKey,
+} from '../app/core-edit.ts';
+import { removeInstance } from './clip-ops.ts';
+import {
+  hasKeyframeAt,
+  pendingAt,
+  pendingBaseEdit,
+  pendingBoneEdit,
+  pinPoseKey,
+} from './clip-pose.ts';
+import type { PendingPose } from './clip-pose.ts';
+import { clamp } from './clip-scale.ts';
+import { roundT } from './clip-ops.ts';
+import { NumField } from './NumField.tsx';
+
+export interface ClipInspectorProps {
+  readonly clip: ClipCore;
+  readonly instance: ClipInstance | null;
+  readonly prototype: Prototype | undefined;
+  /** 画幅中心（原点左上时的 (w/2, h/2)），面板说明用。 */
+  readonly frameCenter: { readonly x: number; readonly y: number };
+  readonly t: number;
+  readonly onSeek: (t: number) => void;
+  readonly onCommit: (next: ClipCore, note: string) => void;
+  /** 选中的关键帧（相对出生的局部秒）；null = 没选中任何一帧。 */
+  readonly selectedKey: number | null;
+  readonly onSelectKey: (t: number | null) => void;
+  /** 播放头这一刻的未落帧预览姿态（没有关键帧时由拖拽 / 改数值产生）。 */
+  readonly pending: PendingPose | null;
+  readonly onPending: (next: PendingPose | null) => void;
+  /** 自动落帧（时间轴栏复选框）：勾选后改数值直接在当前时刻写关键帧，不再只留未落帧预览。 */
+  readonly autoKey: boolean;
+  /** 收起右栏（按钮放在面板顶部）。 */
+  readonly onCollapse?: () => void;
+  /** 显式动作：在播放头给镜头打一帧聚焦到这个块。 */
+  readonly onFocusCamera?: () => void;
+}
+
+type NoticeWhere = 'existence' | 'text' | 'card' | 'pose' | 'keys';
+interface Notice {
+  readonly where: NoticeWhere;
+  readonly text: string;
+}
+
+const EASE_LABEL: Record<CoreEase, string> = { linear: '线性', inOut: '缓入缓出', hold: '保持（定格）' };
+
+function Help({ text }: { readonly text: string }) {
+  return (
+    <span className="ci-help" title={text} aria-label={text}>
+      ?
+    </span>
+  );
+}
+
+/** 文字框内容：本地草稿，失焦 / Ctrl+Enter 提交；Esc 放弃草稿。 */
+function TextContentField({ value, onCommit }: { readonly value: string; readonly onCommit: (next: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const cancelRef = useRef(false);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+  return (
+    <textarea
+      className="ci-textarea"
+      data-testid="ci-text-content"
+      rows={3}
+      value={draft}
+      placeholder="输入文字…"
+      title="失焦或 Ctrl+Enter 提交；Esc 放弃修改"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (cancelRef.current) {
+          cancelRef.current = false;
+          setDraft(value);
+          return;
+        }
+        if (draft !== value) onCommit(draft);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          cancelRef.current = true;
+          event.currentTarget.blur();
+        }
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+export function ClipInspector({
+  clip,
+  instance,
+  prototype,
+  frameCenter,
+  t,
+  onSeek,
+  onCommit,
+  selectedKey,
+  onSelectKey,
+  pending,
+  onPending,
+  autoKey,
+  onCollapse,
+  onFocusCamera,
+}: ClipInspectorProps) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const targetId = instance?.id ?? '';
+  // 换选另一个实例时，上一个实例的报错不该挂在新实例脸上。
+  useEffect(() => {
+    setNotice(null);
+  }, [targetId]);
+
+  /** 跑一次纯编辑；成功 true（并清报错），被 core-edit 拒绝 false（就地报原因）。 */
+  const run = (where: NoticeWhere, make: () => ClipCore, note: string): boolean => {
+    try {
+      const next = make();
+      setNotice(null);
+      onCommit(next, note);
+      return true;
+    } catch (error) {
+      if (!(error instanceof CoreEditError)) throw error;
+      setNotice({ where, text: error.message });
+      return false;
+    }
+  };
+
+  if (instance === null) {
+    return (
+      <aside className="clip-side" data-testid="clip-inspector" data-empty="1">
+        <div className="clip-side-head">
+          <span>实例属性</span>
+          {onCollapse === undefined ? null : (
+            <button type="button" className="clip-fold-btn clip-side-fold" title="收起右栏" onClick={onCollapse}>
+              ›
+            </button>
+          )}
+        </div>
+        <p className="clip-side-empty">选中一个实例（画布上点它，或点时间轴上的存在块）</p>
+      </aside>
+    );
+  }
+
+  const { at, dur, enter, exit } = instance.existence;
+  const inside = t >= at - 1e-9 && t <= at + dur + 1e-9;
+  const localT = roundT(clamp(t - at, 0, dur));
+  const state = evaluateCoreInstance(instance, t);
+  const pendingHere = pendingAt(pending, instance.id, localT);
+  const base: CoreTransform = pendingHere?.base ?? state?.base ?? instance.placement;
+  const evaluatedBase: CoreTransform = state?.base ?? instance.placement;
+  const hasKey = hasKeyframeAt(instance, localT);
+  const boneValue = (boneId: string): number => pendingHere?.bones[boneId] ?? state?.pose[boneId] ?? 0;
+  const keys = coreKeyTimes(instance);
+  const staticPose = keys.length === 0 && pendingHere === null;
+  const bones = prototype !== undefined && prototype.engine === 'fig' ? prototype.bones : [];
+
+  // 选中的这一帧必须真的存在（拖动 / 删除 / 重读之后旧时刻可能已经不在）。
+  const keySel =
+    selectedKey !== null && keys.some((key) => Math.abs(key - selectedKey) <= 1e-6) ? selectedKey : null;
+  const keyAt = (key: number): boolean => keySel !== null && Math.abs(key - keySel) <= 1e-6;
+
+  const noticeAt = (where: NoticeWhere) =>
+    notice?.where === where ? (
+      <p className="ci-note ci-warn" role="alert">
+        {notice.text}
+      </p>
+    ) : null;
+
+  // 改一个基础变换通道：
+  //   - 勾了自动落帧 → 不管有没有关键帧，直接在当前时刻写一帧完整的基础变换；
+  //   - 实例还没有任何关键帧 → 直接改静态 placement（自由变换，不造帧）；
+  //   - 这一帧已有键帧 → 直接改这一帧；
+  //   - 有关键帧但这一帧没有 → 只改未落帧预览。
+  const poseBase = (channel: keyof CoreTransform, value: number): void => {
+    if (!Number.isFinite(value) || (channel === 'scale' && !(value > 0))) {
+      setNotice({ where: 'pose', text: channel === 'scale' ? 'scale 必须大于 0' : `${channel} 必须是有限数` });
+      return;
+    }
+    if (autoKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { base: { ...base, [channel]: value } }),
+        `在 ${localT}s 自动落帧（${channel}）`,
+      );
+      if (ok) {
+        onPending(null);
+        onSelectKey(localT);
+      }
+      return;
+    }
+    if (staticPose) {
+      run('pose', () => patchCorePlacement(clip, instance.id, { [channel]: value }), `改 ${instance.id} 基础姿态（${channel}）`);
+      return;
+    }
+    if (hasKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { base: { [channel]: value } }),
+        `在 ${localT}s 改关键帧（${channel}）`,
+      );
+      if (ok) onSelectKey(localT);
+      return;
+    }
+    setNotice(null);
+    onPending(pendingBaseEdit(pending, instance, localT, { [channel]: value }, evaluatedBase));
+    onSelectKey(null);
+  };
+
+  const poseBone = (boneId: string, value: number): void => {
+    if (!Number.isFinite(value)) {
+      setNotice({ where: 'pose', text: `${boneId} 必须是有限数` });
+      return;
+    }
+    if (autoKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { bones: { [boneId]: value } }),
+        `在 ${localT}s 自动落帧（${boneId} ${value}°）`,
+      );
+      if (ok) {
+        onPending(null);
+        onSelectKey(localT);
+      }
+      return;
+    }
+    if (staticPose) {
+      // 实例还没有关键帧：骨角度直接改静态骨姿态，不造关键帧。
+      run('pose', () => patchCorePose(clip, instance.id, { [boneId]: value }), `改 ${instance.id} 骨姿态 ${boneId} ${value}°`);
+      return;
+    }
+    if (hasKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { bones: { [boneId]: value } }),
+        `在 ${localT}s 改关键帧（${boneId} ${value}°）`,
+      );
+      if (ok) onSelectKey(localT);
+      return;
+    }
+    setNotice(null);
+    onPending(pendingBoneEdit(pending, instance, localT, boneId, value, evaluatedBase));
+    onSelectKey(null);
+  };
+
+  const pinPose = (): void => {
+    const ok = run('pose', () => pinPoseKey(clip, instance, prototype, localT, pending).clip, `在 ${localT}s 打关键帧`);
+    if (ok) {
+      onPending(null);
+      onSelectKey(localT);
+    }
+  };
+
+  /** 点一个关键帧（胶囊）：选中它并把播放头放到这一刻，姿态那几格就变成这一刻的值。 */
+  const pickKey = (key: number): void => {
+    onSeek(roundT(at + key));
+    onSelectKey(key);
+  };
+
+  const lastKey = keys.length > 0 ? keys[keys.length - 1] : undefined;
+  const keyIsLast = keySel !== null && lastKey !== undefined && Math.abs(keySel - lastKey) <= 1e-6;
+  const keyChannels = keySel === null ? [] : coreKeyChannels(instance, keySel);
+  const keyEases = keySel === null ? [] : coreEasesAt(instance, keySel);
+  const keyEaseValue = keyEases.length === 1 ? keyEases[0]! : 'mixed';
+  const modeLabel = autoKey
+    ? hasKey
+      ? '正在改这一帧（自动落帧）'
+      : '自动落帧（改数值即写帧）'
+    : staticPose
+      ? '自由变换（无关键帧）'
+      : hasKey
+        ? '正在改这一帧'
+        : '预览，未落帧';
+  const text = instance.text;
+  const card = instance.card;
+  const patchText = (patch: Partial<CoreText>): void => {
+    run('text', () => patchCoreText(clip, instance.id, patch), `改文字框 ${Object.keys(patch).join('/')}`);
+  };
+  const patchCard = (patch: Partial<CoreCard>): void => {
+    run('card', () => patchCoreCard(clip, instance.id, patch), `改卡片 ${Object.keys(patch).join('/')}`);
+  };
+
+  return (
+    <aside className="clip-side" data-testid="clip-inspector">
+      <div className="clip-side-head">
+        <span className="clip-side-id" title={instance.id}>
+          {instance.id}
+        </span>
+        <span className="clip-side-kind">
+          {text !== undefined ? '文字框' : card !== undefined ? '卡片' : instance.proto}
+        </span>
+        {onCollapse === undefined ? null : (
+          <button type="button" className="clip-fold-btn clip-side-fold" title="收起右栏" onClick={onCollapse}>
+            ›
+          </button>
+        )}
+      </div>
+
+      <section className="ci-sec">
+        <div className="ci-sec-title">
+          存在
+          <Help text="渐入 / 渐出只改透明度（0 → 1 / 1 → 0），不动姿态；填 0 = 这一端不要过渡；两段加起来不能超过存在时长。" />
+        </div>
+        <div className="ci-row">
+          <span className="ci-label">起点</span>
+          <NumField
+            value={at}
+            step={0.1}
+            min={0}
+            max={Math.max(0, roundT(clip.duration - dur))}
+            onCommit={(next) => run('existence', () => patchCoreExistence(clip, instance.id, { at: next }), `存在起点 ${next}s`)}
+          />
+          <span className="ci-unit">s</span>
+          <span className="ci-label">时长</span>
+          <NumField
+            value={dur}
+            step={0.1}
+            min={MIN_DUR}
+            max={Math.max(MIN_DUR, roundT(clip.duration - at))}
+            onCommit={(next) => run('existence', () => patchCoreExistence(clip, instance.id, { dur: next }), `存在时长 ${next}s`)}
+          />
+          <span className="ci-unit">s</span>
+        </div>
+        <div className="ci-row">
+          <span className="ci-label">渐入</span>
+          <NumField
+            value={enter?.dur ?? 0}
+            step={0.1}
+            min={0}
+            max={dur}
+            onCommit={(next) =>
+              run(
+                'existence',
+                () => patchCoreFade(clip, instance.id, 'enter', next > 0 ? next : null),
+                next > 0 ? `渐入 ${next}s` : '去掉渐入',
+              )
+            }
+          />
+          <span className="ci-unit">s</span>
+          <span className="ci-label">渐出</span>
+          <NumField
+            value={exit?.dur ?? 0}
+            step={0.1}
+            min={0}
+            max={dur}
+            onCommit={(next) =>
+              run(
+                'existence',
+                () => patchCoreFade(clip, instance.id, 'exit', next > 0 ? next : null),
+                next > 0 ? `渐出 ${next}s` : '去掉渐出',
+              )
+            }
+          />
+          <span className="ci-unit">s</span>
+        </div>
+        {noticeAt('existence')}
+      </section>
+
+      {text === undefined ? null : (
+        <section className="ci-sec" data-testid="ci-text">
+          <div className="ci-sec-title">
+            文字
+            <Help text="宽度限制换行；高度只是下限，文字多了会自动把框撑高，永远包住全部文字、不裁剪。字号是排版量，不会因为框变大变小而改变。框高留给以后加背景 / 框线。" />
+          </div>
+          <TextContentField value={text.content} onCommit={(content) => patchText({ content })} />
+          <div className="ci-grid">
+            <span className="ci-label">字号</span>
+            <NumField value={text.fontSize} step={2} min={4} max={2000} onCommit={(fontSize) => patchText({ fontSize })} />
+            <span className="ci-label">颜色</span>
+            <input
+              type="color"
+              value={text.color}
+              title="文字颜色"
+              onChange={(event) => patchText({ color: event.target.value })}
+            />
+            <span className="ci-label">字重</span>
+            <select value={text.weight} onChange={(event) => patchText({ weight: event.target.value === 'bold' ? 'bold' : 'normal' })}>
+              <option value="normal">常规</option>
+              <option value="bold">粗体</option>
+            </select>
+            <span className="ci-label">行高</span>
+            <NumField value={text.lineHeight} step={0.05} min={0.5} max={4} onCommit={(lineHeight) => patchText({ lineHeight })} />
+            <span className="ci-label">横排</span>
+            <select
+              value={text.align}
+              title="文字在框内的水平对齐"
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'left' || value === 'center' || value === 'right') patchText({ align: value });
+              }}
+            >
+              <option value="left">左</option>
+              <option value="center">中</option>
+              <option value="right">右</option>
+            </select>
+            <span className="ci-label">竖排</span>
+            <select
+              value={text.vertical}
+              title="内容少于框高时，文字在框内的垂直位置"
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'top' || value === 'middle' || value === 'bottom') patchText({ vertical: value });
+              }}
+            >
+              <option value="top">上</option>
+              <option value="middle">中</option>
+              <option value="bottom">下</option>
+            </select>
+            <span className="ci-label">框宽</span>
+            <NumField
+              value={text.width}
+              step={10}
+              min={10}
+              max={20000}
+              title="宽度限制换行；改宽度不会改字号"
+              onCommit={(width) => patchText({ width })}
+            />
+            <span className="ci-label">框高</span>
+            <NumField
+              value={text.minHeight}
+              step={10}
+              min={0}
+              max={20000}
+              title="高度只是下限；文字多时框会自动长高包住内容，不裁剪"
+              onCommit={(minHeight) => patchText({ minHeight })}
+            />
+          </div>
+          {noticeAt('text')}
+        </section>
+      )}
+
+      {card === undefined ? null : (
+        <section className="ci-sec" data-testid="ci-card">
+          <div className="ci-sec-title">
+            卡片
+            <Help text="剪辑区固有卡片载体：宽高独立（xy 自由拉伸，画布四角也能拖）、圆角、填充色与描边；平移 / 旋转 / 等比缩放仍走姿态。方便给讲解视频快速做背景卡片。" />
+          </div>
+          <div className="ci-grid">
+            <span className="ci-label">宽</span>
+            <NumField value={card.width} step={10} min={4} max={20000} onCommit={(width) => patchCard({ width })} />
+            <span className="ci-label">高</span>
+            <NumField value={card.height} step={10} min={4} max={20000} onCommit={(height) => patchCard({ height })} />
+            <span className="ci-label">圆角</span>
+            <NumField value={card.radius} step={2} min={0} max={10000} onCommit={(radius) => patchCard({ radius })} />
+            <span className="ci-label">描边</span>
+            <NumField
+              value={card.borderWidth}
+              step={0.5}
+              min={0}
+              max={2000}
+              title="描边宽度；0 = 不要描边"
+              onCommit={(borderWidth) => patchCard({ borderWidth })}
+            />
+            <span className="ci-label">填充</span>
+            <input
+              type="color"
+              value={card.fill}
+              title="卡片填充色"
+              onChange={(event) => patchCard({ fill: event.target.value })}
+            />
+            <span className="ci-label">边色</span>
+            <input
+              type="color"
+              value={card.borderColor}
+              title="卡片描边颜色"
+              onChange={(event) => patchCard({ borderColor: event.target.value })}
+            />
+          </div>
+          {noticeAt('card')}
+        </section>
+      )}
+
+      <section className="ci-sec">
+        <div className="ci-sec-title">
+          姿态
+          <Help
+            text={`x / y = 包围盒中心在画幅里的位置（原点左上，居中 = ${frameCenter.x} / ${frameCenter.y}）；旋转、缩放都绕中心。改数值 / 拖画布：没有关键帧时直接改静态姿态；已有关键帧时改这一帧；两帧之间只做未落帧预览，点按钮才记录。勾选时间轴栏「自动落帧」后，当前时刻没帧时改数值 / 拖画布会直接自动写一帧。`}
+          />
+          <span className="ci-sec-sub">播放头 {localT.toFixed(2)}s（相对出生）</span>
+        </div>
+        {inside ? (
+          <>
+            <div className="ci-grid">
+              <span className="ci-label">x</span>
+              <NumField value={base.x} step={1} onCommit={(next) => poseBase('x', next)} />
+              <span className="ci-label">y</span>
+              <NumField value={base.y} step={1} onCommit={(next) => poseBase('y', next)} />
+              <span className="ci-label">旋转</span>
+              <NumField value={base.rot} step={1} onCommit={(next) => poseBase('rot', next)} />
+              <span className="ci-label">缩放</span>
+              <NumField value={base.scale} step={0.1} min={0.01} onCommit={(next) => poseBase('scale', next)} />
+            </div>
+            <div className="ci-actions">
+              <button
+                type="button"
+                className={pendingHere === null ? 'ci-btn' : 'ci-btn ci-btn-pending'}
+                data-testid="ci-pin-key"
+                onClick={pinPose}
+              >
+                在播放头打关键帧
+              </button>
+              {onFocusCamera === undefined ? null : (
+                <button
+                  type="button"
+                  className="ci-btn"
+                  data-testid="ci-focus-camera"
+                  title="显式给镜头打一帧：把镜头聚焦到这个块（占画幅约 68%），切到镜头面板"
+                  onClick={onFocusCamera}
+                >
+                  镜头聚焦此块
+                </button>
+              )}
+              <span className="ci-note" data-testid="ci-pose-mode">
+                {modeLabel}
+              </span>
+            </div>
+            {pendingHere === null ? null : (
+              <p className="ci-note ci-warn" data-testid="ci-pending-hint">
+                ● 未打关键帧：当前姿态只是预览，换播放头或换选中会丢掉——点「在播放头打关键帧」记录。
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="ci-note ci-warn">
+            播放头 {t.toFixed(2)}s 不在这个实例的存在区间 [{at.toFixed(2)}, {(at + dur).toFixed(2)}] 里，姿态不能改。
+          </p>
+        )}
+        {noticeAt('pose')}
+      </section>
+
+      <section className="ci-sec">
+        <div className="ci-sec-title">
+          关键帧
+          <Help text="点时间胶囊或时间轴上的 ♦ 选中某帧，看这一帧写了什么并改它到下一帧的过渡；拖 ♦ 改中间过渡时间；最后一帧后面没有过渡段。" />
+          <span className="ci-sec-sub">{keys.length} 个</span>
+        </div>
+        {keys.length === 0 ? (
+          <p className="ci-note">
+            {autoKey ? '还没有关键帧；已勾选自动落帧，改数值 / 拖画布会直接记下第一帧。' : '还没有关键帧，点「◆ 打关键帧」记下第一帧。'}
+          </p>
+        ) : (
+          <ul className="ci-keys">
+            {keys.map((key) => (
+              <li key={key} className={keyAt(key) ? 'on' : ''}>
+                <button type="button" className="ci-key-time" onClick={() => pickKey(key)}>
+                  {key.toFixed(2)}s
+                </button>
+                <button
+                  type="button"
+                  className="ci-key-del"
+                  title="删掉这一刻的关键帧"
+                  onClick={() => {
+                    const ok = run('keys', () => removeCorePoseKey(clip, instance.id, key), `删关键帧 ${key}s`);
+                    if (ok && keyAt(key)) onSelectKey(null);
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {keySel === null ? null : (
+          <div className="ci-key-detail" data-testid="ci-key-detail">
+            <div className="ci-key-head">
+              <span className="ci-key-at">{keySel.toFixed(2)}s</span>
+              <span className="ci-sec-sub">选中的关键帧（相对出生）</span>
+            </div>
+            <div className="ci-kv">
+              {keyChannels.map((channel) => (
+                <span key={`${channel.group}:${channel.label}`} className="ci-kv-item">
+                  <span className="ci-kv-k">
+                    {channel.group === 'bone' ? `骨 ${channel.label}` : channel.label}
+                  </span>
+                  <span className="ci-kv-v">
+                    {roundT(channel.v)}
+                    {channel.group === 'bone' || channel.label === 'rot' ? '°' : ''}
+                  </span>
+                </span>
+              ))}
+            </div>
+            <label className="ci-line" title={keyIsLast ? '这是最后一个关键帧，后面没有过渡段' : '这一帧到下一帧之间怎么走'}>
+              <span className="ci-label">过渡</span>
+              <select
+                value={keyEaseValue}
+                disabled={keyIsLast}
+                title={keyIsLast ? '这是最后一个关键帧，后面没有过渡段' : '这一帧到下一帧之间怎么走'}
+                onChange={(event) => {
+                  const ease = event.target.value;
+                  if (ease !== 'linear' && ease !== 'inOut' && ease !== 'hold') return;
+                  run(
+                    'keys',
+                    () => setCoreKeyEase(clip, instance.id, keySel, ease),
+                    `关键帧 ${keySel}s 过渡 → ${EASE_LABEL[ease]}`,
+                  );
+                }}
+              >
+                {keyEaseValue === 'mixed' ? (
+                  <option value="mixed" disabled>
+                    混合
+                  </option>
+                ) : null}
+                <option value="linear">线性</option>
+                <option value="inOut">缓入缓出</option>
+                <option value="hold">保持（定格）</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {noticeAt('keys')}
+      </section>
+
+      {bones.length > 0 ? (
+        <details className="ci-sec ci-bones">
+          <summary className="ci-sec-title">
+            骨姿态
+            <Help text="骨角度是相对静息姿态的增量，和基础变换各走各的轨道；还没有关键帧时改角度 = 直接改静态骨姿态（不自动造帧）；已有关键帧而这一帧没有键帧时，改动只是预览，点「打关键帧」才记录；勾了时间轴栏「自动落帧」则在当前时刻直接写骨姿态帧。" />
+            <span className="ci-sec-sub">{bones.length} 根</span>
+          </summary>
+          <div className="ci-grid">
+            {bones.map((bone) => (
+              <span key={bone.id} className="ci-bone">
+                <span className="ci-label" title={bone.id}>
+                  {bone.id}
+                </span>
+                <NumField
+                  value={boneValue(bone.id)}
+                  step={1}
+                  disabled={!inside}
+                  onCommit={(next) => poseBone(bone.id, next)}
+                />
+              </span>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      <div className="ci-foot">
+        <button
+          type="button"
+          className="ci-btn ci-danger"
+          onClick={() => onCommit(removeInstance(clip, instance.id), `删实例 ${instance.id}`)}
+        >
+          删掉这个实例
+        </button>
+      </div>
+    </aside>
+  );
+}

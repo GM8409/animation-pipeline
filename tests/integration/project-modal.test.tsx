@@ -155,30 +155,13 @@ describe('新建模式', () => {
   });
 });
 
-describe('出片 / 另存', () => {
-  it('出片失败：把后端的原话贴出来（B5c 之前就是会失败）', async () => {
-    fetchMock = vi.fn(async (input: unknown) => {
-      if (String(input).endsWith('/export')) {
-        return json({ ok: false, errors: [{ path: '(export)', message: 'compile.mjs 退出码 1' }] }, 500);
-      }
-      return json(listing());
-    });
+describe('另存', () => {
+  it('洗牌后不再出片：面板没有出片页签', async () => {
+    fetchMock = vi.fn(async () => json(listing()));
     vi.stubGlobal('fetch', fetchMock);
     await render({ root: 'E:/work/demo' });
-    await act(async () => {
-      el('mode-export')?.click();
-    });
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="输出路径"]');
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(input, 'E:/out');
-      input?.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      el('export-film')?.click();
-    });
-    await flush();
-    expect(el('modal-error')?.textContent).toContain('compile.mjs 退出码 1');
+    expect(el('mode-export')).toBeNull();
+    expect(el('mode-saveAs')).not.toBeNull();
   });
 
   it('另存成功：mode=project，并且切到新目录继续编辑', async () => {

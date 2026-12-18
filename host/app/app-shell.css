@@ -1,0 +1,93 @@
+/* 应用外壳：32px 顶栏 + 区域体。只负责"一个 app 两个区域"的骨架。 */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.anim-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-app);
+  color: var(--fg);
+}
+
+.anim-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: #12161d;
+  user-select: none;
+}
+
+.anim-brand {
+  color: var(--fg-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.anim-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: #0f1319;
+}
+
+.anim-tabs button {
+  height: 20px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--fg-faint);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms linear, color 120ms linear;
+}
+
+.anim-tabs button:hover {
+  color: var(--fg);
+}
+
+.anim-tabs button.on {
+  background: #27405a;
+  color: #e8f2fd;
+}
+
+.anim-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-faint);
+  font-family: var(--font-num);
+  font-size: 10px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anim-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 绘画台在自己那份 CSS 里按 100% 铺满；这里把高度交下去。 */
+.anim-body > .wrap,
+.anim-body > .shell,
+.anim-body > .clip-app {
+  height: 100%;
+}

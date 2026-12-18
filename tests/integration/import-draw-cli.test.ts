@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyDemo, type TempProject } from '../writer/fixture.ts';
+import { createDemoFixture, type TempProject } from '../support/fixtures.ts';
 
 const run = promisify(execFile);
 const TOOL = fileURLToPath(new URL('../../tools/import-draw.mjs', import.meta.url));
@@ -17,7 +17,7 @@ let project: TempProject;
 let drawFile = '';
 
 beforeAll(() => {
-  project = copyDemo();
+  project = createDemoFixture();
   const base = mkdtempSync(path.join(tmpdir(), 'anim-draw-'));
   drawFile = path.join(base, 'rig.json');
   writeFileSync(

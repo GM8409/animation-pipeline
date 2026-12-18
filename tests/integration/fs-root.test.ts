@@ -10,18 +10,18 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveProject } from '../../tools/project.mjs';
 import { startWriterServer } from '../../writer/server.mjs';
-import { copyDemo } from '../writer/fixture.ts';
+import { createDemoFixture } from '../support/fixtures.ts';
 
 const argv = (...args: string[]): string[] => ['node', 'writer/server.mjs', ...args];
 
-let a: ReturnType<typeof copyDemo>;
-let b: ReturnType<typeof copyDemo>;
+let a: ReturnType<typeof createDemoFixture>;
+let b: ReturnType<typeof createDemoFixture>;
 let base = '';
 let close: () => Promise<void>;
 
 beforeAll(() => {
-  a = copyDemo();
-  b = copyDemo();
+  a = createDemoFixture();
+  b = createDemoFixture();
 });
 
 afterAll(() => {

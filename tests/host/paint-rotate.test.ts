@@ -31,13 +31,14 @@ const proto = () =>
   });
 
 describe('组旋转 · 控件几何', () => {
-  it('整组 OBB = 成员实际角点在第一块世界朝向里的包围；空选择 = null', () => {
+  it('整组 OBB = 成员实际角点的轴对齐包围（几何存静息原型空间，骨静息角不参与）；空选择 = null', () => {
     const obb = groupObbOf(proto(), ['a', 'b'])!;
+    // a: (0..20, 0..10)，b: (50..70, 0..10) → 并集 (0..70, 0..10)
     expect(obb.cx).toBeCloseTo(35, 6);
-    expect(obb.cy).toBeCloseTo(10, 6);
-    expect(obb.hw).toBeCloseTo(10, 6);
-    expect(obb.hh).toBeCloseTo(35, 6);
-    expect(obb.rot).toBeCloseTo(90, 6);
+    expect(obb.cy).toBeCloseTo(5, 6);
+    expect(obb.hw).toBeCloseTo(35, 6);
+    expect(obb.hh).toBeCloseTo(5, 6);
+    expect(obb.rot).toBeCloseTo(0, 6);
     expect(groupObbOf(parse({ kind: 'empty', engine: 'fig', layers: [{ id: 'layer1', name: '图层 1' }], bones: [], parts: [] }), [])).toBeNull();
   });
 
