@@ -4,7 +4,7 @@
 // 这样"展开后两边一致"有出处，不是我编一份形状自证。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
-import { expandDrawBones, expandDrawSockets, protoFromDrawRig, rigFromDraw } from '../../writer/draw-import.mjs';
+import { expandDrawBones, expandDrawSockets, protoFromDrawProject, protoFromDrawRig, rigFromDraw } from '../../writer/draw-import.mjs';
 
 /** 断言"校验过了"并收窄成 fig 分支：用 schema 再解一遍，不靠 `as` 硬说形状对。 */
 function figOf(result: { readonly ok: boolean; readonly data?: unknown; readonly errors?: readonly { readonly message: string }[] }) {
@@ -106,5 +106,123 @@ describe('整份原型', () => {
 
   it('部件不搬：draw 若有 parts 字段，到这里一律是空（迁移是 M5 的活）', () => {
     expect(figOf(protoFromDrawRig({ kind: 'x', ...mirrorRig(), parts: [{ id: 'p' }] })).parts).toEqual([]);
+  });
+});
+
+describe('整份 draw 角色工程（M5）', () => {
+  /** 父骨排在子骨后面、带 role；两层含组；geo 带权重/面洞/线；paint 带 bind + rot。 */
+  const fullDraw = () => ({
+    kind: 'whale',
+    unit: 400,
+    palette: { ink: '#1c2431', blue: '#7fb6e0' },
+    layers: [
+      {
+        id: 'l-back',
+        name: '后层',
+        visible: true,
+        locked: false,
+        opacity: 0.8,
+        slot: 'head',
+        groups: [{ id: 'g1', name: '组合 1', shapeIds: ['geo1', 'paint1'] }],
+        shapes: [
+          {
+            id: 'geo1',
+            kind: 'geo',
+            name: '形状一',
+            visible: true,
+            alpha: 1,
+            points: [[0, 0], [1, 0], [1, 1], [0, 1], [0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]],
+            faces: [
+              { loop: [0, 1, 2, 3], holes: [] },
+              { loop: [0, 1, 7], holes: [[4, 5, 6, 7]] },
+            ],
+            tension: 1.2,
+            fill: '#7fb6e0',
+            line: '#1c2431',
+            lw: 0.005,
+            rot: 12,
+            pivot: [0.5, 0.5],
+            binds: ['bRoot', 'bArm'],
+            wts: [
+              [{ bone: 'bRoot', w: 0.75 }, { bone: 'bArm', w: 0.25 }],
+              [{ bone: 'bRoot', w: 1 }],
+              [{ bone: 'bRoot', w: 1 }],
+              [{ bone: 'bRoot', w: 1 }],
+              null,
+              null,
+              null,
+              null,
+            ],
+          },
+          {
+            id: 'paint1',
+            kind: 'paint',
+            name: '笔迹一',
+            visible: true,
+            alpha: 1,
+            rot: 90,
+            pivot: [0.2, 0.3],
+            bind: { bone: 'bArm' },
+            strokes: [{ id: 'st1', color: '#7fb6e0', width: 0.02, alpha: 0.5, points: [[0.1, 0.2], [0.5, 0.6]] }],
+          },
+        ],
+      },
+      { id: 'l-front', name: '前层', visible: true, locked: false, opacity: 1, groups: [], shapes: [] },
+    ],
+    skeleton: {
+      unit: 48,
+      bones: [
+        { id: 'bArm', parent: 'bRoot', x: 0.5, y: 0, ang: 30, len: 0.5, wtR: 0.2, name: '手臂', role: 'arm' },
+        { id: 'bRoot', parent: null, x: 0.1, y: 0.2, ang: -10, len: 0.3 },
+      ],
+      sockets: {},
+      ik: { chain: ['bRoot', 'bArm'], bend: 1, enabled: true },
+    },
+  });
+
+  it('过 strict schema，骨拓扑排成父先子后并摘掉 role；层/组/色板/IK 保留', () => {
+    const proto = figOf(protoFromDrawProject(fullDraw()));
+    expect(proto.bones.map((b) => b.id)).toEqual(['bRoot', 'bArm']);
+    expect(proto.bones[1]).toMatchObject({ parent: 'bRoot', name: '手臂', wtR: 0.2 });
+    expect('role' in proto.bones[1]!).toBe(false);
+    expect(proto.layers).toEqual([
+      { id: 'l-back', name: '后层', visible: true, locked: false, opacity: 0.8, groups: [{ id: 'g1', name: '组合 1', shapeIds: ['geo1', 'paint1'] }] },
+      { id: 'l-front', name: '前层', visible: true, locked: false },
+    ]);
+    expect(proto.palette).toEqual({ ink: '#1c2431', blue: '#7fb6e0' });
+    expect(proto.ik).toEqual({ chain: ['bRoot', 'bArm'], bend: 1, enabled: true });
+    expect(proto.unit).toBe(400);
+    expect(proto.parts.map((p) => p.id)).toEqual(['geo1', 'paint1']);
+  });
+
+  it('geo：点/面/洞/平滑/线宽/lw×unit→px/基准骨+binds+wts、rot/pivot 全搬', () => {
+    const proto = figOf(protoFromDrawProject(fullDraw()));
+    const geo = proto.parts[0]!;
+    expect(geo).toMatchObject({ id: 'geo1', layer: 'l-back', name: '形状一', bone: 'bRoot', binds: ['bRoot', 'bArm'], rot: 12, pivot: [0.5, 0.5] });
+    expect(geo.box).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    if (geo.paint.type !== 'shape') throw new Error('不是 shape');
+    expect(geo.paint).toMatchObject({ type: 'shape', tension: 1.2, fill: '#7fb6e0', stroke: '#1c2431', lineWidth: 2 });
+    expect(geo.paint.faces).toEqual([{ loop: [0, 1, 2, 3] }, { loop: [0, 1, 7], holes: [[4, 5, 6, 7]] }]);
+    expect(geo.wts?.[0]).toEqual([{ bone: 'bRoot', w: 0.75 }, { bone: 'bArm', w: 0.25 }]);
+    expect(geo.wts?.[4]).toBeNull();
+  });
+
+  it('paint：笔迹折成盒局部坐标，box 含半线宽，只挂单骨 bone（不写 binds）', () => {
+    const proto = figOf(protoFromDrawProject(fullDraw()));
+    const paint = proto.parts[1]!;
+    // 笔迹 (0.1,0.2)-(0.5,0.6)，线宽 0.02 → pad 0.01，box=(0.09,0.19,0.42,0.42)
+    expect(paint.box.x).toBeCloseTo(0.09, 10);
+    expect(paint.box.y).toBeCloseTo(0.19, 10);
+    expect(paint.box.w).toBeCloseTo(0.42, 10);
+    expect(paint.box.h).toBeCloseTo(0.42, 10);
+    expect(paint).toMatchObject({ id: 'paint1', layer: 'l-back', bone: 'bArm', rot: 90, pivot: [0.2, 0.3] });
+    expect('binds' in paint).toBe(false);
+    if (paint.paint.type !== 'paint') throw new Error('不是 paint');
+    const stroke = paint.paint.strokes[0]!;
+    expect(stroke).toMatchObject({ color: '#7fb6e0', width: 0.02, alpha: 0.5 });
+    expect(stroke.points[0]![0]).toBeCloseTo(0.01, 10);
+    expect(stroke.points[0]![1]).toBeCloseTo(0.01, 10);
+    expect(stroke.points[1]![0]).toBeCloseTo(0.41, 10);
+    expect(stroke.points[1]![1]).toBeCloseTo(0.41, 10);
   });
 });

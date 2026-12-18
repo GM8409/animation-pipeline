@@ -29,6 +29,7 @@ import { makeEditToolsPack, usePaintEditTools } from './use-paint-edit-tools.ts'
 import { usePaintMode } from './usePaintMode.ts';
 import { paintPolicyFor } from '../ops/paint-policy-input.ts';
 import { paintActions } from '../ops/paint-mutations.ts';
+import { withPendingActions } from '../ops/paint-pending.ts';
 import { layerOfPart, paintScene } from '../canvas/paint-scene.ts';
 import { useDockWidth, usePaintTree } from './use-paint-layout.ts';
 import type { PaintView } from '../PaintChrome.tsx';
@@ -86,13 +87,13 @@ export function usePaintState() {
   const bones = useBoneEdit();
   const protoCreate = useProtoCreate();
   const sceneBase = paintScene(state, kind, null);
-  const { part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, syncParts } = usePaintSelection(sceneBase.found, clearEditSelection, (id) => layerOfPart(sceneBase, id), setLayer);
+  const { part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, syncParts, syncBones } = usePaintSelection(sceneBase.found, clearEditSelection, (id) => layerOfPart(sceneBase, id), setLayer);
   const baseScene = paintScene(state, kind, bone);
   const createSession = usePaintCreateSession(baseScene, bones, part, setPart, layer);
   useEffect(() => { setLayer(null); }, [kind]);
   useEffect(() => { setCreateNote(undefined); }, [createTool]);
   const boneChain = usePaintBoneChain(bones, baseScene, setBone);
-  const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending } = createSession;
+  const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending, movePendingBox, rotatePendingPart, scalePendingPart } = createSession;
   /** 工具条「创建」：点亮时不预选任何类型（坞里只摆「可创建类别」）；再点关掉并丢掉待定件。 */
   const toggleCreate = (): void => {
     if (createOpen) { setCreateOpen(false); setCreateTool(null); cancelPending(); boneChain.cancel(); }
@@ -150,13 +151,16 @@ export function usePaintState() {
   useEffect(() => {
     if (kind === null && scene.current !== null) setKind(scene.current);
   }, [kind, scene.current]);
-  // 部件表以"当前可见的那份"为准（编辑态是草稿）：拆面会造出新部件，剪枝不能拿已提交版本当权威。
-  // 写在渲染里只改 ref，紧接着的选择集剪枝 effect 就能读到。
+  // 部件 / 骨表都以"当前可见的那份"为准（编辑态是草稿）：拆面会造出新部件、加子骨会造出新骨，
+  // 剪枝不能拿已提交版本当权威（否则点刚加的子骨会立刻被剔出选择集）。写在渲染里只改 ref，紧接着的剪枝 effect 就能读到。
   syncParts(scene.found?.proto.engine === 'fig' ? scene.found.proto.parts.map((item) => item.id) : null);
+  syncBones(scene.found?.proto.engine === 'fig' ? scene.found.proto.bones.map((item) => item.id) : null);
 
-  const actionBones = { ...bones, edit: draft.edit, editResult: draft.editResult, editLive: draft.editLive, endLive: draft.endLive };
+  const actionBones = { ...bones, edit: draft.edit, editResult: draft.editResult, editLive: draft.editLive, endLive: draft.endLive, cancelLive: draft.cancelLive };
   const refs = usePaintRef(scene.found?.proto ?? null); // M3-09：参考图坞 + 画布底图（工程级元数据，不进撤销）
-  const actions = paintActions(scene.current, actionBones);
+  const actions = withPendingActions(paintActions(scene.current, actionBones), pending, {
+    rebox: movePendingBox, rotate: rotatePendingPart, scale: scalePendingPart,
+  });
   const { ik, ikOn, setIkChain, clearIk, toggleIk } = usePaintIk(
     scene.found?.proto.engine === 'fig' ? scene.found.proto : null,
     scene.tree,

@@ -127,7 +127,8 @@ def test_edit_fit_only_on_fresh_entry(app):
     # 改一下草稿（挪一个点）→ 出编辑：还原对象态视角，不是 fit
     pts = page.evaluate("(id) => window.__paintPoints(id)", pid)
     changed = [[pts[0][0] + 30, pts[0][1]], *pts[1:]]
-    page.evaluate("([id, p]) => window.PAINTLAB.setPoints(id, p)", [pid, changed])
+    # 工具替换：原 setPoints 整表替换 → movePoint 增量挪点（结果应与原测试一致：草稿变脏）
+    page.evaluate("([id, p]) => window.PAINTLAB.movePoint(id, 0, p)", [pid, changed[0]])
     page.wait_for_timeout(200)
     page.evaluate("() => window.PAINTLAB.mode('object')")
     page.wait_for_function("() => window.PAINTLAB.state().mode === 'object'")

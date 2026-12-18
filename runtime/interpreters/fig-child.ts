@@ -11,8 +11,11 @@ import round4 from '../round.ts';
 /** «接在末端» 的判据容差：与 draw `syncConnectedChildren` 的 5e-4 一致。 */
 export const CONNECTED_EPS = 5e-4;
 
-/** 默认子骨长（原型单位）。太短看不见、太长会盖住整只臂，60 是手给的一个顺手值。 */
+/** 默认子骨长（原型单位）：没有可用参照时的安全兜底。 */
 const NEW_BONE_LEN = 60;
+
+/** 推荐子骨长最多参考父骨往上几节：取最近几节的平均，避免远处粗骨把手指骨拉得过长。 */
+const RECENT_CHAIN = 4;
 
 /** 画布新工程里手画的形状很小（空画布 fit 出来的坐标常在 0.1～1）；骨长跟着内容缩，别一上来就 60 倍长。 */
 const TINY_SPAN = 5;
@@ -30,13 +33,26 @@ export function defaultRootLenOf(proto: FigProto): number {
   return NEW_BONE_LEN;
 }
 
-/** 加子骨的默认长度：细链沿父骨给同长度，老素材仍用 60。 */
+/**
+ * 加子骨的推荐长度：沿父骨向上取最近 4 节正长度骨（含父骨）求平均；
+ * 父链全是 0 长时退回全体已有正长度骨的平均；都没有才用 60 兜底。
+ * 这样顺着既有骨链往下加子骨时不会突然冒出一根 60 长的超长子骨。
+ */
 export function defaultChildLenOf(proto: FigProto, parentId: string): number {
-  const parent = proto.bones.find((bone) => bone.id === parentId);
-  if (proto.bones.length <= 2 && parent !== undefined && parent.len > 0 && parent.len < TINY_SPAN) {
-    return round4(parent.len);
+  const byId = new Map(proto.bones.map((bone) => [bone.id, bone]));
+  const chain: number[] = [];
+  const seen = new Set<string>();
+  let cur = byId.get(parentId);
+  while (cur !== undefined && !seen.has(cur.id) && chain.length < RECENT_CHAIN) {
+    seen.add(cur.id);
+    if (Number.isFinite(cur.len) && cur.len > 0) chain.push(cur.len);
+    cur = cur.parent === null ? undefined : byId.get(cur.parent);
   }
-  return NEW_BONE_LEN;
+  const fallback = proto.bones.map((bone) => bone.len).filter((len) => Number.isFinite(len) && len > 0);
+  const samples = chain.length > 0 ? chain : fallback;
+  if (samples.length === 0) return NEW_BONE_LEN;
+  const avg = samples.reduce((sum, len) => sum + len, 0) / samples.length;
+  return round4(Math.max(0.01, avg));
 }
 
 /** 找下一个没被占用的 `boneN`：不猜用户想要什么名字，也不复用已删的 id（旧姿态块会跟错骨）。 */

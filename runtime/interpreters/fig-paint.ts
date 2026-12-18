@@ -123,11 +123,11 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
           raster.mesh(mesh.points, mesh.faces, mesh.wires, {
             fill: paint.fill ?? '#000000',
             stroke: paint.stroke,
-            lineWidth: paint.lineWidth,
+            lineWidthPx: paint.lineWidth ?? 1,
           });
         }
       } else {
-        raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidth: paint.lineWidth });
+        raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidthPx: paint.lineWidth ?? 1 });
       }
       // 几何实例上的附加笔迹（M2-02）：压在几何之上画，不参与拓扑。
       paintStrokeOps(raster, paint.strokes ?? []);

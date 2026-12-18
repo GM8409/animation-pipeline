@@ -7,6 +7,7 @@
 //   只把「当前这根骨绑定的实例」放在展开的「已绑定 · n」折叠区里（每项单行 + 行内解绑）；
 //   其余部件收进默认收起的「其他实例」，不再把全部部件逐条摊成 2N 行。
 import type { BoneEdit } from '../../../runtime/bones.ts';
+import { DockSection } from '../../components/dock/DockSection.tsx';
 import { PartBinds } from './PartBinds.tsx';
 import type { PartRow } from './PartBinds.tsx';
 import { BoneActions, BoneLenField } from './BoneLenField.tsx';
@@ -93,38 +94,32 @@ export function BoneStructureBlock({
       ) : null}
       {parts === undefined || onBindPart === undefined ? null : (
         <div data-testid="part-binds">
-          <details className="dock-sect" open data-testid="rig-bound-sect">
-            <summary>已绑定<span className="skbound-count">· {boundParts.length}</span></summary>
-            <div className="dock-sect-b">
-              {boundParts.length === 0 ? (
-                <p className="note">这根骨还没有绑定实例；展开下面「其他实例」可追加绑定。</p>
-              ) : (
-                <PartBinds
-                  testId="rig-bound-list"
-                  parts={boundParts}
-                  bone={bone}
-                  path={path}
-                  onBindPart={onBindPart}
-                  onUnbindBone={onUnbindBone}
-                />
-              )}
-            </div>
-          </details>
+          <DockSection title="已绑定" count={boundParts.length} defaultOpen testId="rig-bound-sect">
+            {boundParts.length === 0 ? (
+              <p className="note">这根骨还没有绑定实例；展开下面「其他实例」可追加绑定。</p>
+            ) : (
+              <PartBinds
+                testId="rig-bound-list"
+                parts={boundParts}
+                bone={bone}
+                path={path}
+                onBindPart={onBindPart}
+                onUnbindBone={onUnbindBone}
+              />
+            )}
+          </DockSection>
           {otherParts.length === 0 ? null : (
-            <details className="dock-sect" data-testid="rig-other-sect">
-              <summary>其他实例<span className="skbound-count">· {otherParts.length}</span></summary>
-              <div className="dock-sect-b">
-                <PartBinds
-                  testId="rig-other-list"
-                  parts={otherParts}
-                  bone={bone}
-                  path={path}
-                  onBindPart={onBindPart}
-                  onUnbindBone={onUnbindBone}
-                  showBones
-                />
-              </div>
-            </details>
+            <DockSection title="其他实例" count={otherParts.length} defaultOpen={false} testId="rig-other-sect">
+              <PartBinds
+                testId="rig-other-list"
+                parts={otherParts}
+                bone={bone}
+                path={path}
+                onBindPart={onBindPart}
+                onUnbindBone={onUnbindBone}
+                showBones
+              />
+            </DockSection>
           )}
         </div>
       )}

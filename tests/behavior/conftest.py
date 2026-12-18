@@ -152,9 +152,34 @@ def app(writer, vite, browser):
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     query = urllib.parse.urlencode({"root": writer["root"].as_posix(), "writer": writer["url"], "proto": BLANK_KIND})
+    # 外壳默认落在剪辑区；行为测试测绘画台，先用 localStorage 固定区域（与手点顶栏「绘画台」等效）。
+    page.add_init_script("try { localStorage.setItem('anim.area', 'paint'); } catch (_) {}")
     page.goto(f"{vite}/host/paint/index.html?{query}", wait_until="load")
     page.wait_for_function("() => !!window.PAINTLAB", timeout=30000)
     page.wait_for_timeout(400)
+    yield page, errors
+    ctx.close()
+
+
+@pytest.fixture
+def clip_app(writer, vite, browser):
+    """剪辑区行为测试：现场生成剪辑夹具（带骨素材 arm + 空素材 empty + 两段空片段），page 落在剪辑区并等 CLIPLAB。"""
+    from clip_scene import write_clip_project
+
+    write_clip_project(writer["root"])
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    query = urllib.parse.urlencode({"root": writer["root"].as_posix(), "writer": writer["url"]})
+    page.add_init_script("try { localStorage.setItem('anim.area', 'clip'); } catch (_) {}")
+    page.goto(f"{vite}/host/paint/index.html?{query}", wait_until="load")
+    page.wait_for_function("() => !!window.CLIPLAB", timeout=30000)
+    page.wait_for_function(
+        "() => { const s = window.CLIPLAB.state(); return s.clipId === 'intro' && !s.loading; }", timeout=30000
+    )
+    page.wait_for_timeout(300)
     yield page, errors
     ctx.close()
 

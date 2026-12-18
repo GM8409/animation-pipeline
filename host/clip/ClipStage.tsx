@@ -30,10 +30,12 @@ import { layoutCoreText, textFontOf } from '../../runtime/text-box.ts';
 import {
   patchCoreCard,
   patchCorePlacement,
+  patchCorePose,
   setCoreCameraStatic,
   writeCoreCameraKey,
   writeCorePoseKey,
 } from '../app/core-edit.ts';
+import { poseAfterLocalDrag, solvePoseTo } from '../../runtime/pose.ts';
 import { CanvasHost } from '../components/canvas/CanvasHost.tsx';
 import {
   cameraHasKeyAt,
@@ -44,7 +46,9 @@ import {
   fixedCameraView,
 } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
-import { centerOf, roundT } from './clip-ops.ts';
+import { centerOf, emptyMaterialReason, roundT } from './clip-ops.ts';
+import { drawSelectedBones, hitSelectedBone, ikChainForDrag } from './clip-bones.ts';
+import type { SelectedBoneHit } from './clip-bones.ts';
 import {
   drawOrigin,
   fitOf,
@@ -90,6 +94,11 @@ export interface ClipStageProps {
   readonly onPending: (next: PendingPose | null) => void;
   /** 自动落帧（时间轴栏复选框）：勾选后当前时刻没帧的拖动 / 数值改动直接写关键帧，不再只留预览。 */
   readonly autoKey: boolean;
+  /** 自动 IK（右栏骨姿态复选框）：拖骨链末端时沿单链自动解算；关闭后拖骨都只做 FK。 */
+  readonly autoIk: boolean;
+  /** 画布/右栏当前选中的骨 id；空 = 没选骨（整副骨架保持绿色）。 */
+  readonly selectedBone?: string | null;
+  readonly onSelectBone?: (bone: string | null) => void;
   /** 开始拖手柄（ Shell 用来暂停播放，避免边播边改关键帧）。 */
   readonly onInteract: () => void;
   /** 镜头是否被选中（右栏显示镜头面板；画布叠取景框）。 */
@@ -136,6 +145,37 @@ interface PoseGesture {
   moved: boolean;
 }
 
+/** 画布上直接拖骨调姿态：FK 转单骨，或 IK 拖链尾整链解算；写盘语义与右栏数值改骨完全一致。 */
+interface BoneGesture {
+  readonly kind: 'bone';
+  readonly pointerId: number;
+  readonly instanceId: string;
+  readonly localT: number;
+  readonly hasKey: boolean;
+  readonly autoKey: boolean;
+  readonly staticPose: boolean;
+  readonly baseClip: ClipCore;
+  readonly proto: Prototype;
+  readonly baseTransform: CoreTransform;
+  readonly center: ScreenPoint;
+  readonly mode: 'fk' | 'ik';
+  readonly boneId: string;
+  readonly chain: readonly string[];
+  readonly startPose: Readonly<Record<string, number>>;
+  /** FK 旋转支点（原型局部坐标 = 骨起点）与按下时的局部指针位置。 */
+  readonly pivotLocal: ScreenPoint;
+  readonly fromLocal: ScreenPoint;
+  readonly p0: number;
+  readonly priorPending: PendingPose | null;
+  readonly pendingBase: CoreTransform;
+  readonly startX: number;
+  readonly startY: number;
+  readonly view0: View;
+  touchedPending: boolean;
+  last: ClipCore | null;
+  moved: boolean;
+}
+
 /** 卡片四角自由拉伸：静态实例会钉住对角保持不动；有关键帧的实例只改宽高（围绕中心）。 */
 interface CardResizeGesture {
   readonly kind: 'card-resize';
@@ -176,7 +216,7 @@ interface CameraGesture {
   moved: boolean;
 }
 
-type Gesture = ViewGesture | PoseGesture | CardResizeGesture | CameraGesture;
+type Gesture = ViewGesture | PoseGesture | BoneGesture | CardResizeGesture | CameraGesture;
 
 const POSE_NOTE: Record<TransformKind, string> = { move: '移动', scale: '缩放', rotate: '旋转' };
 const MIN_CARD_DIM = 4;
@@ -311,6 +351,49 @@ interface LocalGeometry {
   readonly center: ScreenPoint;
 }
 
+/** 素材丢失 / 空素材的占位框世界尺寸：没几何可量时用它兜底，保证画布上看得到、点得中、删得掉。 */
+const PLACEHOLDER_W = 360;
+const PLACEHOLDER_H = 220;
+
+/** 在实例位置画一个带原因的占位框（素材丢失 = 暗红，空素材 = 暗金）。 */
+const drawMaterialPlaceholder = (
+  raster: Raster,
+  state: { readonly base: CoreTransform; readonly alpha: number },
+  view: View,
+  fx: number,
+  fy: number,
+  label: string,
+  protoKind: string,
+  kind: 'missing' | 'empty',
+): void => {
+  if (state.alpha <= 0) return;
+  const fill = kind === 'missing' ? '#2a1c1c' : '#2a2418';
+  const stroke = kind === 'missing' ? '#c07a73' : '#b18b4b';
+  const main = kind === 'missing' ? '#f0b8b4' : '#f0d09a';
+  const sub = kind === 'missing' ? '#c7908b' : '#c4a875';
+  raster.save();
+  raster.translate(fx + state.base.x * view.scale, fy + state.base.y * view.scale);
+  raster.scale(state.base.scale * view.scale);
+  if (state.base.rot !== 0) raster.rotate((state.base.rot * Math.PI) / 180);
+  raster.alpha(state.alpha);
+  raster.path(roundRectPath(-PLACEHOLDER_W / 2, -PLACEHOLDER_H / 2, PLACEHOLDER_W, PLACEHOLDER_H, 18), {
+    fill,
+    stroke,
+    lineWidthPx: 1.5,
+  });
+  raster.text(label, 0, -14, {
+    align: 'center',
+    font: '700 28px ui-sans-serif, system-ui, sans-serif',
+    color: main,
+  });
+  raster.text(`原型：${protoKind}`, 0, 20, {
+    align: 'center',
+    font: '500 17px ui-sans-serif, system-ui, sans-serif',
+    color: sub,
+  });
+  raster.restore();
+};
+
 export function ClipStage({
   project,
   prototypes,
@@ -327,6 +410,9 @@ export function ClipStage({
   pending,
   onPending,
   autoKey,
+  autoIk,
+  selectedBone = null,
+  onSelectBone,
   onInteract,
   cameraSelected,
   cameraFixed,
@@ -360,7 +446,10 @@ export function ClipStage({
     if (pending === null) return evaluated;
     const instance = clip.instances.find((item) => item.id === pending.instanceId);
     if (instance === undefined) return evaluated;
-    if (Math.abs(t - instance.existence.at - pending.localT) > 1e-6) return evaluated;
+    // 和右栏 / pendingBaseEdit 同一套局部时间口径：先夹紧再按 3 位小数取整，
+    // 否则播放头在像素刻度上略偏一点，右边已显示未落帧预览而画布匹配不上。
+    const localT = roundT(Math.min(Math.max(t - instance.existence.at, 0), instance.existence.dur));
+    if (Math.abs(localT - pending.localT) > 1e-6) return evaluated;
     return evaluated.map((state) => {
       if (state.id !== pending.instanceId) return state;
       const bones = Object.keys(pending.bones);
@@ -385,12 +474,19 @@ export function ClipStage({
   frameRef.current = frameView;
   const selected = states.find((state) => state.id === selectedId);
 
-  /** 实例自身局部包围盒 + 旋转中心（文字框 / 卡片中心 = 0；普通原型 = 静息包围盒中心）。 */
+  const placeholderGeometry = (): LocalGeometry => ({
+    box: { x: -PLACEHOLDER_W / 2, y: -PLACEHOLDER_H / 2, w: PLACEHOLDER_W, h: PLACEHOLDER_H },
+    center: { x: 0, y: 0 },
+  });
+
+  /** 实例自身局部包围盒 + 旋转中心（文字框 / 卡片中心 = 0；普通原型 = 静息包围盒中心；素材丢失 / 空素材用占位框兜底）。 */
   const geometryOf = (instance: ClipInstance): LocalGeometry | null => {
     if (instance.card !== undefined) return { box: cardBoxOf(instance.card), center: { x: 0, y: 0 } };
     if (instance.text !== undefined) return { box: layoutOfText(instance.text).box, center: { x: 0, y: 0 } };
     const proto = byKind.get(instance.proto);
-    if (proto === undefined || proto.engine !== 'fig') return null;
+    if (proto === undefined) return placeholderGeometry();
+    if (proto.engine !== 'fig') return null;
+    if (emptyMaterialReason(proto) !== null) return placeholderGeometry();
     return { box: measureFig(proto, {}), center: centerOf(proto) };
   };
 
@@ -524,6 +620,23 @@ export function ClipStage({
     return handlesOf(geo.box, selected.base, geo.center, viewRef.current);
   };
 
+  const selectedBoneProto = (): Prototype | undefined => {
+    if (selected === undefined || selectedId === null) return undefined;
+    const instance = instanceById.get(selected.id);
+    if (instance === undefined) return undefined;
+    const proto = byKind.get(instance.proto);
+    return proto !== undefined && proto.engine === 'fig' ? proto : undefined;
+  };
+
+  /** 指针是否落在选中实例的骨架上（只对选中的带骨 fig 实例生效；非选中不显示也不可拖）。 */
+  const hitBoneAt = (point: ScreenPoint): { readonly proto: Prototype; readonly hit: SelectedBoneHit } | null => {
+    if (selected === undefined) return null;
+    const proto = selectedBoneProto();
+    if (proto === undefined) return null;
+    const hit = hitSelectedBone(proto, selected, point, viewRef.current);
+    return hit === null ? null : { proto, hit };
+  };
+
   /** 指针是否落在镜头取景框上（选中镜头时框内也能拖；没选中时只有边框 8px 热区）。 */
   const hitCameraFrame = (point: ScreenPoint): boolean => {
     if (cameraFixed) return false;
@@ -611,6 +724,66 @@ export function ClipStage({
     return true;
   };
 
+  /** 按下选中实例的骨架：FK 转单骨，或 IK 拖链尾解算；语义与右栏骨角度数值修改一致。 */
+  const beginBoneDrag = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    point: ScreenPoint,
+    proto: Prototype,
+    hit: SelectedBoneHit,
+  ): boolean => {
+    if (selected === undefined || selectedId === null) return false;
+    const instance = instanceById.get(selected.id);
+    if (instance === undefined) return false;
+    const view0 = viewRef.current;
+    const localT = roundT(Math.min(Math.max(t - instance.existence.at, 0), instance.existence.dur));
+    const hasKey = hasKeyframeAt(instance, localT);
+    const pendingHere = pendingAt(pending, instance.id, localT);
+    // 与右栏一致：勾了自动落帧优先；没任何关键帧时改静态骨姿态；有帧改这一帧；有关键帧但这刻没帧只留预览。
+    const staticPose = !autoKey && coreKeyTimes(instance).length === 0 && pendingHere === null;
+    const center = centerOf(proto);
+    const startPose: Record<string, number> = { ...selected.pose };
+    const chain = autoIk ? ikChainForDrag(proto, hit.bone, hit.kind === 'joint') : [];
+    const mode: BoneGesture['mode'] = hit.kind === 'joint' && chain.length >= 2 ? 'ik' : 'fk';
+    // FK 角度在原型局部坐标里量：支点是骨起点，指针先经 base/view 反算回原型局部，
+    // 实例旋转 / 缩放 / 画布视图都不会把拖拽方向带偏。
+    const pivotLocal = unprojectPoint(hit.pivot, selected.base, center, view0);
+    const fromLocal = unprojectPoint(point, selected.base, center, view0);
+    onSelectBone?.(hit.bone);
+    onInteract();
+    gestureRef.current = {
+      kind: 'bone',
+      pointerId: event.pointerId,
+      instanceId: instance.id,
+      localT,
+      hasKey,
+      autoKey,
+      staticPose,
+      baseClip: clip,
+      proto,
+      baseTransform: selected.base,
+      center,
+      mode,
+      boneId: hit.bone,
+      chain,
+      startPose,
+      pivotLocal,
+      fromLocal,
+      p0: startPose[hit.bone] ?? 0,
+      priorPending: pendingHere,
+      pendingBase: pendingHere?.base ?? selected.base,
+      startX: point.x,
+      startY: point.y,
+      view0,
+      touchedPending: false,
+      last: null,
+      moved: false,
+    };
+    setCursor('grabbing');
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    return true;
+  };
+
   /** 按下卡片四角：开始自由 XY 拉伸（不是等比缩放）。 */
   const beginCardResize = (
     event: ReactPointerEvent<HTMLDivElement>,
@@ -670,7 +843,14 @@ export function ClipStage({
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
-    // 手柄优先：文字 / 普通原型四角 = 绕中心等比缩放；卡片四角 = 自由 XY 拉伸；顶上圆点 = 旋转。
+    // 选中实例的骨架最优先：小实例的骨常与选中手柄重叠，骨/关节命中要能直接拖（FK / IK），不被手柄抢走。
+    if (event.button === 0 && selected !== undefined) {
+      const boneHit = hitBoneAt(start);
+      if (boneHit !== null && beginBoneDrag(event, start, boneHit.proto, boneHit.hit)) return;
+    }
+    // 没点到骨：任何其它画布操作（手柄 / 实例身 / 空白 / 镜头框）都取消骨选中高亮。
+    if (selectedBone !== null) onSelectBone?.(null);
+    // 手柄：文字 / 普通原型四角 = 绕中心等比缩放；卡片四角 = 自由 XY 拉伸；顶上圆点 = 旋转。
     if (event.button === 0 && selected !== undefined) {
       const instance = selectedId === null ? undefined : instanceById.get(selectedId);
       const geometry = selectedHandleGeometry();
@@ -724,8 +904,10 @@ export function ClipStage({
       const p = pointOf(event);
       const geometry = selected !== undefined ? selectedHandleGeometry() : null;
       const handle = geometry === null ? null : pickTransformHandle(p, geometry);
+      const boneHit = selected !== undefined ? hitBoneAt(p) : null;
       let next = '';
-      if (handle !== null) {
+      if (boneHit !== null) next = 'grab';
+      else if (handle !== null) {
         if (handle.kind === 'rotate') next = 'grab';
         else next = handle.corner === 0 || handle.corner === 2 ? 'nwse-resize' : 'nesw-resize';
       } else if (selectedId !== null && hitAt(p) === selectedId) {
@@ -740,6 +922,50 @@ export function ClipStage({
     }
     if (gesture.pointerId !== event.pointerId) return;
     const now = pointOf(event);
+    if (gesture.kind === 'bone') {
+      if (!gesture.moved) {
+        if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
+        gesture.moved = true;
+      }
+      try {
+        const localNow = unprojectPoint(now, gesture.baseTransform, gesture.center, gesture.view0);
+        let bonesPatch: Record<string, number>;
+        if (gesture.mode === 'ik') {
+          const solved = solvePoseTo(gesture.proto, gesture.startPose, gesture.chain, localNow);
+          bonesPatch = {};
+          for (const bone of gesture.chain) bonesPatch[bone] = solved[bone] ?? 0;
+        } else {
+          bonesPatch = {
+            [gesture.boneId]: poseAfterLocalDrag(gesture.p0, gesture.pivotLocal, gesture.fromLocal, localNow),
+          };
+        }
+        if (gesture.autoKey) {
+          const next = writeCorePoseKey(gesture.baseClip, gesture.instanceId, gesture.localT, { bones: bonesPatch });
+          gesture.last = next;
+          onPreview(next);
+        } else if (gesture.staticPose) {
+          const next = patchCorePose(gesture.baseClip, gesture.instanceId, bonesPatch);
+          gesture.last = next;
+          onPreview(next);
+        } else if (gesture.hasKey) {
+          const next = writeCorePoseKey(gesture.baseClip, gesture.instanceId, gesture.localT, { bones: bonesPatch });
+          gesture.last = next;
+          onPreview(next);
+        } else {
+          gesture.touchedPending = true;
+          const bones = { ...(gesture.priorPending?.bones ?? {}), ...bonesPatch };
+          onPending({
+            instanceId: gesture.instanceId,
+            localT: gesture.localT,
+            base: gesture.pendingBase,
+            bones,
+          });
+        }
+      } catch {
+        /* 非法骨值忽略这一帧，保持上一合法态 */
+      }
+      return;
+    }
     if (gesture.kind === 'pose') {
       if (!gesture.moved) {
         if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
@@ -886,6 +1112,29 @@ export function ClipStage({
     } catch {
       /* 指针已经丢了 */
     }
+    if (gesture.kind === 'bone') {
+      setCursor('');
+      if (cancelled) {
+        if (gesture.last !== null) onPreview(gesture.baseClip);
+        else if (gesture.touchedPending) onPending(gesture.priorPending);
+        return;
+      }
+      if (!gesture.moved) {
+        if (gesture.touchedPending) onPending(gesture.priorPending);
+        return;
+      }
+      const what =
+        gesture.mode === 'ik'
+          ? `IK ${gesture.chain.join(' → ')}`
+          : `转骨 ${gesture.instanceId} ${gesture.boneId}`;
+      if (gesture.staticPose && gesture.last !== null) {
+        onCommit(gesture.last, gesture.mode === 'ik' ? `IK ${gesture.instanceId} ${gesture.chain.join(' → ')}` : what);
+      } else if ((gesture.hasKey || gesture.autoKey) && gesture.last !== null) {
+        onCommit(gesture.last, gesture.hasKey ? `在 ${gesture.localT}s ${what}` : `在 ${gesture.localT}s ${what}（自动落帧）`);
+        onSelectKey(gesture.localT);
+      }
+      return;
+    }
     if (gesture.kind === 'pose') {
       setCursor('');
       if (cancelled) {
@@ -992,7 +1241,15 @@ export function ClipStage({
         continue;
       }
       const proto = byKind.get(state.proto);
-      if (proto === undefined || proto.engine !== 'fig') continue;
+      if (proto === undefined) {
+        drawMaterialPlaceholder(raster, state, view, fx, fy, '素材丢失', state.proto, 'missing');
+        continue;
+      }
+      if (proto.engine !== 'fig') continue;
+      if (emptyMaterialReason(proto) !== null) {
+        drawMaterialPlaceholder(raster, state, view, fx, fy, '空素材', proto.kind, 'empty');
+        continue;
+      }
       const origin = drawOrigin(state.base, centerOf(proto));
       drawFig(
         proto,
@@ -1050,6 +1307,7 @@ export function ClipStage({
     if (selected !== undefined && selectedId !== null) {
       const instance = instanceById.get(selected.id);
       if (instance !== undefined) {
+        const proto = byKind.get(instance.proto);
         const geo = geometryOf(instance);
         if (geo !== null) {
           // 卡片四角是自由拉伸（仍用同款方点）；文字 / 原型角点 = 等比缩放。
@@ -1077,6 +1335,14 @@ export function ClipStage({
               lineWidth: 1,
             });
           }
+        }
+        // 骨架画在手柄之后：小实例上关节与手柄重叠时，骨和关节点仍清晰可见、可拖。
+        if (proto !== undefined) {
+          const boneSel =
+            selectedBone !== null && proto.engine === 'fig' && proto.bones.some((bone) => bone.id === selectedBone)
+              ? selectedBone
+              : null;
+          drawSelectedBones(raster, proto, selected, view, boneSel);
         }
       }
     }

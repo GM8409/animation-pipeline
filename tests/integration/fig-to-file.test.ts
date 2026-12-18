@@ -68,7 +68,8 @@ describe('加子骨：写 proto，树里多一层', () => {
     const proto = findProto(reread.scene, 'arm')!.proto;
     const nodes = boneTreeOf(proto);
     expect(nodes).toHaveLength(4);
-    expect(nodes.at(-1)).toMatchObject({ id: born, parent: 'fore', depth: 3, len: 60 });
+    // arm：upper 120 / fore 100，root 为 0 不参与，推荐长度 = 平均 110（不再写死 60）。
+    expect(nodes.at(-1)).toMatchObject({ id: born, parent: 'fore', depth: 3, len: 110 });
     // 新骨起点 = fore 的末端
     const tip = boneSticksOf(proto, {}).find((stick) => stick.id === born);
     expect(tip?.x1).toBeCloseTo(before!.x2, 6);

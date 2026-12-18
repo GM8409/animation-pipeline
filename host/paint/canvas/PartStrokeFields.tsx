@@ -1,7 +1,7 @@
 // 描边 / 线宽 / 平滑：P2 从 `PartBox.tsx` 切出。三块都只读 `shape` 与 `stroke`。
 import { useRef } from 'react';
 import { Field } from '../../components/ui/Field.tsx';
-import { NumberField } from '../../components/ui/NumberField.tsx';
+import { LiveNumberField } from '../../components/ui/LiveNumberField.tsx';
 import { parseColor, toHex6, withAlpha } from '../ops/paint-color.ts';
 import type { PartStyle, PartPaint } from './part-box-model.ts';
 
@@ -53,13 +53,14 @@ export function PartStrokeFields({
         />
       </Field>
       <Field label="线宽">
-        <NumberField
+        <LiveNumberField
           label={`${part} 线宽`}
           testId="part-line-width"
           value={shape.lineWidth ?? 1}
           step={0.5}
           min={0}
-          onCommit={(next) => onStyle(part, { lineWidth: next })}
+          onPreview={onStylePreview === undefined ? undefined : (next) => onStylePreview(part, { lineWidth: next })}
+          onCommit={(next) => (onStyleCommit ?? onStyle)(part, { lineWidth: next })}
         />
       </Field>
       {shape.points === undefined ? null : (

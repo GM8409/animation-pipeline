@@ -24,15 +24,21 @@ export interface CoreInstanceState {
   readonly alpha: number;
 }
 
-/**
- * 采一条通道在局部时刻 localT 的值。
- *
- * 规则：
- *   - 没有轨道/空轨道 → fallback（出生布局；骨为 0）；
- *   - 第一帧之前保持第一帧，最后一帧之后保持最后一帧；
- *   - 相邻两帧之间按起点帧的 ease 插值：linear / inOut / hold（hold = 保持起点值到下一帧）。
- */
-export function sampleTrack(keys: readonly TrackKey[] | undefined, fallback: number, localT: number): number {
+/** 角度差走最短弧，归一到 (-180, 180]；恰好相差 ±180° 时保留原本的旋转方向。 */
+export function shortestAngleDelta(from: number, to: number): number {
+  const diff = to - from;
+  if (!Number.isFinite(diff)) return diff;
+  const wrapped = (((diff + 180) % 360) + 360) % 360 - 180;
+  if (wrapped === -180 && diff > 0) return 180;
+  return wrapped;
+}
+
+function sampleKeys(
+  keys: readonly TrackKey[] | undefined,
+  fallback: number,
+  localT: number,
+  interpolate: (from: number, to: number, p: number) => number,
+): number {
   if (keys === undefined || keys.length === 0) return fallback;
   const first = keys[0] as TrackKey;
   const last = keys[keys.length - 1] as TrackKey;
@@ -45,9 +51,26 @@ export function sampleTrack(keys: readonly TrackKey[] | undefined, fallback: num
     if (localT === from.t) return from.v;
     if (from.ease === 'hold') return from.v;
     const p = clamp01((localT - from.t) / (to.t - from.t));
-    return lerp(from.v, to.v, eased(from.ease, p));
+    return interpolate(from.v, to.v, eased(from.ease, p));
   }
   return last.v;
+}
+
+/**
+ * 采一条普通数值通道（平移 / 缩放）：两端之间线性（或按 ease）插值。
+ */
+export function sampleTrack(keys: readonly TrackKey[] | undefined, fallback: number, localT: number): number {
+  return sampleKeys(keys, fallback, localT, (from, to, p) => lerp(from, to, p));
+}
+
+/**
+ * 采一条角度通道（基础旋转 / 骨姿态）：两端之间沿最短弧旋转。
+ *
+ * 关键帧里存的是未归一化的角度，跨越 ±180° 时（如 -170° → 170°）普通线性插值会
+ * 绕过 0° 转一大圈（340°）；这里把差值折到 (-180, 180]，沿 -20° 的小弧走到等价角度。
+ */
+export function sampleAngleTrack(keys: readonly TrackKey[] | undefined, fallback: number, localT: number): number {
+  return sampleKeys(keys, fallback, localT, (from, to, p) => from + shortestAngleDelta(from, to) * p);
 }
 
 const baseOf = (instance: ClipInstance, localT: number): CoreTransform => {
@@ -56,7 +79,7 @@ const baseOf = (instance: ClipInstance, localT: number): CoreTransform => {
   return {
     x: sampleTrack(base?.x, initial.x, localT),
     y: sampleTrack(base?.y, initial.y, localT),
-    rot: sampleTrack(base?.rot, initial.rot, localT),
+    rot: sampleAngleTrack(base?.rot, initial.rot, localT),
     scale: sampleTrack(base?.scale, initial.scale, localT),
   };
 };
@@ -69,7 +92,7 @@ const poseOf = (instance: ClipInstance, localT: number): Record<string, number> 
   for (const bone of Array.from(ids).sort()) {
     const track = bones?.[bone];
     const fallback = staticPose[bone] ?? 0;
-    const value = track !== undefined ? sampleTrack(track, fallback, localT) : fallback;
+    const value = track !== undefined ? sampleAngleTrack(track, fallback, localT) : fallback;
     if (track !== undefined || value !== 0) pose[bone] = value;
   }
   return pose;

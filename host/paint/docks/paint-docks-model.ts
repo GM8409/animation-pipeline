@@ -102,6 +102,12 @@ export type PaintDocksEdit = {
   readonly onHoleCut?: () => void;
   /** 边细分（M1-01）：段数 n + 可选基准快照。 */
   readonly onSubdivide?: PaintSubdivide;
+  /** 细分实时会话（点「细分边」立即按默认段数分，改段数实时重刷）。 */
+  readonly onSubdivideLive?: PaintSubdivide;
+  /** 结束细分实时会话（「应用」）。 */
+  readonly onSubdivideEnd?: () => void;
+  /** 取消细分实时会话（「取消」）。 */
+  readonly onSubdivideCancel?: () => void;
   /** 从选中独立边围面（M1-02）。 */
   readonly onFillEdges?: () => void;
   /** 融并选中边（M1-03）。 */
@@ -115,6 +121,10 @@ export type PaintDocksEdit = {
   readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
   /** 结束圆角会话（旧「应用」口径；draw 无此钮，圆角会话已改为按几何指纹自动复用）。 */
   readonly onFilletEnd?: () => void;
+  /** 取消圆角会话（圆角子面板「取消」）：草稿回滚到进入子面板之前。 */
+  readonly onFilletCancel?: () => void;
+  /** 恢复 / 清空边选择（圆角 / 细分取消回到线属性坞时用）。 */
+  readonly onEdgesChange?: (edges: readonly (readonly [number, number])[]) => void;
   /** 圆角实时会话：按「素材路径:部件 + 边/面模式」存基准快照，避免反复拖圆角叠点。 */
   readonly filletSessions?: FilletSessions;
   /** 两档删面（M1-07）：删除整面 / 删面清边。 */
@@ -139,7 +149,11 @@ export type PaintDocksEdit = {
   readonly onUnbindBone?: (part: string, bone: string) => void;
   readonly onPickPart: (part: string | null) => void;
   readonly onBox: (part: string, box: Box) => void;
+  readonly onBoxPreview?: (part: string, box: Box) => void;
+  readonly onBoxCommit?: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
+  readonly onRadiusPreview?: (part: string, radius: number) => void;
+  readonly onRadiusCommit?: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
   /** 滑杆（填充透明度 / 平滑）：拖动只预览（不落盘），松手写一条 style。 */
   readonly onStylePreview?: (part: string, style: PartStyle) => void;

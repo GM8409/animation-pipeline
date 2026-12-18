@@ -29,12 +29,13 @@ import {
   setCoreKeyEase,
   writeCorePoseKey,
 } from '../app/core-edit.ts';
-import { removeInstance } from './clip-ops.ts';
+import { materialIssueOf, removeInstance } from './clip-ops.ts';
 import {
   hasKeyframeAt,
   pendingAt,
   pendingBaseEdit,
   pendingBoneEdit,
+  pendingBonesEdit,
   pinPoseKey,
 } from './clip-pose.ts';
 import type { PendingPose } from './clip-pose.ts';
@@ -51,6 +52,8 @@ export interface ClipInspectorProps {
   readonly t: number;
   readonly onSeek: (t: number) => void;
   readonly onCommit: (next: ClipCore, note: string) => void;
+  /** 右栏数值输入实时预览（不落盘）：传下一份 clip，`null` 撤掉预览。 */
+  readonly onPreview?: (next: ClipCore | null) => void;
   /** 选中的关键帧（相对出生的局部秒）；null = 没选中任何一帧。 */
   readonly selectedKey: number | null;
   readonly onSelectKey: (t: number | null) => void;
@@ -59,6 +62,12 @@ export interface ClipInspectorProps {
   readonly onPending: (next: PendingPose | null) => void;
   /** 自动落帧（时间轴栏复选框）：勾选后改数值直接在当前时刻写关键帧，不再只留未落帧预览。 */
   readonly autoKey: boolean;
+  /** 自动 IK（骨姿态区复选框）：画布拖骨链末端自动沿单链解算；默认开。 */
+  readonly autoIk: boolean;
+  readonly onToggleAutoIk: (next: boolean) => void;
+  /** 当前选中的骨（与画布琥珀高亮联动）；点右栏骨行也能选中。 */
+  readonly selectedBone?: string | null;
+  readonly onSelectBone?: (bone: string | null) => void;
   /** 收起右栏（按钮放在面板顶部）。 */
   readonly onCollapse?: () => void;
   /** 显式动作：在播放头给镜头打一帧聚焦到这个块。 */
@@ -124,20 +133,41 @@ export function ClipInspector({
   t,
   onSeek,
   onCommit,
+  onPreview,
   selectedKey,
   onSelectKey,
   pending,
   onPending,
   autoKey,
+  autoIk,
+  onToggleAutoIk,
+  selectedBone = null,
+  onSelectBone,
   onCollapse,
   onFocusCamera,
 }: ClipInspectorProps) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const targetId = instance?.id ?? '';
+  /** 聚焦数值格时记下的未落帧预览：Esc 回滚用。 */
+  const pendingBaseline = useRef<PendingPose | null>(pending);
   // 换选另一个实例时，上一个实例的报错不该挂在新实例脸上。
   useEffect(() => {
     setNotice(null);
   }, [targetId]);
+  // 外部提交 / 换选中把未落帧预览清空后，Esc 基线也跟着回到空，别在下次撤销时复活旧预览。
+  useEffect(() => {
+    if (pending === null) pendingBaseline.current = null;
+  }, [pending]);
+
+  const captureBaseline = (): void => {
+    pendingBaseline.current = pending;
+  };
+
+  /** Esc / 预览被拒：撤掉覆盖层预览，并把未落帧姿态恢复到聚焦前的基线。 */
+  const cancelTransient = (): void => {
+    onPreview?.(null);
+    onPending(pendingBaseline.current);
+  };
 
   /** 跑一次纯编辑；成功 true（并清报错），被 core-edit 拒绝 false（就地报原因）。 */
   const run = (where: NoticeWhere, make: () => ClipCore, note: string): boolean => {
@@ -148,8 +178,19 @@ export function ClipInspector({
       return true;
     } catch (error) {
       if (!(error instanceof CoreEditError)) throw error;
+      onPreview?.(null);
       setNotice({ where, text: error.message });
       return false;
+    }
+  };
+
+  /** 输入中的实时预览：合法的中间态交给上层只改内存；不合法就保持上一份合法预览。 */
+  const previewNext = (make: () => ClipCore): void => {
+    if (onPreview === undefined) return;
+    try {
+      onPreview(make());
+    } catch (error) {
+      if (!(error instanceof CoreEditError)) throw error;
     }
   };
 
@@ -180,7 +221,19 @@ export function ClipInspector({
   const boneValue = (boneId: string): number => pendingHere?.bones[boneId] ?? state?.pose[boneId] ?? 0;
   const keys = coreKeyTimes(instance);
   const staticPose = keys.length === 0 && pendingHere === null;
+  const materialIssue = materialIssueOf(instance, prototype);
   const bones = prototype !== undefined && prototype.engine === 'fig' ? prototype.bones : [];
+  const ikConfigured = prototype !== undefined && prototype.engine === 'fig' ? prototype.ik : undefined;
+  const ikStatus =
+    ikConfigured !== undefined
+      ? ikConfigured.enabled === false
+        ? `IK 链：${ikConfigured.chain.join(' → ')}（原型里已关）`
+        : autoIk
+          ? `IK 链：${ikConfigured.chain.join(' → ')}`
+          : `IK 链：${ikConfigured.chain.join(' → ')}（自动 IK 已关）`
+      : autoIk
+        ? '自动成链：拖骨链末端整链解算'
+        : 'FK：拖骨只转单骨';
 
   // 选中的这一帧必须真的存在（拖动 / 删除 / 重读之后旧时刻可能已经不在）。
   const keySel =
@@ -199,10 +252,31 @@ export function ClipInspector({
   //   - 实例还没有任何关键帧 → 直接改静态 placement（自由变换，不造帧）；
   //   - 这一帧已有键帧 → 直接改这一帧；
   //   - 有关键帧但这一帧没有 → 只改未落帧预览。
-  const poseBase = (channel: keyof CoreTransform, value: number): void => {
+  // 输入过程中走覆盖层 clip / pending 预览：只改内存不写盘，Esc 直接丢掉。
+  // 需要留 pending 的分支（有关键帧但这一刻没帧）改 pending 预览，Esc 恢复到聚焦前的基线。
+  const previewPoseBase = (channel: keyof CoreTransform, value: number): void => {
+    if (!Number.isFinite(value) || (channel === 'scale' && !(value > 0))) return;
+    if (autoKey) {
+      previewNext(() => writeCorePoseKey(clip, instance.id, localT, { base: { ...base, [channel]: value } }));
+      return;
+    }
+    if (staticPose) {
+      previewNext(() => patchCorePlacement(clip, instance.id, { [channel]: value }));
+      return;
+    }
+    if (hasKey) {
+      previewNext(() => writeCorePoseKey(clip, instance.id, localT, { base: { [channel]: value } }));
+      return;
+    }
+    setNotice(null);
+    onPending(pendingBaseEdit(pending, instance, localT, { [channel]: value }, evaluatedBase));
+    onSelectKey(null);
+  };
+
+  const poseBase = (channel: keyof CoreTransform, value: number): boolean | 'preview' => {
     if (!Number.isFinite(value) || (channel === 'scale' && !(value > 0))) {
       setNotice({ where: 'pose', text: channel === 'scale' ? 'scale 必须大于 0' : `${channel} 必须是有限数` });
-      return;
+      return false;
     }
     if (autoKey) {
       const ok = run(
@@ -214,11 +288,10 @@ export function ClipInspector({
         onPending(null);
         onSelectKey(localT);
       }
-      return;
+      return ok;
     }
     if (staticPose) {
-      run('pose', () => patchCorePlacement(clip, instance.id, { [channel]: value }), `改 ${instance.id} 基础姿态（${channel}）`);
-      return;
+      return run('pose', () => patchCorePlacement(clip, instance.id, { [channel]: value }), `改 ${instance.id} 基础姿态（${channel}）`);
     }
     if (hasKey) {
       const ok = run(
@@ -227,17 +300,38 @@ export function ClipInspector({
         `在 ${localT}s 改关键帧（${channel}）`,
       );
       if (ok) onSelectKey(localT);
+      return ok;
+    }
+    setNotice(null);
+    // 未落帧预览不是真写盘：不推进 Esc 基线，Esc 时回到聚焦前的 pending（没有就清掉）。
+    onPending(pendingBaseEdit(pending, instance, localT, { [channel]: value }, evaluatedBase));
+    onSelectKey(null);
+    return 'preview';
+  };
+
+  const previewPoseBone = (boneId: string, value: number): void => {
+    if (!Number.isFinite(value)) return;
+    if (autoKey) {
+      previewNext(() => writeCorePoseKey(clip, instance.id, localT, { bones: { [boneId]: value } }));
+      return;
+    }
+    if (staticPose) {
+      previewNext(() => patchCorePose(clip, instance.id, { [boneId]: value }));
+      return;
+    }
+    if (hasKey) {
+      previewNext(() => writeCorePoseKey(clip, instance.id, localT, { bones: { [boneId]: value } }));
       return;
     }
     setNotice(null);
-    onPending(pendingBaseEdit(pending, instance, localT, { [channel]: value }, evaluatedBase));
+    onPending(pendingBoneEdit(pending, instance, localT, boneId, value, evaluatedBase));
     onSelectKey(null);
   };
 
-  const poseBone = (boneId: string, value: number): void => {
+  const poseBone = (boneId: string, value: number): boolean | 'preview' => {
     if (!Number.isFinite(value)) {
       setNotice({ where: 'pose', text: `${boneId} 必须是有限数` });
-      return;
+      return false;
     }
     if (autoKey) {
       const ok = run(
@@ -249,12 +343,11 @@ export function ClipInspector({
         onPending(null);
         onSelectKey(localT);
       }
-      return;
+      return ok;
     }
     if (staticPose) {
       // 实例还没有关键帧：骨角度直接改静态骨姿态，不造关键帧。
-      run('pose', () => patchCorePose(clip, instance.id, { [boneId]: value }), `改 ${instance.id} 骨姿态 ${boneId} ${value}°`);
-      return;
+      return run('pose', () => patchCorePose(clip, instance.id, { [boneId]: value }), `改 ${instance.id} 骨姿态 ${boneId} ${value}°`);
     }
     if (hasKey) {
       const ok = run(
@@ -263,10 +356,46 @@ export function ClipInspector({
         `在 ${localT}s 改关键帧（${boneId} ${value}°）`,
       );
       if (ok) onSelectKey(localT);
+      return ok;
+    }
+    setNotice(null);
+    // 同上：未落帧预览不推进 Esc 基线。
+    onPending(pendingBoneEdit(pending, instance, localT, boneId, value, evaluatedBase));
+    onSelectKey(null);
+    return 'preview';
+  };
+
+  const resetBones = (): void => {
+    const zeros: Record<string, number> = {};
+    for (const bone of bones) zeros[bone.id] = 0;
+    const label = `复位骨姿态（${bones.length} 根）`;
+    if (autoKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { bones: zeros }),
+        `在 ${localT}s 自动落帧（${label}）`,
+      );
+      if (ok) {
+        onPending(null);
+        onSelectKey(localT);
+      }
+      return;
+    }
+    if (staticPose) {
+      run('pose', () => patchCorePose(clip, instance.id, zeros), `复位 ${instance.id} 骨姿态`);
+      return;
+    }
+    if (hasKey) {
+      const ok = run(
+        'pose',
+        () => writeCorePoseKey(clip, instance.id, localT, { bones: zeros }),
+        `在 ${localT}s 改关键帧（${label}）`,
+      );
+      if (ok) onSelectKey(localT);
       return;
     }
     setNotice(null);
-    onPending(pendingBoneEdit(pending, instance, localT, boneId, value, evaluatedBase));
+    onPending(pendingBonesEdit(pending, instance, localT, zeros, evaluatedBase));
     onSelectKey(null);
   };
 
@@ -300,11 +429,15 @@ export function ClipInspector({
         : '预览，未落帧';
   const text = instance.text;
   const card = instance.card;
-  const patchText = (patch: Partial<CoreText>): void => {
+  const patchText = (patch: Partial<CoreText>): boolean =>
     run('text', () => patchCoreText(clip, instance.id, patch), `改文字框 ${Object.keys(patch).join('/')}`);
+  const previewText = (patch: Partial<CoreText>): void => {
+    previewNext(() => patchCoreText(clip, instance.id, patch));
   };
-  const patchCard = (patch: Partial<CoreCard>): void => {
+  const patchCard = (patch: Partial<CoreCard>): boolean =>
     run('card', () => patchCoreCard(clip, instance.id, patch), `改卡片 ${Object.keys(patch).join('/')}`);
+  const previewCard = (patch: Partial<CoreCard>): void => {
+    previewNext(() => patchCoreCard(clip, instance.id, patch));
   };
 
   return (
@@ -323,6 +456,18 @@ export function ClipInspector({
         )}
       </div>
 
+      {materialIssue === null ? null : (
+        <div
+          className={`ci-material-warn ci-material-warn-${materialIssue.kind}`}
+          role="alert"
+          data-testid="ci-material-issue"
+          data-kind={materialIssue.kind}
+        >
+          <strong>{materialIssue.label}</strong>
+          <span>{materialIssue.detail}</span>
+        </div>
+      )}
+
       <section className="ci-sec">
         <div className="ci-sec-title">
           存在
@@ -335,6 +480,9 @@ export function ClipInspector({
             step={0.1}
             min={0}
             max={Math.max(0, roundT(clip.duration - dur))}
+            onPreview={(next) => previewNext(() => patchCoreExistence(clip, instance.id, { at: next }))}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
             onCommit={(next) => run('existence', () => patchCoreExistence(clip, instance.id, { at: next }), `存在起点 ${next}s`)}
           />
           <span className="ci-unit">s</span>
@@ -344,6 +492,9 @@ export function ClipInspector({
             step={0.1}
             min={MIN_DUR}
             max={Math.max(MIN_DUR, roundT(clip.duration - at))}
+            onPreview={(next) => previewNext(() => patchCoreExistence(clip, instance.id, { dur: next }))}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
             onCommit={(next) => run('existence', () => patchCoreExistence(clip, instance.id, { dur: next }), `存在时长 ${next}s`)}
           />
           <span className="ci-unit">s</span>
@@ -355,6 +506,9 @@ export function ClipInspector({
             step={0.1}
             min={0}
             max={dur}
+            onPreview={(next) => previewNext(() => patchCoreFade(clip, instance.id, 'enter', next > 0 ? next : null))}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
             onCommit={(next) =>
               run(
                 'existence',
@@ -370,6 +524,9 @@ export function ClipInspector({
             step={0.1}
             min={0}
             max={dur}
+            onPreview={(next) => previewNext(() => patchCoreFade(clip, instance.id, 'exit', next > 0 ? next : null))}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
             onCommit={(next) =>
               run(
                 'existence',
@@ -392,7 +549,16 @@ export function ClipInspector({
           <TextContentField value={text.content} onCommit={(content) => patchText({ content })} />
           <div className="ci-grid">
             <span className="ci-label">字号</span>
-            <NumField value={text.fontSize} step={2} min={4} max={2000} onCommit={(fontSize) => patchText({ fontSize })} />
+            <NumField
+              value={text.fontSize}
+              step={2}
+              min={4}
+              max={2000}
+              onPreview={(fontSize) => previewText({ fontSize })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+              onCommit={(fontSize) => patchText({ fontSize })}
+            />
             <span className="ci-label">颜色</span>
             <input
               type="color"
@@ -406,7 +572,16 @@ export function ClipInspector({
               <option value="bold">粗体</option>
             </select>
             <span className="ci-label">行高</span>
-            <NumField value={text.lineHeight} step={0.05} min={0.5} max={4} onCommit={(lineHeight) => patchText({ lineHeight })} />
+            <NumField
+              value={text.lineHeight}
+              step={0.05}
+              min={0.5}
+              max={4}
+              onPreview={(lineHeight) => previewText({ lineHeight })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+              onCommit={(lineHeight) => patchText({ lineHeight })}
+            />
             <span className="ci-label">横排</span>
             <select
               value={text.align}
@@ -440,6 +615,9 @@ export function ClipInspector({
               min={10}
               max={20000}
               title="宽度限制换行；改宽度不会改字号"
+              onPreview={(width) => previewText({ width })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
               onCommit={(width) => patchText({ width })}
             />
             <span className="ci-label">框高</span>
@@ -449,6 +627,9 @@ export function ClipInspector({
               min={0}
               max={20000}
               title="高度只是下限；文字多时框会自动长高包住内容，不裁剪"
+              onPreview={(minHeight) => previewText({ minHeight })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
               onCommit={(minHeight) => patchText({ minHeight })}
             />
           </div>
@@ -464,11 +645,38 @@ export function ClipInspector({
           </div>
           <div className="ci-grid">
             <span className="ci-label">宽</span>
-            <NumField value={card.width} step={10} min={4} max={20000} onCommit={(width) => patchCard({ width })} />
+            <NumField
+              value={card.width}
+              step={10}
+              min={4}
+              max={20000}
+              onPreview={(width) => previewCard({ width })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+              onCommit={(width) => patchCard({ width })}
+            />
             <span className="ci-label">高</span>
-            <NumField value={card.height} step={10} min={4} max={20000} onCommit={(height) => patchCard({ height })} />
+            <NumField
+              value={card.height}
+              step={10}
+              min={4}
+              max={20000}
+              onPreview={(height) => previewCard({ height })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+              onCommit={(height) => patchCard({ height })}
+            />
             <span className="ci-label">圆角</span>
-            <NumField value={card.radius} step={2} min={0} max={10000} onCommit={(radius) => patchCard({ radius })} />
+            <NumField
+              value={card.radius}
+              step={2}
+              min={0}
+              max={10000}
+              onPreview={(radius) => previewCard({ radius })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+              onCommit={(radius) => patchCard({ radius })}
+            />
             <span className="ci-label">描边</span>
             <NumField
               value={card.borderWidth}
@@ -476,6 +684,9 @@ export function ClipInspector({
               min={0}
               max={2000}
               title="描边宽度；0 = 不要描边"
+              onPreview={(borderWidth) => previewCard({ borderWidth })}
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
               onCommit={(borderWidth) => patchCard({ borderWidth })}
             />
             <span className="ci-label">填充</span>
@@ -497,7 +708,7 @@ export function ClipInspector({
         </section>
       )}
 
-      <section className="ci-sec">
+      <section className="ci-sec" data-testid="ci-pose">
         <div className="ci-sec-title">
           姿态
           <Help
@@ -509,13 +720,42 @@ export function ClipInspector({
           <>
             <div className="ci-grid">
               <span className="ci-label">x</span>
-              <NumField value={base.x} step={1} onCommit={(next) => poseBase('x', next)} />
+              <NumField
+                value={base.x}
+                step={1}
+                onPreview={(next) => previewPoseBase('x', next)}
+                onCancel={cancelTransient}
+                onBaseline={captureBaseline}
+                onCommit={(next) => poseBase('x', next)}
+              />
               <span className="ci-label">y</span>
-              <NumField value={base.y} step={1} onCommit={(next) => poseBase('y', next)} />
+              <NumField
+                value={base.y}
+                step={1}
+                onPreview={(next) => previewPoseBase('y', next)}
+                onCancel={cancelTransient}
+                onBaseline={captureBaseline}
+                onCommit={(next) => poseBase('y', next)}
+              />
               <span className="ci-label">旋转</span>
-              <NumField value={base.rot} step={1} onCommit={(next) => poseBase('rot', next)} />
+              <NumField
+                value={base.rot}
+                step={1}
+                onPreview={(next) => previewPoseBase('rot', next)}
+                onCancel={cancelTransient}
+                onBaseline={captureBaseline}
+                onCommit={(next) => poseBase('rot', next)}
+              />
               <span className="ci-label">缩放</span>
-              <NumField value={base.scale} step={0.1} min={0.01} onCommit={(next) => poseBase('scale', next)} />
+              <NumField
+                value={base.scale}
+                step={0.1}
+                min={0.01}
+                onPreview={(next) => previewPoseBase('scale', next)}
+                onCancel={cancelTransient}
+                onBaseline={captureBaseline}
+                onCommit={(next) => poseBase('scale', next)}
+              />
             </div>
             <div className="ci-actions">
               <button
@@ -641,12 +881,47 @@ export function ClipInspector({
         <details className="ci-sec ci-bones">
           <summary className="ci-sec-title">
             骨姿态
-            <Help text="骨角度是相对静息姿态的增量，和基础变换各走各的轨道；还没有关键帧时改角度 = 直接改静态骨姿态（不自动造帧）；已有关键帧而这一帧没有键帧时，改动只是预览，点「打关键帧」才记录；勾了时间轴栏「自动落帧」则在当前时刻直接写骨姿态帧。" />
+            <Help text="画布上选中实例后可直接拖骨：拖骨段或骨末端关节转单骨（FK）；开了自动 IK 拖单链末端时整链解算。骨角度是相对静息姿态的增量，和基础变换各走各的轨道；还没有关键帧时改角度 = 直接改静态骨姿态（不自动造帧）；已有关键帧而这一帧没有键帧时，改动只是预览，点「打关键帧」才记录；勾了时间轴栏「自动落帧」则在当前时刻直接写骨姿态帧。" />
             <span className="ci-sec-sub">{bones.length} 根</span>
           </summary>
+          <div className="ci-actions ci-ik-row">
+            <label
+              className="ci-ik-label"
+              title="画布上拖骨链末端时，沿唯一单链自动解算 IK；关闭后拖任何骨都只转单骨（FK）"
+            >
+              <input
+                type="checkbox"
+                data-testid="ci-auto-ik"
+                checked={autoIk}
+                onChange={(event) => onToggleAutoIk(event.target.checked)}
+              />
+              自动 IK
+            </label>
+            <button
+              type="button"
+              className="ci-btn ci-reset-pose"
+              data-testid="ci-reset-pose"
+              disabled={!inside || bones.every((bone) => Math.abs(boneValue(bone.id)) < 1e-6)}
+              title={
+                inside
+                  ? '把所有骨角度复位到 0（静息姿态）；按当前落帧口径生效：自动落帧直接写帧，有关键帧改当前帧或留未落帧预览，无关键帧直接改静态骨姿态'
+                  : '播放头不在这个实例的存在区间里，骨姿态不能改'
+              }
+              onClick={resetBones}
+            >
+              复位
+            </button>
+            <span className="ci-note" data-testid="ci-ik-status">
+              {ikStatus}
+            </span>
+          </div>
           <div className="ci-grid">
             {bones.map((bone) => (
-              <span key={bone.id} className="ci-bone">
+              <span
+                key={bone.id}
+                className={`ci-bone${selectedBone === bone.id ? ' on' : ''}`}
+                onPointerDown={() => onSelectBone?.(bone.id)}
+              >
                 <span className="ci-label" title={bone.id}>
                   {bone.id}
                 </span>
@@ -654,6 +929,9 @@ export function ClipInspector({
                   value={boneValue(bone.id)}
                   step={1}
                   disabled={!inside}
+                  onPreview={(next) => previewPoseBone(bone.id, next)}
+                  onCancel={cancelTransient}
+                  onBaseline={captureBaseline}
                   onCommit={(next) => poseBone(bone.id, next)}
                 />
               </span>

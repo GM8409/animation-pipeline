@@ -5,7 +5,7 @@
 //   - 已有镜头关键帧且播放头正好在某一帧 → 改这一帧；
 //   - 已有关键帧但播放头这一刻没帧 → 只记未落帧预览，点「在播放头打镜头帧」才写盘；
 //   - 勾选「自动落帧」→ 上述没帧情况改机位直接在当前时刻写一颗镜头帧。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ClipCore, CoreEase } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import {
@@ -33,6 +33,8 @@ export interface CameraInspectorProps {
   readonly t: number;
   readonly onSeek: (t: number) => void;
   readonly onCommit: (next: ClipCore, note: string) => void;
+  /** 右栏数值输入实时预览（不落盘）：传下一份 clip，`null` 撤掉预览。 */
+  readonly onPreview?: (next: ClipCore | null) => void;
   readonly selectedKey: number | null;
   readonly onSelectKey: (t: number | null) => void;
   readonly pending: CameraPending | null;
@@ -60,6 +62,7 @@ export function CameraInspector({
   t,
   onSeek,
   onCommit,
+  onPreview,
   selectedKey,
   onSelectKey,
   pending,
@@ -70,9 +73,34 @@ export function CameraInspector({
   onCollapse,
 }: CameraInspectorProps) {
   const [notice, setNotice] = useState<string | null>(null);
+  /** 聚焦数值格时记下的镜头未落帧预览：Esc 回滚用。 */
+  const pendingBaseline = useRef<CameraPending | null>(pending);
   useEffect(() => {
     setNotice(null);
   }, [clip.id]);
+  // 外部提交 / 换片段把未落帧镜头预览清空后，Esc 基线也回到空。
+  useEffect(() => {
+    if (pending === null) pendingBaseline.current = null;
+  }, [pending]);
+
+  const captureBaseline = (): void => {
+    pendingBaseline.current = pending;
+  };
+
+  const cancelTransient = (): void => {
+    onPreview?.(null);
+    onPending(pendingBaseline.current);
+  };
+
+  /** 输入中的实时预览：合法中间态只改上层内存；不合法就保持上一份合法预览。 */
+  const previewNext = (make: () => ClipCore): void => {
+    if (onPreview === undefined) return;
+    try {
+      onPreview(make());
+    } catch (error) {
+      if (!(error instanceof CoreEditError)) throw error;
+    }
+  };
 
   const keys = cameraKeyTimes(clip);
   const hasKeys = cameraHasKeys(clip);
@@ -103,17 +131,41 @@ export function CameraInspector({
       return true;
     } catch (error) {
       if (!(error instanceof CoreEditError)) throw error;
+      onPreview?.(null);
       setNotice(error.message);
       return false;
     }
   };
 
   /** 改机位通道：按「自动落帧 / 无关键帧=静态机位 / 这一刻有帧=改帧 / 有帧但这一刻没帧=未落帧预览」分流。 */
-  const editPose = (patch: Partial<{ cx: number; cy: number; zoom: number }>): void => {
+  const validPose = (next: { cx: number; cy: number; zoom: number }): boolean =>
+    Number.isFinite(next.cx) && Number.isFinite(next.cy) && Number.isFinite(next.zoom) && next.zoom > 0;
+
+  const previewPose = (patch: Partial<{ cx: number; cy: number; zoom: number }>): void => {
     const next = clampCameraPose({ ...pose, ...patch });
-    if (!Number.isFinite(next.cx) || !Number.isFinite(next.cy) || !Number.isFinite(next.zoom) || !(next.zoom > 0)) {
-      setNotice('镜头机位必须是有限数，且 zoom > 0');
+    if (!validPose(next)) return;
+    if (autoKey) {
+      previewNext(() => writeCoreCameraKey(clip, keyT, next));
       return;
+    }
+    if (!hasKeys) {
+      previewNext(() => setCoreCameraStatic(clip, next));
+      return;
+    }
+    if (hasKeyNow) {
+      previewNext(() => writeCoreCameraKey(clip, roundT(t), next));
+      return;
+    }
+    setNotice(null);
+    onPending({ t, ...next });
+    onSelectKey(null);
+  };
+
+  const editPose = (patch: Partial<{ cx: number; cy: number; zoom: number }>): boolean | 'preview' => {
+    const next = clampCameraPose({ ...pose, ...patch });
+    if (!validPose(next)) {
+      setNotice('镜头机位必须是有限数，且 zoom > 0');
+      return false;
     }
     if (autoKey) {
       const ok = run(() => writeCoreCameraKey(clip, keyT, next), `在 ${keyT.toFixed(2)}s 自动落帧（${Object.keys(patch).join('/')}）`);
@@ -121,20 +173,21 @@ export function CameraInspector({
         onPending(null);
         onSelectKey(keyT);
       }
-      return;
+      return ok;
     }
     if (!hasKeys) {
-      run(() => setCoreCameraStatic(clip, next), `改镜头机位（${Object.keys(patch).join('/')}）`);
-      return;
+      return run(() => setCoreCameraStatic(clip, next), `改镜头机位（${Object.keys(patch).join('/')}）`);
     }
     if (hasKeyNow) {
       const ok = run(() => writeCoreCameraKey(clip, roundT(t), next), `改 ${t.toFixed(2)}s 镜头帧（${Object.keys(patch).join('/')}）`);
       if (ok) onSelectKey(roundT(t));
-      return;
+      return ok;
     }
     setNotice(null);
+    // 未落帧镜头预览不是真写盘：不推进 Esc 基线。
     onPending({ t, ...next });
     onSelectKey(null);
+    return 'preview';
   };
 
   const pin = (): void => {
@@ -170,11 +223,34 @@ export function CameraInspector({
         </div>
         <div className="ci-grid">
           <span className="ci-label">cx</span>
-          <NumField value={pose.cx} step={10} onCommit={(cx) => editPose({ cx })} />
+          <NumField
+            value={pose.cx}
+            step={10}
+            onPreview={(cx) => previewPose({ cx })}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
+            onCommit={(cx) => editPose({ cx })}
+          />
           <span className="ci-label">cy</span>
-          <NumField value={pose.cy} step={10} onCommit={(cy) => editPose({ cy })} />
+          <NumField
+            value={pose.cy}
+            step={10}
+            onPreview={(cy) => previewPose({ cy })}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
+            onCommit={(cy) => editPose({ cy })}
+          />
           <span className="ci-label">缩放</span>
-          <NumField value={pose.zoom} step={0.1} min={0.05} max={40} onCommit={(zoom) => editPose({ zoom })} />
+          <NumField
+            value={pose.zoom}
+            step={0.1}
+            min={0.05}
+            max={40}
+            onPreview={(zoom) => previewPose({ zoom })}
+            onCancel={cancelTransient}
+            onBaseline={captureBaseline}
+            onCommit={(zoom) => editPose({ zoom })}
+          />
           <span className="ci-label" />
           <span />
         </div>

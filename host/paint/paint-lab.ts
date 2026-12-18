@@ -13,6 +13,7 @@
 import type { Box } from '../../contract/types.ts';
 import type { BoneEdit } from '../../runtime/bones.ts';
 import type { PaintDockId } from './docks/dock-layout.ts';
+import type { EraseMode } from './ops/paint-brush-metrics.ts';
 import type { CreateOptions, PaintCreateTool } from './ops/paint-create.ts';
 import type { PaintEditView } from './canvas/paint-test-edit.ts';
 
@@ -30,6 +31,8 @@ export interface PaintLabPart {
   readonly points: number;
   readonly faces: number;
   readonly wires: number;
+  /** 手绘笔迹条数（含擦除掩码；几何实例挂的笔迹也计入）。 */
+  readonly strokes: number;
   readonly bound: boolean;
   /** 基准骨（坐标帧）；没绑 = null。 */
   readonly bone: string | null;
@@ -71,8 +74,47 @@ export interface PaintLabState {
   readonly layer: string | null;
   /** 当前选中的第一个点下标（编辑态点选中）；没选 = null。 */
   readonly point: number | null;
+  /** 全部选中点 / 边 / 面（与 `editView` 高亮同源）。 */
+  readonly selPoints: readonly number[];
+  readonly edges: readonly (readonly [number, number])[];
+  readonly faces: readonly number[];
+  /** 当前会话姿态增量（骨 id → 度；不写盘）。 */
+  readonly pose: Readonly<Record<string, number>>;
   /** 归点笔刷是否真的拿着（只有编辑 · 骨可激活）。 */
   readonly weightActive: boolean;
+}
+
+/** 手绘笔刷坞的当前参数（`setBrush` / `paintStroke` 共用同一套阈值与换算）。 */
+export interface PaintLabBrush {
+  readonly on: boolean;
+  readonly eraser: EraseMode;
+  readonly color: string;
+  readonly width: number;
+  readonly alpha: number;
+  readonly count: number;
+  readonly target: string | null;
+}
+
+export interface PaintStrokeOptions {
+  readonly color?: string;
+  /** 窗口归一粗细（与画笔坞 `width` 同口径，0.002–0.08），不是素材单位线宽。 */
+  readonly width?: number;
+  readonly alpha?: number;
+  /** 落点部件：缺省按当前 UI 口径（编辑态选中 paint/shape 则追加，否则新建）；null = 强制新建。 */
+  readonly part?: string | null;
+  readonly layer?: string;
+  readonly name?: string;
+  readonly id?: string;
+}
+
+export interface PaintStrokeInput extends PaintStrokeOptions {
+  readonly points: readonly (readonly [number, number])[];
+  readonly erase?: boolean;
+}
+
+export interface PaintLabIk {
+  readonly chain: readonly string[];
+  readonly enabled: boolean;
 }
 
 export interface PaintLab {
@@ -128,16 +170,31 @@ export interface PaintLab {
   readonly sub: (next: 'point' | 'edge' | 'face' | 'bone') => string;
   /** 选中哪些边（不点画布）；传 null = 清空。 */
   readonly edges: (list: readonly (readonly [number, number])[] | null) => void;
+  /** 选中哪些面（不点画布）；传 null = 清空。 */
+  readonly faces: (list: readonly number[] | null) => void;
+  /** 选中哪些点（编辑 · 点；additive=true 与现选择集合并）。 */
+  readonly selectPoints: (indices: readonly number[], additive?: boolean) => void;
   /** 按当前选中的边细分 n 段（不传 = 坞里的默认 4 段）：编辑态落草稿，对象态直接写盘。 */
-  readonly subdivide: (n?: number) => void;
+  readonly subdivide: (n?: number) => Promise<boolean>;
   /** 整块替换一块部件的点集（编辑态落草稿）——"改一下看看完成 / 取消亮不亮"用。 */
-  readonly setPoints: (partId: string, points: readonly (readonly [number, number])[]) => void;
+  readonly setPoints: (partId: string, points: readonly (readonly [number, number])[]) => Promise<boolean>;
+  /** 几何增量编辑（点坐标为素材局部坐标，与 `setPoints` 同口径）：编辑态落草稿，对象态写盘。 */
+  readonly addPoint: (partId: string, point: readonly [number, number]) => Promise<boolean>;
+  readonly connectPoints: (partId: string, a: number, b: number) => Promise<boolean>;
+  readonly insertPoint: (partId: string, a: number, b: number, point: readonly [number, number]) => Promise<boolean>;
+  readonly movePoint: (partId: string, index: number, point: readonly [number, number]) => Promise<boolean>;
+  readonly deletePoint: (partId: string, index: number) => Promise<boolean>;
+  readonly deleteEdge: (partId: string, edges: readonly (readonly [number, number])[]) => Promise<boolean>;
+  readonly fillEdges: (partId: string, edges: readonly (readonly [number, number])[]) => Promise<boolean>;
+  readonly cutHole: (partId: string, edges: readonly (readonly [number, number])[]) => Promise<boolean>;
   /** 改一整只盒（对象态写盘；返回服务端是否收下）。 */
   readonly setBox: (partId: string, box: Box) => Promise<boolean>;
   /** 改别名（实例属性坞「名称」）；null = 清掉别名。dev-only 透传，不走 UI。 */
   readonly rename: (partId: string, name: string | null) => void;
   /** 改画法（填色 / 描边 / 线宽）：与坞里 onStyle 同一条链。dev-only 透传。 */
   readonly style: (partId: string, style: { readonly fill?: string | null; readonly stroke?: string | null; readonly lineWidth?: number | null }) => void;
+  /** 一次给多块上色（逐个走同一条 style 链；编辑态全部落草稿，对象态逐块写盘）。 */
+  readonly styleMany: (partIds: readonly string[], style: { readonly fill?: string | null; readonly stroke?: string | null; readonly lineWidth?: number | null }) => Promise<boolean>;
   /** 透明度拖动中：只进预览替身，不落盘（照 PartAlphaField 的 onChange）。 */
   readonly alphaPreview: (partId: string, alpha: number) => void;
   /** 透明度松手：把最终值写一次盘（照 PartAlphaField 的 onAlphaEnd）。 */
@@ -158,6 +215,37 @@ export interface PaintLab {
   readonly cancelEdit: () => void;
   /** 归点笔刷开关（与权重坞同一 `weight.toggle()`）；测试区分"未激活不走 0.12 压暗 / 激活才压暗"。 */
   readonly weightToggle: () => void;
+  /** 手绘笔刷当前参数（与画笔坞同源；`setBrush` 后需等一次渲染再读到新值）。 */
+  readonly brush: () => PaintLabBrush;
+  /** 改画笔颜色 / 粗细 / 浓度 / 橡皮档（与画笔坞同一 setter）；返回合并后的期望值。 */
+  readonly setBrush: (next: { readonly color?: string; readonly width?: number; readonly alpha?: number; readonly eraser?: EraseMode }) => PaintLabBrush;
+  /** 开关画笔（同工具条「手绘」/坞里画笔按钮）。 */
+  readonly brushToggle: () => void;
+  /**
+   * 注入并直接落盘一批笔迹（不模拟鼠标；点坐标是**素材局部坐标**，与 `create` 同口径）。
+   * 新建 / 追加判定与画笔坞「完成」完全同一条 `onBrushCommit` 链；返回落点部件 id，失败 = null。
+   */
+  readonly paintStrokes: (strokes: readonly PaintStrokeInput[], options?: PaintStrokeOptions) => Promise<string | null>;
+  /** 单笔快捷入口（等价 `paintStrokes([{ points, ...options }], options)`）。 */
+  readonly paintStroke: (points: readonly (readonly [number, number])[], options?: PaintStrokeOptions) => Promise<string | null>;
+  /** 当前会话姿态增量表（复制一份；不写盘）。 */
+  readonly pose: () => Readonly<Record<string, number>>;
+  /** 整表设置姿态（值 = 骨增量度；一次 beginPose 压一步撤销），返回落表的值。 */
+  readonly setPose: (next: Readonly<Record<string, number>>) => Readonly<Record<string, number>>;
+  /** 复位姿态（压一步撤销），返回空表。 */
+  readonly resetPose: () => Readonly<Record<string, number>>;
+  /** 当前姿态下的世界骨段（与 `bones()` 同形；`bones()` 仍是静息态）。 */
+  readonly posedBones: () => readonly PaintLabBone[];
+  /** 当前 IK 链（无 = null）。 */
+  readonly ik: () => PaintLabIk | null;
+  /** 建 IK 链（缺省取选中骨；同坞里「设 IK 链」口径），返回是否落盘 / 落草稿。 */
+  readonly setIk: (rootId?: string) => Promise<boolean>;
+  /** 清 IK 链。 */
+  readonly clearIk: () => Promise<boolean>;
+  /** 开 / 关 IK，返回新开关；无 IK 链 = null。 */
+  readonly toggleIk: () => Promise<boolean | null>;
+  /** 用当前 IK 链把链尾解算到目标点（素材局部世界坐标，`posedBones` 同口径）；返回新姿态表。 */
+  readonly ikSolve: (x: number, y: number) => Readonly<Record<string, number>> | null;
 }
 
 export function exposePaintLab(lab: PaintLab): void {

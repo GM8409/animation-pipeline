@@ -110,17 +110,22 @@ export interface Raster {
   alpha(value: number): void;
   /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角；只给程序化/文本/媒体用，几何实例走 `mesh`。 */
   rect(x: number, y: number, w: number, h: number, color: string, radius?: number): void;
-  /** 填充/描一条 SVG path（当前坐标系）。 */
-  path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number }): void;
+  /**
+   * 填充/描一条 SVG path（当前坐标系）。
+   * `lineWidth` 是当前坐标系单位（手绘笔迹等世界量）；`lineWidthPx` 是屏幕 CSS 像素线宽，
+   * 由适配器按当前变换反算，不随世界/相机缩放放大（几何样式描边走这一条）。
+   */
+  path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number; lineWidthPx?: number }): void;
   /**
    * 几何实例的 mesh：点集 + 面（可带洞）+ 不闭合线。
-   * 面按 `evenodd` 填充；`stroke` 有值才描边，线宽是当前坐标系的单位。
+   * 面按 `evenodd` 填充；`stroke` 有值才描边。`lineWidth` 是当前坐标系单位，
+   * `lineWidthPx` 是屏幕 CSS 像素（样式描边；不受 world/cam/unit/实例缩放影响）。
    */
   mesh(
     points: readonly (readonly [number, number])[],
     faces: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[],
     wires: readonly (readonly [number, number])[],
-    paint: { readonly fill?: string; readonly stroke?: string; readonly lineWidth?: number },
+    paint: { readonly fill?: string; readonly stroke?: string; readonly lineWidth?: number; readonly lineWidthPx?: number },
   ): void;
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;

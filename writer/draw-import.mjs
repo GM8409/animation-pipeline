@@ -97,3 +97,218 @@ export function protoFromDrawRig(draw) {
   };
   return validate(PrototypeSchema, proto, `${draw.kind}/proto.json`);
 }
+
+/* M5 · 整份 draw 角色工程 → proto.json（带 layers / skeleton / parts） */
+
+const num = (value, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+
+/** 骨架字段折平：去 role 等旧键，父在子前（draw 的角色工程骨表不保证父骨先出现）。 */
+function bonesFromDrawProject(draw) {
+  const raw = draw.skeleton?.bones ?? draw.bones ?? [];
+  const cleaned = expandDrawBones(raw).map((bone) => {
+    const out = {
+      id: bone.id,
+      parent: bone.parent ?? null,
+      x: num(bone.x),
+      y: num(bone.y),
+      ang: num(bone.ang),
+      len: Math.max(0, num(bone.len)),
+    };
+    if (typeof bone.name === 'string' && bone.name !== '') out.name = bone.name.slice(0, 24);
+    if (Array.isArray(bone.limit) && bone.limit.length === 2) out.limit = [num(bone.limit[0]), num(bone.limit[1])];
+    if (num(bone.wtR) > 0) out.wtR = num(bone.wtR);
+    return out;
+  });
+  const byId = new Map(cleaned.map((bone) => [bone.id, bone]));
+  const placed = new Set();
+  const ordered = [];
+  const place = (bone) => {
+    if (placed.has(bone.id)) return;
+    if (bone.parent !== null && byId.has(bone.parent) && !placed.has(bone.parent)) place(byId.get(bone.parent));
+    placed.add(bone.id);
+    ordered.push(bone);
+  };
+  for (const bone of cleaned) if (bone.parent === null) place(bone);
+  for (const bone of cleaned) place(bone);
+  return ordered;
+}
+
+function strokeFromDraw(stroke) {
+  const out = {
+    color: typeof stroke.color === 'string' && stroke.color !== '' ? stroke.color : '#9fb3c8',
+    width: num(stroke.width, 0.012) > 0 ? num(stroke.width, 0.012) : 0.012,
+    points: (stroke.points ?? []).map((point) => [num(point[0]), num(point[1])]),
+  };
+  if (stroke.alpha !== undefined) out.alpha = Math.min(1, Math.max(0, num(stroke.alpha, 1)));
+  if (stroke.erase === true) out.erase = true;
+  return out;
+}
+
+/** 新 `type:'paint'` 的笔迹存盒局部坐标：先按笔迹量盒（含半线宽，与 runtime strokeBoxOf 同口径），再减盒原点。 */
+function strokeBoxOf(strokes) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const stroke of strokes) {
+    const pad = stroke.width / 2;
+    for (const [x, y] of stroke.points) {
+      x0 = Math.min(x0, x - pad);
+      y0 = Math.min(y0, y - pad);
+      x1 = Math.max(x1, x + pad);
+      y1 = Math.max(y1, y + pad);
+    }
+  }
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, w: 1, h: 1 };
+  return { x: x0, y: y0, w: Math.max(x1 - x0, 0.0001), h: Math.max(y1 - y0, 0.0001) };
+}
+
+function bindFieldsOf(shape) {
+  const binds = Array.isArray(shape.binds)
+    ? shape.binds.filter((bone) => typeof bone === 'string' && bone !== '')
+    : typeof shape.bind?.bone === 'string' && shape.bind.bone !== ''
+      ? [shape.bind.bone]
+      : [];
+  if (binds.length === 0) return {};
+  return { bone: binds[0], binds };
+}
+
+function weightsFromDraw(shape) {
+  if (!Array.isArray(shape.wts)) return {};
+  return {
+    wts: shape.wts.map((entry) =>
+      Array.isArray(entry) && entry.length > 0
+        ? entry.map((weight) => ({ bone: weight.bone, w: num(weight.w) }))
+        : null,
+    ),
+  };
+}
+
+function geoPartFromDraw(shape, layerId, unit) {
+  const points = (shape.points ?? []).map((point) => [num(point[0]), num(point[1])]);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const box = {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys),
+  };
+  const paint = { type: 'shape', points };
+  if (Array.isArray(shape.faces) && shape.faces.length > 0) {
+    paint.faces = shape.faces.map((face) => ({
+      loop: [...(face.loop ?? [])],
+      ...(Array.isArray(face.holes) && face.holes.length > 0 ? { holes: face.holes.map((hole) => [...hole]) } : {}),
+    }));
+  }
+  if (Array.isArray(shape.wires) && shape.wires.length > 0) paint.wires = shape.wires.map((wire) => [...wire]);
+  if (num(shape.tension) > 0) paint.tension = Math.min(1.6, num(shape.tension));
+  if (typeof shape.fill === 'string' && shape.fill !== '') paint.fill = shape.fill;
+  if (typeof shape.line === 'string' && shape.line !== '') {
+    paint.stroke = shape.line;
+    // 旧 lw 是归一化线宽（× unit 即像素）；新 lineWidth 是屏幕 CSS px。
+    paint.lineWidth = Math.max(1, Math.round(num(shape.lw, 0.005) * unit));
+  }
+  if (Array.isArray(shape.strokes) && shape.strokes.length > 0) {
+    paint.strokes = shape.strokes.map(strokeFromDraw);
+  }
+  return {
+    id: shape.id,
+    layer: layerId,
+    ...(typeof shape.name === 'string' && shape.name !== '' ? { name: shape.name.slice(0, 24) } : {}),
+    ...(shape.visible === false ? { visible: false } : {}),
+    ...(shape.alpha !== undefined && shape.alpha !== 1 ? { alpha: Math.min(1, Math.max(0, num(shape.alpha, 1))) } : {}),
+    ...(shape.rot !== undefined && num(shape.rot) !== 0 ? { rot: num(shape.rot) } : {}),
+    ...(Array.isArray(shape.pivot) && shape.pivot.length === 2 ? { pivot: [num(shape.pivot[0]), num(shape.pivot[1])] } : {}),
+    ...bindFieldsOf(shape),
+    ...weightsFromDraw(shape),
+    box,
+    paint,
+  };
+}
+
+function paintPartFromDraw(shape, layerId) {
+  const raw = (shape.strokes ?? []).map(strokeFromDraw);
+  const box = strokeBoxOf(raw);
+  const local = raw.map((stroke) => ({
+    ...stroke,
+    points: stroke.points.map(([x, y]) => [x - box.x, y - box.y]),
+  }));
+  const bone = typeof shape.bind?.bone === 'string' ? shape.bind.bone : Array.isArray(shape.binds) ? shape.binds[0] : undefined;
+  return {
+    id: shape.id,
+    layer: layerId,
+    ...(typeof shape.name === 'string' && shape.name !== '' ? { name: shape.name.slice(0, 24) } : {}),
+    ...(shape.visible === false ? { visible: false } : {}),
+    ...(shape.alpha !== undefined && shape.alpha !== 1 ? { alpha: Math.min(1, Math.max(0, num(shape.alpha, 1))) } : {}),
+    ...(shape.rot !== undefined && num(shape.rot) !== 0 ? { rot: num(shape.rot) } : {}),
+    ...(Array.isArray(shape.pivot) && shape.pivot.length === 2 ? { pivot: [num(shape.pivot[0]), num(shape.pivot[1])] } : {}),
+    ...(typeof bone === 'string' && bone !== '' ? { bone } : {}),
+    box,
+    paint: { type: 'paint', strokes: local },
+  };
+}
+
+function layersFromDraw(draw) {
+  const layers = (draw.layers ?? []).map((layer) => {
+    const out = { id: layer.id };
+    if (typeof layer.name === 'string' && layer.name !== '') out.name = layer.name.slice(0, 24);
+    if (typeof layer.visible === 'boolean') out.visible = layer.visible;
+    if (typeof layer.locked === 'boolean') out.locked = layer.locked;
+    if (typeof layer.opacity === 'number' && layer.opacity !== 1) out.opacity = layer.opacity;
+    const groups = (layer.groups ?? [])
+      .filter((group) => typeof group.id === 'string' && Array.isArray(group.shapeIds) && group.shapeIds.length >= 2)
+      .map((group) => ({
+        id: group.id,
+        name: typeof group.name === 'string' && group.name !== '' ? group.name.slice(0, 24) : '组合',
+        shapeIds: [...group.shapeIds],
+      }));
+    if (groups.length > 0) out.groups = groups;
+    return out;
+  });
+  return layers.length > 0 ? layers : [{ id: 'layer1', name: '图层 1' }];
+}
+
+function partsFromDraw(draw, unit) {
+  const layers = Array.isArray(draw.layers) && draw.layers.length > 0 ? draw.layers : [{ id: 'layer1', shapes: [] }];
+  const parts = [];
+  for (const layer of layers) {
+    for (const shape of layer.shapes ?? []) {
+      const part = shape.kind === 'paint' ? paintPartFromDraw(shape, layer.id) : geoPartFromDraw(shape, layer.id, unit);
+      parts.push(part);
+    }
+  }
+  return parts;
+}
+
+/** 整份 draw 角色工程（layers / skeleton / palette / ik）→ 我们的 fig 原型。 */
+export function protoFromDrawProject(draw) {
+  const unit = num(draw.unit, 1) > 0 ? num(draw.unit, 1) : 1;
+  const bones = bonesFromDrawProject(draw);
+  const sockets = expandDrawSockets(draw.skeleton?.sockets ?? draw.sockets ?? {});
+  const layers = layersFromDraw(draw);
+  const parts = partsFromDraw(draw, unit);
+  const palette = draw.palette && typeof draw.palette === 'object' ? draw.palette : undefined;
+  const ik = draw.skeleton?.ik;
+  const ikOut =
+    Array.isArray(ik?.chain) && ik.chain.length >= 2
+      ? {
+          chain: [...ik.chain],
+          ...(typeof ik.bend === 'number' ? { bend: ik.bend } : {}),
+          ...(typeof ik.enabled === 'boolean' ? { enabled: ik.enabled } : {}),
+        }
+      : undefined;
+  const proto = {
+    kind: draw.kind,
+    engine: 'fig',
+    coords: 'world',
+    unit,
+    bones,
+    parts,
+    layers,
+    ...(palette !== undefined && Object.keys(palette).length > 0 ? { palette } : {}),
+    ...(ikOut === undefined ? {} : { ik: ikOut }),
+    ...(sockets.length === 0 ? {} : { sockets }),
+  };
+  return validate(PrototypeSchema, proto, `${draw.kind}/proto.json`);
+}

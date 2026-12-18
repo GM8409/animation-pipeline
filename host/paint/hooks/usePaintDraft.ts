@@ -31,6 +31,8 @@ export interface PaintDraftHandle {
   readonly editLive: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
   /** 结束实时会话（draw 的「应用」）：下一次改动从当前几何重新起手，可叠加第二刀。 */
   readonly endLive: () => void;
+  /** 放弃实时会话（「取消」）：整段会话还原到改之前，草稿栈也不留这一手。 */
+  readonly cancelLive: () => boolean;
   readonly dirty: boolean;
   /** 当前素材的草稿是否存在且改过（不论此刻在哪个模式）：切模式判断"要不要恢复编辑视角"。 */
   readonly heldDirty: boolean;
@@ -55,8 +57,8 @@ function useDraftWrites(
   bones: BoneEditHandle,
   onExit: () => void,
   setStatus: (next: string | undefined) => void,
-  live: { current: { target: string; session: string } | null },
-): Pick<PaintDraftHandle, 'edit' | 'editResult' | 'editLive' | 'endLive' | 'commit' | 'cancel' | 'reset'> {
+  live: { current: { target: string; session: string; before: PaintDraft } | null },
+): Pick<PaintDraftHandle, 'edit' | 'editResult' | 'editLive' | 'endLive' | 'cancelLive' | 'commit' | 'cancel' | 'reset'> {
   /** 编辑态的改动只落草稿；对象 / 骨架态照旧一步一写。 */
   const edit = (target: string, change: BoneEdit): Promise<boolean> => {
     if (mode !== 'edit') return bones.edit(target, change);
@@ -103,7 +105,7 @@ function useDraftWrites(
       if (out === null) return Promise.resolve(false);
       setStatus(undefined);
       const cont = live.current !== null && live.current.target === target && live.current.session === session;
-      live.current = { target, session };
+      if (!cont) live.current = { target, session, before: heldNow };
       replace(target, cont ? replaceStep(heldNow, out.proto) : pushStep(heldNow, out.proto));
       return Promise.resolve(true);
     } catch (error) {
@@ -112,7 +114,23 @@ function useDraftWrites(
     }
   };
 
+  const endLive = (): void => {
+    live.current = null;
+  };
+
+  /** 取消正在进行的实时会话：把草稿整份换回会话开始前那份（含撤销栈与重做栈）。 */
+  const cancelLive = (): boolean => {
+    const active = live.current;
+    if (active === null) return false;
+    live.current = null;
+    if (id === null || active.target !== id) return false;
+    setStatus(undefined);
+    replace(id, active.before);
+    return true;
+  };
+
   const commit = (): void => {
+    live.current = null;
     if (id === null) return;
     const heldNow = drafts[id];
     if (heldNow === undefined) return;
@@ -125,6 +143,7 @@ function useDraftWrites(
   };
 
   const cancel = (): void => {
+    live.current = null;
     if (id === null) return;
     setStatus(undefined);
     replace(id, null);
@@ -132,12 +151,13 @@ function useDraftWrites(
   };
 
   const reset = (): void => {
+    live.current = null;
     if (id === null) return;
     setStatus(undefined);
     replace(id, null);
   };
 
-  return { edit, editResult, editLive, endLive: () => { live.current = null; }, commit, cancel, reset };
+  return { edit, editResult, editLive, endLive, cancelLive, commit, cancel, reset };
 }
 
 export function usePaintDraft(
@@ -168,7 +188,7 @@ export function usePaintDraft(
     });
   };
 
-  const live = useRef<{ target: string; session: string } | null>(null);
+  const live = useRef<{ target: string; session: string; before: PaintDraft } | null>(null);
   const writes = useDraftWrites(id, drafts, replace, mode, bones, onExit, setStatus, live);
 
   /** 退一步：当前草稿进 `redo`，上一份回到 `proto`；不清草稿、不离开编辑。 */

@@ -29,7 +29,7 @@ import { resetWeightsOf, setWeightsOf } from './fig-weight-edit.ts';
 import { partAlphaOf, styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
-import { refitWts, trimDroppedWts } from './fig-weight-trim.ts';
+import { refitWts, trimDroppedWts, subdivideWts, insertPointWts } from './fig-weight-trim.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
 export function partBoxesOf(
@@ -155,7 +155,7 @@ export type PartEdit =
       readonly tension?: number | null;
     }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨，`layer` 空 = 当前默认层。 */
-  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number }
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number; readonly rot?: number; readonly pivot?: readonly [number, number] }
   /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
   | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
   /**
@@ -205,6 +205,13 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
     if (edit.k === 'pointDelete' || edit.k === 'edgePointsDelete') {
       const dropped = edit.k === 'pointDelete' ? [edit.index] : [...new Set(edit.edges.flat())];
       return trimDroppedWts(next, edit.part, dropped);
+    }
+    if (edit.k === 'pointAdd') return refitWts(next, edit.part, [], 1);
+    if (edit.k === 'pointInsert') return insertPointWts(next, edit.part, edit.a, edit.b);
+    if (edit.k === 'edgeSubdivide') {
+      const current = editableShapeOf(proto, edit.part).paint;
+      const base = edit.from ?? current;
+      return subdivideWts(next, edit.part, current.points ?? [], base.points ?? [], edit.edges, edit.n);
     }
     return next;
   }
@@ -307,7 +314,7 @@ function withShapeOf(proto: FigProto, index: number, paint: ShapePaint): FigProt
   if (!(box.w > 0) || !(box.h > 0)) {
     throw new Error(`点集退化成零宽/零高（${box.w}×${box.h}）：盒必须宽高为正`);
   }
-  const nextBox = { x: round4(box.x), y: round4(box.y), w: round4(box.w), h: round4(box.h) };
+  const nextBox = { x: box.x, y: box.y, w: box.w, h: box.h };
   const parts = proto.parts.map((part, i) => (i === index ? { ...part, box: nextBox, paint } : part));
   return { ...proto, parts };
 }

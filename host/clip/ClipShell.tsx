@@ -6,6 +6,7 @@
 // Delete / Backspace = 删选中的关键帧 / 镜头帧，没选帧时删选中的实例块（输入框里让路）。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { ClipCore } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
@@ -14,12 +15,24 @@ import { removeCoreCameraKey, removeCorePoseKey } from '../app/core-edit.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { readClipDoc, writeClipDoc } from './clip-doc.ts';
 import { cameraKeyTimes } from '../../runtime/camera.ts';
-import { addCardInstance, addInstanceOf, addTextInstance, emptyClipOf, newClipEntry, removeInstance, roundT } from './clip-ops.ts';
+import {
+  EmptyMaterialError,
+  addCardInstance,
+  addInstanceOf,
+  addTextInstance,
+  emptyClipOf,
+  emptyMaterialReason,
+  materialIssueOf,
+  newClipEntry,
+  removeInstance,
+  roundT,
+} from './clip-ops.ts';
 import { localTimeOf, pinPoseKey } from './clip-pose.ts';
 import type { PendingPose } from './clip-pose.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
 import { useClip } from './useClip.ts';
+import { useClipLab } from './hooks/useClipLab.ts';
 import { ClipStage } from './ClipStage.tsx';
 import type { StageFocus } from './ClipStage.tsx';
 import { ClipTimeline } from './ClipTimeline.tsx';
@@ -69,6 +82,7 @@ const RIGHT_MIN = 190;
 const RIGHT_MAX = 460;
 const TL_PREFS_KEY = 'anim.clip.timeline.v1';
 const AUTO_KEY_PREF_KEY = 'anim.clip.autokey.v1';
+const AUTO_IK_PREF_KEY = 'anim.clip.autoik.v1';
 const TL_DEFAULT = 214;
 const TL_MIN = 140;
 const TL_MAX = 620;
@@ -88,6 +102,16 @@ function readAutoKey(): boolean {
     return localStorage.getItem(AUTO_KEY_PREF_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readAutoIk(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    const raw = localStorage.getItem(AUTO_IK_PREF_KEY);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
   }
 }
 
@@ -131,6 +155,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const [file, setFile] = useState<string | null>(project.clips[0]?.file ?? null);
   const [axis, setAxis] = useState<'main' | 'clip'>('clip');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 画布 / 右栏骨姿态区当前选中的骨 id；只在选中带骨实例时有意义，换实例清空。 */
+  const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   /** 选中的关键帧（相对选中实例出生时刻的局部秒）；换实例 / 点空白就清空。 */
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
   /** 未落帧的预览姿态：没有关键帧时拖画布 / 改数值落在这里，点「打关键帧」才写盘。 */
@@ -161,6 +187,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const [resizingTimeline, setResizingTimeline] = useState(false);
   /** 自动落帧：勾选后拖画布 / 改数值 / 拖镜头时，当前时刻没帧就自动写一颗关键帧，不再只留未落帧预览。 */
   const [autoKey, setAutoKey] = useState(readAutoKey);
+  /** 自动 IK：画布上拖骨链末端时沿单链自动成链解算；关闭后拖骨只做 FK。默认开。 */
+  const [autoIk, setAutoIk] = useState(readAutoIk);
   const mainRef = useRef<HTMLDivElement | null>(null);
   const tlDragRef = useRef<{
     readonly startY: number;
@@ -184,6 +212,39 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const clip = session.clip;
   const clipRef = useRef(clip);
   clipRef.current = clip;
+  /** 右栏数值输入中的临时预览（只改内存不写盘）；null = 显示会话里的真 clip / 工程。 */
+  const [clipPreview, setClipPreview] = useState<ClipCore | null>(null);
+  const [projectPreview, setProjectPreview] = useState<Project | null>(null);
+  const projectPreviewVersion = useRef(0);
+  const shownClip = clipPreview ?? clip;
+  const shownProject = projectPreview ?? project;
+  const previewProject = useCallback((next: Project | null): void => {
+    projectPreviewVersion.current += 1;
+    setProjectPreview(next);
+  }, []);
+  /** project.json 写盘串行队列 + 本地跟踪最新 hash（连续改两个数值时不拿旧 hash 撞 409）。 */
+  const projectSaveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const projectHashRef = useRef(hashes['project.json']);
+  useEffect(() => {
+    projectHashRef.current = hashes['project.json'];
+  }, [hashes]);
+
+  /** 落盘一次 clip：顺手撤掉右栏预览覆盖层，避免提交后还盖着旧预览。 */
+  const commitClip = useCallback(
+    (next: ClipCore, note: string): void => {
+      setClipPreview(null);
+      session.commit(next, note);
+    },
+    [session],
+  );
+
+  // 换片段 / 外部重读 / 撤销把真 clip 换了：旧的输入预览作废。
+  useEffect(() => {
+    setClipPreview(null);
+  }, [clip]);
+  useEffect(() => {
+    setProjectPreview(null);
+  }, [file]);
 
   // 侧栏宽度 / 开合写 localStorage，下次打开保持这次拖出来的空间。
   useEffect(() => {
@@ -503,13 +564,26 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   }, []);
 
   const selected = useMemo(
-    () => clip?.instances.find((instance) => instance.id === selectedId) ?? null,
-    [clip, selectedId],
+    () => shownClip?.instances.find((instance) => instance.id === selectedId) ?? null,
+    [shownClip, selectedId],
   );
+  const prototypeByKind = useMemo(() => new Map(prototypes.map((proto) => [proto.kind, proto] as const)), [prototypes]);
   const selectedPrototype = useMemo(
-    () => (selected === null ? undefined : prototypes.find((proto) => proto.kind === selected.proto)),
-    [prototypes, selected],
+    () => (selected === null ? undefined : prototypeByKind.get(selected.proto)),
+    [prototypeByKind, selected],
   );
+  // 换实例清空骨选中；撤销 / 重读把骨删掉时也自动取消高亮。
+  useEffect(() => {
+    setSelectedBoneId(null);
+  }, [selectedId]);
+  useEffect(() => {
+    if (selectedBoneId === null) return;
+    const ok =
+      selectedPrototype !== undefined &&
+      selectedPrototype.engine === 'fig' &&
+      selectedPrototype.bones.some((bone) => bone.id === selectedBoneId);
+    if (!ok) setSelectedBoneId(null);
+  }, [selectedBoneId, selectedPrototype]);
 
   /** 选实例（或点空白取消选中）统一走这里；`fit` = 同时把画布适配到该实例包围盒。 */
   const selectInstance = useCallback(
@@ -594,8 +668,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     setCameraPending(null);
   }, []);
 
-  const createClip = useCallback(async () => {
-    if (target === null) return;
+  const createClip = useCallback(async (): Promise<{ ok: true; file: string } | { ok: false; error: string }> => {
+    if (target === null) return { ok: false, error: '没有连上 writer：先打开一个工程' };
     const entry = newClipEntry(project);
     setBusy(true);
     setProblem(null);
@@ -615,8 +689,11 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       setSelectedCameraKey(null);
       setCameraPending(null);
       setAxis('clip');
+      return { ok: true, file: entry.file };
     } catch (error) {
-      setProblem(`新建片段失败：${messageOf(error)}`);
+      const message = `新建片段失败：${messageOf(error)}`;
+      setProblem(message);
+      return { ok: false, error: message };
     } finally {
       setBusy(false);
     }
@@ -624,21 +701,45 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
   /** 改工程级输出参数（画幅 / fps）：走 project.json 的写盘出口，写完把新 hash 交回壳里（下一次写的乐观锁）。 */
   const saveProject = useCallback(
-    async (next: Project): Promise<string> => {
-      if (target === null) throw new Error('没有连上 writer：先打开一个工程');
-      const posted = await commitProject(target, next, hashes['project.json']);
-      onProjectChange(posted.project, posted.hash);
-      return `已写入 project.json（${posted.ms} ms）`;
+    (next: Project): Promise<string> => {
+      const previewVersion = projectPreviewVersion.current;
+      const run = projectSaveQueue.current.then(async () => {
+        if (target === null) throw new Error('没有连上 writer：先打开一个工程');
+        const clearIfUnchanged = (): void => {
+          if (projectPreviewVersion.current !== previewVersion) return;
+          setProjectPreview(null);
+        };
+        try {
+          const posted = await commitProject(target, next, projectHashRef.current);
+          projectHashRef.current = posted.hash;
+          onProjectChange(posted.project, posted.hash);
+          clearIfUnchanged();
+          return `已写入 project.json（${posted.ms} ms）`;
+        } catch (error) {
+          clearIfUnchanged();
+          throw error;
+        }
+      });
+      projectSaveQueue.current = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
     },
-    [target, hashes, onProjectChange],
+    [target, onProjectChange],
   );
 
   const addInstance = (proto: Prototype): void => {
     if (clip === null) return;
-    const next = addInstanceOf(clip, proto, project, t);
-    const added = next.instances[next.instances.length - 1];
-    session.commit(next, `加入 ${proto.kind}`);
-    if (added !== undefined) selectInstance(added.id);
+    try {
+      const next = addInstanceOf(clip, proto, project, t);
+      const added = next.instances[next.instances.length - 1];
+      session.commit(next, `加入 ${proto.kind}`);
+      if (added !== undefined) selectInstance(added.id);
+      setProblem(null);
+    } catch (error) {
+      setProblem(error instanceof EmptyMaterialError ? error.message : `加入 ${proto.kind} 失败：${messageOf(error)}`);
+    }
   };
 
   /** 加入剪辑区固有文字框（不依赖原型素材，数据在 instance.text 里）。 */
@@ -649,6 +750,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     session.commit(next, '加入文字框');
     if (added !== undefined) selectInstance(added.id);
     if (axis === 'main') setAxis('clip');
+    setProblem(null);
   };
 
   /** 加入剪辑区固有卡片（不依赖原型素材，数据在 instance.card 里）。 */
@@ -659,6 +761,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     session.commit(next, '加入卡片');
     if (added !== undefined) selectInstance(added.id);
     if (axis === 'main') setAxis('clip');
+    setProblem(null);
   };
 
   const applyPending = useCallback((next: PendingPose | null): void => {
@@ -679,6 +782,13 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     setPending(null);
     setCameraPending(null);
   }, []);
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(AUTO_IK_PREF_KEY, autoIk ? '1' : '0');
+    } catch {
+      /* 隐私模式禁用 storage 时只当前会话生效 */
+    }
+  }, [autoIk]);
 
   const selectedInside =
     selected !== null && t >= selected.existence.at - 1e-9 && t <= selected.existence.at + selected.existence.dur + 1e-9;
@@ -750,6 +860,49 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const banner = problem ?? session.error;
   const firstFile = project.clips[0]?.file ?? null;
 
+  // 实测控制面（dev only）：`window.CLIPLAB`。每次渲染重挂，闭包都拿当前会话与最新最写盘链。
+  useClipLab({
+    project,
+    prototypes,
+    file,
+    axis,
+    loading: session.loading,
+    status: session.status,
+    error: session.error,
+    problem,
+    t,
+    playing,
+    selectedId,
+    selectedBoneId,
+    selectedKey,
+    cameraSelected,
+    selectedCameraKey,
+    cameraFixed,
+    autoKey,
+    autoIk,
+    pending,
+    cameraPending,
+    session,
+    setT,
+    setPlaying,
+    setAxis,
+    selectInstance,
+    selectCamera,
+    selectCameraKey,
+    setSelectedKey,
+    setSelectedBoneId,
+    setPending: applyPending,
+    setCameraPending,
+    toggleAutoKey,
+    setAutoIk,
+    setClipPreview,
+    setProjectPreview: previewProject,
+    saveProject,
+    createClip,
+    enterClip,
+    setProblem,
+  });
+
   return (
     <div
       className="clip-app"
@@ -792,40 +945,56 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
             <div className="clip-left-head">
               <span>实例</span>
-              <span className="clip-left-count">{clip?.instances.length ?? 0}</span>
+              <span className="clip-left-count">{shownClip?.instances.length ?? 0}</span>
             </div>
-            {clip === null ? (
+            {shownClip === null ? (
               <p className="clip-left-empty">{session.loading ? '读取中…' : '选一段剪辑'}</p>
-            ) : clip.instances.length === 0 ? (
+            ) : shownClip.instances.length === 0 ? (
               <p className="clip-left-empty">空片段：下面加一个素材</p>
             ) : (
               <ul className="clip-inst-list">
-                {clip.instances.map((instance) => (
-                  <li key={instance.id}>
-                    <button
-                      type="button"
-                      className={instance.id === selectedId ? 'on' : ''}
-                      title="选中并把画布适配到它"
-                      onClick={() => selectInstance(instance.id, true)}
-                    >
-                      <span className="clip-inst-name">{instance.id}</span>
-                      <span className="clip-inst-time">
-                        {instance.existence.at.toFixed(2)}–{(instance.existence.at + instance.existence.dur).toFixed(2)}s
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="clip-inst-goto"
-                      title="把播放头放到它的起点"
-                      onClick={() => {
-                        selectInstance(instance.id);
-                        setT(instance.existence.at);
-                      }}
-                    >
-                      →
-                    </button>
-                  </li>
-                ))}
+                {shownClip.instances.map((instance) => {
+                  const issue = materialIssueOf(instance, prototypeByKind.get(instance.proto));
+                  return (
+                    <li key={instance.id}>
+                      <button
+                        type="button"
+                        className={instance.id === selectedId ? 'on' : ''}
+                        title={
+                          issue === null
+                            ? '选中并把画布适配到它'
+                            : `${issue.label}：${issue.detail}`
+                        }
+                        onClick={() => selectInstance(instance.id, true)}
+                      >
+                        <span className="clip-inst-name">{instance.id}</span>
+                        {issue === null ? null : (
+                          <span
+                            className={`clip-inst-warn clip-inst-warn-${issue.kind}`}
+                            data-testid="instance-material-issue"
+                            data-kind={issue.kind}
+                          >
+                            {issue.kind === 'missing' ? '丢失' : '空'}
+                          </span>
+                        )}
+                        <span className="clip-inst-time">
+                          {instance.existence.at.toFixed(2)}–{(instance.existence.at + instance.existence.dur).toFixed(2)}s
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="clip-inst-goto"
+                        title="把播放头放到它的起点"
+                        onClick={() => {
+                          selectInstance(instance.id);
+                          setT(instance.existence.at);
+                        }}
+                      >
+                        →
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
@@ -872,21 +1041,36 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
               <p className="clip-left-empty">工程里还没有其他原型素材：可以去绘画台做一份，或直接用上面的固有素材。</p>
             ) : (
               <ul className="clip-proto-list" data-testid="other-materials">
-                {prototypes.map((proto) => (
-                  <li key={proto.kind}>
-                    <button
-                      type="button"
-                      title={`加一个 ${proto.kind} 实例（存在块从播放头开始 2s，居中落在画幅里）`}
-                      disabled={clip === null}
-                      onClick={() => addInstance(proto)}
-                    >
-                      <span className={`clip-dot clip-dot-${proto.engine}`} />
-                      <span className="clip-inst-name">{proto.kind}</span>
-                      <span className="clip-proto-engine">{proto.engine}</span>
-                      <span className="clip-proto-add">＋</span>
-                    </button>
-                  </li>
-                ))}
+                {prototypes.map((proto) => {
+                  const empty = emptyMaterialReason(proto);
+                  return (
+                    <li key={proto.kind}>
+                      <button
+                        type="button"
+                        className={empty === null ? undefined : 'clip-proto-empty'}
+                        data-testid={`material-${proto.kind}`}
+                        data-empty={empty === null ? '0' : '1'}
+                        title={
+                          empty === null
+                            ? `加一个 ${proto.kind} 实例（存在块从播放头开始 2s，居中落在画幅里）`
+                            : `空素材：素材「${proto.kind}」${empty}，加入会被拦截；请先去绘画台给它补上图形。`
+                        }
+                        disabled={clip === null}
+                        onClick={() => addInstance(proto)}
+                      >
+                        <span className={`clip-dot clip-dot-${proto.engine}`} />
+                        <span className="clip-inst-name">{proto.kind}</span>
+                        {empty === null ? null : (
+                          <span className="clip-proto-warn" data-testid="material-empty-tag">
+                            空
+                          </span>
+                        )}
+                        <span className="clip-proto-engine">{proto.engine}</span>
+                        <span className="clip-proto-add">＋</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
@@ -910,7 +1094,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
             {banner}
           </div>
         )}
-        {clip === null && axis !== 'main' ? (
+        {shownClip === null && axis !== 'main' ? (
           <div className="clip-stage">
             <div className="clip-stage-empty">
               {project.clips.length === 0 ? '先新建一个片段' : session.loading ? '读取中…' : '这一段读不进来'}
@@ -934,7 +1118,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 {playing ? '暂停' : '播放'}
               </button>
               <span className="clip-toolbar-time">
-                {clip === null ? '—' : `${t.toFixed(2)} / ${clip.duration.toFixed(2)}s`}
+                {shownClip === null ? '—' : `${t.toFixed(2)} / ${shownClip.duration.toFixed(2)}s`}
               </span>
               <span className="clip-toolbar-grow" />
               <button type="button" className="clip-btn clip-btn-ghost" onClick={session.undo} title="回到上一版（Ctrl+Z，writer 的 .bak）">
@@ -950,15 +1134,15 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 </button>
               )}
             </div>
-            {clip === null ? (
+            {shownClip === null ? (
               <div className="clip-stage">
                 <div className="clip-stage-empty">读取中…</div>
               </div>
             ) : (
               <ClipStage
-                project={project}
+                project={shownProject}
                 prototypes={prototypes}
-                clip={clip}
+                clip={shownClip}
                 t={t}
                 selectedId={selectedId}
                 onSelect={(id) => selectInstance(id)}
@@ -968,11 +1152,14 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 }}
                 focus={focus}
                 onPreview={session.preview}
-                onCommit={session.commit}
+                onCommit={commitClip}
                 onSelectKey={setSelectedKey}
                 pending={pending}
                 onPending={applyPending}
                 autoKey={autoKey}
+                autoIk={autoIk}
+                selectedBone={selectedBoneId}
+                onSelectBone={setSelectedBoneId}
                 onInteract={() => setPlaying(false)}
                 cameraSelected={cameraSelected}
                 cameraFixed={cameraFixed}
@@ -982,7 +1169,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 onCameraPending={applyCameraPending}
               />
             )}
-            {axis === 'main' || clip !== null ? (
+            {axis === 'main' || shownClip !== null ? (
               <div className="clip-tl-dock" style={{ height: timelineH }} data-testid="timeline-dock">
                 <div
                   className="clip-tl-resize"
@@ -994,10 +1181,10 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                   onDoubleClick={() => setTimelineH(TL_DEFAULT)}
                 />
                 {axis === 'main' ? (
-                  <ClipMainAxis project={project} currentFile={file} meta={meta} onPick={pickClip} onEnter={enterClip} />
-                ) : clip === null ? null : (
+                  <ClipMainAxis project={shownProject} currentFile={file} meta={meta} onPick={pickClip} onEnter={enterClip} />
+                ) : shownClip === null ? null : (
                   <ClipTimeline
-                    clip={clip}
+                    clip={shownClip}
                     t={t}
                     selectedId={selectedId}
                     selectedKey={selectedKey}
@@ -1006,7 +1193,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                     onSelectKey={setSelectedKey}
                     onSeek={setT}
                     onPreview={session.preview}
-                    onCommit={session.commit}
+                    onCommit={commitClip}
                     onBackToMain={backToMain}
                     cameraSelected={cameraSelected}
                     selectedCameraKey={selectedCameraKey}
@@ -1046,22 +1233,25 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
         className={rightOpen ? 'clip-right' : 'clip-right collapsed'}
         style={rightOpen ? { width: rightW } : undefined}
       >
-        {!rightOpen ? null : clip === null ? (
+        {!rightOpen ? null : shownClip === null ? (
           <ClipPanel
-            clip={clip}
-            project={project}
+            clip={shownClip}
+            project={shownProject}
             isFirst={file !== null && file === firstFile}
-            onClipCommit={session.commit}
+            onClipCommit={commitClip}
             onProjectCommit={saveProject}
+            onClipPreview={setClipPreview}
+            onProjectPreview={previewProject}
             onCollapse={toggleRight}
           />
         ) : cameraSelected ? (
           <CameraInspector
-            clip={clip}
-            project={project}
+            clip={shownClip}
+            project={shownProject}
             t={t}
             onSeek={setT}
-            onCommit={session.commit}
+            onCommit={commitClip}
+            onPreview={setClipPreview}
             selectedKey={selectedCameraKey}
             onSelectKey={setSelectedCameraKey}
             pending={cameraPending}
@@ -1073,27 +1263,34 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
           />
         ) : selected === null ? (
           <ClipPanel
-            clip={clip}
-            project={project}
+            clip={shownClip}
+            project={shownProject}
             isFirst={file !== null && file === firstFile}
-            onClipCommit={session.commit}
+            onClipCommit={commitClip}
             onProjectCommit={saveProject}
+            onClipPreview={setClipPreview}
+            onProjectPreview={previewProject}
             onCollapse={toggleRight}
           />
         ) : (
           <ClipInspector
-            clip={clip}
+            clip={shownClip}
             instance={selected}
             prototype={selectedPrototype}
-            frameCenter={{ x: project.output.w / 2, y: project.output.h / 2 }}
+            frameCenter={{ x: shownProject.output.w / 2, y: shownProject.output.h / 2 }}
             t={t}
             onSeek={setT}
-            onCommit={session.commit}
+            onCommit={commitClip}
+            onPreview={setClipPreview}
             selectedKey={selectedKey}
             onSelectKey={setSelectedKey}
             pending={pending}
             onPending={applyPending}
             autoKey={autoKey}
+            autoIk={autoIk}
+            onToggleAutoIk={setAutoIk}
+            selectedBone={selectedBoneId}
+            onSelectBone={setSelectedBoneId}
             onCollapse={toggleRight}
             onFocusCamera={focusCameraOnSelected}
           />

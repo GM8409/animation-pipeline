@@ -2,11 +2,12 @@
 //
 // 待定实例只在 React 里存在，`proto.json` 到「完成」才写；「取消」直接丢，不在撤销栈留空记录。
 import { useState } from 'react';
+import type { Box } from '../../../contract/types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { BoneEditHandle } from './useBoneEdit.ts';
 import { CREATE_DEFAULTS } from '../ops/paint-create.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
-import { nameNewPart, nextPartIdOf, rebuildPending, withPendingPart } from '../ops/paint-pending.ts';
+import { nameNewPart, nextPartIdOf, rebuildPending, reboxPending, rotatePending, scalePending, withPendingPart } from '../ops/paint-pending.ts';
 import type { CreateSource, PendingCreate } from '../ops/paint-pending.ts';
 
 interface SceneLike {
@@ -62,5 +63,16 @@ export function usePaintCreateSession<T extends SceneLike>(
     ? { ...baseScene, found: { ...baseScene.found, proto: withPendingPart(baseScene.found.proto, pending) } }
     : baseScene;
 
-  return { createOpts, setCreateOpt, pending, setPending, beginPending, commitPending, cancelPending, pendingScene };
+  const updatePending = (id: string, transform: (prev: PendingCreate) => PendingCreate): boolean => {
+    if (pending === null || pending.id !== id) return false;
+    setPending((prev) => (prev !== null && prev.id === id ? transform(prev) : prev));
+    return true;
+  };
+  const movePendingBox = (id: string, box: Box): boolean => updatePending(id, (prev) => reboxPending(prev, box));
+  const rotatePendingPart = (id: string, deg: number, origin: readonly [number, number]): boolean =>
+    updatePending(id, (prev) => rotatePending(prev, deg, origin));
+  const scalePendingPart = (id: string, factor: number, origin: readonly [number, number]): boolean =>
+    updatePending(id, (prev) => scalePending(prev, factor, origin));
+
+  return { createOpts, setCreateOpt, pending, setPending, beginPending, commitPending, cancelPending, pendingScene, movePendingBox, rotatePendingPart, scalePendingPart };
 }

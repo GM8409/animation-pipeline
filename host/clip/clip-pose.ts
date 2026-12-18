@@ -56,6 +56,19 @@ export function pendingBaseEdit(
   return { instanceId: instance.id, localT, base, bones: here?.bones ?? {} };
 }
 
+/** 在当前预览（没有就从求值结果起）上改一组骨的角度（FK 单骨 / IK 整链共用）。 */
+export function pendingBonesEdit(
+  pending: PendingPose | null,
+  instance: ClipInstance,
+  localT: number,
+  patch: Readonly<Record<string, number>>,
+  fallbackBase: CoreTransform,
+): PendingPose {
+  const here = pendingAt(pending, instance.id, localT);
+  const bones = { ...(here?.bones ?? {}), ...patch };
+  return { instanceId: instance.id, localT, base: here?.base ?? fallbackBase, bones };
+}
+
 /** 在当前预览（没有就从求值结果起）上改一根骨的角度。 */
 export function pendingBoneEdit(
   pending: PendingPose | null,
@@ -65,9 +78,7 @@ export function pendingBoneEdit(
   value: number,
   fallbackBase: CoreTransform,
 ): PendingPose {
-  const here = pendingAt(pending, instance.id, localT);
-  const bones = { ...(here?.bones ?? {}), [boneId]: value };
-  return { instanceId: instance.id, localT, base: here?.base ?? fallbackBase, bones };
+  return pendingBonesEdit(pending, instance, localT, { [boneId]: value }, fallbackBase);
 }
 
 /**

@@ -18,13 +18,25 @@ export interface ClipPanelProps {
   readonly isFirst?: boolean;
   readonly onClipCommit: (next: ClipCore, note: string) => void;
   readonly onProjectCommit: (next: Project) => Promise<string>;
+  /** 右栏数值输入实时预览（不落盘）：传下一份 clip / project，`null` 撤掉预览。 */
+  readonly onClipPreview?: (next: ClipCore | null) => void;
+  readonly onProjectPreview?: (next: Project | null) => void;
   /** 收起右栏（按钮放在面板顶部）。 */
   readonly onCollapse?: () => void;
 }
 
 type Where = 'clip' | 'project';
 
-export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProjectCommit, onCollapse }: ClipPanelProps) {
+export function ClipPanel({
+  clip,
+  project,
+  isFirst = false,
+  onClipCommit,
+  onProjectCommit,
+  onClipPreview,
+  onProjectPreview,
+  onCollapse,
+}: ClipPanelProps) {
   const [notice, setNotice] = useState<{ where: Where; text: string } | null>(null);
   const [receipt, setReceipt] = useState('');
   const clipId = clip?.id ?? '';
@@ -35,25 +47,48 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
     setReceipt('');
   }, [clipId]);
 
-  const runClip = (make: () => ClipCore, note: string): void => {
+  const runClip = (make: () => ClipCore, note: string): boolean => {
     try {
       const next = make();
       setNotice(null);
       onClipCommit(next, note);
+      return true;
     } catch (error) {
       if (!(error instanceof CoreEditError)) throw error;
+      onClipPreview?.(null);
       setNotice({ where: 'clip', text: error.message });
+      return false;
     }
   };
 
-  const runProject = (make: () => Project): void => {
+  /** 输入中的实时预览：只把合法中间态交给上层改内存，不写盘；不合法就保持上一份合法预览。 */
+  const previewClip = (make: () => ClipCore): void => {
+    if (onClipPreview === undefined) return;
+    try {
+      onClipPreview(make());
+    } catch (error) {
+      if (!(error instanceof CoreEditError)) throw error;
+    }
+  };
+
+  const previewProject = (make: () => Project): void => {
+    if (onProjectPreview === undefined) return;
+    try {
+      onProjectPreview(make());
+    } catch (error) {
+      if (!(error instanceof ProjectEditError)) throw error;
+    }
+  };
+
+  const runProject = (make: () => Project): boolean => {
     let next: Project;
     try {
       next = make();
     } catch (error) {
       if (error instanceof ProjectEditError) {
+        onProjectPreview?.(null);
         setNotice({ where: 'project', text: error.message });
-        return;
+        return false;
       }
       throw error;
     }
@@ -64,6 +99,7 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
       .catch((error: unknown) => {
         setNotice({ where: 'project', text: error instanceof Error ? error.message : String(error) });
       });
+    return true;
   };
 
   if (clip === null) {
@@ -108,6 +144,8 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
             step={0.5}
             min={MIN_DUR}
             title="整段片子的长度（秒）"
+            onPreview={(next) => previewClip(() => patchClipDuration(clip, next))}
+            onCancel={() => onClipPreview?.(null)}
             onCommit={(next) => runClip(() => patchClipDuration(clip, next), `片段时长 ${next}s`)}
           />
           <span className="ci-unit">s</span>
@@ -139,6 +177,8 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
               min={MIN_DUR}
               max={clip.duration}
               title="片尾最后多少秒淡出"
+              onPreview={(next) => previewClip(() => patchClipExit(clip, { kind: 'fade', dur: next }))}
+              onCancel={() => onClipPreview?.(null)}
               onCommit={(next) => runClip(() => patchClipExit(clip, { kind: 'fade', dur: next }), `出口渐出 ${next}s`)}
             />
             <span className="ci-unit">s</span>
@@ -188,10 +228,16 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
               max={clip.duration}
               disabled={isFirst}
               title="入口转场时长（秒）"
-              onCommit={(next) => {
+              onPreview={(next) => {
                 const kind = clip.transitionIn?.kind;
                 if (kind === undefined) return;
-                runClip(() => patchClipTransition(clip, { kind, dur: next }), `入口转场 ${next}s`);
+                previewClip(() => patchClipTransition(clip, { kind, dur: next }));
+              }}
+              onCancel={() => onClipPreview?.(null)}
+              onCommit={(next) => {
+                const kind = clip.transitionIn?.kind;
+                if (kind === undefined) return true;
+                return runClip(() => patchClipTransition(clip, { kind, dur: next }), `入口转场 ${next}s`);
               }}
             />
             <span className="ci-unit">s</span>
@@ -209,6 +255,8 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
             step={10}
             min={1}
             title="宽（像素）"
+            onPreview={(next) => previewProject(() => patchProjectOutput(project, next, project.output.h))}
+            onCancel={() => onProjectPreview?.(null)}
             onCommit={(next) => runProject(() => patchProjectOutput(project, next, project.output.h))}
           />
           <span className="ci-unit">×</span>
@@ -217,6 +265,8 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
             step={10}
             min={1}
             title="高（像素）"
+            onPreview={(next) => previewProject(() => patchProjectOutput(project, project.output.w, next))}
+            onCancel={() => onProjectPreview?.(null)}
             onCommit={(next) => runProject(() => patchProjectOutput(project, project.output.w, next))}
           />
           <span className="ci-unit">px</span>
@@ -229,6 +279,8 @@ export function ClipPanel({ clip, project, isFirst = false, onClipCommit, onProj
             min={1}
             max={240}
             title="输出帧率（帧/秒）"
+            onPreview={(next) => previewProject(() => patchProjectFps(project, next))}
+            onCancel={() => onProjectPreview?.(null)}
             onCommit={(next) => runProject(() => patchProjectFps(project, next))}
           />
           <span className="ci-unit">帧/秒</span>

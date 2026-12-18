@@ -121,7 +121,7 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     return true;
   };
   const preview = (ctx: CanvasRenderingContext2D, cam: Viewport): void => {
-    drawCreatePreview(ctx, cam, createTool, rectRef.current, polyRef.current);
+    drawCreatePreview(ctx, cam, createTool, rectRef.current, polyRef.current, createOpts);
   };
 
   useCreateKeys({ proto, bone, createTool, createOpts, finishKey, cancelKey, finish, cancel, onBackspace: popPoint });

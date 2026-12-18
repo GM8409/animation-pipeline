@@ -18,7 +18,7 @@ E:/miniconda3/python.exe -m pytest tests/behavior -q
 
 - **现场生成**：`writer` 在 pytest 临时目录写出最小空白工程（`project.json` + `prototypes/blank/proto.json`，0 骨 0 部件），起一份独立 writer（随机端口）。**不再拷贝 `projects/_m5check`**（那份正式工程会被手测改脏，不能当夹具）。每条用例开始前恢复为干净空白工程。
 - `vite`：5199 上有一份就用它；没有就自己起（必须 `--host`，否则只监听 `::1`）。
-- `app`：每条用例一张新 page（1440×900，用户窗口约 1454 CSS 宽），收 console error / pageerror；URL 带 `?root=<临时工程>&writer=<临时 writer>&proto=blank`。
+- `app`：每条用例一张新 page（1440×900，用户窗口约 1454 CSS 宽），收 console error / pageerror；URL 带 `?root=<临时工程>&writer=<临时 writer>&proto=blank`。外壳默认落在剪辑区，夹具用 `localStorage.anim.area = 'paint'` 固定到绘画台（等同手点顶栏「绘画台」）。
 
 只读工具（`conftest.py`）：`state(page)`、`parts(page)`、`view(page)`、`edit_view(page)`、`disk(writer, kind="blank")`、`disk_part(writer, part_id, kind="blank")`。
 
@@ -33,10 +33,18 @@ E:/miniconda3/python.exe -m pytest tests/behavior -q
 | `create_instance(page, kind="rect", pts=None, proto=None)` | 按规格创建（rect/circle/line/poly，默认 120×80 矩形）→ 等待定件 → 提交落盘，返回 part id |
 | `add_bone_chain(page, count=2, root_len=None)` | 对象态加一条骨链（根 + 子骨），返回骨 id 列表（已落盘） |
 | `relations_of(page, part_id)` | 读实例骨关系：`{bone: 基准骨, binds: [全部绑定骨]}` |
+| `part_of(page, part_id)` | 读一块实例的 `PAINTLAB.parts()` 快照（含 `box` / `points` / `strokes` / `binds`） |
 | `bind(page, part_id, bone_id)` | 追加绑定（同链多骨累积，跨链拒绝；几何保持），等关系生效 |
+| `paint_strokes(page, strokes, color=..., width=..., alpha=..., part=...)` | agent 工具注入一批手绘笔迹并等落盘；缺省新建手绘件，`part=id` 追加到已有件 |
+| `set_pose(page, pose)` / `reset_pose(page)` | 整表设置 / 复位会话姿态（骨 id → 增量度，不写盘），等 `PAINTLAB.pose()` 回读一致 |
+| `set_ik(page, root_bone)` / `solve_ik(page, x, y)` | 设 IK 链 / 解算链尾到目标点（素材局部坐标），等回读一致 |
 | `build_fixture(page, instances=..., bones=..., binds=...)` | 组合：新建原型 + N 个实例 + M 节骨链 + 若干绑定 |
 
-`window.PAINTLAB`（`host/paint/paint-lab.ts`，仅 dev）本轮补齐：`newProto()`、`open(kind)`、`bones()`（骨结构 + 静息世界骨段）、`editBone(change)`、`addRoot()`、`addChild(parentId, len?)`、`parts()` 每项带 `bone`（基准骨）与 `binds`（全部关系）；`bind` / `unbind` 返回 `Promise<boolean>`（等写盘结果）。`create` 仍是「待定件返回 id → 等 pending 上屏 → `commit()`」两步，辅助函数封装好。
+`window.PAINTLAB`（`host/paint/paint-lab.ts`，仅 dev）本轮补齐 agent 工具面（实现拆在 `host/paint/lab/`）：`newProto()`、`open(kind)`、`bones()`（骨结构 + 静息世界骨段）、`posedBones()`（当前姿态世界骨段）、`editBone(change)`、`addRoot()`、`addChild(parentId, len?)`、`parts()` 每项带 `bone`（基准骨）、`binds`（全部关系）与 `strokes`（笔迹条数）；`bind` / `unbind` 返回 `Promise<boolean>`（等写盘结果）。`create` 仍是「待定件返回 id → 等 pending 上屏 → `commit()`」两步，辅助函数封装好。新增工具分三组：
+
+- 几何点 / 边：`addPoint`、`connectPoints`、`insertPoint`、`movePoint`、`deletePoint`、`deleteEdge`、`fillEdges`、`cutHole`、`selectPoints`、`faces`、`styleMany`；`setPoints` / `subdivide` 改为返回 `Promise<boolean>`。
+- 手绘：`brush()`、`setBrush({color,width,alpha,eraser})`、`brushToggle()`、`paintStroke(points, opts?)`、`paintStrokes(strokes, opts?)`；点坐标是素材局部坐标，缺省按当前 UI 口径新建 / 追加，与坞里「完成」共用 `onBrushCommit`。
+- 姿态 / IK：`pose()`、`setPose(map)`、`resetPose()`、`ik()`、`setIk(rootId?)`、`clearIk()`、`toggleIk()`、`ikSolve(x, y)`；姿态只在会话、不写盘，IK 链通过 `figEdit` 的 `ik` 落盘。
 
 ## 用例清单
 
@@ -51,7 +59,10 @@ E:/miniconda3/python.exe -m pytest tests/behavior -q
 | | `test_object_fit_includes_whole_bone_chain` | 对象态 fit 纳入骨架：两节骨链两端都在画布视口内 |
 | `test_paint_flow.py` | `test_create_rect` / `test_create_dock_flow` / `test_edit_fit_only_on_fresh_entry` / `test_solid_preview` | 创建矩形、创建坞三步、首进编辑 fit / 带草稿恢复视角、实色预览 |
 | `test_paint_create_points.py` | 3 条 | 待定矩形 / 圆形顶点随选项重建；对象态不画编辑点 |
+| `test_paint_agent_ops.py` | 7 条 | **原能力 vs agent 工具操作成对验收**：点加/插/删（真实 UI 按钮 + 画布点击 vs 工具方法）、删边/连线/回填面、挖洞（真实 UI Shift 点选内环边 + 删除内面 vs `cutHole`）、手绘（UI 画笔 vs `paintStroke`）、手绘开关（UI 工具条按钮 vs `brushToggle`，含橡皮档复位与按钮 on 态）、姿态 FK / IK 拖尾（UI 拖骨 vs `setPose` / `ikSolve`）、批量上色（逐块 `style` vs `styleMany`）；同时打印两边实测耗时 |
 | `test_paint_writes.py` | 4 条 | 滑块预览不写盘 / 松手恰好写 1 次 / 失焦不补写；`WriteWatch` 自检（空白工程现场造件再选） |
+
+> 替换验证：`test_paint_flow.py::test_edit_fit_only_on_fresh_entry` 里原来用 `PAINTLAB.setPoints` 整表替换挪点，已替换为 `PAINTLAB.movePoint(id, 0, p)`；整条用例断言不变且通过（2026-12-19）。
 
 ## 废弃的旧测试 → `legacy/`（2026-12-17）
 

@@ -5,7 +5,8 @@
 import type { Viewport } from '../../viewport.ts';
 import { drawRectPreview } from './paint-overlay.ts';
 import { drawBonePreview, drawDraftDots, drawEllipsePreview, drawPolyPreview, drawSnapMark } from './paint-create-overlay.ts';
-import type { PaintCreateTool } from '../ops/paint-create.ts';
+import { dragEndOf } from '../ops/paint-create.ts';
+import type { CreateOptions, PaintCreateTool } from '../ops/paint-create.ts';
 import type { PolyDraft, RectDraft } from './paint-create-draft.ts';
 
 export function drawCreatePreview(
@@ -14,10 +15,14 @@ export function drawCreatePreview(
   tool: PaintCreateTool | null,
   rect: RectDraft | null,
   poly: PolyDraft | null,
+  opts: CreateOptions = {},
 ): void {
   if (rect !== null) {
     if (tool === 'circle') drawEllipsePreview(ctx, rect.a, rect.b, cam);
-    else drawRectPreview(ctx, rect.a, rect.b, cam);
+    else {
+      const [bx, by] = dragEndOf('rect', [rect.a.x, rect.a.y], [rect.b.x, rect.b.y], opts);
+      drawRectPreview(ctx, rect.a, { x: bx, y: by }, cam);
+    }
   }
   if (poly === null || poly.points.length === 0) return;
   const path = [...poly.points, ...(poly.hover === null ? [] : [poly.hover])];

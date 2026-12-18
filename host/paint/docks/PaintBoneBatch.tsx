@@ -5,6 +5,7 @@
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 import { multiRangeOf } from '../../../runtime/weights.ts';
+import { DockSection } from '../../components/dock/DockSection.tsx';
 import { RadiusInput } from './RadiusInput.tsx';
 
 export interface PaintBoneBatchProps {
@@ -37,51 +38,48 @@ export function PaintBoneBatch({ proto, bones, onEdit, onEditLive, onEditEnd, sh
     else onEditLive(change, 'wtRAll');
   };
   return (
-    <details className="dock-sect" open data-testid="paint-bone-batch-sect">
-      <summary>骨架共同能力</summary>
-      <div className="dock-sect-b">
-        <div className="row">
-          <span>作用对象</span>
-          <b data-testid="paint-bone-batch-count">
-            {bones.length > 0 ? `${bones.length} 根骨` : '—'}
-          </b>
-        </div>
-        <label className="row">
-          <span>影响半径</span>
-          <RadiusInput
-            value={mixed ? null : (radii[0] ?? 0)}
-            disabled={!enabled}
-            testId="paint-bone-batch-radius"
-            placeholder={mixed ? '多值' : undefined}
-            title={enabled ? '统一设置选中骨的影响半径；0 表示刚性绑定' : applyReason}
-            onLive={previewRadius}
-            onEnd={onEditEnd}
-          />
-        </label>
-        <label className="row">
-          <span>显示缓冲区</span>
-          <input
-            type="checkbox"
-            data-testid="paint-bone-batch-buffer"
-            checked={showBuffer}
-            onChange={(event) => onShowBuffer(event.target.checked)}
-          />
-        </label>
-        <div className="btns">
-          <button
-            type="button"
-            data-testid="paint-bone-batch-apply"
-            disabled={!enabled || rangedEmpty || count === 0}
-            title={applyReason}
-            onClick={apply}
-          >
-            应用半径
-          </button>
-        </div>
-        <p className="note">
-          应用 = 按半径把选中的每根骨写进它绑定实例的点，半径外摘掉这根骨；取消选择不会清掉缓冲区勾选。
-        </p>
+    <DockSection title="骨架共同能力" defaultOpen testId="paint-bone-batch-sect">
+      <div className="row">
+        <span>作用对象</span>
+        <b data-testid="paint-bone-batch-count">
+          {bones.length > 0 ? `${bones.length} 根骨` : '—'}
+        </b>
       </div>
-    </details>
+      <label className="row">
+        <span>影响半径</span>
+        <RadiusInput
+          value={mixed ? null : (radii[0] ?? 0)}
+          disabled={!enabled}
+          testId="paint-bone-batch-radius"
+          placeholder={mixed ? '多值' : undefined}
+          title={enabled ? '统一设置选中骨的影响半径；0 表示刚性绑定' : applyReason}
+          onLive={previewRadius}
+          onEnd={onEditEnd}
+        />
+      </label>
+      <label className="row">
+        <span>显示缓冲区</span>
+        <input
+          type="checkbox"
+          data-testid="paint-bone-batch-buffer"
+          checked={showBuffer}
+          onChange={(event) => onShowBuffer(event.target.checked)}
+        />
+      </label>
+      <div className="btns">
+        <button
+          type="button"
+          data-testid="paint-bone-batch-apply"
+          disabled={!enabled || rangedEmpty || count === 0}
+          title={applyReason}
+          onClick={apply}
+        >
+          应用半径
+        </button>
+      </div>
+      <p className="note">
+        应用 = 按半径把选中的每根骨写进它绑定实例的点，半径外摘掉这根骨；取消选择不会清掉缓冲区勾选。
+      </p>
+    </DockSection>
   );
 }

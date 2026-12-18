@@ -310,8 +310,8 @@ export function drawFig(
       raster.mesh(mesh.points, mesh.faces, mesh.wires, {
         fill: paint.fill ?? '#000000',
         stroke: paint.stroke,
-        // 原来在 `scale(unit)` 下画，线宽也是原型单位；点已经乘过 unit，这里跟着乘。
-        lineWidth: (paint.lineWidth ?? 1) * unit,
+        // 样式描边是渲染口径：传屏幕 CSS px，不乘 unit、不跟世界/相机缩放走。
+        lineWidthPx: paint.lineWidth ?? 1,
       });
       raster.restore();
       continue;

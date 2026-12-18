@@ -24,7 +24,31 @@ function releaseScratch(): void {
   scratchDepth = Math.max(0, scratchDepth - 1);
 }
 
-export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
+/**
+ * 屏幕 CSS 像素 → 当前用户单位。
+ * `cssScale` 是画布基础变换（CSS px → 后备像素）的缩放，例如 dpr；当前变换已经叠了
+ * 世界/相机缩放，所以 px 线宽要乘 `cssScale` 再除以当前总缩放，最终落到屏幕仍是恒定 CSS px。
+ */
+function pxLineWidth(ctx: CanvasRenderingContext2D, px: number, cssScale: number): number {
+  const m = ctx.getTransform();
+  const scale = Math.hypot(m.a, m.b);
+  const width = Math.max(0.6, px);
+  return scale > 0 ? (width * cssScale) / scale : width;
+}
+
+/** `lineWidthPx` 优先；否则退回当前坐标系单位的旧 `lineWidth`。 */
+function strokeWidthOf(
+  ctx: CanvasRenderingContext2D,
+  paint: { readonly lineWidth?: number; readonly lineWidthPx?: number },
+  cssScale: number,
+  fallback: number,
+  min: number,
+): number {
+  if (paint.lineWidthPx !== undefined) return pxLineWidth(ctx, paint.lineWidthPx, cssScale);
+  return Math.max(min, paint.lineWidth ?? fallback);
+}
+
+export function contextRaster(ctx: CanvasRenderingContext2D, cssScale = 1): Raster {
   return {
     save: () => ctx.save(),
     restore: () => ctx.restore(),
@@ -45,7 +69,7 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
         sctx.globalCompositeOperation = 'source-over';
         sctx.clearRect(0, 0, scratch.width, scratch.height);
         sctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-        draw(contextRaster(sctx));
+        draw(contextRaster(sctx, cssScale));
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(scratch, 0, 0);
@@ -83,14 +107,16 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
       }
       if (paint.stroke !== undefined) {
         ctx.strokeStyle = paint.stroke;
-        ctx.lineWidth = paint.lineWidth ?? 1;
+        ctx.lineWidth = paint.lineWidthPx !== undefined
+          ? pxLineWidth(ctx, paint.lineWidthPx, cssScale)
+          : (paint.lineWidth ?? 1);
         // 一笔一条 path 时转角靠 join 补、笔首笔尾靠 cap 圆；与 draw 的观感一致。
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.stroke(path);
       }
     },
-    mesh: (...args) => paintMesh(ctx, ...args),
+    mesh: (...args) => paintMesh(ctx, cssScale, ...args),
     text: (text, x, y, opts) => {
       ctx.font = opts.font;
       ctx.fillStyle = opts.color;
@@ -108,7 +134,7 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
 type MeshArgs = Parameters<Raster['mesh']>;
 
 /** 面按 evenodd 填/描；没填也没描时给一条可见轮廓；最后画不闭合的线。 */
-function paintMesh(ctx: CanvasRenderingContext2D, ...args: MeshArgs): void {
+function paintMesh(ctx: CanvasRenderingContext2D, cssScale: number, ...args: MeshArgs): void {
   const [points, faces, wires, paint] = args;
   const trace = (indices: readonly number[]): void => {
     const first = points[indices[0]!];
@@ -130,7 +156,7 @@ function paintMesh(ctx: CanvasRenderingContext2D, ...args: MeshArgs): void {
     }
     if (paint.stroke !== undefined) {
       ctx.strokeStyle = paint.stroke;
-      ctx.lineWidth = Math.max(0.6, paint.lineWidth ?? 1);
+      ctx.lineWidth = strokeWidthOf(ctx, paint, cssScale, 1, 0.6);
       ctx.stroke();
     } else if (paint.fill === undefined) {
       // 没填也没描：给一条可见的轮廓，否则空面在画布上等于消失（draw 同此）。
@@ -141,7 +167,9 @@ function paintMesh(ctx: CanvasRenderingContext2D, ...args: MeshArgs): void {
   }
   if (wires.length === 0) return;
   ctx.strokeStyle = paint.stroke ?? 'rgba(150,170,200,.55)';
-  ctx.lineWidth = paint.stroke === undefined ? 1 : Math.max(0.6, paint.lineWidth ?? 1);
+  ctx.lineWidth = paint.stroke === undefined
+    ? 1
+    : strokeWidthOf(ctx, paint, cssScale, 1, 0.6);
   for (const [a, b] of wires) {
     const pa = points[a];
     const pb = points[b];

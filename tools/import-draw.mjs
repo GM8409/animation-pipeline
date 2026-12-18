@@ -9,7 +9,8 @@
 //     --project 缺省按 tools/project.mjs 的规则（位置参数 / cwd）
 //     --kind    缺省取文件里的 kind
 //
-// **只搬骨架**：draw 的 shape → 我们的 parts/box 是迁移的活（M5），这里不假装做完。
+// 整份 draw 角色工程（layers / skeleton）搬骨 + 层 + 部件 + 权重 + IK；只有顶层
+// bones/sockets 的旧 rig 文件仍只搬骨架（`parts` 留空）。
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs, resolveProject } from './project.mjs';
@@ -26,7 +27,7 @@ async function main() {
   const { root } = resolveProject(['node', 'import-draw', ...(flags.project ? ['--project', flags.project] : [])]);
   const draw = JSON.parse(readFileSync(path.resolve(file), 'utf8'));
   const result = await importDrawProto(root, { kind: flags.kind, draw });
-  console.log(`导入完成：${result.kind} → ${result.file}（${result.bones} 根骨，部件留空待迁移）`);
+  console.log(`导入完成：${result.kind} → ${result.file}（${result.bones} 根骨，${result.parts} 个部件，${result.layers} 层）`);
 }
 
 await main();

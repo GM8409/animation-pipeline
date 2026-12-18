@@ -25,6 +25,8 @@ export interface PaintSelection {
   readonly clearSelection: () => void;
   /** 宿主把"当前可见的部件 id 表"同步进来（编辑态是草稿表）；传 null 回落已提交版本。 */
   readonly syncParts: (ids: readonly string[] | null) => void;
+  /** 同 `syncParts`：编辑态草稿新增/删除骨时，选择集剪枝以草稿骨表为准，不能拿已提交版本把新骨立刻剔掉。 */
+  readonly syncBones: (ids: readonly string[] | null) => void;
 }
 
 /** Shift 加减选：在列表里就摘掉，不在就追加（draw 的 `toggleSelection`）。 */
@@ -189,6 +191,10 @@ export function usePaintSelection(
   const syncParts = (ids: readonly string[] | null): void => {
     liveParts.current = ids;
   };
+  const liveBones = useRef<readonly string[] | null>(null);
+  const syncBones = (ids: readonly string[] | null): void => {
+    liveBones.current = ids;
+  };
 
   useEffect(() => {
     if (found === null || found.proto.engine !== 'fig') return;
@@ -200,10 +206,10 @@ export function usePaintSelection(
       const fallback = liveParts.current?.[0];
       if (keepParts.length === 0 && fallback !== undefined) pickParts([fallback], false);
     }
-    const boneIds = new Set(found.proto.bones.map((item) => item.id));
+    const boneIds = new Set(liveBones.current ?? found.proto.bones.map((item) => item.id));
     const keepBones = selBones.filter((id) => boneIds.has(id));
     if (keepBones.length !== selBones.length) pruneBones(keepBones);
   }, [found, selParts, selBones]);
 
-  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection, syncParts };
+  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection, syncParts, syncBones };
 }

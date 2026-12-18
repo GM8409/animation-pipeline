@@ -17,6 +17,12 @@ export function edgeDockActions(
 ): {
   readonly onHoleCut: () => void;
   readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
+  /** 细分实时会话：首次按默认段数立刻分，改段数从 `from` 基准重算，只占一步撤销。 */
+  readonly onSubdivideLive: (used: readonly Edge[], n: number, from?: From) => void;
+  /** 结束细分实时会话（「应用」）。 */
+  readonly onSubdivideEnd: () => void;
+  /** 取消细分实时会话（「取消」）：草稿还原到点「细分边」之前。 */
+  readonly onSubdivideCancel: () => void;
   readonly onFillEdges: () => void;
   readonly onDissolveEdges: () => void;
   readonly onDeleteEdge: () => void;
@@ -25,6 +31,8 @@ export function edgeDockActions(
   readonly onFilletFaces: (faces: readonly number[], pct: number, segs: number, from?: From) => void;
   /** 结束实时会话（「应用」）：下一次改圆角从当前几何重新起手。 */
   readonly onFilletEnd: () => void;
+  /** 取消实时会话（「取消」）：草稿还原到进入圆角面板之前。 */
+  readonly onFilletCancel: () => void;
   /** 「删除整面」：只删面，边全留成 wire。 */
   readonly onDeleteFace: () => void;
   /** 「删面清边」：面 + 只属于它的边一起清。 */
@@ -45,6 +53,14 @@ export function edgeDockActions(
       if (part !== null) actions.onSubdivide(part, used, n, from);
       clear();
     },
+    onSubdivideLive: (used, n, from) => {
+      if (part === null) return;
+      void actions.onSubdivideLive(part, used, n, from).then((ok) => {
+        if (ok) clear();
+      });
+    },
+    onSubdivideEnd: () => actions.onSubdivideEnd(),
+    onSubdivideCancel: () => actions.onSubdivideCancel(),
     onFillEdges: () => {
       if (part !== null) actions.onFillEdges(part, edges);
       clear();
@@ -75,6 +91,7 @@ export function edgeDockActions(
       });
     },
     onFilletEnd: () => actions.onFilletEnd(),
+    onFilletCancel: () => actions.onFilletCancel(),
     onDeleteFace: () => {
       if (part !== null && faces.length > 0) actions.onDeleteFace(part, faces);
       clearFace();

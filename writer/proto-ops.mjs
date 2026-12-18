@@ -9,7 +9,7 @@ import path from 'node:path';
 import { ProjectOpError } from './op-error.mjs';
 import { readProject } from './read.mjs';
 import { writeDoc } from './write.mjs';
-import { protoFromDrawRig } from './draw-import.mjs';
+import { protoFromDrawProject, protoFromDrawRig } from './draw-import.mjs';
 import {
   appendProto,
   checkProject,
@@ -105,8 +105,8 @@ export async function deleteProto(rootDir, { kind }) {
 
 /**
  * 导入一份 draw 骨架（M4-04）：`mirror` 骨/挂点展开、`limit` 取反，然后按 createProto 的
- * 纪律落盘——**只搬骨架，部件留空**（draw 的 shape → 我们的 `parts` + `box` 是迁移的活，
- * 放在 M5，不在这条里假装做完）。
+ * 纪律落盘——整份 draw 角色工程走 `protoFromDrawProject`（骨 + 层 + 部件 + 权重 + IK）；
+ * 只有顶层 bones/sockets 的旧 rig 文件仍走 `protoFromDrawRig`（`parts` 留空）。
  * @param {string} rootDir
  * @param {{ kind?: string, draw: any }} options `kind` 缺省取 `draw.kind`
  */
@@ -116,10 +116,20 @@ export async function importDrawProto(rootDir, { kind, draw }) {
   const taken = new Set(kindsOf(scene.project));
   const target = idOk((kind ?? draw?.kind ?? '').trim());
   if (taken.has(target)) protoError.taken(target);
-  const checked = protoFromDrawRig({ ...draw, kind: target });
+  const input = { ...draw, kind: target };
+  const checked = Array.isArray(draw?.layers) || draw?.skeleton !== undefined
+    ? protoFromDrawProject(input)
+    : protoFromDrawRig(input);
   if (!checked.ok) throw new ProjectOpError('draw 原型过不了 schema', checked.errors, 400);
   const dir = dirOf(root, target);
   await assertDirFree(dir);
   await commitProto(root, { kind: target, doc: checked.data, project: appendProto(scene.project, target), dir });
-  return { ok: true, kind: target, file: fileOf(target), bones: checked.data.bones.length };
+  return {
+    ok: true,
+    kind: target,
+    file: fileOf(target),
+    bones: checked.data.bones.length,
+    parts: checked.data.parts.length,
+    layers: checked.data.layers.length,
+  };
 }

@@ -19,6 +19,8 @@ export function addPartOf(
     readonly fill?: string | null;
     readonly stroke?: string | null;
     readonly tension?: number;
+    readonly rot?: number;
+    readonly pivot?: readonly [number, number];
   },
 ): FigProto {
   if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
@@ -54,6 +56,8 @@ export function addPartOf(
     name: edit.name ?? `矩形 ${proto.parts.length + 1}`,
     ...(edit.bone === null ? {} : { bone: edit.bone }),
     box: edit.box,
+    ...(edit.rot === undefined ? {} : { rot: edit.rot }),
+    ...(edit.pivot === undefined ? {} : { pivot: [edit.pivot[0], edit.pivot[1]] }),
     paint: {
       type: 'shape',
       points,

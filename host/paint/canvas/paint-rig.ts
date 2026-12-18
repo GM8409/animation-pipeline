@@ -1,5 +1,8 @@
-// 骨树框：选中骨（含子树）在世界里的 OBB + 拖动预览。口径与 draw 的 `rigBoxWorld` 一致：
-// 框朝向取子树根骨的静息角，各骨段端点投影进去取包围，再留 0.03 个素材单位的边。
+// 骨树框：选中骨（含子树）在世界里的 OBB + 拖动预览。
+// 常规情况：框朝向取子树根骨的静息角，各骨段端点投影进去取包围，再留 0.03 个素材单位的边。
+// 单根直骨 / 一排水平骨链的 OBB 高度会退化成 0（只剩 pad），柄全叠成一条线不好抓：
+// 这种过扁的框改成“骨树长轴就是矩形对角线”的细长矩形（短边 = 长边的 1/10），
+// 框依然以原包围盒中心为中心，既保持控制高度又不把整条骨链框地画得过大。
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import type { Obb } from './paint-canvas-rotate.ts';
 import { boneScopeOf, rigTransformOf } from '../../../runtime/interpreters/fig-rig.ts';
@@ -7,6 +10,8 @@ import type { RigSim } from '../../../runtime/interpreters/fig-rig.ts';
 import { DEG, framesOf } from '../../../runtime/interpreters/fig-frames.ts';
 
 const PAD = 0.03;
+/** 过扁骨树框的对角线矩形短/长比：1/10，保证 8 个柄在屏幕上有可抓的垂直间距。 */
+const FLAT_RATIO = 0.1;
 
 /** 子树 id（与 runtime 同一口径）：画框与命中都用它，别在画布再推一遍后代。 */
 export function rigScopeOf(proto: CanvasProto, selBones: readonly string[]): readonly string[] {
@@ -45,13 +50,34 @@ export function rigObbOf(proto: CanvasProto, scope: readonly string[]): Obb | nu
   }
   if (!Number.isFinite(u0)) return null;
   const pad = PAD * unit;
-  const cu = (u0 + u1) / 2;
-  const cv = (v0 + v1) / 2;
+  const x0 = u0 - pad;
+  const x1 = u1 + pad;
+  const y0 = v0 - pad;
+  const y1 = v1 + pad;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const cu = (x0 + x1) / 2;
+  const cv = (y0 + y1) / 2;
+  const diagonal = Math.hypot(w, h);
+  if (w > 0 && h >= 0 && h / w < FLAT_RATIO) {
+    // 对角线 = 骨树加 pad 后的包围盒对角线；矩形两边按 FLAT_RATIO 定，框轴相对根骨转一个小角度。
+    const long = diagonal / Math.sqrt(1 + FLAT_RATIO * FLAT_RATIO);
+    const short = long * FLAT_RATIO;
+    const tilt = Math.atan2(h, w) - Math.atan(FLAT_RATIO);
+    const rot = frame.ang + (tilt / DEG);
+    return {
+      cx: u.x * cu + v.x * cv,
+      cy: u.y * cu + v.y * cv,
+      hw: long / 2,
+      hh: short / 2,
+      rot,
+    };
+  }
   return {
     cx: u.x * cu + v.x * cv,
     cy: u.y * cu + v.y * cv,
-    hw: (u1 - u0) / 2 + pad,
-    hh: (v1 - v0) / 2 + pad,
+    hw: w / 2,
+    hh: h / 2,
     rot: frame.ang,
   };
 }

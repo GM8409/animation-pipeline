@@ -5,6 +5,7 @@
 //   · `shownSceneOf`：渲染 / 面板看到的那份 proto（编辑草稿 > 预览 > 已提交）；
 //   · `objectLiveEditOf`：滑块 `input` 时算新 proto 塞进预览，松手才把**一条**编辑写下去。
 import type { Prototype } from '../../../contract/schema/prototype.ts';
+import type { Box } from '../../../contract/types.ts';
 import { boneTreeOf, editBoneOf } from '../../../runtime/bones.ts';
 import { layerEditOf } from '../../../runtime/interpreters/layers.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
@@ -43,6 +44,11 @@ export interface LiveEdit {
   readonly onPartAlphaCommit: (part: string, alpha: number) => void;
   readonly onLayerPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   readonly onLayerCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
+  /** 数值输入：输入过程中只进预览替身，防抖到期 / 失焦再落一次盘（显示不等保存）。 */
+  readonly onBoxPreview: (part: string, box: Box) => void;
+  readonly onBoxCommit: (part: string, box: Box) => void;
+  readonly onRadiusPreview: (part: string, radius: number) => void;
+  readonly onRadiusCommit: (part: string, radius: number) => void;
   /** 滑杆（填充透明度 / 平滑）：拖动只进预览，松手一条 style 落盘（照 onPartAlpha 通道）。 */
   readonly onStylePreview: (part: string, style: StyleLive) => void;
   readonly onStyleCommit: (part: string, style: StyleLive) => void;
@@ -54,6 +60,8 @@ export function objectLiveEditOf(
   proto: Prototype | undefined,
   preview: PaintPreviewHandle,
   commit: {
+    readonly onBox: (part: string, box: Box) => void;
+    readonly onRadius: (part: string, radius: number) => void;
     readonly onPartAlpha: (part: string, alpha: number) => Promise<boolean>;
     readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => Promise<boolean>;
     readonly onLayerLiveEnd: () => void;
@@ -61,11 +69,45 @@ export function objectLiveEditOf(
   },
 ): LiveEdit {
   const fig = proto !== undefined && proto.engine === 'fig' ? proto : undefined;
+  /** 预览基于当前预览替身叠下去（同时输入多个字段时，后一个预览不会把前一个盖掉）。 */
+  const previewFig = (): typeof fig => {
+    if (kind !== null && preview.kind === kind && preview.proto?.engine === 'fig') return preview.proto;
+    return fig;
+  };
+  const showPreview = (change: Parameters<typeof editBoneOf>[1]): void => {
+    const base = previewFig();
+    if (base === undefined || kind === null) return;
+    const out = editBoneOf(base, change);
+    if (out !== null) preview.show(kind, out.proto);
+  };
   const paintOf = (part: string) => {
     const target = fig?.parts.find((item) => item.id === part);
     return target?.paint.type === 'shape' ? target.paint : undefined;
   };
   return {
+    onBoxPreview: (part, box) => showPreview({ k: 'box', part, box }),
+    onBoxCommit: (part, box) => {
+      const target = fig?.parts.find((item) => item.id === part);
+      if (target === undefined) return;
+      const cur = target.box;
+      if (cur.x === box.x && cur.y === box.y && cur.w === box.w && cur.h === box.h) {
+        preview.clear();
+        return;
+      }
+      commit.onBox(part, box);
+      preview.clear();
+    },
+    onRadiusPreview: (part, radius) => showPreview({ k: 'radius', part, radius }),
+    onRadiusCommit: (part, radius) => {
+      const paint = paintOf(part);
+      if (paint === undefined) return;
+      if ((paint.radius ?? 0) === radius) {
+        preview.clear();
+        return;
+      }
+      commit.onRadius(part, radius);
+      preview.clear();
+    },
     onPartAlpha: (part, alpha) => {
       if (fig === undefined || kind === null) return;
       const out = editBoneOf(fig, { k: 'partAlpha', part, alpha });
@@ -91,9 +133,7 @@ export function objectLiveEditOf(
       commit.onLayerLiveEnd();
     },
     onStylePreview: (part, style) => {
-      if (fig === undefined || kind === null) return;
-      const out = editBoneOf(fig, { k: 'style', part, ...style });
-      if (out !== null) preview.show(kind, out.proto);
+      showPreview({ k: 'style', part, ...style });
     },
     onStyleCommit: (part, style) => {
       const paint = paintOf(part);

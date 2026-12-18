@@ -66,6 +66,7 @@ export function unionFaces(prev: readonly number[], next: readonly number[]): re
 type ActionBones = BoneEditHandle & {
   readonly editLive?: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
   readonly endLive?: () => void;
+  readonly cancelLive?: () => boolean;
 };
 
 /** 写盘动作成一组：所有回调都在做同一件事——把"改哪份素材"补上，再交给 `useBoneEdit`。
@@ -239,6 +240,21 @@ function partActions(current: string | null, bones: ActionBones) {
     onSubdivide: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): void => {
       if (current !== null) void bones.edit(current, { k: 'edgeSubdivide', part, edges, n, ...(from === undefined ? {} : { from }) });
     },
+    /** 细分实时版本：首次点「细分边」按默认段数立刻分；同一组边改段数时从 `from` 基准重算，只占一步撤销。 */
+    onSubdivideLive: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      const session = `subdivide:${part}:${edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`;
+      const change: BoneEdit = { k: 'edgeSubdivide', part, edges, n, ...(from === undefined ? {} : { from }) };
+      return (bones.editLive ?? bones.edit)(current, change, session);
+    },
+    /** 「应用」：结束本次细分实时会话（结果保留，可继续下一步编辑 / 撤销）。 */
+    onSubdivideEnd: (): void => {
+      bones.endLive?.();
+    },
+    /** 「取消」：放弃本次细分实时会话，草稿还原到点「细分边」之前。 */
+    onSubdivideCancel: (): void => {
+      bones.cancelLive?.();
+    },
     onFillEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'faceFill', part, edges });
     },
@@ -356,6 +372,10 @@ function filletActions(current: string | null, bones: ActionBones) {
     /** 「应用」：结束实时会话（不再替换栈顶），下一次改动另起一步。 */
     onFilletEnd: (): void => {
       bones.endLive?.();
+    },
+    /** 「取消」：放弃实时会话，草稿还原到本轮改动之前。 */
+    onFilletCancel: (): void => {
+      bones.cancelLive?.();
     },
   };
 }

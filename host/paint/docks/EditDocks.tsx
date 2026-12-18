@@ -31,6 +31,9 @@ export function EditDocks(props: PaintDocksProps) {
           onDeletePoints={props.onDeletePoints === undefined || part === null ? undefined : (indices) => props.onDeletePoints?.(part, indices)}
           onHoleCut={props.onHoleCut}
           onSubdivide={props.onSubdivide}
+          onSubdivideLive={props.onSubdivideLive}
+          onSubdivideEnd={props.onSubdivideEnd}
+          onSubdivideCancel={props.onSubdivideCancel}
           onFillEdges={props.onFillEdges}
           onDissolveEdges={props.onDissolveEdges}
           onDeleteEdge={props.onDeleteEdge}
@@ -38,6 +41,8 @@ export function EditDocks(props: PaintDocksProps) {
           onFilletEdges={props.onFilletEdges}
           onFilletFaces={props.onFilletFaces}
           onFilletEnd={props.onFilletEnd}
+          onFilletCancel={props.onFilletCancel}
+          onEdgesChange={props.onEdgesChange}
           filletSessions={props.filletSessions}
           onDeleteFace={props.onDeleteFace}
           onDeleteFaceClean={props.onDeleteFaceClean}

@@ -1,12 +1,18 @@
 // 剪辑区的实例生命周期：加一个实例 = 加一个存在块（默认 2s、画幅居中），id 不撞车；外加工程输出参数（画幅 / fps）。
 import { describe, expect, it } from 'vitest';
 import { ClipCoreSchema } from '../../contract/schema/clip-core';
+import type { ClipInstance } from '../../contract/schema/clip-core';
+import type { FigProto } from '../../contract/schema/fig';
 import { ProjectSchema } from '../../contract/schema/project';
 import type { Project } from '../../contract/schema/project';
 import {
+  EmptyMaterialError,
   ProjectEditError,
   addInstanceOf,
+  addTextInstance,
   emptyClipOf,
+  emptyMaterialReason,
+  materialIssueOf,
   newClipEntry,
   patchProjectFps,
   patchProjectOutput,
@@ -60,6 +66,75 @@ describe('addInstanceOf · 存在块', () => {
     const once = removeInstance(twice, 'card');
     expect(once.instances.map((instance) => instance.id)).toEqual(['card-2']);
     expect(once.duration).toBe(twice.duration);
+  });
+});
+
+describe('空素材拦截与素材健康状态', () => {
+  const blank = (kind = 'proto1'): FigProto => ({
+    kind,
+    engine: 'fig',
+    layers: [{ id: 'layer1', name: '图层 1' }],
+    unit: 1,
+    bones: [],
+    parts: [],
+  });
+
+  it('0 部件 fig 是空素材：拒绝加入并给空素材警告', () => {
+    const proto = blank();
+    expect(emptyMaterialReason(proto)).toBe('没有任何部件');
+    let caught: unknown;
+    try {
+      addInstanceOf(emptyClipOf('intro', 6), proto, project(), 0);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(EmptyMaterialError);
+    expect((caught as Error).message).toMatch(/空素材警告.*proto1.*没有任何部件.*已拦截加入/);
+  });
+
+  it('部件被隐藏 / 层不可见 / 全透明都算空素材', () => {
+    const base = cardProto('hidden');
+    const layerHidden: FigProto = { ...base, layers: [{ id: 'layer1', name: '图层 1', visible: false }] };
+    expect(emptyMaterialReason(layerHidden)).toBe('所有部件都被隐藏');
+    expect(() => addInstanceOf(emptyClipOf('intro', 6), layerHidden, project(), 0)).toThrow(EmptyMaterialError);
+
+    const partHidden: FigProto = { ...base, parts: base.parts.map((part) => ({ ...part, visible: false })) };
+    expect(emptyMaterialReason(partHidden)).toBe('所有部件都被隐藏');
+
+    const faded: FigProto = { ...base, parts: base.parts.map((part) => ({ ...part, alpha: 0 })) };
+    expect(emptyMaterialReason(faded)).toBe('所有部件都完全透明');
+
+    const layerFaded: FigProto = { ...base, layers: [{ id: 'layer1', name: '图层 1', opacity: 0 }] };
+    expect(emptyMaterialReason(layerFaded)).toBe('所有部件都完全透明');
+  });
+
+  it('正常素材不算空，照常加入', () => {
+    expect(emptyMaterialReason(cardProto())).toBeNull();
+    const next = addInstanceOf(emptyClipOf('intro', 6), cardProto(), project(), 0);
+    expect(next.instances).toHaveLength(1);
+  });
+
+  it('已有实例：找不到原型 = 素材丢失；空素材 = 空素材；固有实例不算', () => {
+    const ghost: ClipInstance = {
+      id: 'ghost',
+      proto: 'deleted-proto',
+      existence: { at: 0, dur: 2 },
+      placement: { x: 960, y: 540, rot: 0, scale: 1 },
+    };
+    const miss = materialIssueOf(ghost, undefined);
+    expect(miss).toMatchObject({ kind: 'missing', label: '素材丢失' });
+    expect(miss?.detail).toMatch(/找不到原型「deleted-proto」/);
+
+    const emptyInstance: ClipInstance = { ...ghost, id: 'proto1', proto: 'proto1' };
+    const emptyIssue = materialIssueOf(emptyInstance, blank());
+    expect(emptyIssue).toMatchObject({ kind: 'empty', label: '空素材' });
+    expect(emptyIssue?.detail).toMatch(/没有任何部件/);
+
+    const normal = materialIssueOf({ ...ghost, proto: 'card' }, cardProto());
+    expect(normal).toBeNull();
+
+    const textInstance = addTextInstance(emptyClipOf('intro', 6), project(), 0).instances[0]!;
+    expect(materialIssueOf(textInstance, undefined)).toBeNull();
   });
 });
 

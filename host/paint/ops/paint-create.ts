@@ -37,6 +37,9 @@ export interface NewShapePart {
   /** 描边色；`null` = 不描边。线默认给浅色，否则深色描边在深底画布上看不见。 */
   readonly stroke?: string | null;
   readonly tension?: number;
+  /** 待定件在「完成」前也能转动 / 缩放：随 partAdd 原样落盘。 */
+  readonly rot?: number;
+  readonly pivot?: readonly [number, number];
 }
 
 export const CREATE_LABELS: Record<PaintCreateTool, string> = {
@@ -153,6 +156,20 @@ export function boxOfPoints(points: readonly (readonly [number, number])[]): Box
   return { x, y, w, h };
 }
 
+/** 拖框的终点约束（矩形选「正方形」时取长边成方）；预览与落件共用同一份算式。 */
+export function dragEndOf(
+  tool: 'rect' | 'circle',
+  a: readonly [number, number],
+  b: readonly [number, number],
+  opts: CreateOptions = {},
+): readonly [number, number] {
+  if (tool !== 'rect' || opts.rectShape !== 'square') return b;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const side = Math.max(Math.abs(dx), Math.abs(dy));
+  return [a[0] + Math.sign(dx || 1) * side, a[1] + Math.sign(dy || 1) * side];
+}
+
 /** 矩形 / 圆形的拖框结果；圆形按选项的顶点数落一圈，矩形按选项倒角。 */
 export function partFromDrag(
   tool: 'rect' | 'circle',
@@ -160,13 +177,7 @@ export function partFromDrag(
   b: readonly [number, number],
   opts: CreateOptions = {},
 ): NewShapePart | null {
-  let end: readonly [number, number] = b;
-  if (tool === 'rect' && opts.rectShape === 'square') {
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const side = Math.max(Math.abs(dx), Math.abs(dy));
-    end = [a[0] + Math.sign(dx || 1) * side, a[1] + Math.sign(dy || 1) * side];
-  }
+  const end = dragEndOf(tool, a, b, opts);
   const box = dragBoxOf(a, end);
   if (box === null) return null;
   if (tool === 'rect') {

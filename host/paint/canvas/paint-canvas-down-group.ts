@@ -4,7 +4,6 @@ import { angleAt } from './paint-geom.ts';
 import { groupObbOf, obbHandleOf, rotatableOf } from './paint-canvas-rotate.ts';
 import { obbScaleHandlesOf } from './paint-canvas-scale.ts';
 import { lockedPart, hiddenPart } from './paint-canvas-down.ts';
-import { singlePivotOf } from './paint-bone-down.ts';
 import type { CanvasDownOptions } from './paint-canvas-down.ts';
 
 /** 组缩放柄命中：只对多选成立；8 个方柄都在组 OBB 上，命中半径 10px。 */
@@ -40,8 +39,9 @@ export function rotateDown(options: CanvasDownOptions): boolean {
   if (obb === null) return false;
   const handle = obbHandleOf(obb, cam);
   if (Math.hypot(point.x - handle.knob.x, point.y - handle.knob.y) > 10 / cam.scale) return false;
-  // 单块绕自己的支点转（draw 的 rotate 就是绕 pivot），整组绕组框中心转。
-  const center = ids.length > 1 ? { x: obb.cx, y: obb.cy } : singlePivotOf(proto, ids[0]!);
+  // 单块与整组都绕当前可见框的中心转：历史 pivot 在「转过 → 改尺寸 / 组转」后会偏离盒中心，
+  // 再拿来当中心会让长方形边转边绕出去；每次按当前 OBB 现找中心并锁死，旋转中心才对得上框。
+  const center = { x: obb.cx, y: obb.cy };
   options.rotateRef.current = {
     center,
     a0: angleAt(center, point),

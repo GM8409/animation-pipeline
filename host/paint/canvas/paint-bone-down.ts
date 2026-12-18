@@ -2,24 +2,9 @@
 //
 // 从 `paint-canvas-down.ts` 拆出来只为压 400 行硬线：那边管"先判断落到谁身上"（归点 →
 // 绑定 → 非骨架 → 骨架），这里只回答"落到骨架上之后怎么办"。
-import type { CanvasProto } from './paint-canvas-geom.ts';
 import type { CanvasDownOptions } from './paint-canvas-down.ts';
-import { angleAt, hitBone, partFrameOf } from './paint-geom.ts';
+import { angleAt, hitBone } from './paint-geom.ts';
 import { hitBoneJoint } from './paint-bone-hit.ts';
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-/** 单块的世界支点：显式 `pivot` 优先，否则盒中心；读不到帧就退回盒中心。 */
-export function singlePivotOf(proto: CanvasProto, id: string): Point {
-  const part = proto.parts.find((item) => item.id === id);
-  if (part === undefined) return { x: 0, y: 0 };
-  const center = part.pivot ?? [part.box.x + part.box.w / 2, part.box.y + part.box.h / 2];
-  const frame = partFrameOf(proto, id);
-  return frame === null ? { x: center[0]!, y: center[1]! } : frame.toWorld({ x: center[0]!, y: center[1]! });
-}
 
 export function downBones(options: CanvasDownOptions): void {
   const { event, point, cam, proto, poseMode, boneEdit, sticks, panRef, dragRef, poseDragRef, ikRef, ikOnRef, poseRef } = options;

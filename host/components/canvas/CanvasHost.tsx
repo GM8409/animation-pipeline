@@ -57,7 +57,7 @@ export function CanvasHost({ width, height, paint, paintToken }: CanvasHostProps
     if (ctx === null) throw new Error('拿不到 2d context：画布尺寸或环境不对');
     // 逻辑坐标 = CSS 像素；后备缓冲乘了 dpr，每次重画前把变换归位到 dpr。
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintRef.current(contextRaster(ctx));
+    paintRef.current(contextRaster(ctx, dpr));
   }, [width, height, paintToken, dpr]);
 
   return <canvas ref={canvasRef} />;

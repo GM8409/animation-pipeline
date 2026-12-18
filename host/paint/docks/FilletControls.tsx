@@ -11,13 +11,14 @@ import { edgeKeyOf, filletKeyOf } from './fillet-session.ts';
 import type { FilletEdge, FilletMode, FilletSession, FilletSessions } from './fillet-session.ts';
 import type { FilletRun, Shape } from './edit-point-dock-model.ts';
 
-export function FilletControls({ shape, edges, faces, disabled, onRun, onApply, sessions, scope = '' }: {
+export function FilletControls({ shape, edges, faces, disabled, onRun, onApply, onCancel, sessions, scope = '' }: {
   readonly shape: Shape;
   readonly edges?: readonly (readonly [number, number])[];
   readonly faces?: readonly number[];
   readonly disabled: boolean;
   readonly onRun: FilletRun;
   readonly onApply?: () => void;
+  readonly onCancel?: () => void;
   readonly sessions?: FilletSessions;
   readonly scope?: string;
 }) {
@@ -100,6 +101,12 @@ export function FilletControls({ shape, edges, faces, disabled, onRun, onApply, 
     bump((value) => value + 1);
     onApply?.();
   };
+  /** 「取消」= 丢掉会话并回滚实时草稿（回滚由上层 `onFilletCancel` 走 `cancelLive`）。 */
+  const cancel = (): void => {
+    store.delete(key);
+    bump((value) => value + 1);
+    onCancel?.();
+  };
   return (
     <FilletFields
       pct={pct}
@@ -115,6 +122,7 @@ export function FilletControls({ shape, edges, faces, disabled, onRun, onApply, 
         if (store.get(key) !== undefined) run(pct, next);
       }}
       onApply={apply}
+      onCancel={onCancel === undefined ? undefined : cancel}
     />
   );
 }
@@ -137,7 +145,7 @@ function isSubset(selected: readonly FilletEdge[], pool: readonly FilletEdge[]):
 }
 
 /** 控件：幅度滑杆 / 段数输入 / 「应用」——应用会结束本次会话，下一次拖动从当前几何叠加。 */
-function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply }: {
+function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply, onCancel }: {
   readonly pct: number;
   readonly segs: number;
   readonly disabled: boolean;
@@ -145,6 +153,7 @@ function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply }:
   readonly onPct: (next: number) => void;
   readonly onSegs: (next: number) => void;
   readonly onApply: () => void;
+  readonly onCancel?: () => void;
 }) {
   return (
     <>
@@ -191,11 +200,21 @@ function FilletFields({ pct, segs, disabled, canApply, onPct, onSegs, onApply }:
           type="button"
           data-testid="paint-fillet-apply"
           disabled={!canApply}
-          title="应用本次圆角会话；之后再次拖动会以当前圆角后的几何为基准再倒一次角"
+          title={onCancel === undefined ? '应用本次圆角会话；之后再次拖动会以当前圆角后的几何为基准再倒一次角' : '应用本次圆角并回到线属性面板'}
           onClick={onApply}
         >
           应用
         </button>
+        {onCancel === undefined ? null : (
+          <button
+            type="button"
+            data-testid="paint-fillet-cancel"
+            title="取消本次圆角并还原到打开圆角面板之前"
+            onClick={onCancel}
+          >
+            取消
+          </button>
+        )}
       </div>
     </>
   );

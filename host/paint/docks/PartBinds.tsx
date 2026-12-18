@@ -3,9 +3,11 @@
 // 语义没变（2026-12-12 定）：绑定是**素材**的事实（`part.bone` = draw 的 `shape.binds`），
 // 写 `proto.json`、几何一格不动；剪辑侧看不到这一块，它只认 `pose:<骨>`。
 //
-// 2026-12-18 紧凑化（照 draw 的 `#skBoundPose` / `.skbound-row`）：
-//   一行一个部件（.skbound-row），解绑/绑定是行内小按钮（.skbound-x）；
-//   不再给每个部件另起一行 `.btns`（2N 行会把坞拉得很长）。
+// 2026-12-19 横排胶囊化（照选中列表图4的 `实例 part1 ✕` / 横排 `.selection-chips`）：
+//   已绑定项 = 横排胶囊，整颗可点解绑（`✕`）；「其他实例」= 同样横排胶囊，尾标 `＋` 点一下追加绑定。
+//   仍只断「这一件 × 当前骨」，几何不动。
+import { BindChip } from './BindChip.tsx';
+
 export interface PartRow {
   readonly id: string;
   /** 基准骨（坐标帧）；没绑 = null。 */
@@ -24,7 +26,7 @@ export function PartBinds({
   showBones = false,
 }: {
   readonly parts: readonly PartRow[];
-  /** 当前选中的骨：`null` = 没选骨，只列"各自绑在哪"，不给绑/解绑按钮。 */
+  /** 当前选中的骨：`null` = 没选骨，只列"各自绑在哪"，不给绑/解绑动作。 */
   readonly bone: string | null;
   readonly path: string | null;
   readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
@@ -37,7 +39,7 @@ export function PartBinds({
 }) {
   if (parts.length === 0) return <p className="note">这份素材没有部件</p>;
   return (
-    <div className="skbound" data-testid={testId}>
+    <div className="selection-chips" data-testid={testId}>
       {parts.map((part) => {
         const bound = part.binds !== undefined && part.binds.length > 0
           ? part.binds
@@ -48,60 +50,48 @@ export function PartBinds({
           : showBones ? `${part.id} · ${bound.join('、')}` : part.id;
         const activeBone = bone;
         const activePath = path;
-        let action = null;
+        let action: 'unbind' | 'bind' | undefined;
+        let glyph: string | undefined;
+        let title: string | undefined;
+        let testIdOf: string | undefined;
+        let onClick: (() => void) | undefined;
         if (activeBone !== null && activePath !== null) {
           if (onBone) {
             if (onUnbindBone !== undefined) {
-              action = (
-                <button
-                  type="button"
-                  className="skbound-x"
-                  data-testid={`unbind-part-${part.id}`}
-                  data-unbind-bone={activeBone}
-                  title={`解除「${part.id}」与骨 ${activeBone} 的绑定（其余绑定和几何不动）`}
-                  onClick={() => onUnbindBone(activePath, part.id, activeBone)}
-                >
-                  解绑
-                </button>
-              );
+              action = 'unbind';
+              glyph = '✕';
+              testIdOf = `unbind-part-${part.id}`;
+              title = `解除「${part.id}」与骨 ${activeBone} 的绑定（其余绑定和几何不动）`;
+              onClick = () => onUnbindBone(activePath, part.id, activeBone);
             } else if (onBindPart !== undefined && part.bone === activeBone) {
-              action = (
-                <button
-                  type="button"
-                  className="skbound-x"
-                  data-testid={`unbind-part-${part.id}`}
-                  title={`把 ${part.id} 从 ${activeBone} 上解绑（几何停在原处，不再跟姿态）`}
-                  onClick={() => onBindPart(activePath, part.id, null)}
-                >
-                  解绑
-                </button>
-              );
+              action = 'unbind';
+              glyph = '✕';
+              testIdOf = `unbind-part-${part.id}`;
+              title = `把 ${part.id} 从 ${activeBone} 上解绑（几何停在原处，不再跟姿态）`;
+              onClick = () => onBindPart(activePath, part.id, null);
             }
           } else if (onBindPart !== undefined) {
-            action = (
-              <button
-                type="button"
-                className="skbound-x"
-                data-testid={`bind-part-${part.id}`}
-                title={`把 ${part.id} 追加绑到 ${activeBone}（同链多骨，几何不动）`}
-                onClick={() => onBindPart(activePath, part.id, activeBone)}
-              >
-                绑到 {activeBone}
-              </button>
-            );
+            action = 'bind';
+            glyph = '＋';
+            testIdOf = `bind-part-${part.id}`;
+            title = `把 ${part.id} 追加绑到 ${activeBone}（同链多骨，几何不动）`;
+            onClick = () => onBindPart(activePath, part.id, activeBone);
           }
         }
         return (
-          <div
-            className="skbound-row"
+          <BindChip
             key={part.id}
-            data-testid={`part-${part.id}`}
-            data-bone={part.bone ?? ''}
-            data-binds={bound.join(',')}
-          >
-            <span title={bound.length > 0 ? `${part.id} · ${bound.join('、')}` : `${part.id} · 未绑骨`}>{label}</span>
-            {action}
-          </div>
+            kind="实例"
+            name={label}
+            glyph={glyph}
+            action={action}
+            title={title ?? (bound.length > 0 ? `${part.id} · ${bound.join('、')}` : `${part.id} · 未绑骨`)}
+            testId={testIdOf}
+            rowTestId={`part-${part.id}`}
+            dataBone={part.bone ?? ''}
+            dataBinds={bound.join(',')}
+            onClick={onClick}
+          />
         );
       })}
     </div>

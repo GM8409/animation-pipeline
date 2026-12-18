@@ -6,6 +6,7 @@ import type { ClipCore, ClipInstance, CoreCard, CoreText } from '../../contract/
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { measureFig } from '../../runtime/interpreters/fig.ts';
+import { layerIdOf, layersOf, orderedPartsOf } from '../../runtime/interpreters/layers.ts';
 import { MIN_DUR } from '../app/core-edit.ts';
 import { withNewFrontInstance } from './clip-lanes.ts';
 
@@ -16,6 +17,75 @@ export const DEFAULT_DUR = 2;
 
 export const roundT = (t: number): number => Math.round(t * 1000) / 1000;
 export const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
+
+/** 加了空素材被拦下（给用户看的警告，不是未捕获异常）。 */
+export class EmptyMaterialError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EmptyMaterialError';
+  }
+}
+
+/**
+ * 空素材判定：素材在工程里存在，但画不出任何东西。
+ * - 没有任何部件（新建素材未画图形的空白起点）；
+ * - 部件全部被隐藏 / 所在层全隐藏；
+ * - 部件全部完全透明（部件 alpha 或层 opacity 为 0）。
+ * 返回一句人话原因；能画返回 null。非 fig 引擎不在「空素材」口径里（它们由各自解释器负责）。
+ */
+export function emptyMaterialReason(proto: Prototype): string | null {
+  if (proto.engine !== 'fig') return null;
+  if (proto.parts.length === 0) return '没有任何部件';
+  const visible = orderedPartsOf(proto);
+  if (visible.length === 0) return '所有部件都被隐藏';
+  const layerOpacity = new Map(layersOf(proto).map((layer) => [layer.id, layer.opacity ?? 1] as const));
+  const hasPaint = visible.some((part) => {
+    const alpha = (layerOpacity.get(layerIdOf(proto, part)) ?? 1) * (part.alpha ?? 1);
+    return alpha > 0;
+  });
+  if (!hasPaint) return '所有部件都完全透明';
+  return null;
+}
+
+export interface MaterialIssue {
+  readonly kind: 'missing' | 'empty';
+  readonly label: '素材丢失' | '空素材';
+  readonly detail: string;
+}
+
+/**
+ * 已有实例的素材健康状态：原型文件找不到了 = 素材丢失；原型还在但画不出东西 = 空素材。
+ * 固有文字框 / 卡片不依赖原型文件，始终返回 null。
+ */
+export function materialIssueOf(instance: ClipInstance, proto: Prototype | undefined): MaterialIssue | null {
+  if (instance.text !== undefined || instance.card !== undefined) return null;
+  if (proto === undefined) {
+    return {
+      kind: 'missing',
+      label: '素材丢失',
+      detail: `工程里找不到原型「${instance.proto}」，素材文件可能已被删除。画布用占位框兜底，可选中后删掉这个实例。`,
+    };
+  }
+  const empty = emptyMaterialReason(proto);
+  if (empty !== null) {
+    return {
+      kind: 'empty',
+      label: '空素材',
+      detail: `素材「${proto.kind}」${empty}，画布上用占位框标记。请去绘画台补上图形，或删掉这个实例。`,
+    };
+  }
+  return null;
+}
+
+/** 加入素材前统一拦截空素材，避免在剪辑里落一个看不见的空块。 */
+export function assertAddableMaterial(proto: Prototype): void {
+  const empty = emptyMaterialReason(proto);
+  if (empty !== null) {
+    throw new EmptyMaterialError(
+      `空素材警告：素材「${proto.kind}」${empty}，已拦截加入；请先在绘画台给它补上图形。`,
+    );
+  }
+}
 
 /** 原型在静息姿态下的包围盒；非 fig 原型量不出来（返回 null，居中时按 0 处理）。 */
 export function measureOf(proto: Prototype): { x: number; y: number; w: number; h: number } | null {
@@ -47,6 +117,7 @@ export function uniqueInstanceId(clip: ClipCore, kind: string): string {
  * 追加到 `instances` 数组末尾 = 新实例落在最前层。
  */
 export function addInstanceOf(clip: ClipCore, proto: Prototype, project: Project, at: number): ClipCore {
+  assertAddableMaterial(proto);
   // 从播放头开始，但不超过片尾；贴尾时把片段时长往后撑（见函数注释），不压块长。
   const start = roundT(clamp(at, 0, clip.duration));
   const dur = roundT(Math.max(MIN_DUR, DEFAULT_DUR));

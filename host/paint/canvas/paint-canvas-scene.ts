@@ -105,6 +105,10 @@ export function drawPaintScene(options: PaintSceneOptions): {
   options.onEditView?.(null);
   options.onFieldView?.(null);
   const view = options.previewPart == null ? options.view : { ...options.view, parts: [...options.view.parts, options.previewPart] };
+  // 画布此刻的变换是基础变换（dpr）：CSS px → 后备像素。实例层叠了相机缩放后，
+  // 样式描边要把线宽反算回来才能保持屏幕像素恒定（不能跟着世界/相机缩放变粗）。
+  const base = ctx.getTransform();
+  const cssScale = Math.hypot(base.a, base.b) || 1;
   drawBackdrop(ctx, width, height, cam, { grid: options.showGrid, axes: options.showAxes });
   const refView = options.refView ?? null;
   if (refView !== null) {
@@ -119,7 +123,7 @@ export function drawPaintScene(options: PaintSceneOptions): {
   const scopePartIds = scopeSet === null
     ? null
     : new Set(view.parts.filter((part) => partInScope(part, scopeSet)).map((part) => part.id));
-  drawInstanceLayer(ctx, view, pose, cam, options, scopeSet);
+  drawInstanceLayer(ctx, view, pose, cam, options, scopeSet, cssScale);
   const sticks = boneSticksOf(view, pose).filter((stick) => scopeSet === null || scopeSet.has(stick.id));
   const boxes = figPartBoxes(view, pose).filter((box) => scopePartIds === null || scopePartIds.has(box.id));
   // ⑦ 骨架覆盖层：骨架态 / 编辑·骨架 / **对象态（实例态）** 都可见（draw `drawSkeletonOverlay`：
@@ -200,6 +204,7 @@ function drawInstanceLayer(
   cam: Viewport,
   options: PaintSceneOptions,
   scopeSet: ReadonlySet<string> | null,
+  cssScale: number,
 ): void {
   const hotPart = options.superPick ? (options.superHot?.part ?? null) : null;
   const hotBone = options.superPick ? (options.superHot?.bone ?? null) : null;
@@ -223,7 +228,7 @@ function drawInstanceLayer(
   ctx.save();
   ctx.translate(cam.ox, cam.oy);
   ctx.scale(cam.scale, cam.scale);
-  drawFig(drawView, pose, contextRaster(ctx), world(0, 0), undefined, { alphaOf });
+  drawFig(drawView, pose, contextRaster(ctx, cssScale), world(0, 0), undefined, { alphaOf });
   ctx.restore();
 }
 

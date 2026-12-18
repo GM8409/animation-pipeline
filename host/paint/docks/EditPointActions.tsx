@@ -7,9 +7,9 @@
 // 所以每个按钮都必须落在 `<div class="btns">` 里；以前它们被塞进 `.row`（那是「标签 + 控件」的行，
 // 不是按钮容器），CSS 一条都不命中 → 浏览器默认白底，就是肉眼看到的"按钮看不清"。
 import { FilletControls } from './FilletControls.tsx';
+import { hasEdgeCorner } from './edit-point-dock-model.ts';
 import type { FilletSessions } from './fillet-session.ts';
-import { EdgeSubdivide } from './EdgeSubdivide.tsx';
-import type { PaintField, PaintSubdivide, Shape } from './edit-point-dock-model.ts';
+import type { PaintField, Shape } from './edit-point-dock-model.ts';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
 
 type Edge = readonly [number, number];
@@ -71,22 +71,19 @@ export function PointActions({ point, point2, points, count, addMode, add, onCon
   );
 }
 
-export function EdgeActions({ shape, edges, addMode, add, onSubdivide, onFilletEdges, onFilletEnd, onHoleCut, onDissolveEdges, onDeleteEdge, onEdgePointsDelete, onFillEdges, scope, sessions }: {
-  readonly shape?: Shape;
+export function EdgeActions({ edges, addMode, add, onOpenFillet, onOpenSubdivide, onHoleCut, onDissolveEdges, onDeleteEdge, onEdgePointsDelete, onFillEdges }: {
   readonly edges: readonly Edge[];
   readonly addMode: PaintAddMode | null;
   readonly add: (mode: PaintAddMode) => void;
-  readonly onSubdivide?: PaintSubdivide;
-  readonly onFilletEdges?: (edges: readonly Edge[], pct: number, segs: number, from?: Shape) => void;
-  readonly onFilletEnd?: () => void;
+  readonly onOpenFillet?: () => void;
+  readonly onOpenSubdivide?: () => void;
   readonly onHoleCut?: () => void;
   readonly onDissolveEdges?: () => void;
   readonly onDeleteEdge?: () => void;
   readonly onEdgePointsDelete?: () => void;
   readonly onFillEdges?: () => void;
-  readonly scope?: string;
-  readonly sessions?: FilletSessions;
 }) {
+  const canFillet = hasEdgeCorner(edges);
   return (
     <>
       <div className="btns">
@@ -109,18 +106,26 @@ export function EdgeActions({ shape, edges, addMode, add, onSubdivide, onFilletE
           删除内面
         </button>
       </div>
-      {shape === undefined ? null : <EdgeSubdivide shape={shape} edges={edges} onSubdivide={onSubdivide} />}
-      {shape === undefined ? null : (
-        <FilletControls
-          shape={shape}
-          edges={edges}
+      <div className="btns">
+        <button
+          type="button"
+          data-testid="paint-edge-fillet-open"
+          disabled={!canFillet}
+          title={edges.length === 0 ? '先选择至少两条相邻的边（至少形成一个角）' : canFillet ? '打开圆角面板：实时调圆角幅度与插值点，应用或取消后回到线属性' : '至少选两条相邻的边（至少有一个角）才能加圆角'}
+          onClick={() => onOpenFillet?.()}
+        >
+          加圆角
+        </button>
+        <button
+          type="button"
+          data-testid="paint-edge-subdivide-open"
           disabled={edges.length === 0}
-          scope={scope}
-          sessions={sessions}
-          onRun={(pct, segs, from, used) => onFilletEdges?.(used?.edges ?? edges, pct, segs, from)}
-          onApply={onFilletEnd}
-        />
-      )}
+          title="打开细分面板：设置每条选中边的细分段数，应用或取消后回到线属性"
+          onClick={() => onOpenSubdivide?.()}
+        >
+          细分边
+        </button>
+      </div>
       <div className="btns">
         <button type="button" data-testid="paint-dissolve-edges" disabled={edges.length === 0} title="把选中边化掉：两侧面合成一个面；边界边按删边处理" onClick={() => onDissolveEdges?.()}>
           融并边

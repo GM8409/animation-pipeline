@@ -117,6 +117,93 @@ def bind(page, part_id: str, bone_id: str) -> bool:
     return bool(ok)
 
 
+def part_of(page, part_id: str) -> dict:
+    """读一块实例的页面快照（PAINTLAB.parts() 的一项）。"""
+    item = next((x for x in page.evaluate("() => window.PAINTLAB.parts()") if x["id"] == part_id), None)
+    assert item is not None, f"页面里没有实例：{part_id}"
+    return item
+
+
+def paint_strokes(
+    page,
+    strokes: Sequence[Sequence[Sequence[float]]],
+    *,
+    proto: str | None = None,
+    color: str | None = None,
+    width: float | None = None,
+    alpha: float | None = None,
+    part: str | None = None,
+    create_new: bool = False,
+    **extra,
+) -> str:
+    """用 agent 工具注入一批手绘笔迹并等落盘；返回落点部件 id（默认新建一件）。
+
+    `strokes` 是折线数组（素材局部坐标）；与画笔坞「完成」同一条 `onBrushCommit` 链。
+    """
+    if proto is not None:
+        open_proto(page, proto)
+    opts: dict = dict(extra)
+    if color is not None:
+        opts["color"] = color
+    if width is not None:
+        opts["width"] = width
+    if alpha is not None:
+        opts["alpha"] = alpha
+    if create_new:
+        opts["part"] = None
+    elif part is not None:
+        opts["part"] = part
+    before = len(page.evaluate("() => window.PAINTLAB.parts()"))
+    inputs = [{"points": [[float(x), float(y)] for x, y in line]} for line in strokes]
+    pid = page.evaluate("([s, o]) => window.PAINTLAB.paintStrokes(s, o)", [inputs, opts])
+    assert pid, "paintStrokes 没返回落点部件"
+    if opts.get("part") is not None:
+        page.wait_for_function(
+            "([id, n]) => window.PAINTLAB.parts().some((p) => p.id === id && p.strokes >= n)",
+            arg=[pid, len(strokes)],
+        )
+    else:
+        page.wait_for_function(
+            "([id, n]) => { const ps = window.PAINTLAB.parts(); return ps.length === n + 1 && ps.some((p) => p.id === id); }",
+            arg=[pid, before],
+        )
+    return pid
+
+
+def set_pose(page, pose: dict[str, float]) -> dict[str, float]:
+    """整表设置会话姿态（骨 id → 增量度，不写盘），等 PAINTLAB.pose() 回读一致。"""
+    out = page.evaluate("(p) => window.PAINTLAB.setPose(p)", pose)
+    page.wait_for_function(
+        "(p) => JSON.stringify(window.PAINTLAB.pose()) === JSON.stringify(p)",
+        arg=out,
+    )
+    return out
+
+
+def reset_pose(page) -> None:
+    page.evaluate("() => window.PAINTLAB.resetPose()")
+    page.wait_for_function("() => Object.keys(window.PAINTLAB.pose()).length === 0")
+
+
+def set_ik(page, root_bone: str) -> list[str]:
+    """以 root_bone 为根设 IK 链，等待状态回读；返回链。"""
+    ok = page.evaluate("(b) => window.PAINTLAB.setIk(b)", root_bone)
+    assert ok is True, f"设 IK 链失败：{root_bone}"
+    page.wait_for_function("() => window.PAINTLAB.ik() !== null")
+    return list(page.evaluate("() => window.PAINTLAB.ik().chain"))
+
+
+def solve_ik(page, x: float, y: float) -> dict[str, float]:
+    """用当前 IK 链把链尾解算到目标点，返回并等待姿态表更新。"""
+    out = page.evaluate("([x, y]) => window.PAINTLAB.ikSolve(x, y)", [float(x), float(y)])
+    assert out is not None, "IK 解算失败（无 IK 链或目标非法）"
+    page.wait_for_function(
+        "(p) => JSON.stringify(window.PAINTLAB.pose()) === JSON.stringify(p)",
+        arg=out,
+    )
+    return out
+
+
 def build_fixture(
     page,
     *,

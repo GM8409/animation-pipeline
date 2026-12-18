@@ -23,7 +23,12 @@ export type PartBoxProps = {
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string;
   readonly onBox: (part: string, box: Box) => void;
+  /** 盒 / 圆角数值输入：显示先走预览替身（实时变），落盘防抖（Commit）再写。 */
+  readonly onBoxPreview?: (part: string, box: Box) => void;
+  readonly onBoxCommit?: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
+  readonly onRadiusPreview?: (part: string, radius: number) => void;
+  readonly onRadiusCommit?: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
   /** 滑杆预览（平滑 / 填充透明度）：拖动只进预览，松手一条 style 落盘；色板/色块/线宽不走这里。 */
   readonly onStylePreview?: (part: string, style: PartStyle) => void;

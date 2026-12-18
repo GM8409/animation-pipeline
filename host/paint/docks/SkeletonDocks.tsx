@@ -4,6 +4,9 @@
 // 写盘回调全部由 `PaintShell` 从 `paintActions` / `useBoneEdit` 递进来。
 import { parentChoicesOf } from '../../../runtime/bones.ts';
 import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
+import { DockActions } from '../../components/dock/DockActions.tsx';
+import type { DockActionGroup } from '../../components/dock/DockActions.tsx';
+import { DockSection } from '../../components/dock/DockSection.tsx';
 import { BonePanel } from './BonePanel.tsx';
 import { PartBinds } from './PartBinds.tsx';
 import type { PartRow } from './PartBinds.tsx';
@@ -116,6 +119,50 @@ export function SkeletonPoseDock({
   const delta = node === null ? 0 : pose[node.id] ?? 0;
   const posed = Object.values(pose).some((value) => Math.abs(value) > 0.0001);
   const bound = bone === null ? [] : parts.filter((item) => item.bone === bone || item.binds?.includes(bone) === true);
+  const actionGroups: DockActionGroup[] = [
+    {
+      id: 'pose',
+      actions: [
+        {
+          id: 'reset',
+          label: '复位姿态',
+          testId: 'paint-pose-reset',
+          enabled: posed,
+          reason: posed ? undefined : '当前姿态还没有增量，无需复位',
+          onClick: onReset,
+        },
+        {
+          id: 'ik-set',
+          label: '设为 IK 链',
+          testId: 'paint-ik-set',
+          enabled: node !== null && tree.length >= 2,
+          reason: node === null ? '先在骨架树里选一根骨' : tree.length < 2 ? '骨架至少需要两节骨才能设 IK 链' : undefined,
+          onClick: onSetIk,
+        },
+        {
+          id: 'ik-clear',
+          label: '取消 IK',
+          testId: 'paint-ik-clear',
+          enabled: ik !== null,
+          reason: ik === null ? '当前骨架还没有 IK 链' : undefined,
+          onClick: onClearIk,
+        },
+        {
+          id: 'ik-toggle',
+          label: `IK ${ikOn ? '开' : '关'}`,
+          testId: 'paint-ik-toggle',
+          enabled: ik !== null,
+          reason: ik === null ? '先设置 IK 链再开关' : undefined,
+          dataOn: ikOn,
+          onClick: onToggleIk,
+        },
+      ],
+    },
+    {
+      id: 'enter',
+      actions: [{ id: 'enter-bone', label: '进入骨架编辑', testId: 'paint-enter-bone', onClick: onEnterBone }],
+    },
+  ];
   return (
     <DockFrame id="pose" title="姿态">
       <p className="note">
@@ -127,20 +174,6 @@ export function SkeletonPoseDock({
           <b>{Math.round(delta * 10) / 10}°</b>
         </div>
       )}
-      <div className="btns">
-        <button type="button" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
-          复位姿态
-        </button>
-        <button type="button" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
-          设为 IK 链
-        </button>
-        <button type="button" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
-          取消 IK
-        </button>
-        <button type="button" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : undefined} disabled={ik === null} onClick={onToggleIk}>
-          IK {ikOn ? '开' : '关'}
-        </button>
-      </div>
       {ik === null ? null : (
         <p className="note" data-testid="paint-ik-chain">
           链：{ik.join(' → ')}
@@ -154,27 +187,17 @@ export function SkeletonPoseDock({
         <span>前置轮廓</span>
         <input type="checkbox" data-testid="paint-pose-preoutline" checked={showPreOutline} onChange={(event) => onShowPreOutline(event.target.checked)} />
       </label>
-      {/* draw `#skCreateRig` 原文就是包在 `.btns` 里（part-lab `.btns button` 才有按钮皮肤）；
-          裸挂 button 会退成浏览器默认白底。 */}
-      <div className="btns">
-        <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
-          进入骨架编辑
-        </button>
-      </div>
-      {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件，逐行解绑。
-          照 draw `#skBoundHeadPose` / `#skBoundPose`：折叠区 + 计数 + 单行紧凑列表。 */}
-      <details className="dock-sect" open data-testid="paint-pose-binds">
-        <summary>已绑定<span className="skbound-count">· {bound.length}</span></summary>
-        <div className="dock-sect-b">
-          {bound.length === 0 ? (
-            <p className="note">
-              {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
-            </p>
-          ) : (
-            <PartBinds parts={bound} bone={bone} path={path} onBindPart={onBindPart} onUnbindBone={onUnbindBone} />
-          )}
-        </div>
-      </details>
+      <DockActions groups={actionGroups} testIdPrefix="paint-pose-actions" />
+      {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件；横排胶囊整颗点击解绑。 */}
+      <DockSection title="已绑定" count={bound.length} defaultOpen testId="paint-pose-binds">
+        {bound.length === 0 ? (
+          <p className="note">
+            {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
+          </p>
+        ) : (
+          <PartBinds parts={bound} bone={bone} path={path} onBindPart={onBindPart} onUnbindBone={onUnbindBone} />
+        )}
+      </DockSection>
     </DockFrame>
   );
 }

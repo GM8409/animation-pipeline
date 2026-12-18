@@ -44,6 +44,12 @@ export type EditPointDockProps = {
   readonly onHoleCut?: () => void;
   /** 边细分（M1-01）：给 from 表示先还原这份基准快照，再按新段数重刷。 */
   readonly onSubdivide?: PaintSubdivide;
+  /** 细分实时会话：点「细分边」按默认段数立刻分，改段数从 `from` 基准重算。 */
+  readonly onSubdivideLive?: PaintSubdivide;
+  /** 「应用」：结束细分实时会话（结果保留）。 */
+  readonly onSubdivideEnd?: () => void;
+  /** 「取消」：放弃细分实时会话，草稿还原到点「细分边」之前。 */
+  readonly onSubdivideCancel?: () => void;
   /** 从选中独立边围面（M1-02）：只吃 wire 边。 */
   readonly onFillEdges?: () => void;
   /** 融并选中边（M1-03）：两侧面沿边合并；边界边按删边。 */
@@ -58,6 +64,10 @@ export type EditPointDockProps = {
   readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
   /** 「应用」：结束本次实时会话，下一次改动另起一步（可以接着加第二刀）。 */
   readonly onFilletEnd?: () => void;
+  /** 「取消」：放弃本次实时会话，草稿还原到进子面板之前。 */
+  readonly onFilletCancel?: () => void;
+  /** 恢复 / 清空边选择（子面板取消后把进入时的选择还回去）。 */
+  readonly onEdgesChange?: (edges: readonly (readonly [number, number])[]) => void;
   /** 圆角实时会话存储（由台面壳按素材/部件持有，组件卸载后仍能复用基准快照）。 */
   readonly filletSessions?: FilletSessions;
   /** 删面（draw「删除整面」）：只删面，边全留成 wire。 */
@@ -79,6 +89,21 @@ export const shapeSig = (shape: Shape): string =>
     f: shape.faces ?? [],
     w: shape.wires ?? [],
   });
+
+/** 选中边里是否至少有一个角（两条不同的相邻边共享端点）——圆角至少要有两条临近边才可倒角。 */
+export function hasEdgeCorner(edges: readonly (readonly [number, number])[]): boolean {
+  const keyOf = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  for (let i = 0; i < edges.length; i += 1) {
+    const [a, b] = edges[i]!;
+    const keyI = keyOf(a, b);
+    for (let j = i + 1; j < edges.length; j += 1) {
+      const [c, d] = edges[j]!;
+      if (keyOf(c, d) === keyI) continue;
+      if (a === c || a === d || b === c || b === d) return true;
+    }
+  }
+  return false;
+}
 
 /** 状态行下面那句摘要：名字 / 点数 / 面数 + 当前选中项的读法（draw 的 `#pointInfo`）。 */
 export function editSummaryOf(args: {
@@ -116,7 +141,7 @@ export function editHintOf(editSub: PaintEditSub, addMode: PaintAddMode | null):
   if (addMode === 'free') return '自由加点：靠近边点一下，在点击处加一个点。';
   if (editSub === 'point') return '拖点移动；Shift 点第二个点后可「连接两点」；空处左键拖框可多选；双击边加中点；Delete 删选中点。';
   if (editSub === 'edge') {
-    return '点边选中，Shift 加减选，空处左键拖框可多选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。';
+    return '点边选中，Shift 加减选，空处左键拖框可多选；选中边后点「加圆角」或「细分边」打开对应子面板，应用或取消后回到这里（圆角至少选两条相邻的边、也就是至少有一个角才可加；细分均分 2–32 段）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。';
   }
   return '点面内选中，Shift 加减选，空处左键拖框可多选；Delete 只删面，边界留成 wire。';
 }
