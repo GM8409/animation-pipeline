@@ -2,6 +2,7 @@
 //
 // handlers 之间不互相调用、只读这份 ctx；每个 handler 开头解构一次，函数体因此能各自
 // 落在 80 行以内（check-size 的单函数硬线）。
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
@@ -18,6 +19,18 @@ import type { usePaintRotate } from '../hooks/usePaintRotate.ts';
 import type { usePaintScales } from '../hooks/usePaintScales.ts';
 import type { usePaintRig } from '../hooks/usePaintRig.ts';
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
+
+export type CanvasPointerEv = ReactPointerEvent<HTMLCanvasElement>;
+
+/** 指针换算成画布 CSS px：橡皮光标圈用，和素材坐标 / 后备缓冲比例无关。 */
+export function cursorOf(
+  el: HTMLCanvasElement | null,
+  event: { readonly clientX: number; readonly clientY: number },
+): { readonly x: number; readonly y: number } | null {
+  if (el === null) return null;
+  const rect = el.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
 
 export interface CanvasIo {
   readonly canvasRef: { current: HTMLCanvasElement | null };
@@ -37,6 +50,8 @@ export interface DragRefs {
   bindHotRef: { current: SuperHot | null };
   brushRef: { current: BrushDrag | null };
   eraseRef: { current: { x: number; y: number } | null };
+  /** 橡皮拖动预览的 rAF 合帧句柄：同一帧多次 pointermove 只算一次预览。 */
+  eraseRafRef: { current: number | null };
   dragRef: { current: { bone: string; joint: { x: number; y: number }; which: 'origin' | 'end' } | null };
   poseDragRef: { current: { bone: string; joint: { x: number; y: number }; a0: number; p0: number; ik: boolean } | null };
   panRef: { current: { x: number; y: number } | null };

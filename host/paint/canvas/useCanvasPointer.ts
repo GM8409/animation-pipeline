@@ -24,6 +24,7 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
     bindHotRef: useRef(null),
     brushRef: useRef(null),
     eraseRef: useRef(null),
+    eraseRafRef: useRef<number | null>(null),
     dragRef: useRef(null),
     poseDragRef: useRef(null),
     panRef: useRef(null),
