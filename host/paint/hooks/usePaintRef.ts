@@ -53,7 +53,7 @@ export function usePaintRef(proto: Prototype | null): PaintRefHandle {
   }, [ref?.url, root]);
 
   const natural = useMemo(() => ({ w: img?.naturalWidth ?? 0, h: img?.naturalHeight ?? 0 }), [img]);
-  const name = ref?.name ?? (ref === null ? '选择图片…' : ref.url.split('/').pop() ?? '参考图');
+  const name = ref?.name ?? (ref === null ? '未选择' : ref.url.split('/').pop() ?? '参考图');
   const actions = usePaintRefActions(proto, cal, setCal, setNote, ready);
   return { ref, img, natural, ready, name, show, alpha, cal, note, setShow, setAlpha, ...actions };
 }

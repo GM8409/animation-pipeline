@@ -8,6 +8,7 @@ import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
 import type { BoneNode } from '../../../runtime/bones.ts';
+import type { BoneEdit } from '../../../runtime/bones.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
@@ -18,6 +19,8 @@ type FigProto = CanvasProto;
 
 export interface PaintCanvasProps {
   readonly proto: FigProto;
+  /** 这份素材的路径：换素材时它是唯一稳定的身份（`proto` 本身没有 id，`kind` 也不区分素材）。 */
+  readonly sceneKey?: string;
   readonly width: number;
   /** 当前视图缩放回填（M3-08 方向键：1px 步长是屏幕像素，要除以它）。 */
   readonly scaleRef?: { current: number };
@@ -59,17 +62,25 @@ export interface PaintCanvasProps {
   readonly point?: number | null;
   /** 按住 Shift 点中的第二个点（连接两点用）；与 `point` 一起高亮。 */
   readonly point2?: number | null;
+  /** 编辑态多选点全集（框选可超两点；`point` / `point2` 仍取前两个给旧按钮）。 */
+  readonly points?: readonly number[];
   /** 选中的边（可多条，闭合环 → 挖洞）与面（可多条，Shift 加减选）。 */
   readonly edges?: readonly (readonly [number, number])[] | null;
   readonly faces?: readonly number[];
   /** 创建几何：矩形 / 圆形拖框；线 / 多边形逐点点击。 */
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
+  /** 待定实例的 id：创建态给它画真实几何顶点（落件后 / 调圆角·形状·插值点重建期间）；null = 没有待定件。 */
+  readonly pendingId?: string | null;
   /** 显示 / 视图：网格与坐标轴是"人此刻怎么看"，只活在这一层。 */
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
-  /** ⑩ 实色预览：勾上全部实例满不透明（编辑态不生效，当前件 0.6 半透明）。 */
+  /** ⑩ 实色预览：勾上全部实例满不透明（编辑态同样生效）。 */
   readonly solid?: boolean;
+  /** 其他图层（view 坞）：false 时只画当前图层；缺省 = 显示。 */
+  readonly showOthers?: boolean;
+  /** 当前会话层 id；与 showOthers 一起决定过滤。 */
+  readonly layer?: string | null;
   /** 加一 = 把画布打回"适配素材"（顶栏的「适配」）。 */
   readonly fitKey?: number;
   /** M3-01 视角锚定：给一个世界盒 + 一个递增 key，画布把视图 fit 到这块（层包围盒）。 */
@@ -77,10 +88,14 @@ export interface PaintCanvasProps {
   readonly onPick: (bone: string | null, additive?: boolean) => void;
   readonly onBindPart?: (part: string) => void;
   /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例。 */
-  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly bindPickMode?: 'bone' | 'part' | 'relChild' | 'relParent' | null;
   readonly onBindBone?: (bone: string) => void;
   readonly onBindCancel?: () => void;
   readonly onAng: (bone: string, ang: number) => void;
+  /** 编辑·骨直接拖骨端 / 起点：走带世界保持补偿的骨结构编辑。 */
+  readonly onBoneEdit?: (bone: string, change: BoneEdit) => void;
+  /** 当前素材有未提交的编辑草稿（切出编辑时用于决定是否保留编辑视角；draw 的 editResumeViews 口径）。 */
+  readonly draftHeld?: boolean;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   /** 姿态拖拽按下：一次拖拽只记一步撤销（M0-02，draw 的骨架平面栈）。 */
   readonly onPoseBegin?: () => void;
@@ -104,6 +119,10 @@ export interface PaintCanvasProps {
   readonly onPickPoint?: (point: number | null) => void;
   /** Shift 点中的第二个点（再点一次同一个 / 点空白 = null）。 */
   readonly onPickSecond?: (point: number | null) => void;
+  /** 编辑态空白左键拖框：批量选中（`additive` = Shift 并入）。 */
+  readonly onPickPoints?: (points: readonly number[], additive: boolean) => void;
+  readonly onPickEdges?: (edges: readonly (readonly [number, number])[], additive: boolean) => void;
+  readonly onPickFaces?: (faces: readonly number[], additive: boolean) => void;
   /** 面内自由加点：落点已是骨局部。 */
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   /** 编辑态点中一条边（`additive` = Shift 加选 / 减选）或空白。 */
@@ -115,9 +134,10 @@ export interface PaintCanvasProps {
   /** 手绘会话中（M2-01）：按下开始一笔，抬笔结束；点用原型局部坐标。 */
   readonly brushActive?: boolean;
   readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
-  /** 橡皮两档（M2-03）：按下开始擦，拖动连续擦，抬手 `done=true` 落一步。 */
+  /** 橡皮两档（M2-03）：按下开始擦，拖动连续擦，抬手 `done=true` 落一步；返回本帧预览 proto（undefined = 不变，null = 清除）。 */
   readonly eraseActive?: boolean;
-  readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => void;
+  readonly eraserWidth?: number;
+  readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => FigProto | null | undefined;
   /** 引力场（M2-04）：只在编辑态点选择 + 几何实例时开；半径按画布短边的百分比。 */
   readonly fieldOn?: boolean;
   readonly fieldR?: number;

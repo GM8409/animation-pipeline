@@ -6,14 +6,15 @@
 //
 // `raster` 可注入（测试里喂记录器），不传就真的建 canvas——happy-dom 没有 2D context，
 // 让测试去建 canvas 等于让它们全部 skip。
-import type { Stage } from '../../../runtime/render.ts';
-import type { FrameInfo } from '../../../contract/types.ts';
-import { render as renderFrame, screenBoxOf } from '../../../runtime/render.ts';
-import type { Raster } from '../../../contract/types.ts';
-import { contextRaster } from '../../components/canvas/raster2d.ts';
-import { perf } from '../../perf.ts';
-import type { Viewport } from '../../viewport.ts';
-import { IDENTITY, unapplyPoint } from '../../viewport.ts';
+import type { Stage } from '@runtime/render.ts';
+import type { FrameInfo } from '@contract/types.ts';
+import { render as renderFrame, screenBoxOf } from '@runtime/render.ts';
+import type { Raster } from '@contract/types.ts';
+import { contextRaster } from '@components/canvas/raster2d.ts';
+import { perf } from '@host/perf.ts';
+import type { Viewport } from '@host/viewport.ts';
+import { IDENTITY, unapplyPoint } from '@host/viewport.ts';
+import { drawBackdrop } from '@paint/canvas/backdrop.ts';
 
 export interface IslandOptions {
   readonly container: HTMLElement;
@@ -82,6 +83,7 @@ export interface RenderOpts {
 function paintFrame(
   stage: Stage,
   raster: Raster,
+  ctx: CanvasRenderingContext2D | null,
   width: number,
   height: number,
   t: number,
@@ -99,17 +101,24 @@ function paintFrame(
     });
   if (view.scale === 1 && view.ox === 0 && view.oy === 0) return draw(undefined);
 
-  const bg = stage.project.background;
-  if (bg !== undefined) {
-    raster.save();
-    raster.rect(0, 0, width, height, bg);
-    raster.restore();
+  if (ctx !== null) {
+    // 2026-12-17：剪辑画布沿用绘画台视口装饰（底色 + 网格 + 坐标轴）；输出框之外露出来的是网格。
+    ctx.save();
+    drawBackdrop(ctx, width, height, view, { grid: true, axes: true });
+    ctx.restore();
+  } else {
+    const bg = stage.project.background;
+    if (bg !== undefined) {
+      raster.save();
+      raster.rect(0, 0, width, height, bg);
+      raster.restore();
+    }
   }
   raster.save();
   raster.translate(view.ox, view.oy);
   raster.scale(view.scale);
-  // 透明底色 = "这一层已经有人铺过了"，不是再铺一块白。
-  const frame = draw('rgba(0,0,0,0)');
+  // 帧内仍铺工程底色（盖住网格，输出画面是实底）；工程没设底色就只留网格。
+  const frame = draw(undefined);
   raster.restore();
   return frame;
 }
@@ -123,8 +132,9 @@ export function createIsland(options: IslandOptions): Island {
   container.appendChild(canvas);
 
   let raster = options.raster;
+  let ctx: CanvasRenderingContext2D | null = null;
   if (raster === undefined) {
-    const ctx = canvas.getContext('2d');
+    ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('拿不到 2d context：画布尺寸或环境不对');
     raster = contextRaster(ctx);
   }
@@ -142,7 +152,7 @@ export function createIsland(options: IslandOptions): Island {
       const view = opts?.view ?? currentView;
       currentView = view;
       currentOnly = opts?.only ?? null;
-      const frame = paintFrame(stage, raster as Raster, canvas.width, canvas.height, t, opts, view);
+      const frame = paintFrame(stage, raster, ctx, canvas.width, canvas.height, t, opts, view);
       lastFrame = frame;
       currentT = t;
       perf().frames += 1;

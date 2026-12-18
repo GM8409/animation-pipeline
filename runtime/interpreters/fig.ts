@@ -13,12 +13,13 @@ import { PoseParamsSchema } from '../../contract/schema/verbs.ts';
 import { isLayerEdit, layerEditOf, layerIdOf, layersOf, orderedPartsOf } from './layers.ts';
 
 // 骨链解算（DEG / Pose / Frame / framesOf / 取帧）在 fig-frames.ts：与"部件怎么画"分开读。
-import { DEG, framesOf, frameOfPart, pivotOf } from './fig-frames.ts';
-import { skinFramesOf, skinMeshOf } from './fig-skin.ts';
+import { DEG, framesOf, pivotOf } from './fig-frames.ts';
+import { partRigidOf, skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
 import { paintedProto } from './fig-palette.ts';
-import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
+import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragOriginOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
+import { boundBoneIdsOf } from './fig-chain.ts';
 import { addChildOf, setLenOf } from './fig-child.ts';
 import { deleteSelectionOf } from './fig-delete.ts';
 import { splitFacesOf } from './fig-face-split.ts';
@@ -123,12 +124,19 @@ export function figTree(proto: FigProto): readonly {
 
 /**
  * 部件的绑定表：`{id, bone}`，`bone` 空 = 没绑（按实例局部画）。
+ * 多骨绑定时额外带 `binds`（含基准骨在内的全部关系；单骨保持旧形状，宿主按 `bone` 读）。
  *
  * 给宿主用的中立形态：绑定入口（draw 的对象态）要列出"这个素材里有哪些部件、各挂哪根骨"，
  * 但它不许拿到 `Part`（引擎私有类型，check-layers 守着）。
  */
-export function figPartBinds(proto: FigProto): readonly { readonly id: string; readonly bone: string | null }[] {
-  return proto.parts.map((part) => ({ id: part.id, bone: part.bone ?? null }));
+export function figPartBinds(
+  proto: FigProto,
+): readonly { readonly id: string; readonly bone: string | null; readonly binds?: readonly string[] }[] {
+  return proto.parts.map((part) => {
+    const bone = part.bone ?? null;
+    const binds = boundBoneIdsOf(part);
+    return binds.length > 1 ? { id: part.id, bone, binds } : { id: part.id, bone };
+  });
 }
 
 /**
@@ -137,6 +145,30 @@ export function figPartBinds(proto: FigProto): readonly { readonly id: string; r
  * 只返回 `Prototype` 公共类型给调用方：host 拿不到 `bones` 的字段，也就没法在坞里"顺手"改别的。
  * 校验不在此处做——`write.mjs` 的 `schemaForFile` 会对整份文档重跑 `assertFig`，这里只保证形状对。
  */
+/** IK 链必须是已存在骨组成的连续父子单链（根→末）。 */
+function ikChainOk(proto: FigProto, chain: readonly string[]): boolean {
+  if (chain.length < 2) return false;
+  const parentOf = new Map(proto.bones.map((bone) => [bone.id, bone.parent] as const));
+  if (!chain.every((id) => parentOf.has(id))) return false;
+  return chain.slice(1).every((id, i) => parentOf.get(id) === chain[i]);
+}
+
+function setIkOf(proto: FigProto, chain: readonly string[] | null, enabled?: boolean): FigProto {
+  if (chain === null) {
+    const { ik: _drop, ...rest } = proto;
+    return rest;
+  }
+  if (!ikChainOk(proto, chain)) throw new Error('IK 链必须由已存在的骨组成连续父子单链');
+  return { ...proto, ik: { chain: [...chain], bend: proto.ik?.bend ?? 1, enabled: enabled ?? true } };
+}
+
+/** 删骨 / 换父后旧 IK 链若不再成立，整条摘掉，避免文件里留下指向坏链的 ik。 */
+function pruneIkOf(proto: FigProto): FigProto {
+  if (proto.ik === undefined || ikChainOk(proto, proto.ik.chain)) return proto;
+  const { ik: _drop, ...rest } = proto;
+  return rest;
+}
+
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string; select?: readonly string[] } {
   if (isLayerEdit(edit)) {
     const out = layerEditOf(proto, edit);
@@ -162,7 +194,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'bones') return bindChainOf(proto, edit.parts, edit.bones);
   if (edit.k === 'unbind') return unbindBonesOf(proto, edit.parts, edit.bones);
   if (edit.k === 'rig') return { proto: rigTransformOf(proto, edit.bones, edit.sim), bone: edit.bones[0] ?? '' };
-  if (edit.k === 'selectionDelete') return { proto: deleteSelectionOf(proto, edit), bone: '' };
+  if (edit.k === 'selectionDelete') return { proto: pruneIkOf(deleteSelectionOf(proto, edit)), bone: '' };
   if (edit.k === 'root') return addRootOf(proto);
   if (edit.k === 'chain') return addChainOf(proto, edit.points);
   if (edit.k === 'ang') return setAttrsOf(proto, edit.bone, { ang: edit.ang });
@@ -172,10 +204,18 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const next = edit.bones.reduce((out, bone) => setAttrsOf(out, bone, { wtR: edit.wtR }).proto, proto);
     return { proto: next, bone: '' };
   }
-  if (edit.k === 'parentAll') return reparentAllOf(proto, edit.bones, edit.parent);
-  if (edit.k === 'parent') return reparentOf(proto, edit.bone, edit.parent);
+  if (edit.k === 'parentAll') {
+    const out = reparentAllOf(proto, edit.bones, edit.parent);
+    return { ...out, proto: pruneIkOf(out.proto) };
+  }
+  if (edit.k === 'parent') {
+    const out = reparentOf(proto, edit.bone, edit.parent);
+    return { ...out, proto: pruneIkOf(out.proto) };
+  }
   if (edit.k === 'end') return dragTipOf(proto, edit.bone, edit.worldAng, edit.len, edit.pose);
-  if (edit.k === 'delete') return { proto: deleteBoneOf(proto, edit.bone), bone: edit.bone };
+  if (edit.k === 'origin') return dragOriginOf(proto, edit.bone, edit.wx, edit.wy);
+  if (edit.k === 'delete') return { proto: pruneIkOf(deleteBoneOf(proto, edit.bone)), bone: edit.bone };
+  if (edit.k === 'ik') return { proto: setIkOf(proto, edit.chain, edit.enabled), bone: edit.chain?.[0] ?? '' };
   if (edit.k === 'weightsReset') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'weightsAll') return { proto: editPartOf(proto, edit), bone: '' };
   if (edit.k === 'faceSplit') {
@@ -190,6 +230,16 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const out = editPartOf(proto, edit);
     const alive = out.parts.some((part) => part.id === edit.part);
     return { proto: out, bone: '', select: alive ? [edit.part] : [] };
+  }
+  if (edit.k === 'strokeEraseAll') {
+    const out = editPartOf(proto, edit);
+    const alive = new Set(out.parts.map((part) => part.id));
+    return { proto: out, bone: '', select: edit.edits.map((item) => item.part).filter((id) => alive.has(id)) };
+  }
+  if (edit.k === 'strokeCutAll') {
+    const out = editPartOf(proto, edit);
+    const alive = new Set(out.parts.map((part) => part.id));
+    return { proto: out, bone: '', select: edit.edits.map((item) => item.part).filter((id) => alive.has(id)) };
   }
   if (
     edit.k === 'strokeAdd' ||
@@ -235,16 +285,19 @@ export function drawFig(
   at: World,
   label?: string,
   opts?: { readonly alphaOf?: (part: Part) => number },
+  scale = 1,
+  instanceRot = 0,
 ): void {
   const unit = proto.unit ?? 1;
   proto = paintedProto(proto); // M3-06 色板 token → 色值；没人用 token 时原样返回
-  const frames = framesOf(proto, pose);
   const skin = skinFramesOf(proto, pose);
   // M3-03 整层不透明度：画布与产物同一份口径（draw 的 `l.opacity`），层查表只建一次。
   const layerAlpha = new Map(layersOf(proto).map((layer) => [layer.id, layer.opacity ?? 1] as const));
 
   raster.save();
   raster.translate(at.x, at.y);
+  if (scale !== 1) raster.scale(scale);
+  if (instanceRot !== 0) raster.rotate(instanceRot * DEG);
 
   for (const part of orderedPartsOf(proto)) {
     // 画布上的拾取预览按部件压暗；产物不传 opts，逐件 1.0，像素与原有输出一致。
@@ -269,12 +322,15 @@ export function drawFig(
       raster.restore();
       continue;
     }
-    const frame = frameOfPart(frames, part);
-
     raster.save();
     if (alpha !== 1) raster.alpha(alpha);
-    raster.translate(frame.x, frame.y);
-    raster.rotate(frame.ang * DEG);
+    const rigid = partRigidOf(part, skin);
+    if (rigid !== null) {
+      // 几何存静息世界：先把静息世界点按主骨 rest → now 摆过去，再进原型单位画。
+      raster.translate(rigid.to.x, rigid.to.y);
+      raster.rotate((rigid.to.ang - rigid.from.ang) * DEG);
+      raster.translate(-rigid.from.x, -rigid.from.y);
+    }
     raster.scale(unit);
     const rot = part.rot ?? 0;
     if (rot !== 0) {
@@ -311,7 +367,10 @@ export function createFig(proto: FigProto): Material {
       params: PoseParamsSchema,
     })),
     measure(view) {
-      return measureFig(proto, view.structure);
+      const box = measureFig(proto, view.structure);
+      const scale = view.scale ?? 1;
+      if (scale === 1) return box;
+      return { x: round4(box.x * scale), y: round4(box.y * scale), w: round4(box.w * scale), h: round4(box.h * scale) };
     },
     inspect(view) {
       if (proto.bones.length === 0) return [];
@@ -329,7 +388,7 @@ export function createFig(proto: FigProto): Material {
       }];
     },
     draw(raster, view) {
-      drawFig(proto, view.structure, raster, view.at, view.content.text);
+      drawFig(proto, view.structure, raster, view.at, view.content.text, undefined, view.scale ?? 1, view.rot ?? 0);
     },
   };
 }

@@ -7,6 +7,7 @@ import type { Box } from '../../../contract/types.ts';
 import type { Part } from '../../../contract/fig-types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { BoneNode } from '../../../runtime/bones.ts';
+import type { BoneEdit } from '../../../runtime/bones.ts';
 import type { RigSim } from '../../../runtime/interpreters/fig-rig.ts';
 import type { PaintAddMode, PaintEditSub } from './paint-points.ts';
 import type { PaintCreateTool, CreateOptions, NewShapePart } from '../ops/paint-create.ts';
@@ -24,6 +25,8 @@ export type PaintStageProps = {
   readonly height: number;
   readonly bone: string | null;
   readonly selBones?: readonly string[];
+  /** 骨架显隐（draw 的 `sk.visible`）：false 时画布不画骨架、不拾取骨；缺省 = 显示。 */
+  readonly bonesVisible?: boolean;
   readonly part: string | null;
   readonly parts?: readonly string[];
   readonly skeleton: boolean;
@@ -37,7 +40,7 @@ export type PaintStageProps = {
   readonly ikOn?: boolean;
   readonly bindPick?: boolean;
   /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例；null = 没在拾取。 */
-  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly bindPickMode?: 'bone' | 'part' | 'relChild' | 'relParent' | null;
   readonly onBindBone?: (bone: string) => void;
   readonly onBindCancel?: () => void;
   readonly superPick?: boolean;
@@ -48,14 +51,21 @@ export type PaintStageProps = {
   readonly addMode?: PaintAddMode | null;
   readonly point?: number | null;
   readonly point2?: number | null;
+  readonly points?: readonly number[];
   readonly edges?: readonly (readonly [number, number])[] | null;
   readonly faces?: readonly number[];
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
+  /** 待定实例的 id（落件后、调选项重建期间都在）：画布给它画真实几何顶点；null = 没有待定件。 */
+  readonly pendingId?: string | null;
   readonly showGrid?: boolean;
   readonly showAxes?: boolean;
-  /** ⑩ 实色预览：勾上全件满不透明；编辑态强制半透明，勾选框禁用。 */
+  /** ⑩ 实色预览：勾上全件满不透明；编辑态也可用。 */
   readonly solid?: boolean;
+  /** 其他图层（view 坞）：false 时只画当前图层，命中同样收窄到当前层。 */
+  readonly showOthers?: boolean;
+  /** 当前会话层（paint.layer）；用于上面那条过滤。 */
+  readonly layer?: string | null;
   readonly fitKey?: number;
   readonly focus?: { readonly box: Box; readonly key: number } | null;
   readonly finishKey?: number;
@@ -70,6 +80,8 @@ export type PaintStageProps = {
   readonly onScales?: (edits: readonly ScaleEdit[]) => void;
   readonly onRigs?: (bones: readonly string[], sim: RigSim) => void;
   readonly onAng: (bone: string, ang: number) => void;
+  readonly onBoneEdit?: (bone: string, change: BoneEdit) => void;
+  readonly draftHeld?: boolean;
   readonly onPose: (bone: string, pose: Record<string, number>) => void;
   /** 姿态拖拽按下：一次拖拽记一步撤销（M0-02）。 */
   readonly onPoseBegin?: () => void;
@@ -82,6 +94,9 @@ export type PaintStageProps = {
   readonly onCreateDiscard?: () => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
+  readonly onPickPoints?: (points: readonly number[], additive: boolean) => void;
+  readonly onPickEdges?: (edges: readonly (readonly [number, number])[], additive: boolean) => void;
+  readonly onPickFaces?: (faces: readonly number[], additive: boolean) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   readonly onInsertPoint?: (part: string, a: number, b: number, point: readonly [number, number]) => void;
@@ -92,7 +107,8 @@ export type PaintStageProps = {
   readonly brushActive?: boolean;
   readonly onBrushStroke?: (points: readonly (readonly [number, number])[], done: boolean) => void;
   readonly eraseActive?: boolean;
-  readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => void;
+  readonly eraserWidth?: number;
+  readonly onErase?: (point: { readonly x: number; readonly y: number }, done: boolean) => Extract<Prototype, { engine: 'fig' }> | null | undefined;
   readonly fieldOn?: boolean;
   readonly fieldR?: number;
   readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;

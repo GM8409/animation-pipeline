@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TREE_KEY = 'anim.paint.tree';
+const RAIL_KEY = 'anim.paint.railMini';
 const DOCK_W_KEY = 'anim.paint.dockW';
 /** 检查器宽度：稿子里 300 默认、最多拖到 360；下限给到 260（再窄 Field label 那列就挤没了）。 */
 export const DOCK_W_MIN = 260;
@@ -58,6 +59,27 @@ export function usePaintTree(): PaintTreeState {
     return () => removeEventListener('keydown', onKey);
   }, [toggle]);
   return { open, setOpen, toggle };
+}
+
+export interface PaintRailState {
+  /** 主侧栏缩成 52px 图标条（draw 的 `.leftdock.rail-mini`）。 */
+  readonly mini: boolean;
+  readonly toggleMini: () => void;
+}
+
+/**
+ * 主侧栏（竖条）开合：draw `setRailMini` 的同一条——52px 图标条 ↔ 172px 带字条，刷新后记得。
+ * 副侧栏的开合是另一个状态（`usePaintTree` 的 open → `.leftdock.panel-closed`），
+ * 两个侧栏各自能收，这是用户 2026-12-17 明确要的：
+ * "draw里面两个侧栏都能收起，你这个收起不了"。
+ */
+export function usePaintRail(): PaintRailState {
+  const [mini, setMini] = useState<boolean>(() => readKey(RAIL_KEY) === '1');
+  const toggleMini = useCallback(() => setMini((prev) => !prev), []);
+  useEffect(() => {
+    writeKey(RAIL_KEY, mini ? '1' : '0');
+  }, [mini]);
+  return { mini, toggleMini };
 }
 
 export interface PaintDockWidth {

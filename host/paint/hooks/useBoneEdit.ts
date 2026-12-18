@@ -182,6 +182,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return `已改 ${change.bone} 的范围归点半径 → ${change.wtR}（${ms} ms）`;
     case 'wtRAll':
       return `已把 ${change.bones.length} 根骨的影响半径统一改成 ${change.wtR}（${ms} ms）`;
+    case 'ik':
+      return change.chain === null ? `已取消 IK 链（${ms} ms）` : `已设 IK 链 ${change.chain.join(' → ')}（${ms} ms）`;
     case 'parentAll':
       return `已把 ${change.bones.length} 根骨挂到 ${change.parent ?? '根'} 下（世界位置没动，${ms} ms）`;
     case 'box':
@@ -209,6 +211,12 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
       return change.name === null ? `已清掉部件 ${change.part} 的别名（${ms} ms）` : `已把部件 ${change.part} 改名为「${change.name}」（${ms} ms）`;
     case 'partDelete':
       return `已删部件 ${change.part}（${ms} ms）`;
+    case 'strokeErase':
+      return `已擦除部件 ${change.part} 的笔迹（${ms} ms）`;
+    case 'strokeEraseAll':
+      return `已擦除 ${change.edits.length} 处笔迹（${ms} ms）`;
+    case 'strokeCutAll':
+      return `已擦除 ${change.edits.length} 处笔迹缺口（${ms} ms）`;
     case 'style':
       return `已改部件 ${change.part} 的画法（${ms} ms）`;
     case 'add':

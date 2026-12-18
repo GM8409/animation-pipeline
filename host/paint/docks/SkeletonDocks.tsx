@@ -8,56 +8,64 @@ import { BonePanel } from './BonePanel.tsx';
 import { PartBinds } from './PartBinds.tsx';
 import type { PartRow } from './PartBinds.tsx';
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
-
-export function SkeletonTabs({
-  tab,
-  onTab,
-}: {
-  readonly tab: 'tree' | 'pose';
-  readonly onTab: (next: 'tree' | 'pose') => void;
-}) {
-  return (
-    <div className="dock-tabs" data-testid="paint-skeleton-tabs">
-      <button type="button" data-testid="paint-skeleton-tab-tree" data-on={tab === 'tree' ? '1' : '0'} onClick={() => onTab('tree')}>
-        骨架树
-      </button>
-      <button type="button" data-testid="paint-skeleton-tab-pose" data-on={tab === 'pose' ? '1' : '0'} onClick={() => onTab('pose')}>
-        姿态
-      </button>
-    </div>
-  );
-}
+import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
 
 export function SkeletonTreeDock({
   tree,
   bone,
+  selBones = [],
+  ik = null,
+  onSetIk,
+  onClearIk,
   onPick,
 }: {
   readonly tree: readonly BoneNode[];
   readonly bone: string | null;
-  readonly onPick: (bone: string) => void;
+  readonly selBones?: readonly string[];
+  readonly ik?: readonly string[] | null;
+  readonly onSetIk?: () => void;
+  readonly onClearIk?: () => void;
+  readonly onPick: (bone: string, additive?: boolean) => void;
 }) {
+  const selected = selBones.length > 0 ? selBones : (bone === null ? [] : [bone]);
   return (
     <DockFrame id="rigtree" title="骨架树">
-      {tree.length === 0 ? <p className="muted">这份素材还没有骨</p> : null}
-      <ul className="paint-list" data-testid="paint-bones">
+      {tree.length === 0 ? <p className="note">这份素材还没有骨</p> : null}
+      {/* draw 的列表形态是 `.list > .item`（part-lab.css 44–76）：`.item` 自带深底 + hover + `.on`。
+          以前这里是 `<ul class="paint-list">` + 裸 `<button class="btn">`，两条都不存在 → 白底按钮。 */}
+      <div className="list" data-testid="paint-bones">
         {tree.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              className="btn"
-              data-testid={`paint-bone-${item.id}`}
-              data-on={item.id === bone ? '1' : undefined}
-              style={{ paddingLeft: 6 + item.depth * 12 }}
-              title={`${item.id}｜长 ${Math.round(item.len)}｜静息角 ${Math.round(item.ang)}°`}
-              onClick={() => onPick(item.id)}
-            >
-              {item.name === null ? item.id : `${item.name}（${item.id}）`}
-              <span className="badge">{Math.round(item.len)}</span>
-            </button>
-          </li>
+          <div
+            key={item.id}
+            role="button"
+            tabIndex={0}
+            className={selected.includes(item.id) ? 'item on' : 'item'}
+            data-testid={`paint-bone-${item.id}`}
+            data-on={selected.includes(item.id) ? '1' : undefined}
+            style={{ paddingLeft: 8 + item.depth * 12 }}
+            title={`${item.id}｜长 ${Math.round(item.len)}｜静息角 ${Math.round(item.ang)}°（Shift 加减选）`}
+            onClick={(event) => onPick(item.id, event.shiftKey)}
+            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onPick(item.id, event.shiftKey); }}
+          >
+            <i className="dot" style={{ background: item.id === bone ? '#e0a94c' : '#5b7fae' }} />
+            <span>{item.name === null ? item.id : `${item.name}（${item.id}）`}</span>
+            <span className="tag">{Math.round(item.len)}</span>
+          </div>
         ))}
-      </ul>
+      </div>
+      <div className="row" data-testid="paint-tree-ik-name">
+        <span>IK 链</span>
+        <b>{ik === null || ik.length === 0 ? '—' : ik.join(' → ')}</b>
+      </div>
+      <div className="btns">
+        <button type="button" data-testid="paint-tree-ik-set" disabled={bone === null || tree.length < 2} onClick={() => onSetIk?.()}>
+          设为 IK 链
+        </button>
+        <button type="button" data-testid="paint-tree-ik-clear" disabled={ik === null || ik.length === 0} onClick={() => onClearIk?.()}>
+          取消 IK
+        </button>
+      </div>
+      <p className="note">点节点选中骨（Shift 加减选）；缩进表示父子关系。IK 链在骨架树里单骨设置，切到姿态即可拖链末端。</p>
     </DockFrame>
   );
 }
@@ -81,6 +89,7 @@ export function SkeletonPoseDock({
   path = null,
   parts = [],
   onBindPart,
+  onUnbindBone,
 }: {
   readonly tree: readonly BoneNode[];
   readonly node: BoneNode | null;
@@ -99,16 +108,17 @@ export function SkeletonPoseDock({
   /** 当前骨 id（部件列表要按它判断"这根骨绑了谁"）。 */
   readonly bone?: string | null;
   readonly path?: string | null;
-  /** 这份素材的部件与各自的骨；只列已绑的（draw K7 的「已绑定」）。 */
+  /** 这份素材的部件与各自的骨；多骨时 `binds` 带完整关系。 */
   readonly parts?: readonly PartRow[];
   readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
+  readonly onUnbindBone?: (path: string, part: string, bone: string) => void;
 }) {
   const delta = node === null ? 0 : pose[node.id] ?? 0;
   const posed = Object.values(pose).some((value) => Math.abs(value) > 0.0001);
-  const bound = bone === null ? [] : parts.filter((item) => item.bone === bone);
+  const bound = bone === null ? [] : parts.filter((item) => item.bone === bone || item.binds?.includes(bone) === true);
   return (
     <DockFrame id="pose" title="姿态">
-      <p className="muted">
+      <p className="note">
         {tree.length === 0 ? '空骨架：先进入骨架编辑，添加第一条根骨。' : node === null ? '在骨架树里选一根骨，再看它的姿态。' : `当前骨：${node.name ?? node.id}`}
       </p>
       {node === null ? null : (
@@ -118,16 +128,16 @@ export function SkeletonPoseDock({
         </div>
       )}
       <div className="btns">
-        <button type="button" className="btn" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
+        <button type="button" data-testid="paint-pose-reset" disabled={!posed} onClick={onReset}>
           复位姿态
         </button>
-        <button type="button" className="btn" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
+        <button type="button" data-testid="paint-ik-set" disabled={node === null || tree.length < 2} onClick={onSetIk}>
           设为 IK 链
         </button>
-        <button type="button" className="btn" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
+        <button type="button" data-testid="paint-ik-clear" disabled={ik === null} onClick={onClearIk}>
           取消 IK
         </button>
-        <button type="button" className="btn" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : undefined} disabled={ik === null} onClick={onToggleIk}>
+        <button type="button" data-testid="paint-ik-toggle" data-on={ikOn ? '1' : undefined} disabled={ik === null} onClick={onToggleIk}>
           IK {ikOn ? '开' : '关'}
         </button>
       </div>
@@ -144,23 +154,27 @@ export function SkeletonPoseDock({
         <span>前置轮廓</span>
         <input type="checkbox" data-testid="paint-pose-preoutline" checked={showPreOutline} onChange={(event) => onShowPreOutline(event.target.checked)} />
       </label>
-      <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
-        进入骨架编辑
-      </button>
-      {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件，逐行解绑。
-          以前只能在骨架结构坞里翻列表（而且那条路径没接线），这里给的是同一份 `partBindsOf`。 */}
-      <div data-testid="paint-pose-binds" className="mt-6">
-        <p className="note">
-          已绑定部件
-        </p>
-        {bound.length === 0 ? (
-          <p className="note">
-            {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
-          </p>
-        ) : (
-          <PartBinds parts={bound} bone={bone} path={path} onBindPart={onBindPart} />
-        )}
+      {/* draw `#skCreateRig` 原文就是包在 `.btns` 里（part-lab `.btns button` 才有按钮皮肤）；
+          裸挂 button 会退成浏览器默认白底。 */}
+      <div className="btns">
+        <button type="button" data-testid="paint-enter-bone" onClick={onEnterBone}>
+          进入骨架编辑
+        </button>
       </div>
+      {/* draw K7 的「已绑定」：姿态坞里直接看这根骨挂了哪些部件，逐行解绑。
+          照 draw `#skBoundHeadPose` / `#skBoundPose`：折叠区 + 计数 + 单行紧凑列表。 */}
+      <details className="dock-sect" open data-testid="paint-pose-binds">
+        <summary>已绑定<span className="skbound-count">· {bound.length}</span></summary>
+        <div className="dock-sect-b">
+          {bound.length === 0 ? (
+            <p className="note">
+              {bone === null ? '先在骨架树里选一根骨。' : '这根骨还没有绑定部件：进「骨架编辑」后按行绑。'}
+            </p>
+          ) : (
+            <PartBinds parts={bound} bone={bone} path={path} onBindPart={onBindPart} onUnbindBone={onUnbindBone} />
+          )}
+        </div>
+      </details>
     </DockFrame>
   );
 }
@@ -176,6 +190,10 @@ export function RigDock({
   diag = null,
   parts = [],
   onBindPart,
+  onUnbindBone,
+  weight,
+  onBoneLive,
+  onBoneLiveEnd,
 }: {
   readonly path: string;
   readonly tree: readonly BoneNode[];
@@ -189,18 +207,25 @@ export function RigDock({
   /** 这份素材的部件与各自的骨：给骨侧「绑定实例 / 逐行解绑」（draw J6 / J10）。 */
   readonly parts?: readonly PartRow[];
   readonly onBindPart?: (path: string, part: string, bone: string | null) => void;
+  readonly onUnbindBone?: (path: string, part: string, bone: string) => void;
+  /** 骨架结构「权重」分区与归点坞共用的会话句柄（draw `#skWeightSect`）。 */
+  readonly weight?: PaintWeightHandle;
+  readonly onBoneLive?: (path: string, change: BoneEdit, session: string) => void;
+  readonly onBoneLiveEnd?: () => void;
 }) {
   return (
     <DockFrame id="rig" title="骨架结构">
       {tree.length === 0 ? (
         <div>
-          <p className="muted">空骨架：点「添加根骨」创建第一条独立骨；骨架可以没有主骨，也可以有多根根骨。</p>
-          <button type="button" className="btn" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(path, { k: 'root' }) : onAddRoot())}>
-            添加根骨
-          </button>
+          <p className="note">空骨架：点「添加根骨」创建第一条独立骨；骨架可以没有主骨，也可以有多根根骨。</p>
+          <div className="btns">
+            <button type="button" data-testid="paint-add-root" onClick={() => (onAddRoot === undefined ? onBone(path, { k: 'root' }) : onAddRoot())}>
+              添加根骨
+            </button>
+          </div>
         </div>
       ) : node === null ? (
-        <p className="muted">在骨架树里选一根骨再改结构。</p>
+        <p className="note">在骨架树里选一根骨再改结构。</p>
       ) : (
         <BonePanel
           clip={null}
@@ -218,6 +243,11 @@ export function RigDock({
           diag={diag}
           parts={parts}
           onBindPart={onBindPart}
+          onUnbindBone={onUnbindBone}
+          weight={weight}
+          wtR={node.wtR ?? 0}
+          onBoneLive={onBoneLive}
+          onBoneLiveEnd={onBoneLiveEnd}
         />
       )}
     </DockFrame>

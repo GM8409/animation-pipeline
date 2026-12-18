@@ -73,13 +73,16 @@ export function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
 /** 没挂骨的部件用零点帧：它直接落在实例局部坐标里（draw 的"无 binds shape"）。 */
 export const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0 };
 
-/** 部件 → 它该用的帧。挂骨就必须有那根骨；没挂就是零点帧。 */
+/** 旧「基准骨帧」查询：仅保留给历史辅助 / 测试读取骨静息帧；渲染与几何不再经过它。 */
 export function frameOfPart(frames: ReadonlyMap<string, Frame>, part: Part): Frame {
   if (part.bone === undefined) return IDENTITY_FRAME;
   const frame = frames.get(part.bone);
   if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
   return frame;
 }
+
+// 世界位移 → 静息原型空间位移：只除 `unit`。几何不再存在骨局部坐标系里，
+// 对象态拖动/微移不需要按骨朝向逆旋转（2026-12-18 绑定脱钩；原 localDeltaOf 已删）。
 
 // 这里曾有一个 `frameInScope(frames, rest, part, binds)`：实例声明 `binds` 时，
 // 没绑的部件退回**静息帧**（画在它该在的地方，只是不跟姿态）。

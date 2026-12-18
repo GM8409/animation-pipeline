@@ -18,9 +18,11 @@ function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, b
   return Math.hypot(px - cx, py - cy);
 }
 
-/** 整笔命中：笔迹任一段落在"橡皮半径 + 半线宽"内就算擦到（draw `strokeHit`）。 */
-export function strokeNear(stroke: Stroke, point: Pt, radius: number): boolean {
-  const tol = radius + Math.max(1.5, stroke.width / 2);
+/** 整笔命中：笔迹任一段落在"橡皮半径 + 半线宽"内就算擦到（draw `strokeHit`）。
+ *  `minHalf` 是 1.5 屏幕 px 换算到当前坐标系的长度（高分屏 / 放大编辑时不能按 1.5 个世界单位算，
+ *  否则整笔橡皮的识别范围会在高倍缩放下大出一大圈）。 */
+export function strokeNear(stroke: Stroke, point: Pt, radius: number, minHalf = 0): boolean {
+  const tol = radius + Math.max(minHalf, stroke.width / 2);
   const pts = stroke.points;
   if (pts.length < 2) return false;
   for (let i = 1; i < pts.length; i += 1) {
@@ -31,12 +33,15 @@ export function strokeNear(stroke: Stroke, point: Pt, radius: number): boolean {
   return false;
 }
 
-/** 把一笔按橡皮圆切开：返回圆外的各段；一笔被整段吃掉时返回空数组，没碰到返回 null。 */
+/** 把一笔按橡皮圆切开：返回圆外的各段；一笔被整段吃掉时返回空数组，没碰到返回 null。
+ *  切的是笔迹中心线，半径按 `橡皮半径 + 半线宽` 算：剩余两段的圆头会各伸回半线宽，
+ *  所以画面上真正露出的缺口宽度仍等于橡皮直径（光标圈），同时粗笔迹的边缘也能擦到。 */
 export function cutStroke(stroke: Stroke, point: Pt, radius: number): Stroke[] | null {
   const pts = stroke.points;
   if (pts.length < 2) return null;
   const [qx, qy] = point;
-  const r2 = radius * radius;
+  const r = radius + stroke.width / 2;
+  const r2 = r * r;
   const inside = (x: number, y: number): boolean => (x - qx) ** 2 + (y - qy) ** 2 <= r2;
   const runs: (readonly [number, number])[][] = [];
   let run: (readonly [number, number])[] = [];
@@ -98,12 +103,13 @@ export function eraseStrokes(
   point: Pt,
   radius: number,
   fine: boolean,
+  minHalf = 0,
 ): { readonly hit: boolean; readonly strokes: Stroke[] } {
   const out: Stroke[] = [];
   let hit = false;
   for (const stroke of strokes) {
     if (!fine) {
-      if (strokeNear(stroke, point, radius)) hit = true;
+      if (strokeNear(stroke, point, radius, minHalf)) hit = true;
       else out.push(stroke);
       continue;
     }

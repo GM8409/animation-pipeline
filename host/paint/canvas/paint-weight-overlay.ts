@@ -125,12 +125,20 @@ export interface WeightOverlayOptions {
   readonly bones?: readonly string[];
   /** 当前姿态下的骨段（多骨缓冲用）；缺省退回 `restStick`。 */
   readonly sticks?: readonly Stick[];
+  /** 作用域内部件 id 集合：只画这些部件的点状态 / 前置轮廓（draw `shapeInSpace`）；null / 缺省 = 全部。 */
+  readonly visiblePartIds?: ReadonlySet<string> | null;
+}
+
+/** 作用域过滤：visiblePartIds 给定时只保留集合内的部件。 */
+function scopedParts(view: WeightView, visiblePartIds: ReadonlySet<string> | null | undefined): WeightView['parts'] {
+  if (visiblePartIds === null || visiblePartIds === undefined) return view.parts;
+  return view.parts.filter((part) => visiblePartIds.has(part.id));
 }
 
 /** 点位 / 预览 / hover / 刷圈；骨架与缓冲区由调用方按开关先画。 */
 export function drawWeightPoints(ctx: CanvasRenderingContext2D, options: WeightOverlayOptions): void {
   const { view, cam, tree, active, sel, hover, brushAt, radius } = options;
-  for (const part of view.parts) {
+  for (const part of scopedParts(view, options.visiblePartIds)) {
     const preview = active && brushAt !== null ? brushIndicesAt(part.points, brushAt.x, brushAt.y, radius) : [];
     for (const point of part.points) {
       const x = point.x * cam.scale + cam.ox;
@@ -201,8 +209,9 @@ export function drawWeightMarks(ctx: CanvasRenderingContext2D, options: {
   readonly restStick: Stick | null;
   readonly bones?: readonly string[];
   readonly sticks?: readonly Stick[];
+  readonly visiblePartIds?: ReadonlySet<string> | null;
 }): void {
-  const { view, cam, tree, bone, unit, showBuffer, showPreOutline } = options;
+  const { view, cam, tree, bone, unit, showBuffer, showPreOutline, visiblePartIds } = options;
   if (showBuffer) {
     const ids = options.bones !== undefined && options.bones.length > 0 ? options.bones : (bone === null ? [] : [bone]);
     for (const id of ids) {
@@ -211,7 +220,10 @@ export function drawWeightMarks(ctx: CanvasRenderingContext2D, options: {
       drawBoneBuffer(ctx, stick, node?.wtR ?? 0, unit, cam);
     }
   }
-  if (showPreOutline) drawPreOutlines(ctx, view, cam);
+  if (showPreOutline) {
+    const scoped = scopedParts(view, visiblePartIds);
+    drawPreOutlines(ctx, { ...view, parts: scoped }, cam);
+  }
 }
 
 /** 完整叠加层：缓冲区 / 前置轮廓 / 骨架压暗 / 点。 */

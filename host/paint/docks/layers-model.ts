@@ -5,6 +5,7 @@
 import { partsOfLayer } from '../../../runtime/interpreters/layers.ts';
 import type { SceneState } from '../../scene-store.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
+import type { Part } from '../../../contract/fig-types.ts';
 
 export type Layer = { readonly id: string; readonly name?: string; readonly visible?: boolean; readonly locked?: boolean; readonly opacity?: number };
 
@@ -12,6 +13,8 @@ export interface PartRow {
   readonly id: string;
   readonly name?: string;
   readonly visible?: boolean;
+  /** 实例色块 / 类型列取自己的画法（手绘取第一笔颜色，几何取填色 / 描边）。 */
+  readonly paint?: Part['paint'];
 }
 
 export type PaintLayersProps = {
@@ -21,8 +24,15 @@ export type PaintLayersProps = {
   readonly current?: string | null;
   readonly part: string | null;
   readonly layer: string | null;
+  /** 当前选中的骨（骨架合成行的 .on 高亮）。 */
+  readonly bone: string | null;
+  /** 骨架显隐（draw 的 `sk.visible`，由图层列表顶上的「骨架」行眼睛按钮切换）。 */
+  readonly bonesVisible: boolean;
   readonly onPickPart: (part: string) => void;
   readonly onPickLayer: (layer: string) => void;
+  /** 点「骨架」合成行：选中骨架根骨（draw `setBoneSelection(root.id)`）。 */
+  readonly onPickBone: (bone: string) => void;
+  readonly onToggleBones: () => void;
   readonly onLayerAdd: () => void;
   readonly onLayerDup: (layer: string) => void;
   readonly onLayerDelete: (layer: string) => void;
@@ -68,6 +78,21 @@ export function partMoveTo(proto: Parameters<typeof partsOfLayer>[0], partId: st
   const ids = partsOfLayer(proto, dstLayer).map((item) => item.id).filter((id) => id !== partId);
   const j = ids.indexOf(targetId);
   return { k: 'partMove', part: partId, layer: dstLayer, at: j < 0 ? ids.length : j + (above ? 1 : 0) };
+}
+
+/**
+ * draw 的「骨架」合成行口径（`apps/paint/src/view/layers.js:21-33`）：
+ *   · 原型里有骨才出现（0 骨不占位）；
+ *   · 筛选时只有查询串是「骨架」的子串（空串也算）才显示——骨架数据上不属于任何图层；
+ *   · 它排在图层列表第一位，永远最高，不参与图层拖拽排序。
+ */
+export function skeletonRowShown(boneCount: number, query: string): boolean {
+  return boneCount > 0 && (query === '' || '骨架'.includes(query));
+}
+
+/** 点「骨架」行时选哪根骨：第一根无父的根骨，没有就退回第一根（draw 同口径）。 */
+export function skeletonRootOf(bones: readonly { readonly id: string; readonly parent: string | null }[]): string | null {
+  return (bones.find((bone) => bone.parent === null) ?? bones[0])?.id ?? null;
 }
 
 /** 「迁入」不可用的原因（空串 = 可用）。 */

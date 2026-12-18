@@ -5,6 +5,7 @@
 // bid 的唯一性在这里校验——存盘时不查，两条行为同 bid 会让撤销与拖块全部错位（todo-1 已知坑 3）。
 import { z } from 'zod';
 import { BehaviorSchema } from './behavior.ts';
+import type { Behavior } from './behavior.ts';
 import { ChannelSchema } from './channel.ts';
 import { DurationSchema, IdSchema, InstanceIdSchema } from './primitives.ts';
 
@@ -35,7 +36,7 @@ export const GroupSchema = z
 
 export type Group = z.infer<typeof GroupSchema>;
 
-export const ClipSchema = z
+const ClipBaseSchema = z
   .object({
     id: IdSchema,
     duration: DurationSchema,
@@ -51,6 +52,8 @@ export const ClipSchema = z
     behaviors: z.array(BehaviorSchema),
     /** 组（draw 的 layer.groups）：缺省 = 没有组。成员必须是本段里存在的实例。 */
     groups: z.array(GroupSchema).optional(),
+    /** 存在语义版本：2 = `appear` 是存在块（dur=寿命，enter/exit 在 params 里）。旧文件缺省，读入时迁移。 */
+    lifecycle: z.literal(2).optional(),
   })
   .strict()
   .superRefine((clip, ctx) => {
@@ -158,4 +161,93 @@ export const ClipSchema = z
     });
   });
 
-export type Clip = z.infer<typeof ClipSchema>;
+export type Clip = z.infer<typeof ClipBaseSchema>;
+
+const r4 = (value: number): number => Math.round(value * 1e4) / 1e4;
+const tupleOf = (value: unknown): [number, number] | undefined =>
+  Array.isArray(value) && value.length === 2 && typeof value[0] === 'number' && typeof value[1] === 'number'
+    ? [value[0], value[1]]
+    : undefined;
+const isFadeRaw = (value: unknown): boolean =>
+  value !== null &&
+  typeof value === 'object' &&
+  typeof (value as Record<string, unknown>).dur === 'number' &&
+  Number.isFinite((value as Record<string, unknown>).dur) &&
+  ((value as Record<string, unknown>).dur as number) > 0;
+
+/**
+ * 旧数据 → 存在模型（幂等）。
+ *
+ * 旧口径里 `appear.dur` 既是"入场淡入时长"又暗中承担"最早可见时长"，实例寿命由全部行为末尾
+ * 的最大值派生，`vanish` 是游离动作。迁移口径：
+ *   - `appear.dur` 改成整段存在时长（覆盖该实例全部旧行为的最晚末尾）；
+ *   - 旧 `opacity` 若真的在淡入，搬进 `params.enter = { dur, opacity }`，否则直接硬出现；
+ *   - 旧 `vanish` 搬进 `params.exit`（贴存在右端），并从 `behaviors` 里移除；
+ *   - 越出存在区间的动作夹回存在内（旧数据里"动作比出生还早"的孤儿块也在这里被拉回来）。
+ */
+export function normalizeClip(clip: Clip): Clip {
+  if (clip.lifecycle === 2) return clip;
+  const byId = new Map<string, Behavior[]>();
+  for (const behavior of clip.behaviors) {
+    const list = byId.get(behavior.id);
+    if (list === undefined) byId.set(behavior.id, [behavior]);
+    else list.push(behavior);
+  }
+  const replaced = new Map<string, Behavior | null>();
+  for (const [id, group] of byId) {
+    const anchor = group.find((behavior) => behavior.action === 'appear');
+    if (anchor === undefined) continue;
+    const start = anchor.at;
+    let lifeEnd = start + anchor.dur;
+    for (const behavior of group) lifeEnd = Math.max(lifeEnd, behavior.at + behavior.dur);
+    const lifeDur = Math.max(0.0001, r4(lifeEnd - start));
+    const end = start + lifeDur;
+    const raw = anchor.params as Record<string, unknown>;
+    const legacyOpacity = tupleOf(raw.opacity);
+    const { opacity: _legacy, ...base } = raw;
+    const nextParams: Record<string, unknown> = { ...base };
+    // 新形状的 enter/exit 已是正式字段，旧文件即使缺 lifecycle 标记也原样保留。
+    const hasEnter = isFadeRaw(raw.enter);
+    const hasExit = isFadeRaw(raw.exit);
+    if (raw.enter !== undefined && !hasEnter) delete nextParams.enter;
+    if (raw.exit !== undefined && !hasExit) delete nextParams.exit;
+    if (!hasEnter && legacyOpacity !== undefined && legacyOpacity[0] !== legacyOpacity[1]) {
+      nextParams.enter = { dur: r4(Math.min(anchor.dur, lifeDur)), opacity: legacyOpacity };
+    }
+    const vanishes = group.filter((behavior) => behavior.action === 'vanish').sort((a, b) => a.at - b.at);
+    const vanish = vanishes[vanishes.length - 1];
+    if (!hasExit && vanish !== undefined) {
+      const vop = tupleOf((vanish.params as Record<string, unknown>).opacity);
+      nextParams.exit = {
+        dur: r4(Math.min(vanish.dur, lifeDur)),
+        ...(vop === undefined ? {} : { opacity: vop }),
+      };
+    }
+    replaced.set(anchor.bid, { ...anchor, dur: lifeDur, params: nextParams });
+    for (const behavior of group) {
+      if (behavior.bid === anchor.bid) continue;
+      if (behavior.action === 'vanish') {
+        replaced.set(behavior.bid, null);
+        continue;
+      }
+      // 旧数据允许多个 appear？只把第一条当存在块，其余按动作夹回寿命内。
+      const dur = Math.max(0.0001, r4(Math.min(behavior.dur, lifeDur)));
+      const at = r4(Math.min(Math.max(behavior.at, start), Math.max(start, end - dur)));
+      replaced.set(behavior.bid, at === behavior.at && dur === behavior.dur ? behavior : { ...behavior, at, dur });
+    }
+    void id;
+  }
+  const behaviors: Behavior[] = [];
+  for (const behavior of clip.behaviors) {
+    if (!replaced.has(behavior.bid)) {
+      behaviors.push(behavior);
+      continue;
+    }
+    const next = replaced.get(behavior.bid);
+    if (next !== null && next !== undefined) behaviors.push(next);
+  }
+  return { ...clip, lifecycle: 2, behaviors };
+}
+
+/** 校验 + 读入迁移：任何从文件/接口进来的 clip 都是存在语义（lifecycle=2）。 */
+export const ClipSchema = ClipBaseSchema.transform((clip) => normalizeClip(clip));

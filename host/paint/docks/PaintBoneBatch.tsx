@@ -5,16 +5,20 @@
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { BoneEdit } from '../../../runtime/bones.ts';
 import { multiRangeOf } from '../../../runtime/weights.ts';
+import { RadiusInput } from './RadiusInput.tsx';
 
 export interface PaintBoneBatchProps {
   readonly proto: Prototype;
   readonly bones: readonly string[];
   readonly onEdit: (change: BoneEdit) => void;
+  /** 半径输入实时写入草稿（同会话一步撤销）；不传则退回 onEdit。 */
+  readonly onEditLive?: (change: BoneEdit, session: string) => void;
+  readonly onEditEnd?: () => void;
   readonly showBuffer: boolean;
   readonly onShowBuffer: (next: boolean) => void;
 }
 
-export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer }: PaintBoneBatchProps) {
+export function PaintBoneBatch({ proto, bones, onEdit, onEditLive, onEditEnd, showBuffer, onShowBuffer }: PaintBoneBatchProps) {
   if (proto.engine !== 'fig') return null;
   const radii = bones.map((id) => proto.bones.find((item) => item.id === id)?.wtR ?? 0);
   const mixed = radii.some((value) => value !== radii[0]);
@@ -24,60 +28,60 @@ export function PaintBoneBatch({ proto, bones, onEdit, showBuffer, onShowBuffer 
   const applyReason = targets === 0
     ? '选中骨没有可归点目标：先在对象态绑定一个几何实例'
     : (rangedEmpty ? '选中骨影响半径都是 0：先设半径' : '');
-  const setRadius = (raw: string): void => {
-    const value = Math.max(0, Number(raw) || 0);
-    onEdit({ k: 'wtRAll', bones, wtR: value });
-  };
   const apply = (): void => {
     if (patches.length > 0) onEdit({ k: 'weightsAll', edits: patches });
   };
+  const previewRadius = (value: number): void => {
+    const change: BoneEdit = { k: 'wtRAll', bones, wtR: value };
+    if (onEditLive === undefined) onEdit(change);
+    else onEditLive(change, 'wtRAll');
+  };
   return (
-    <details open className="mt-10">
+    <details className="dock-sect" open data-testid="paint-bone-batch-sect">
       <summary>骨架共同能力</summary>
-      <p className="note" data-testid="paint-bone-batch-count">
-        {bones.length > 0 ? `共同作用于 ${bones.length} 根骨` : '先选择至少一根骨'}
-      </p>
-      <label className="row">
-        <span>影响半径</span>
-        <input
-          type="number"
-          min={0}
-          step={0.01}
-          data-testid="paint-bone-batch-radius"
-          disabled={!enabled}
-          title={enabled ? '统一设置选中骨的影响半径；0 表示刚性绑定' : applyReason}
-          value={mixed ? '' : String(radii[0] ?? 0)}
-          placeholder={mixed ? '多值' : ''}
-          onChange={(event) => setRadius(event.target.value)}
-        />
-      </label>
-      <div className="row mt-6">
-        <span>
-          半径内 <b data-testid="paint-bone-batch-range">{count > 0 ? `${count} 点` : '—'}</b>
-        </span>
-        <button
-          type="button"
-          className="btn"
-          data-testid="paint-bone-batch-apply"
-          disabled={!enabled || rangedEmpty || count === 0}
-          title={applyReason}
-          onClick={apply}
-        >
-          应用
-        </button>
+      <div className="dock-sect-b">
+        <div className="row">
+          <span>作用对象</span>
+          <b data-testid="paint-bone-batch-count">
+            {bones.length > 0 ? `${bones.length} 根骨` : '—'}
+          </b>
+        </div>
+        <label className="row">
+          <span>影响半径</span>
+          <RadiusInput
+            value={mixed ? null : (radii[0] ?? 0)}
+            disabled={!enabled}
+            testId="paint-bone-batch-radius"
+            placeholder={mixed ? '多值' : undefined}
+            title={enabled ? '统一设置选中骨的影响半径；0 表示刚性绑定' : applyReason}
+            onLive={previewRadius}
+            onEnd={onEditEnd}
+          />
+        </label>
+        <label className="row">
+          <span>显示缓冲区</span>
+          <input
+            type="checkbox"
+            data-testid="paint-bone-batch-buffer"
+            checked={showBuffer}
+            onChange={(event) => onShowBuffer(event.target.checked)}
+          />
+        </label>
+        <div className="btns">
+          <button
+            type="button"
+            data-testid="paint-bone-batch-apply"
+            disabled={!enabled || rangedEmpty || count === 0}
+            title={applyReason}
+            onClick={apply}
+          >
+            应用半径
+          </button>
+        </div>
+        <p className="note">
+          应用 = 按半径把选中的每根骨写进它绑定实例的点，半径外摘掉这根骨；取消选择不会清掉缓冲区勾选。
+        </p>
       </div>
-      <label className="row mt-6">
-        <span>显示缓冲区</span>
-        <input
-          type="checkbox"
-          data-testid="paint-bone-batch-buffer"
-          checked={showBuffer}
-          onChange={(event) => onShowBuffer(event.target.checked)}
-        />
-      </label>
-      <p className="note">
-        应用 = 按半径把选中的每根骨写进它绑定实例的点，半径外摘掉这根骨；取消选择不会清掉缓冲区勾选。
-      </p>
     </details>
   );
 }

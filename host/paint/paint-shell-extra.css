@@ -1,0 +1,1520 @@
+/* 绘画台 · 只补 draw 没覆盖的那几处 ─────────────────────────────────────────
+   draw 的 app.css / part-lab.css 原样拷在 host/ui/draw/，一个字符都不改；
+   这里只放"draw 里没有、而本工程需要"的极少几条。每加一条要写清为什么。
+
+   1) .rail-sep —— 竖条分组线。
+      draw 的 .rail-items 是一串平铺按钮，没有分组概念；本页要的不是多一行，
+      而是"工程级动作（新建 / 打开）"和"页内页面（素材 / 图层 / 剪辑）"分开。
+      颜色取 draw 自己的分隔色 #242b35（.panel-foot / .panel-menubar 的边框同色）。
+
+   2) html { color-scheme: dark } —— 原生控件的底色。
+      draw 两份 CSS 都没写 color-scheme，于是 <input type=range> 的轨道、<input type=checkbox>
+      的方框全按"浅色系统"画：深色坞里一片白条 / 白方格，勾没勾都看不清。
+      这是浏览器标准属性，只影响原生控件的绘制，不改 draw 任何一条规则。
+   -------------------------------------------------------------------------- */
+
+html {
+  color-scheme: dark;
+}
+
+.rail-sep {
+  flex: none;
+  height: 1px;
+  margin: 7px 6px;
+  background: #242b35;
+}
+
+/* 收成 52px 图标条后，左右各留 2px，线不至于顶到边 */
+.leftdock.rail-mini .rail-sep {
+  margin: 7px 2px;
+}
+
+/* 4) 主侧栏层级（2026-12-17）：图层 / 片段缩进一格，表示素材 / 剪辑的子项。
+      主侧栏收成 52px 图标条后子项全部隐藏，只留父项（素材 / 剪辑）。 */
+.rail-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rail-child .rail-item {
+  padding-left: 28px;
+}
+.leftdock.rail-mini .rail-child {
+  display: none;
+}
+
+/* 5) 剪辑区画布：上方画布 + 下方底栏时间轴（main 变成纵向 flex，底栏不遮画布）。
+      画布 flex:1 自己缩到时间轴上面，ClipCanvas 的 ResizeObserver 会跟着重算适配。 */
+.wrap.studio main#cvBox[data-area='clip'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.studio main#cvBox .clip-blank-canvas {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: #12151b;
+}
+
+/* 6) 图层面板顶部的「当前素材」条：沿用素材清单 `.item` 的圆点 + 名字 + 行尾 tag 观感，
+      但它只是交代上下文，不可点、不悬浮。位于图层标题之上，先看见「在改哪份素材」。 */
+.side .layer-asset {
+  flex: none;
+  margin-bottom: 7px;
+  cursor: default;
+  color: #cfd9e5;
+}
+.side .layer-asset:hover {
+  background: #1f242e;
+}
+.side .layer-asset .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side .layer-asset .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* 3) .paint-modal —— 「新建 / 打开工程」的弹层外壳。
+      draw 是单工程工具，没有"选工程"这一步，也就没有弹层样式；本工程要做"工程只以文件夹形式
+      出现"，就必须有个遮罩把画布盖住、把 `ProjectModal` 的目录树托起来。
+      只给外壳（定位 + 底色 + 滚动），里面的页签/列表/按钮全部走 draw 的 `.seg` / `.list` / `.btns`，
+      不另立一套视觉。 */
+
+.paint-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  overflow: auto;
+  background: rgba(9, 11, 15, .82);
+  backdrop-filter: blur(2px);
+}
+
+.paint-modal > section {
+  background: #171b22;
+  border: 1px solid #242b35;
+  border-radius: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 12px;
+}
+
+.paint-modal-close {
+  align-self: flex-end;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: #2c3a52;
+  color: #dbe4ee;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.paint-modal-close:hover {
+  background: #374863;
+}
+
+/* 4) 底部提示行挪到左下。
+      draw 把 `.hint` 放右下（`.studio .hint{left:auto;right:16px}`），是因为它右侧坞通常只有
+      两张卡、铺不到画布底部；本页坞常挂 4–5 张（实例属性 + 显示 + 日志 + 参考图…），坞的
+      z-index 7 会把这行提示压掉一半，屏幕右下就出现一块"被切开的字"。左下是空的，正好。
+      选择器写 `.wrap.studio .hint`，和 draw 那条同特异性、靠后加载生效，不改 draw 文件。 */
+
+/* 只认画布底部那一条（`[data-testid='paint-status']`）：左栏底部也有一条 `.hint` 写"双击名字改名"，
+   那是栏内说明，跟着挪到左侧反而被 56% 拦腰换行。多带一个属性选择器，特异性也压过 draw 那条。 */
+
+.wrap.studio .hint[data-testid='paint-status'] {
+  left: 16px;
+  right: auto;
+  text-align: left;
+  max-width: 56%;
+}
+
+/* 5) 盒的四个数值 2×2 摆。
+      上面对 `.row span` 的告状只解决了"一层 span"，盒这行是"一条 row 里四个输入"——每个只剩
+      40px，`353` 被自己裁成 `3l`。draw 没有这条字段，这里按 draw 的输入框样式排成两列网格，
+      行高、圆角、深底都还是 draw 的 `input[type=number]`。 */
+
+.row > span.box-grid {
+  width: auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.row .box-grid > span {
+  width: auto;
+  min-width: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.row .box-grid input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 6) 坞顶贴住工具条。
+      draw 的 `.docks{top:86px}` 是按它自己的工具条留的（`.tools` 在 10px、单行 29 高 → 底 39），
+      中间空 47px。本页工具条也是 29 高，这条空隙就变成画布上白白漏掉的一节。
+      收到 47px（=10+29+8）。
+      **别按视口宽度猜（`@media (max-width:1200px)` 回退 86px 那条已删）**：用户窗口
+      1391 物理 / 125% 缩放 ≈ 1113 CSS 宽、还在单行就落进媒体查询，坞顶又变回 86px。
+      现在由 `hooks/useDocksTop.ts` 量工具条真实的下沿，把 `下沿 + 8px` 写进
+      `--paint-docks-top`（挂在 `.wrap.studio` 上）；工具条折行时这个值自己跟着涨。 */
+
+.wrap.studio .docks {
+  top: var(--paint-docks-top, 47px);
+}
+
+/* 7) 「视图」下拉（DockMenu）：竖向三段 —— 标题钉顶 / 中段列表可滚 / 底栏「全部收起 · 关闭」钉底。
+      draw 的 `.panelmenu` 本来就是 flex column + gap:1；这里把滚动从整块面板挪到中间的 `.viewmenu-list`，
+      别让操作按钮跟着 checkbox 列表一起滚走（2026-12-17 截图里「全部收起」被滚到最底下看不见）。 */
+
+.viewmenu {
+  overflow: hidden;
+}
+
+.viewmenu > .viewmenu-t,
+.viewmenu > .pm-sep,
+.viewmenu > .viewmenu-foot {
+  flex: none;
+}
+
+.viewmenu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+}
+
+.viewmenu-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 底栏两枚文字按钮：右对齐、紧凑、悬浮（不再各占一半撑满）。文字用 draw 重色 #dfe5ec。 */
+.viewmenu-foot .pm-item {
+  flex: none;
+  width: auto;
+  padding: 3px 7px;
+  color: #dfe5ec;
+}
+
+/* 上标题（「属性面板」）同理加深：draw 原生 #6d7887 太淡（2026-12-17 用户截图）。 */
+.viewmenu .viewmenu-t {
+  color: #b6c0cc;
+}
+
+/* 当前状态打不开的面板：置灰、不可勾选。 */
+.viewmenu label.off {
+  color: #6d7887;
+  cursor: default;
+}
+
+.viewmenu label.off:hover {
+  background: transparent;
+}
+
+.viewmenu label.off input {
+  opacity: .35;
+}
+
+/* 7.1) 剪辑区顶栏「添加」面板 + 框选提示。 */
+.clip-add-menu {
+  overflow: hidden;
+}
+.clip-add-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px;
+}
+.clip-add-title {
+  color: #b6c0cc;
+  font-size: 11px;
+}
+.clip-add-mode {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid #2f3947;
+  border-radius: 4px;
+  background: #1b212b;
+  color: #9aa8b8;
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.clip-add-mode:hover {
+  color: #e7eef8;
+  background: #232a35;
+}
+.clip-add-mode.on {
+  border-color: #3f6f92;
+  background: #2b4a63;
+  color: #eaf6ff;
+}
+.clip-add-note {
+  flex: none;
+  margin: 0 4px 2px;
+  color: #7f8b9c;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.clip-add-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+}
+.clip-add-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+.clip-add-item:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.clip-add-item .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.clip-add-item .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+.clip-add-item .tag {
+  flex: none;
+  margin-left: auto;
+  color: #6d7887;
+  font-size: 10px;
+}
+.clip-add-empty {
+  margin: 4px;
+  color: #7f8b9c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.clip-bbox-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border: 1px solid #3f6f92;
+  border-radius: 999px;
+  background: rgba(16, 24, 34, .92);
+  color: #d8ecff;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 8) 剪辑区底栏时间轴（从旧剪辑页 clip-shell.css 迁入，作用域收在 .clip-timeline 下）。
+      深色轨道面板 #131418 + 刻度尺 #1a1d24 + 青蓝行为块 / 橙棕字幕块 + 白色播放头；
+      底栏本身占 main 布局底部（不浮盖画布），右坞下边距跟着 --paint-timeline-h 让位。 */
+.wrap.studio[data-area='clip'] .docks {
+  bottom: calc(max(var(--paint-timeline-h, 0px), 26px) + 12px);
+}
+.wrap.studio[data-area='clip']:has(.clip-timeline .dock[data-open='0']) .docks {
+  bottom: 46px;
+}
+
+.clip-timeline {
+  flex: none;
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  border-top: 1px solid #262c35;
+  background: #121419;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  z-index: 8;
+}
+.clip-timeline:has(.dock[data-open='0']) {
+  height: auto !important;
+}
+.clip-timeline,
+.clip-timeline * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.clip-timeline .dock {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.clip-timeline .dock-head {
+  flex: none;
+  align-items: center;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid #232832;
+  background: linear-gradient(180deg, #1b1f26, #171a20);
+}
+.clip-timeline .dock-head span {
+  color: #b7c2cf;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.clip-timeline .dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 3px 10px 8px;
+  background: #121419;
+}
+.clip-timeline [data-testid='timeline-dock'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clip-timeline .timeline-head-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+  margin: 1px 0 5px 1px;
+}
+.clip-timeline [data-testid='timeline-hint'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #586372;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clip-timeline .timeline-wheel-toggle {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid #303a47;
+  border-radius: 4px;
+  background: #1a2029;
+  color: #8fa0b4;
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background 120ms linear, border-color 120ms linear, color 120ms linear;
+}
+.clip-timeline .timeline-wheel-toggle:hover {
+  border-color: #46556a;
+  color: #cfd9e5;
+}
+.clip-timeline .timeline-wheel-toggle.on {
+  border-color: #5b8bd0;
+  background: rgba(79, 136, 214, 0.24);
+  color: #dbe8ff;
+}
+.clip-timeline .timeline-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.clip-timeline [data-testid='timeline-scroll'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  /* 两端留 8px：0s 播放头不贴边，选中片段左端白帽也能伸进内边距显示出来。 */
+  padding: 0 8px;
+  border: 1px solid #252b35;
+  border-radius: 6px;
+  background-color: #15171c;
+  /* 行为轨区域的淡横线：像剪映轨道台面上一条条空轨 */
+  background-image: repeating-linear-gradient(to bottom, transparent 0 25px, rgba(255, 255, 255, 0.032) 25px 26px);
+  background-position: 0 62px;
+  scrollbar-color: #3d4755 #111318;
+  scrollbar-width: thin;
+}
+.clip-timeline [data-testid='timeline-track'] {
+  min-height: 108px;
+  padding-bottom: 0;
+  background: transparent;
+}
+
+/* 刻度尺：仿剪映顶部深灰尺带，等宽数字 + 底部短刻度线。 */
+.clip-timeline .scale {
+  position: relative;
+  height: 28px;
+  border-bottom: 1px solid #262c35;
+  background: linear-gradient(180deg, #1a1d24, #171a20);
+}
+.clip-timeline .scale-tick {
+  top: 0;
+  height: 28px;
+  padding-left: 8px;
+  color: #8390a0;
+  font-size: 10px !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  pointer-events: none;
+}
+.clip-timeline .scale-tick::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+  background: #3e4856;
+}
+.clip-timeline .scale-beat {
+  width: 1px;
+  background: rgba(160, 184, 208, 0.18) !important;
+}
+
+/* 行为轨：紧贴主轨下方，按"同一时刻最多一件事"的并行槽位自动排（26px 一格，与背景横线对齐）。 */
+.clip-timeline .behavior-lanes {
+  position: relative;
+}
+.clip-timeline .behavior-lane {
+  box-sizing: border-box;
+  height: 26px;
+  padding-top: 2px;
+  border-radius: 4px;
+}
+.clip-timeline .behavior-block {
+  border: 1px solid rgba(175, 230, 246, 0.22);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #3a8ea8, #2b6c84) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #f2f9fc;
+  font-size: 11px;
+  line-height: 20px;
+  outline: none !important;
+  user-select: none;
+  cursor: grab;
+  touch-action: none;
+  transition: filter 120ms linear, border-color 120ms linear;
+}
+.clip-timeline .behavior-block:hover {
+  border-color: rgba(255, 255, 255, 0.46);
+  filter: brightness(1.09);
+}
+.clip-timeline .behavior-block:active {
+  cursor: grabbing;
+}
+.clip-timeline .behavior-block[data-selected='1'] {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px #ffffff, 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+.clip-timeline .behavior-block[data-dragging='1'] {
+  z-index: 30;
+  cursor: grabbing;
+  transition: none;
+  filter: brightness(1.1);
+}
+.clip-timeline .behavior-block[data-detached='1'] {
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.28);
+  opacity: 0.96;
+}
+.clip-timeline .behavior-block[data-dropping='1'] {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 120ms linear, border-color 120ms linear;
+}
+.clip-timeline .behavior-label {
+  display: block;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.clip-timeline .behavior-edge {
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.clip-timeline .behavior-block:hover .behavior-edge,
+.clip-timeline .behavior-edge:hover {
+  opacity: 1;
+}
+.clip-timeline .behavior-edge::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: #ffffff;
+  opacity: 0.92;
+}
+
+/* 空态提示：压在轨道区域里居中，不再额外占一行把底栏撑出裁切。 */
+.clip-timeline .timeline-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  color: #5f6b7a;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 播放头：仿剪映白色细线 + 顶部白色小抓手；抓手落在刻度尺上，线贯穿主轨与行为轨。 */
+.clip-timeline [data-testid='playhead'] {
+  width: 1px !important;
+  background: #f4f6f9 !important;
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.65);
+  z-index: 6;
+  pointer-events: none;
+}
+.clip-timeline [data-testid='playhead'] > .playhead-knob {
+  top: 2px !important;
+  left: -5px !important;
+  width: 10px !important;
+  height: 14px !important;
+  border-radius: 3px 3px 5px 5px !important;
+  background: #f6f8fa !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.clip-timeline [data-testid='playhead'] > .playhead-knob::after {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: 13px;
+  border-left: 1.5px solid transparent;
+  border-right: 1.5px solid transparent;
+  border-top: 3px solid #f6f8fa;
+}
+/* 播放头整条可抓：选块后播放头正压在块左缘，按红线应先 scrub（拖播放头），不能落到下面的块上变成挪块。 */
+.clip-timeline [data-testid='playhead'] > .playhead-hit {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: -5px !important;
+  width: 11px !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: auto !important;
+  cursor: ew-resize;
+}
+
+/* 12.18 存在语义时间轴：每个实例一条存在容器；宽度严格 = 时长 × pxPerSec（无最短宽度垫宽）。
+   渐入 -->| 贴左、渐出 |--> 贴右、动作段 o---o 在容器内部；圆点圆心落在区间边界，不占布局宽度。 */
+.clip-timeline .behavior-lanes.instance-life-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 0 6px;
+}
+.clip-timeline .behavior-lane.instance-row {
+  box-sizing: border-box;
+  height: auto;
+  padding-top: 0;
+  border-radius: 0;
+  flex: none;
+}
+.clip-timeline .existence-block {
+  border-radius: 5px;
+  background: rgba(74, 122, 168, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(125, 180, 230, 0.42);
+  overflow: visible;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background 120ms linear, box-shadow 120ms linear;
+}
+.clip-timeline .existence-block:hover {
+  background: rgba(74, 122, 168, 0.19);
+}
+.clip-timeline .existence-block:active {
+  cursor: grabbing;
+}
+.clip-timeline .existence-block[data-selected='1'] {
+  background: rgba(74, 122, 168, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(150, 215, 255, 0.92), 0 0 0 1px rgba(150, 215, 255, 0.55);
+}
+.clip-timeline .existence-block[data-selected='child'] {
+  background: rgba(74, 122, 168, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(125, 180, 230, 0.78);
+}
+.clip-timeline .life-name {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c9d8e8;
+  font-size: 9px;
+  line-height: 10px;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.clip-timeline .life-action {
+  z-index: 2;
+  touch-action: none;
+}
+.clip-timeline .life-action[data-selected='1'] {
+  z-index: 4;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.55));
+}
+.clip-timeline .life-action-label {
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: rgba(16, 18, 24, 0.68);
+  color: #eaf2fb;
+  font-size: 9px;
+  line-height: 10px;
+  pointer-events: none;
+}
+.clip-timeline .life-action-edge {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.clip-timeline .life-action:hover .life-action-edge,
+.clip-timeline .life-action[data-selected='1'] .life-action-edge {
+  opacity: 1;
+}
+.clip-timeline .life-action-edge::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  bottom: 1px;
+  width: 2px;
+  border-radius: 1px;
+  background: #ffffff;
+  opacity: 0.9;
+}
+.clip-timeline .life-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 5;
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.clip-timeline .life-edge.left {
+  left: -1px;
+}
+.clip-timeline .life-edge.right {
+  right: -1px;
+}
+.clip-timeline .existence-block:hover .life-edge,
+.clip-timeline .existence-block[data-selected='1'] .life-edge {
+  opacity: 0.85;
+}
+.clip-timeline .life-edge::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: #ffffff;
+}
+.clip-timeline .life-edge.left::after {
+  left: 1px;
+}
+.clip-timeline .life-edge.right::after {
+  right: 1px;
+}
+.clip-timeline .empty,
+.clip-timeline .note {
+  user-select: none;
+}
+
+/* 7) 片段副栏进入片段后的面包屑（‹ 片段 + 片段 id）与导入选择区：
+      复用素材面板的 .item / .btns / .note / .layer-head，只补外层间距与返回按钮。 */
+.side .clip-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+}
+.side .clip-back {
+  flex: none;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: #1f242e;
+  color: #9aa5b3;
+  font-size: 11px;
+  line-height: 15px;
+  cursor: pointer;
+}
+.side .clip-back:hover {
+  background: #2c3a52;
+  color: #e8eef6;
+}
+.side .clip-crumb-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #6d7887;
+  font-size: 11px;
+}
+.side .clip-crumbs + h2 {
+  margin-top: 10px;
+}
+.side .clip-import {
+  margin-top: 10px;
+}
+.side .clip-import .layer-head {
+  margin-bottom: 5px;
+}
+/* 片段属性面板：只读行弱化一点，假字段仍是正常输入框。 */
+.clip-info .row input[readonly] {
+  opacity: 0.72;
+}
+
+/* 8) 全片段主轨：每段按全局时刻排开，青蓝块像剪映的视频主轨；相邻片段只留一条窄缝表示断开。 */
+.clip-timeline .clip-lane {
+  flex: none;
+  box-sizing: border-box;
+  height: 34px;
+  border-bottom: 1px solid #262c35;
+  background: linear-gradient(180deg, #191c22, #171a20);
+}
+.clip-timeline .clip-block {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  overflow: hidden;
+  border: 1px solid rgba(142, 216, 239, 0.22);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #23697f 0%, #1b5265 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #e7f4fa;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.clip-timeline .clip-block .muted {
+  margin-left: 4px;
+  color: inherit;
+  opacity: 0.62;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.clip-timeline .clip-block:hover {
+  border-color: rgba(185, 235, 250, 0.42);
+  background: linear-gradient(180deg, #2b7a91 0%, #226174 100%);
+  color: #ffffff;
+}
+.clip-timeline .clip-block.on,
+.clip-timeline .clip-block[data-on='1'] {
+  z-index: 4;
+  border-color: transparent;
+  /* 白色底托留在块自身范围内：上下只露 1px 像描边，左右内收不向外扩。 */
+  background: #eef2f6;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+.clip-timeline .clip-block.on::before,
+.clip-timeline .clip-block[data-on='1']::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  z-index: -1;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3699b8 0%, #237490 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.clip-timeline .clip-block.on:hover::before,
+.clip-timeline .clip-block[data-on='1']:hover::before {
+  filter: brightness(1.05);
+}
+.clip-timeline .clip-block:focus-visible {
+  outline: 1px solid #ffffff;
+  outline-offset: 1px;
+}
+/* 片段尾部透明拖拽热区：不画手柄，拖尾部拉长 / 缩短本段时长（后续段顺延）。 */
+.clip-timeline .clip-tail {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+  width: 12px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  user-select: none;
+}
+.clip-timeline [data-testid='timeline-scroll']::-webkit-scrollbar {
+  height: 8px;
+}
+.clip-timeline [data-testid='timeline-scroll']::-webkit-scrollbar-track {
+  background: #111318;
+}
+.clip-timeline [data-testid='timeline-scroll']::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: #3d4755;
+}
+.clip-timeline [data-testid='timeline-scroll']::-webkit-scrollbar-thumb:hover {
+  background: #4d5b6d;
+}
+
+/* 9) 全局写盘回执 Toast：绘画台没加载 controls.css，这里补齐宿主定位与进出动画，
+      免得成功句以裸文本飘到页面顶部（3s 后靠 toast-out 动画结束回调移除）。 */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.toast-host {
+  position: fixed;
+  right: 16px;
+  bottom: 38px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.toast-host .toast {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid #3a4353;
+  border-radius: 6px;
+  background: #232733;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  color: #e8eef6;
+  font-size: 12px;
+  line-height: 1.4;
+  animation:
+    toast-in 300ms ease both,
+    toast-out 300ms ease 3s forwards;
+}
+
+/* 10) 剪辑区右坞：片段属性（只留名称）+ 实例属性（紧凑网格）。
+       绘画台没加载 controls.css / base.css，旧 Inspector 依赖的 .pop-btn / .sel / .pair / .divide /
+       .mt-2 等工具类不少在这里是缺失的：.pop-btn 被 part-lab 的 width:100% 撑成一整行，按钮 .srow
+       没退 UA 外观，参数一格格竖排把面板拉到两屏高（2026-12-17 截图）。样式收在剪辑区的坞里。 */
+.wrap.studio[data-area='clip'] .dock[data-dock='clip-info'] .dock-body {
+  padding: 7px 10px 8px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='clip-info'] .row {
+  margin: 0;
+  gap: 8px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='clip-info'] .row > span:first-child {
+  width: 36px;
+  flex: none;
+  font-size: 11px;
+  color: #8b96a5;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='clip-info'] input[type='text'] {
+  height: 26px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .dock-body {
+  padding: 8px 9px 9px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .pop-btn {
+  width: auto;
+  flex: none;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  line-height: 15px;
+  text-align: center;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .muted {
+  color: #6d7887;
+  font-weight: 500;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 7px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: #e7eef8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-proto {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #232c38;
+  color: #8fa0b4;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sec-title {
+  flex: none;
+  color: #dbe6f4;
+  font-size: 11px;
+  font-weight: 600;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sec-count {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #232c38;
+  color: #8fa3bb;
+  font-size: 9.5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sec-sub {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: #5f6c7d;
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-exist-section {
+  padding: 6px 7px;
+  border: 1px solid #27313e;
+  border-radius: 7px;
+  background: rgba(20, 27, 38, 0.6);
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-exist-row {
+  padding: 4px 5px;
+  background: rgba(13, 17, 23, 0.35);
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-exist-row:hover {
+  background: #202838;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-exist-row.on {
+  background: #2a3750;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-exist-range {
+  flex: none;
+  color: #e7eef8;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-exist-brief {
+  display: flex;
+  gap: 10px;
+  padding: 3px 5px 0;
+  color: #7f8b9a;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-exist-brief span {
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-exist-form {
+  margin: 4px 0 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-subhead {
+  margin: 5px 0 3px;
+  color: #7f8b9a;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-carry-note,
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-empty-actions {
+  margin: 0;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-add-wrap {
+  margin-top: 6px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sel {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 2px 6px;
+  border: 1px solid #2b323d;
+  border-radius: 6px;
+  background: #11141a;
+  color: #cfd6df;
+  font-size: 11px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-sel:focus {
+  outline: none;
+  border-color: #3f6591;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-addbtn {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #3b6693;
+  border-radius: 6px;
+  background: #27486a;
+  color: #e8f2fd;
+  font-size: 11px;
+  cursor: pointer;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-addbtn:hover {
+  background: #31577e;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-add-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-block {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #aab5c3;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-block:hover {
+  background: #202632;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] button.ci-block.on {
+  background: #2a3750;
+  color: #e7eef8;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block-act {
+  flex: none;
+  color: #cfe1f5;
+  font-weight: 500;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block.on .ci-block-act {
+  color: #ffffff;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block-bid {
+  flex: none;
+  color: #6f7f92;
+  font: 10px/1.4 ui-monospace, Consolas, monospace;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block.on .ci-block-bid {
+  color: #9fb3ca;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block-time {
+  flex: none;
+  margin-left: auto;
+  color: #7b8796;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-block.on .ci-block-time {
+  color: #c3d0df;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-form {
+  margin: 1px 0 5px;
+  padding: 6px 7px 7px;
+  border: 1px solid #252e3a;
+  border-radius: 6px;
+  background: rgba(13, 17, 23, 0.55);
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-times {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-times .row {
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 10px;
+  color: #7f8b9a;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-times .row > span:first-child,
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-pf > span:first-child {
+  width: auto;
+  flex: none;
+  color: #7f8b9a;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-form input[type='number'],
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-form input[type='text'],
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-form select {
+  height: 24px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-params-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* 存在块两端过渡：渐入/渐出各一行（时长 + 透明度对），紧凑排在存在时长下面。 */
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fades {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 5px;
+  padding: 6px 6px;
+  border: 1px solid rgba(125, 180, 230, 0.16);
+  border-radius: 6px;
+  background: rgba(13, 17, 23, 0.42);
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  min-height: 22px;
+  color: #7f8b9a;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-name {
+  flex: none;
+  width: 24px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-name-enter {
+  color: #8fc7f5;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-name-exit {
+  color: #e9bd8f;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-dur-cell {
+  flex: 0 0 88px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-cap {
+  flex: none;
+  color: #6f7d8e;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-opacity {
+  flex: 1 1 120px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-arrow {
+  flex: none;
+  color: #647386;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-none {
+  flex: 1 1 100px;
+  min-width: 0;
+  color: #687586;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-pair input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid rgba(125, 180, 230, 0.16);
+  border-radius: 4px;
+  background: #151b24;
+  color: #e6edf6;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-pair .pair {
+  display: flex;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-fade-pair .pair input {
+  flex: 1 1 0;
+  width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-params {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 6px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-pf {
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-pf.wide {
+  grid-column: 1 / -1;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-pf > .pair {
+  display: flex;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  gap: 4px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-pf > .pair input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-more {
+  align-self: flex-start;
+  width: auto;
+  margin-top: 1px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7f8b9a;
+  font-size: 10px;
+  cursor: pointer;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-more:hover {
+  background: #202632;
+  color: #cfd8e3;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-note {
+  margin: 4px 0 0;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .ci-status {
+  margin: 6px 0 0;
+  font-size: 10px;
+}
+.wrap.studio[data-area='clip'] .dock[data-dock='instance'] .exp {
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* 8) 实例属性 · 绑定区：可编辑属性的最后一块（样式之后、点状态/操作之前）。
+   照 draw 的 `#bindInfo` 行样式；多骨时用 `.skbound` 单行列表，不再每项另起一行按钮。
+   单独的顶部分隔线让它从样式字段里"浮"出来，未绑定时整个块不渲染。 */
+.part-bind-sect {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #242b35;
+}
+.part-bind-sect .bindinfo {
+  margin: 0;
+}
+.part-bind-sect .skbound-head {
+  margin-top: 0;
+  padding-top: 0;
+}
+/* 9) 选中坞 · 选中列表：并排胶囊标签。
+   多选骨/实例时横向铺开、放不下自动换行，替代 `.btns` 的等分大按钮。 */
+.selection-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+.selection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 7px 2px 8px;
+  border: 1px solid #2b3544;
+  border-radius: 999px;
+  background: #1f2835;
+  color: #cfd8e3;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+}
+.selection-chip:hover {
+  background: #28323f;
+  border-color: #3a4658;
+  color: #e6edf5;
+}
+.selection-chip[data-kind='bone'] {
+  border-color: #34455c;
+  background: #1d2838;
+  color: #c3d1e4;
+}
+.selection-chip-kind {
+  flex: none;
+  color: #7f93ad;
+  font-size: 9.5px;
+  letter-spacing: .02em;
+}
+.selection-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selection-chip-x {
+  flex: none;
+  margin-left: 1px;
+  color: #7f8b99;
+  font-size: 9.5px;
+  line-height: 1;
+}
+.selection-chip:hover .selection-chip-x { color: #ffb3a3; }
+
+/* `.btns` 里的选中态：归点笔刷的添加/移除、正常/0 权等按钮挂着 data-on，
+   样式沿用 draw 的 `.dock .btns button[data-state="active"]` 琥珀选中态。 */
+.dock .btns button[data-on='1'],
+.dock .btns button[data-on='1']:hover {
+  background: #3a3324;
+  border-color: #6c5730;
+  color: #ffd479;
+  box-shadow: inset 0 0 0 1px rgba(255, 212, 121, .12);
+}

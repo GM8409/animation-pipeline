@@ -31,6 +31,17 @@ export function useStatus(): string | undefined {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+/** 右下角 toast 总开关：剪辑区把回执收进日志坞，不弹 toast（失败横幅不受影响）。 */
+let toastOn = true;
+
+export function setStatusToast(on: boolean): void {
+  toastOn = on;
+}
+
+export function statusToastOn(): boolean {
+  return toastOn;
+}
+
 /**
  * 各个编辑 hook 的口子：`[say, status]`。
  * `status` 仍留在 hook 里（有单测直接断言它），`say` 同时发给界面那一份。

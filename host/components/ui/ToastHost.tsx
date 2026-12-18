@@ -4,7 +4,7 @@
 // 同一句话连续来不重复弹（status 本来就是后来者覆盖，这里再挡一次刷屏）。
 import { useEffect, useRef, useState } from 'react';
 import { Toast } from './Toast.tsx';
-import { useStatus } from '../../app/status.ts';
+import { statusToastOn, useStatus } from '../../app/status.ts';
 
 interface ToastItem {
   readonly id: number;
@@ -19,6 +19,7 @@ export function ToastHost() {
   const lastText = useRef<string | undefined>(undefined);
 
   useEffect(() => {
+    if (!statusToastOn()) return;
     if (status === undefined || !status.startsWith('已')) return;
     if (lastText.current === status) return;
     lastText.current = status;

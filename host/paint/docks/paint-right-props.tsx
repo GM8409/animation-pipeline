@@ -3,11 +3,13 @@
 // 分两段：`docksBaseProps` 管"选了什么 / 什么态 / 三个外挂节点"，`docksEditProps` 管"编辑与创建的回调"。
 // `docksPropsOf` 只把它们铺平——谁也不再单独负责 40 行 props。
 import type { PaintDocksBase, PaintDocksEdit, PaintDocksProps } from './paint-docks-model.ts';
+import type { PaintDockLayout } from './dock-layout.ts';
 import { PaintWeightDock } from './PaintWeightDock.tsx';
 import { PaintSelectionDock } from './PaintSelectionDock.tsx';
 import { PaintBoneBatch } from './PaintBoneBatch.tsx';
 import { PaintLogDock } from './PaintLogDock.tsx';
 import { RefDock } from './RefDock.tsx';
+import { LayerDock } from './LayerDock.tsx';
 import { brushDockProps } from '../hooks/paint-brush-session.ts';
 import { fieldDockProps } from '../canvas/paint-field-props.ts';
 import { edgeDockActions } from './paint-edge-actions.ts';
@@ -24,6 +26,8 @@ function boneBatchOf(paint: PaintState) {
       proto={found.proto}
       bones={selBones}
       onEdit={(change) => { if (scene.current !== null) void actions.onBone(scene.current, change); }}
+      onEditLive={(change, session) => { if (scene.current !== null) void actions.onBoneLive(scene.current, change, session); }}
+      onEditEnd={actions.onBoneLiveEnd}
       showBuffer={weight.showBuffer}
       onShowBuffer={weight.setShowBuffer}
     />
@@ -31,8 +35,9 @@ function boneBatchOf(paint: PaintState) {
 }
 
 function selectionDockOf(paint: PaintState) {
-  const { selParts, selBones, mode, scene, policy, clearSelection, pickPartsRaw, removePart, removeBone, actions } = paint;
-  if (!(selParts.length + selBones.length > 1 || (mode === 'object' && selBones.length > 0))) return null;
+  const { selParts, selBones, scene, policy, clearSelection, pickPartsRaw, removePart, removeBone, actions } = paint;
+  // 单选（含对象态只选一根骨）不走「选中」坞：对象态那根骨由「骨属性」坞（shape）接手。
+  if (!(selParts.length + selBones.length > 1)) return null;
   return (
     <PaintSelectionDock
       found={scene.found}
@@ -48,13 +53,17 @@ function selectionDockOf(paint: PaintState) {
       onGroup={() => { void actions.onGroup(selParts); }}
       onUngroup={() => { void actions.onUngroup(selParts).then((ids) => { if (ids.length > 0) pickPartsRaw(ids, false); }); }}
       onArea={(op, ids) => { void actions.onArea(op, ids).then((next) => { if (next.length > 0) pickPartsRaw(next, false); }); }}
+      bindPickMode={paint.bindPickMode}
+      bindEnabled={paint.mode === 'object'}
+      onBind={paint.toggleBind}
+      onRelBind={paint.toggleRelBind}
     />
   );
 }
 
 /** 选了什么 / 什么态 / 三个外挂节点（参考图、日志、归点坞）。 */
 function docksBaseProps(paint: PaintState): PaintDocksBase {
-  const { scene, policy, part, layer, skeleton, edit, editSub, skeletonTab, setSkeletonTab, setEditSub, pose, ik, ikOn, setIkChain, clearIk, toggleIk, weight, actions, refs, log, resetPose } = paint;
+  const { scene, policy, part, layer, skeleton, edit, editSub, skeletonTab, setSkeletonTab, setEditSub, pose, ik, ikOn, setIkChain, clearIk, toggleIk, weight, actions, refs, log, resetPose, selBones, toggleBind, toggleRelBind } = paint;
   const { found, tree, node } = scene;
   return {
     found,
@@ -68,17 +77,36 @@ function docksBaseProps(paint: PaintState): PaintDocksBase {
     edit,
     editSub,
     skeletonTab,
+    selBones,
     onSkeletonTab: setSkeletonTab,
     onEnterBone: () => setEditSub('bone'),
     pose,
     ik,
     ikOn,
-    weightDock: <PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} />,
+    weight,
+    onBoneLive: (path, change, session) => { if (scene.current !== null) void actions.onBoneLive(path, change, session); },
+    onBoneLiveEnd: actions.onBoneLiveEnd,
+    weightDock: <PaintWeightDock weight={weight} node={node} path={found?.path ?? ''} onBone={actions.onBone} onBoneLive={actions.onBoneLive} onBoneLiveEnd={actions.onBoneLiveEnd} />,
     selectionDock: selectionDockOf(paint),
     refDock: <RefDock refs={refs} />,
     logDock: <PaintLogDock entries={log.entries} />,
+    layerDock: (
+      <LayerDock
+        proto={found?.proto.engine === 'fig' ? found.proto : null}
+        layerId={layer}
+        mode={paint.mode}
+        pull={paint.pull}
+        onEdit={(edit) => { void actions.onLayer(edit); }}
+        onPreview={paint.liveEdit.onLayerPreview}
+        onCommit={paint.liveEdit.onLayerCommit}
+        onPull={paint.togglePull}
+      />
+    ),
     weightMarks: poseWeightMarks({ weight }),
     onResetPose: resetPose,
+    bindPickMode: paint.bindPickMode,
+    onBindToggle: toggleBind,
+    onRelBind: toggleRelBind,
     onSetIk: setIkChain,
     onClearIk: clearIk,
     onToggleIk: toggleIk,
@@ -88,29 +116,38 @@ function docksBaseProps(paint: PaintState): PaintDocksBase {
 
 /** 编辑 / 创建 / 拾取的回调（含三份现成的 props 拼装：画笔、引力场、边动作）。 */
 function docksEditProps(paint: PaintState): PaintDocksEdit {
-  const { actions, scene, part, setPart, setPoint2, edges, setEdges, faces, setFaces, addMode, setAddMode, point, point2, createTool, setCreateTool, createOpts, setCreateOpt, pending, commitPending, cancelPending, boneChain, addRoot, setShow, show, setBone } = paint;
+  const { actions, scene, part, setPart, setPoint, setPoint2, edges, setEdges, faces, setFaces, addMode, setAddMode, point, point2, selPoints, createTool, chooseCreateTool, createOpts, setCreateOpt, pending, finishCreate, cancelPending, boneChain, addRoot, setShow, show, setBone, filletSessions } = paint;
   return {
+    filletSessions,
     addMode,
     point,
     point2,
+    points: selPoints,
     edges,
     faces,
     createTool,
     createOpts: createTool === null ? {} : createOpts[createTool],
+    onDeleteSelection: actions.onDeleteSelection,
     hasPending: pending !== null,
     bonePending: boneChain.count > 0,
     pendingName: pending?.part.name ?? null,
-    onFinishCreate: boneChain.count > 0 ? boneChain.finish : commitPending,
+    onFinishCreate: boneChain.count > 0 ? boneChain.finish : finishCreate,
     onCancelCreate: boneChain.count > 0 ? boneChain.cancel : cancelPending,
     show,
     onShow: setShow,
-    onTool: setCreateTool,
+    onTool: chooseCreateTool,
     onCreateOpt: (next) => { if (createTool !== null) setCreateOpt(createTool, next); },
     onAddRoot: addRoot,
     onAddMode: setAddMode,
     onConnect: (a, b) => {
       if (part !== null) actions.onConnect(part, a, b);
       setPoint2(null);
+    },
+    onDeletePoints: (id, indices) => {
+      if (id === null || indices.length === 0) return;
+      void actions.onDeletePoints(id, indices).then((ok) => {
+        if (ok) { setPoint(null); setPoint2(null); }
+      });
     },
     onPick: setBone,
     onBone: (path, change) => {
@@ -120,7 +157,8 @@ function docksEditProps(paint: PaintState): PaintDocksEdit {
       });
     },
     onBindPart: actions.onBindPart,
-    onUnbind: (id) => { actions.onUnbind([id], []); },
+    onUnbindBone: (id, bone) => { actions.onUnbind([id], [bone]); },
+    onUnbind: (id, bone) => { actions.onUnbind([id], bone === undefined || bone === null ? [] : [bone]); },
     onPickPart: setPart,
     facePick: paint.split.facePick,
     onSplitFacePick: paint.split.start,
@@ -139,6 +177,6 @@ function docksEditProps(paint: PaintState): PaintDocksEdit {
   };
 }
 
-export function docksPropsOf(paint: PaintState): PaintDocksProps {
-  return { ...docksBaseProps(paint), ...docksEditProps(paint) };
+export function docksPropsOf(paint: PaintState, layout: PaintDockLayout): PaintDocksProps {
+  return { layout, ...docksBaseProps(paint), ...docksEditProps(paint) };
 }

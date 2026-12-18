@@ -122,7 +122,6 @@ export function weightViewOf(
   replace: Readonly<Record<string, WeightRows>> = {},
 ): WeightView {
   const scope = subtreeOf(proto, bone);
-  const rest = framesOf(proto, undefined);
   const unit = proto.unit ?? 1;
   const layers = layersOf(proto);
   const parts: WeightPartView[] = [];
@@ -132,7 +131,7 @@ export function weightViewOf(
       if (layerIdOf(proto, part) !== layer.id) continue;
       if (!visiblePart(proto, part)) continue;
       if (!usesBone(part, bone) || !usesAnyBone(part, scope)) continue;
-      const points = restPointsOf(part, rest, unit);
+      const points = restPointsOf(part, unit);
       if (points.length === 0) continue;
       const rows = replace[part.id] ?? weightRowsOf(part);
       if (rows.length !== points.length) continue;
@@ -226,14 +225,13 @@ export interface WeightPatch {
  * 只产出补丁，不直接改原型；host 把补丁交给一次 `weightsAll` 编辑，撤销 / 取消仍走草稿。
  */
 export function rangePatchesOf(proto: FigProto, bone: string): readonly WeightPatch[] {
-  const rest = framesOf(proto, undefined);
   const unit = proto.unit ?? 1;
   const out: WeightPatch[] = [];
   for (const part of proto.parts) {
     if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
     const points = part.paint.type === 'shape' ? part.paint.points : undefined;
     if (points === undefined) continue;
-    const world = restPointsOf(part, rest, unit);
+    const world = restPointsOf(part, unit);
     if (world.length !== points.length) continue;
     const rows = weightRowsOf(part);
     let changed = false;
@@ -258,14 +256,13 @@ export function rangePatchesOf(proto: FigProto, bone: string): readonly WeightPa
 export function rangeCountOf(proto: FigProto, bone: string): number {
   const radius = proto.bones.find((item) => item.id === bone)?.wtR ?? 0;
   if (radius <= 0) return 0;
-  const rest = framesOf(proto, undefined);
   const unit = proto.unit ?? 1;
   let count = 0;
   for (const part of proto.parts) {
     if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
     const points = part.paint.type === 'shape' ? part.paint.points : undefined;
     if (points === undefined) continue;
-    const world = restPointsOf(part, rest, unit);
+    const world = restPointsOf(part, unit);
     if (world.length !== points.length) continue;
     for (const point of world) if (rangeWeightAt(proto, bone, point) > 0) count += 1;
   }
@@ -274,7 +271,6 @@ export function rangeCountOf(proto: FigProto, bone: string): number {
 
 /** 多骨半径内的点数：按 `part:index` 去重（draw 的 `rangeCountOfMany` 同一条）。 */
 function rangeCountOfMany(proto: FigProto, bones: readonly string[]): number {
-  const rest = framesOf(proto, undefined);
   const unit = proto.unit ?? 1;
   const seen = new Set<string>();
   for (const bone of bones) {
@@ -283,7 +279,7 @@ function rangeCountOfMany(proto: FigProto, bones: readonly string[]): number {
       if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
       const points = part.paint.type === 'shape' ? part.paint.points : undefined;
       if (points === undefined) continue;
-      const world = restPointsOf(part, rest, unit);
+      const world = restPointsOf(part, unit);
       if (world.length !== points.length) continue;
       for (let i = 0; i < world.length; i += 1) {
         if (seen.has(`${part.id}:${i}`)) continue;

@@ -28,7 +28,8 @@ export function flagsOf(props: PaintStageProps): {
   return {
     boneEdit,
     objectMode,
-    showBones: props.skeleton || boneEdit || props.bindPick === true || objectMode,
+    // 骨架显隐的「骨架」行眼睛（draw `sk.visible === false` 时画布整支不画骨架）
+    showBones: props.bonesVisible !== false && (props.skeleton || boneEdit || props.bindPick === true || objectMode),
     poseMode: props.skeleton && (props.skeletonTab ?? 'pose') === 'pose',
   };
 }
@@ -48,16 +49,21 @@ function refViewOf(refs: StageRefs): PaintRefView | null {
   };
 }
 
-/** 取景：尺寸、缩放回填、网格 / 坐标轴、适配钥匙、视角锚定。 */
-const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'showGrid' | 'showAxes' | 'solid' | 'fitKey' | 'focus'> => ({
+/** 取景：尺寸、缩放回填、网格 / 坐标轴、适配钥匙、视角锚定、素材换代钥匙。 */
+const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'showGrid' | 'showAxes' | 'solid' | 'showOthers' | 'layer' | 'fitKey' | 'focus' | 'sceneKey' | 'draftHeld'> => ({
+  draftHeld: p.draftHeld ?? false,
   width: p.width,
   height: p.height,
   scaleRef: p.scaleRef,
   showGrid: p.showGrid ?? true,
   showAxes: p.showAxes ?? true,
   solid: p.solid ?? false,
+  showOthers: p.showOthers ?? true,
+  layer: p.layer ?? null,
   fitKey: p.fitKey ?? 0,
   focus: p.focus ?? null,
+  // 换素材时 `useCanvasFitOnModeSwitch` 靠它清 fit 缓存，重新适配一次（proto 没有 id）。
+  sceneKey: p.found?.path ?? '',
 });
 
 /** 骨：选中的骨 / 多选整组、显示开关、骨架树、姿态与 IK、归点笔刷。 */
@@ -103,16 +109,20 @@ const picksOf = (
 /** 编辑点 / 边 / 面：子态、加点、两个选中点、选中边面与四条落盘回调。 */
 const editOf = (
   p: PaintStageProps,
-): Pick<View, 'edit' | 'editSub' | 'addMode' | 'point' | 'point2' | 'edges' | 'faces' | 'onPickPoint' | 'onPickSecond' | 'onAddPoint' | 'onPoints' | 'onInsertPoint' | 'onPickEdge' | 'onPickFace'> => ({
+): Pick<View, 'edit' | 'editSub' | 'addMode' | 'point' | 'point2' | 'points' | 'edges' | 'faces' | 'onPickPoint' | 'onPickSecond' | 'onPickPoints' | 'onPickEdges' | 'onPickFaces' | 'onAddPoint' | 'onPoints' | 'onInsertPoint' | 'onPickEdge' | 'onPickFace'> => ({
   edit: p.edit ?? false,
   editSub: p.editSub ?? 'point',
   addMode: p.addMode ?? null,
   point: p.point ?? null,
   point2: p.point2 ?? null,
+  points: p.points ?? [],
   edges: p.edges ?? null,
   faces: p.faces ?? [],
   onPickPoint: p.onPickPoint,
   onPickSecond: p.onPickSecond,
+  onPickPoints: p.onPickPoints,
+  onPickEdges: p.onPickEdges,
+  onPickFaces: p.onPickFaces,
   onAddPoint: p.onAddPoint,
   onPoints: p.onPoints,
   onInsertPoint: p.onInsertPoint,
@@ -123,10 +133,11 @@ const editOf = (
 /** 手绘 / 橡皮 / 引力场：两个会话开关 + 预览块。 */
 const brushOf = (
   p: PaintStageProps,
-): Pick<View, 'brushActive' | 'onBrushStroke' | 'eraseActive' | 'onErase' | 'fieldOn' | 'fieldR' | 'onFieldPoints' | 'previewPart'> => ({
+): Pick<View, 'brushActive' | 'onBrushStroke' | 'eraseActive' | 'eraserWidth' | 'onErase' | 'fieldOn' | 'fieldR' | 'onFieldPoints' | 'previewPart'> => ({
   brushActive: p.brushActive ?? false,
   onBrushStroke: p.onBrushStroke,
   eraseActive: p.eraseActive ?? false,
+  eraserWidth: p.eraserWidth,
   onErase: p.onErase,
   fieldOn: p.fieldOn ?? false,
   fieldR: p.fieldR ?? 14,
@@ -137,9 +148,10 @@ const brushOf = (
 /** 创建几何：工具、选项、两把钥匙、三条交回（部件 / 骨链 / 待定点数）。 */
 const createOf = (
   p: PaintStageProps,
-): Pick<View, 'createTool' | 'createOpts' | 'finishKey' | 'cancelKey' | 'onDraftPart' | 'onDraftBone' | 'onBoneDraft' | 'onCreateDone' | 'onCreateDiscard'> => ({
+): Pick<View, 'createTool' | 'createOpts' | 'pendingId' | 'finishKey' | 'cancelKey' | 'onDraftPart' | 'onDraftBone' | 'onBoneDraft' | 'onCreateDone' | 'onCreateDiscard'> => ({
   createTool: p.createTool,
   createOpts: p.createOpts ?? {},
+  pendingId: p.pendingId ?? null,
   finishKey: p.finishKey ?? 0,
   cancelKey: p.cancelKey ?? 0,
   onDraftPart: p.onDraftPart,
@@ -152,8 +164,9 @@ const createOf = (
 /** 落盘与量感回调：角度 / 姿态、盒、整组变换、骨树、参考图。 */
 const ioOf = (
   p: PaintStageProps,
-): Pick<View, 'onAng' | 'onPose' | 'onPoseBegin' | 'onBox' | 'onBoxes' | 'onRotates' | 'onScales' | 'onRigs' | 'refView'> => ({
+): Pick<View, 'onAng' | 'onBoneEdit' | 'onPose' | 'onPoseBegin' | 'onBox' | 'onBoxes' | 'onRotates' | 'onScales' | 'onRigs' | 'refView'> => ({
   onAng: p.onAng,
+  onBoneEdit: p.onBoneEdit,
   onPose: p.onPose,
   onPoseBegin: p.onPoseBegin,
   onBox: p.onBox,

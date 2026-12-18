@@ -5,6 +5,9 @@
 //
 // 诚实口径：目前原型只有 fig / code / host 三类，契约里没有位图 / 视频类型，
 // 所以这里不放假的"导入图片"按钮——唯一真入口是"从绘画台新建素材"。
+//
+// 2026-12-16：行用 draw 的 `.item`（part-lab），入口按钮用 `.btns > button`，
+// 分区标题用 `.layer-head`。
 import { clipAt } from '../../../runtime/render.ts';
 import type { Stage } from '../../../runtime/render.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
@@ -49,38 +52,43 @@ export function ProtoList({ prototypes, disabled, onCreate, stage, t, selectedId
 
   return (
     <>
-      <h2>素材（点一行 = 在本段造一个实例）</h2>
-      <div data-testid="proto-list" className="stack">
+      {/* 标题「素材」由 `SidePanel` 统一给（draw 的 `.side h2`），这里只出清单。
+          点一行 = 在本段造一个实例（提示在副栏底栏那句里，不占清单顶）。 */}
+      <div data-testid="proto-list" className="list">
         {prototypes.map((proto) => (
-          <div key={proto.kind} data-testid={`proto-row-${proto.kind}`} className="pair">
+          // 一行一样材：名字 + meta 在左，去绘画台的「↗」悬停才出来。
+          <div key={proto.kind} data-testid={`proto-row-${proto.kind}`} className="item">
             <button
               type="button"
-              className="btn btn--fill"
+              className="item-pick"
               data-testid={`create-${proto.kind}`}
               disabled={disabled}
+              title={`点一下在「${clip?.name ?? clip?.id ?? '这一段'}」造一个 ${proto.kind} 实例`}
               onClick={() => onCreate(proto.kind)}
             >
-              <strong>{proto.kind}</strong> <span className="muted">{proto.engine}</span>
-              <div className="note">
-                {metaOf(proto)} · 本段 {usedOf(proto.kind)} 个实例
-              </div>
+              <strong>{proto.kind}</strong>
+              <span className="muted">{proto.engine}</span>
+              <span className="muted">{metaOf(proto)} · 本段 {usedOf(proto.kind)} 个</span>
             </button>
             <button
               type="button"
-              className="btn"
+              className="pop-btn"
               data-testid={`paint-${proto.kind}`}
+              aria-label={`去绘画台改 ${proto.kind}`}
               title="去绘画台改这份素材（骨 / 部件 / 绑定都在那边）"
               onClick={() => gotoPaint(t, selectedId, proto.kind)}
             >
-              改
+              ↗
             </button>
           </div>
         ))}
       </div>
-      <h2>素材入口</h2>
-      <button type="button" className="btn" data-testid="new-proto" onClick={() => gotoPaint(t, null, null)}>
-        从绘画台新建素材
-      </button>
+      <div className="layer-head"><span>素材入口</span></div>
+      <div className="btns">
+        <button type="button" data-testid="new-proto" onClick={() => gotoPaint(t, null, null)}>
+          从绘画台新建素材
+        </button>
+      </div>
       <p className="note">
         位图 / 视频素材要等原型契约（schema）扩出对应类型才能导入；现在素材都在绘画台里做。
       </p>

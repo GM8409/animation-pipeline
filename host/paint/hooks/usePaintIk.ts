@@ -1,20 +1,34 @@
-// 姿态的 IK 链只活在素材页会话里：不写素材、不写工程。
-import { useEffect, useState } from 'react';
+// 姿态的 IK 链（draw `project.skeleton.ik`）：随素材原型落盘（`proto.ik`），不是仅会话态。
+import type { FigProto } from '../../../contract/schema/fig.ts';
 import type { BoneNode } from '../../../runtime/bones.ts';
 import { ikChainFrom } from '../ops/paint-pose.ts';
 
-export function usePaintIk(tree: readonly BoneNode[], bone: string | null, kind: string | null) {
-  const [ik, setIk] = useState<readonly string[] | null>(null);
-  const [ikOn, setIkOn] = useState(true);
+export interface PaintIkValue {
+  readonly chain: readonly string[];
+  readonly enabled: boolean;
+}
+
+export function usePaintIk(
+  proto: FigProto | null,
+  tree: readonly BoneNode[],
+  bone: string | null,
+  write: (next: PaintIkValue | null) => void,
+) {
+  const stored = proto?.ik;
+  const ik = stored?.chain ?? null;
+  const ikOn = stored?.enabled !== false;
   const setIkChain = (): void => {
     if (bone === null) return;
     const chain = ikChainFrom(tree, bone);
     if (chain.length < 2) return;
-    setIk(chain);
-    setIkOn(true);
+    write({ chain, enabled: true });
   };
-  const clearIk = (): void => { setIk(null); setIkOn(true); };
-  const toggleIk = (): void => setIkOn((on) => !on);
-  useEffect(() => { setIk(null); setIkOn(true); }, [kind]);
+  const clearIk = (): void => {
+    if (ik !== null) write(null);
+  };
+  const toggleIk = (): void => {
+    if (ik === null) return;
+    write({ chain: ik, enabled: !ikOn });
+  };
   return { ik, ikOn, setIkChain, clearIk, toggleIk };
 }

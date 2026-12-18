@@ -18,35 +18,39 @@ export function PartStrokeFields({
   readonly part: string;
   readonly paint: PartPaint;
   readonly onStyle: (part: string, style: PartStyle) => void;
-  /** 平滑滑块拖动：只进预览，不落盘。 */
-  readonly onStylePreview?: (part: string, style: { readonly tension?: number | null }) => void;
-  readonly onStyleCommit?: (part: string, style: { readonly tension?: number | null }) => void;
+  /** 平滑滑杆拖动：只进预览，不落盘。 */
+  readonly onStylePreview?: (part: string, style: PartStyle) => void;
+  readonly onStyleCommit?: (part: string, style: PartStyle) => void;
 }) {
   const { shape, stroke, tensionPct } = paint;
   if (shape === null) return null;
-  // 松手提交时要拿得到最后一次拖动值：onChange 先记，onPointerUp 再交。
+  // 松手提交时要拿得到最后一次拖动值：onChange 先记，松手后清掉；
+  // 没改过值（只点一下 / 失焦）不提交，避免多写一次盘。
   const lastTension = useRef<number | null>(null);
+  const settleTension = (): void => {
+    const next = lastTension.current;
+    lastTension.current = null;
+    if (next !== null) onStyleCommit?.(part, { tension: next });
+  };
   return (
     <>
+      {/* 平铺：勾选 + 色块（`.row` 只认 span 标签 / input / b，外面套 span 会被压成 52px） */}
       <Field label="描边">
-        <span className="pair">
-          <input
-            type="checkbox"
-            data-testid="part-stroke-on"
-            aria-label={`${part} 描边开关`}
-            checked={stroke !== null}
-            onChange={(event) => onStyle(part, { stroke: event.target.checked ? withAlpha(shape.stroke ?? FALLBACK_STROKE, stroke?.a ?? 1) : null })}
-          />
-          <input
-            type="color"
-            className="swatch"
-            data-testid="part-stroke-color"
-            aria-label={`${part} 描边色`}
-            disabled={stroke === null}
-            value={toHex6(stroke ?? parseColor(FALLBACK_STROKE)!)}
-            onChange={(event) => onStyle(part, { stroke: withAlpha(event.target.value, stroke?.a ?? 1) })}
-          />
-        </span>
+        <input
+          type="checkbox"
+          data-testid="part-stroke-on"
+          aria-label={`${part} 描边开关`}
+          checked={stroke !== null}
+          onChange={(event) => onStyle(part, { stroke: event.target.checked ? withAlpha(shape.stroke ?? FALLBACK_STROKE, stroke?.a ?? 1) : null })}
+        />
+        <input
+          type="color"
+          data-testid="part-stroke-color"
+          aria-label={`${part} 描边色`}
+          disabled={stroke === null}
+          value={toHex6(stroke ?? parseColor(FALLBACK_STROKE)!)}
+          onChange={(event) => onStyle(part, { stroke: withAlpha(event.target.value, stroke?.a ?? 1) })}
+        />
       </Field>
       <Field label="线宽">
         <NumberField
@@ -60,27 +64,23 @@ export function PartStrokeFields({
       </Field>
       {shape.points === undefined ? null : (
         <Field label="平滑">
-          <span className="pair">
-            <input
-              type="range"
-              className="grow"
-              data-testid="part-tension"
-              aria-label={`${part} 平滑`}
-              min={0}
-              max={50}
-              value={tensionPct}
-              onChange={(event) => {
-                lastTension.current = Number(((Number(event.target.value) / 50) * 1.6).toFixed(2));
-                onStylePreview?.(part, { tension: lastTension.current });
-              }}
-              onPointerUp={() => {
-                if (lastTension.current !== null) onStyleCommit?.(part, { tension: lastTension.current });
-              }}
-            />
-            <span className="muted val">
-              {tensionPct}%
-            </span>
-          </span>
+          <input
+            type="range"
+            data-testid="part-tension"
+            aria-label={`${part} 平滑`}
+            min={0}
+            max={50}
+            value={tensionPct}
+            onChange={(event) => {
+              const next = Number(((Number(event.currentTarget.value) / 50) * 1.6).toFixed(2));
+              lastTension.current = next;
+              onStylePreview?.(part, { tension: next });
+            }}
+            onPointerUp={settleTension}
+            onKeyUp={settleTension}
+            onBlur={settleTension}
+          />
+          <b className="val">{tensionPct}%</b>
         </Field>
       )}
     </>

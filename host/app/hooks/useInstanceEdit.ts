@@ -7,10 +7,10 @@
 // 以前自己取 `state.hashes[file]` 当 base、不排队，连点两次「＋card」第二次就撞 409。
 import { useCallback } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
-import { commitCreate, commitGroup, commitRemove } from '../commit.ts';
+import { commitCreate, commitGroup, commitRemove, commitTransform } from '../commit.ts';
 import type { CommitResult } from '../commit.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
-import type { NewInstance } from '../patch.ts';
+import type { InstanceTransform, NewInstance } from '../patch.ts';
 import { landClip } from './land.ts';
 import { useWriteThrough } from './write-through.ts';
 
@@ -20,6 +20,8 @@ export interface InstanceHandle {
   readonly remove: (clipId: string, id: string) => Promise<boolean>;
   /** 建组 / 解组（B8c0）：一次选中集 → 一条 `/op`。 */
   readonly group: (clipId: string, ids: readonly string[], mode: 'group' | 'ungroup') => Promise<boolean>;
+  /** 改实例基础变换：拖 bbox / 四角缩放松手时一次写盘。 */
+  readonly transform: (clipId: string, id: string, next: InstanceTransform) => Promise<boolean>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -54,6 +56,7 @@ export function useInstanceEdit(): InstanceHandle {
         x: instance.x,
         y: instance.y,
         at: instance.at,
+        ...(instance.scale === undefined ? {} : { scale: instance.scale }),
       };
       return await apply(
         clipId,
@@ -84,5 +87,15 @@ export function useInstanceEdit(): InstanceHandle {
     [apply],
   );
 
-  return { create, remove, group, status, busy };
+  const transform = useCallback(
+    async (clipId: string, id: string, next: InstanceTransform) =>
+      await apply(
+        clipId,
+        (target, clip, file, base) => commitTransform(target, file, clip, id, next, base),
+        `已变换 ${id}`,
+      ),
+    [apply],
+  );
+
+  return { create, remove, group, transform, status, busy };
 }

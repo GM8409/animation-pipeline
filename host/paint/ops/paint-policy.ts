@@ -54,6 +54,10 @@ export interface PaintPolicyInput {
   readonly layerLocked: boolean;
   /** 当前选中的那根骨是否有可归点的绑定几何（weight 用）。 */
   readonly selectedBoneBound: boolean;
+  /** 当前选中的骨是否还在骨架里（draw `editView`：骨不存在 → 禁入编辑）；缺省按存在处理。 */
+  readonly boneExists?: boolean;
+  /** 骨架行眼睛是否显示（draw `editView`：`sk.visible === false` → 禁入编辑）；缺省按显示处理。 */
+  readonly bonesVisible?: boolean;
   /** 这份素材的层数；没有素材时为 0。 */
   readonly layerCount: number;
   /** 当前有可操作的层（层数组非空；会话没点层时默认第一层）。 */
@@ -159,6 +163,8 @@ function bindActions(input: PaintPolicyInput, caps: PaintCapabilities, selected:
 }
 
 function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<PaintActionId, PaintActionState> {
+  const boneExists = input.boneExists ?? true;
+  const bonesVisible = input.bonesVisible ?? true;
   const object = caps.create;
   const editShape = caps.editGeometry;
   const editBone = caps.editRig;
@@ -177,13 +183,19 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
         : (input.selection.shapes === 0 ? '先在对象态选一个几何实例'
           : (input.partLocked ? '实例所在图层已锁定，请先解锁' : '当前实例不可编辑')),
     ),
-    // 进编辑的门槛（draw 的 `syncEditUI`：没选实例 / 骨时按钮点不动）。
+    // 进编辑的门槛（draw `editView`：没选实例 / 骨时按钮点不动；骨不存在或骨架隐藏也禁入）。
     // 已经在编辑态时恒可点，用同一个按钮退出；否则一旦把选择丢了就再也点不出来。
     enterEdit: act(
       true,
-      input.hasProject && (input.mode === 'edit' || selected > 0),
+      input.hasProject && (input.mode === 'edit'
+        || input.selection.shapes > 0
+        || (input.selection.bones > 0 && boneExists && bonesVisible)),
       noProject !== '' ? noProject
-        : (input.mode === 'edit' ? '' : '先在对象态选一块实例或一根骨，再点「编辑」'),
+        : (input.mode === 'edit' ? ''
+          : input.selection.bones > 0
+            ? (!boneExists ? '选中的骨架已不存在，请重新选择'
+              : (!bonesVisible ? '骨架当前隐藏，请先显示' : '先在对象态选一块实例或一根骨，再点「编辑」'))
+            : '先在对象态选一块实例或一根骨，再点「编辑」'),
     ),
     editRig: act(editBone, editBone, '骨架结构只在编辑 · 骨架可用'),
     addRoot: act(

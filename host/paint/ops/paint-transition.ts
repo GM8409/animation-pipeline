@@ -34,7 +34,8 @@ export type PaintEffect =
   | 'open-edit'
   | 'open-rig'
   | 'open-tree'
-  | 'open-pose';
+  | 'open-pose'
+  | 'cancel-field';
 
 export interface PaintTransition {
   readonly state: PaintState;
@@ -124,5 +125,7 @@ export function paintTransition(from: PaintState, target: PaintTransitionTarget)
     if (isSkeleton(from)) effects.push('reset-pose');
     effects.push('clear-edit-selection', 'open-shape');
   }
+  // 引力场只在「编辑 · 点」允许：任何离开该面的迁移都收尾取消；进点态 / 同面 no-op 不动它。
+  if (!(next.mode === 'edit' && next.editSub === 'point')) effects.push('cancel-field');
   return { state: next, effects };
 }

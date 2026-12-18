@@ -39,8 +39,8 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }
   };
 
   return (
-    <li data-testid={`segment-${id}`} className="segment-row">
-      <button type="button" className="segment-row__name" onClick={onJump}>
+    <li data-testid={`segment-${id}`} className="srow">
+      <button type="button" className="nm" onClick={onJump}>
         {id}
       </button>
       {onDuration === undefined ? (
@@ -52,7 +52,6 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }
           inputMode="decimal"
           step="0.1"
           min="0.2"
-          className="segment-row__dur"
           aria-label={`${id} 段长`}
           data-testid={`duration-${id}`}
           title="段长（秒）：改小会把越界的块夹到段尾"
@@ -74,12 +73,11 @@ export function SegmentRow({ id, duration, onJump, onDuration, onDelete, carry }
         />
       )}
       <span className="muted">s</span>
-      <span className="segment-row__spacer" />
       {carry === undefined ? null : <CarryToggle id={id} {...carry} />}
       {onDelete === undefined ? null : (
         <button
           type="button"
-          className="segment-row__del"
+          className="sse"
           data-testid={`del-segment-${id}`}
           title="删掉这一段（文件留在磁盘，Ctrl+Z 可还原登记）"
           aria-label={`删除段 ${id}`}
@@ -110,9 +108,8 @@ function CarryToggle({
   return (
     <label
       data-testid={`carry-${id}`}
-      className="pair"
       title={count === 0 ? '上一段收尾时没有人在场上：这一段没得接' : '接上一段：把上一段收尾时在场的人接过来（名单现算，不手打）'}
-      style={{ marginLeft: 6, whiteSpace: 'nowrap', cursor: count === 0 && !on ? 'not-allowed' : 'pointer' }}
+      style={{ cursor: count === 0 && !on ? 'not-allowed' : 'pointer' }}
     >
       <input
         type="checkbox"

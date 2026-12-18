@@ -46,11 +46,11 @@ export interface StepArgs {
 /** 拖框按下：起一个零尺寸的框。 */
 export const rectDownOf = (point: Pt): RectDraft => ({ a: point, b: point, moved: false });
 
-/** 拖框移动：超过 2px 才算真拖过（draw 同口径）。 */
+/** 拖框移动：只要收到 move 就算拖过；尺寸是否退化交给 `dragBoxOf` 的 0.004 最小宽高（draw `finishRect` 同口径）。 */
 export const rectMoveOf = (rect: RectDraft, point: Pt): RectDraft => ({
   ...rect,
   b: point,
-  moved: rect.moved || Math.hypot(point.x - rect.a.x, point.y - rect.a.y) > 2,
+  moved: true,
 });
 
 /** 拖框抬手落件：没拖动、或当前不是拖框工具时返回 null。 */

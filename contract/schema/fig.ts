@@ -82,6 +82,11 @@ const StrokeShape = z
     width: Num.positive('笔宽要大于 0'),
     /** 浓度 0–1；缺省 1（draw 的 `stroke.alpha`）。 */
     alpha: Num.min(0).max(1).optional(),
+    /**
+     * 橡皮擦除笔（有序操作，和绘画笔按数组顺序执行）：true = 这条不是颜料，而是把之前画好的内容
+     * 按 `width` 描边范围挖掉（destination-out）。这样擦除可以任意挖洞、啃边，后面再画的笔迹还能盖回去。
+     */
+    erase: z.literal(true).optional(),
     /** 折线点（部件 box 局部坐标，至少两点才算一笔）。 */
     points: z.array(Vec2).min(2, '一笔至少 2 个点'),
   })
@@ -189,7 +194,7 @@ const MediaPaintShape = z
     type: z.literal('media'),
     /** media/…，相对工程根（与 E12.4 产物里的相对路径同一套）。 */
     src: RelPathSchema,
-    /** 骨局部锚点，缺省取 box 左上。 */
+    /** 静息原型空间锚点，缺省取 box 左上。 */
     anchor: Vec2.optional(),
     /** 'box'（缺省）按 box 拉伸；'intrinsic' 保持原比例内切。 */
     fit: z.enum(['box', 'intrinsic']).optional(),
@@ -251,8 +256,9 @@ const PartShape = z
      * 挂在哪根骨上（可空）。**空 = 部件按实例局部坐标画**，不吃任何骨变换——draw 里
      * `shape.binds: null` 的实例就是这条路。给了就必须是本原型 bones 里的 id。
      *
-     * 语义是"点集写在这一根骨的静息局部坐标里；没有 `wts` 时全部顶点权重 1、绑这一根骨"。
-     * 有 `wts` 时它仍是基准帧，权重表决定每个点实际跟哪些骨。
+     * 2026-12-18 脱钩后：它只是主绑定关系 id，**不再是几何坐标基准帧**。部件几何始终存在
+     * 静息原型空间；没有 `wts` 时全部顶点按这根骨的刚体变换跟动，有 `wts` 时权重表决定
+     * 每个点实际跟哪些骨。
      *
      * **绑定落点（2026-12-12 定，替换 arch-1.6:53 的旧口径）**：这就是 draw 的 `shape.binds`，
      * 是**素材**的事实，只写在 `proto.json` 里。剪辑侧（clip / `InstanceView` / `appear.params`）
@@ -263,8 +269,7 @@ const PartShape = z
     bone: IdSchema.optional(),
     /**
      * 这个部件的点集能受哪些骨影响（draw 的 `shape.binds`）。对称多对多：没有主从，
-     * 只要骨在表里，就能把该骨权重刷到点上。`bone` 仍是**坐标基准帧**：
-     * 点集 / box 写在这个骨的静息局部坐标里；`binds` 只决定"还能跟谁动"。
+     * 只要骨在表里，就能把该骨权重刷到点上。`binds` 只写关系，不改几何坐标系。
      */
     binds: z.array(IdSchema).optional(),
     /**
@@ -273,18 +278,15 @@ const PartShape = z
      * `bone` 的"全部顶点权重 1"。
      */
     wts: z.array(z.array(WeightShape).min(1).nullable()).optional(),
-    /** 骨局部矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
+    /** 静息原型空间矩形：画法放在哪、多大（按 paint.type 分权威，见 H2.2）。 */
     box: BoxSchema,
     /**
-     * 骨局部自转（度），绕 box 中心，缺省 0。
-     *
-     * 为什么需要它：draw 的 shape 是点集，天然可以任意朝向。我们的部件是一个轴对齐矩形，
-     * 删骨解绑（`deleteBoneOf`）时必须把骨静息帧的朝向记下来，否则矩形会被摆歪——
-     * 那不是保留几何，是用实现便利改写语义。**注意 measure 也要认它**（四角先转再量）。
+     * 静息原型空间自转（度），绕 pivot / box 中心，缺省 0。
+     * 几何始终按静息世界保存；绑定、改静息骨都不再改写它。
      */
     rot: Num.optional(),
     /**
-     * 自转支点（骨局部，与 `box` 同一坐标系）；缺省 = `box` 中心。
+     * 自转支点（静息原型空间，与 `box` 同一坐标系）；缺省 = `box` 中心。
      *
      * 为什么不能只让 `rot` 绕盒中心：组旋转时每块要绕**组中心**转，支点跟着转走，
      * 而局部几何只平移不转（draw 的 `applySimilarityToInstance` 同一条：支点走、
@@ -316,6 +318,8 @@ export const FigProtoShape = z
   .object({
     kind: z.string().min(1, 'kind 不能为空'),
     engine: z.literal('fig'),
+    /** 几何坐标口径：'world' = 部件几何存静息原型空间，绑定只写关系（2026-12-18 脱钩）。 */
+    coords: z.literal('world').optional(),
     /** 基本单位（draw 的 unit：头高），缺省 1。 */
     unit: Num.positive('unit 必须大于 0').optional(),
     /**
@@ -347,6 +351,18 @@ export const FigProtoShape = z
      * 只有读，没有编辑器——draw 也没有色板编辑器，token 是给素材作者手写 / 主题覆盖的。
      */
     palette: z.record(z.string().min(1), z.string().min(1)).optional(),
+    /**
+     * 姿态 IK 链（draw `project.skeleton.ik`）：链按根→末端排列，必须是相邻父子单链；
+     * `enabled` 缺省 true。它属于骨架编辑状态，随原型保存；删骨 / 换父后失效会自动摘除。
+     */
+    ik: z
+      .object({
+        chain: z.array(IdSchema).min(2),
+        bend: Num.optional(),
+        enabled: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
     sockets: z.array(SocketShape).optional(),
   })
   .strict();

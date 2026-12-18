@@ -146,13 +146,12 @@ describe('账本 · 只从 clip 重建', () => {
     const ledger = buildLedger(
       clipOf([
         appear({ x: 0, y: 0 }),
-        // `morph` / `derive` / `point` 在 B5a 已实现，这里换成本批仍不做的那两个：
-        // `vanish`（D7 表里在，但求值不接）与素材自定义的 `pulse`。
+        // `vanish` 已求值，这里只剩素材自定义的 `pulse`。
         { bid: 'b2', id: 'A', action: 'vanish', at: 0.5, dur: 0.5, params: { opacity: [1, 0] } },
         { bid: 'b3', id: 'A', action: 'pulse', at: 1, dur: 0.5, params: {} },
       ]),
     );
-    expect(ledger.pending).toEqual(['vanish', 'pulse']);
+    expect(ledger.pending).toEqual(['pulse']);
   });
 });
 

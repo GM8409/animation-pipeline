@@ -145,8 +145,8 @@ describe('加一块（add.behavior）', () => {
     expect(() => addBehavior(base(), { id: 'A', action: 'appear', at: 3, dur: 0.3, params: { proto: 'card', x: 0, y: 0 } })).toThrow(/两个出生点/);
   });
 
-  it('收表外动作（vanish）：求值器不认，落盘只会"能点画面不动"', () => {
-    expect(() => addBehavior(base(), { id: 'A', action: 'vanish', at: 2, dur: 0.3, params: {} })).toThrow(/不在参数表里/);
+  it('收表外动作（pulse）：求值器不认，落盘只会"能点画面不动"', () => {
+    expect(() => addBehavior(base(), { id: 'A', action: 'pulse', at: 2, dur: 0.3, params: {} })).toThrow(/不在参数表里/);
   });
 
   it('参数不合 schema：报字段路径，不落半份', () => {

@@ -9,6 +9,8 @@ export function useEditDelete(
     readonly mode: PaintMode;
     readonly part: string | null;
     readonly point: number | null;
+    readonly point2?: number | null;
+    readonly points?: readonly number[];
     readonly edges: readonly (readonly [number, number])[];
     readonly faces: readonly number[];
     readonly editSub: PaintEditSub;
@@ -16,15 +18,20 @@ export function useEditDelete(
   actions: ReturnType<typeof paintActions>,
   clear: (kind: PaintEditSub) => void,
 ): void {
-  const { mode, part, point, edges, faces, editSub } = sel;
+  const { mode, part, point, point2 = null, points, edges, faces, editSub } = sel;
   useEffect(() => {
     if (mode !== 'edit' || part === null) return;
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (event.code !== 'Delete' && event.code !== 'Backspace') return;
-      if (editSub === 'point' && point !== null) actions.onDeletePoint(part, point);
-      else if (editSub === 'edge' && edges.length > 0) actions.onDeleteEdge(part, [...edges]);
+      if (editSub === 'point' && point !== null) {
+        const picked = points !== undefined && points.length > 0
+          ? [...new Set(points)]
+          : point2 !== null && point2 !== point ? [point, point2] : [point];
+        if (picked.length > 1) void actions.onDeletePoints(part, picked);
+        else actions.onDeletePoint(part, point);
+      } else if (editSub === 'edge' && edges.length > 0) actions.onDeleteEdge(part, [...edges]);
       else if (editSub === 'face' && faces.length > 0) actions.onDeleteFace(part, faces);
       else return;
       event.preventDefault();
@@ -32,5 +39,5 @@ export function useEditDelete(
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [mode, part, point, edges, faces, editSub, actions, clear]);
+  }, [mode, part, point, point2, points, edges, faces, editSub, actions, clear]);
 }

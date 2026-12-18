@@ -4,7 +4,7 @@
 //   骨架态 · 树页 → 树；骨架态 · 姿态页 → 姿态坞；编辑态 · 骨 → 树 + 结构坞 + 归点坞。
 import { partBindsOf } from '../../../runtime/bones.ts';
 import { boneDiagOf } from '../../../runtime/interpreters/fig-bind.ts';
-import { RigDock, SkeletonPoseDock, SkeletonTabs, SkeletonTreeDock } from './SkeletonDocks.tsx';
+import { RigDock, SkeletonPoseDock, SkeletonTreeDock } from './SkeletonDocks.tsx';
 import { DEFAULT_WEIGHT_MARKS } from '../canvas/paint-weight-marks.ts';
 import type { PaintDocksProps } from './paint-docks-model.ts';
 
@@ -15,15 +15,23 @@ export function SkeletonPanels(props: PaintDocksProps) {
   const tab = props.skeletonTab ?? 'pose';
   const marks = props.weightMarks ?? DEFAULT_WEIGHT_MARKS;
   const onBind = props.onBindPart;
+  const onUnbindBone = props.onUnbindBone === undefined
+    ? undefined
+    : (path: string, id: string, boneId: string) => props.onUnbindBone?.(id, boneId);
   const bind = onBind === undefined ? undefined : (path: string, id: string, next: string | null) => onBind(id, next);
   // 骨诊断：选中一根骨时算"挂了几块零件、共多少点"（draw 的 `#boneDiag`，只读）。
   const boneDiag = node === null ? null : boneDiagOf(found.proto, node.id).text;
   const partRows = partBindsOf(found.proto);
   return (
     <>
-      {skeleton ? <SkeletonTabs tab={tab} onTab={props.onSkeletonTab ?? (() => undefined)} /> : null}
-      {skeleton && tab === 'tree' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={props.onPick} /> : null}
-      {editSub === 'bone' ? <SkeletonTreeDock tree={tree} bone={bone} onPick={props.onPick} /> : null}
+      {/* 骨架树 / 姿态的页签**只在工具条上**（draw `#skeletonTools`）：
+          坞里再摆一份白底的「骨架树 | 姿态」既是重复入口，又没有 draw 的样式。 */}
+      {skeleton && tab === 'tree' ? (
+        <SkeletonTreeDock tree={tree} bone={bone} onPick={props.onPick} selBones={props.selBones} ik={ik} onSetIk={props.onSetIk} onClearIk={props.onClearIk} />
+      ) : null}
+      {props.edit === true && editSub === 'bone' ? (
+        <SkeletonTreeDock tree={tree} bone={bone} onPick={props.onPick} selBones={props.selBones} ik={ik} onSetIk={props.onSetIk} onClearIk={props.onClearIk} />
+      ) : null}
       {skeleton && tab === 'pose' ? (
         <SkeletonPoseDock
           tree={tree}
@@ -44,9 +52,10 @@ export function SkeletonPanels(props: PaintDocksProps) {
           path={found.path}
           parts={partRows}
           onBindPart={bind}
+          onUnbindBone={onUnbindBone}
         />
       ) : null}
-      {editSub === 'bone' ? (
+      {props.edit === true && editSub === 'bone' ? (
         <RigDock
           path={found.path}
           tree={tree}
@@ -58,9 +67,13 @@ export function SkeletonPanels(props: PaintDocksProps) {
           diag={boneDiag}
           parts={partRows}
           onBindPart={bind}
+          onUnbindBone={onUnbindBone}
+          weight={props.weight}
+          onBoneLive={props.onBoneLive}
+          onBoneLiveEnd={props.onBoneLiveEnd}
         />
       ) : null}
-      {editSub === 'bone' ? props.weightDock : null}
+      {props.edit === true && editSub === 'bone' ? props.weightDock : null}
     </>
   );
 }

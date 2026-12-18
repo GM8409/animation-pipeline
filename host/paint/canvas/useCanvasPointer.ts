@@ -4,7 +4,7 @@
 //   canvas-pointer-ctx.ts       类型（本文件产出、handlers 消费）
 //   canvas-pointer-handlers.ts  三个阶段的优先级与动作
 //   本文件                      状态与装配
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePaintFieldDrag } from './paint-canvas-field.ts';
 import { usePaintCreate } from './paint-canvas-create.ts';
 import { eventLocalOf } from './paint-canvas-move.ts';
@@ -32,8 +32,10 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
     resizeRef: useRef(null),
     pointPreviewRef: useRef(null),
     fieldCursorRef: useRef(null),
+    eraseCursorRef: useRef(null),
     pointDragRef: useRef(null),
     angRef: useRef(props.onAng),
+    onBoneEditRef: useRef(props.onBoneEdit ?? (() => undefined)),
     onPoseRef: useRef(props.onPose),
     onBindRef: useRef(props.onBindPart ?? (() => undefined)),
     poseRef: useRef(props.pose ?? {}),
@@ -43,6 +45,7 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
   };
   // 回调每帧都可能是新闭包：拖到一半换引用会让"抬手那一下"调用到旧回调。
   refs.angRef.current = props.onAng;
+  refs.onBoneEditRef.current = props.onBoneEdit ?? (() => undefined);
   refs.onPoseRef.current = props.onPose;
   refs.onBindRef.current = props.onBindPart ?? (() => undefined);
   refs.poseRef.current = props.pose ?? {};
@@ -58,6 +61,19 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     onDraftPart, onDraftBone, onBoneDraft, onCreateDone, onCreateDiscard } = props;
   const { canvasRef, viewRef, fitRef, partsRef, repaint } = io;
   const refs = useDragRefs(props);
+  // 光标位置始终记着（不只引力场开着时）：悬浮工具条也在画布矩形内，点「引力场」
+  // 按钮时鼠标位置已经是画布 CSS px，fieldOn 一变重绘就能立刻在鼠标周围画出范围圈。
+  useEffect(() => {
+    const track = (event: PointerEvent): void => {
+      const el = canvasRef.current;
+      if (el === null) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      refs.fieldCursorRef.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    window.addEventListener('pointermove', track, true);
+    return () => window.removeEventListener('pointermove', track, true);
+  }, [canvasRef, refs.fieldCursorRef]);
   const [cursor, setCursor] = useState('grab');
   const field = usePaintFieldDrag({
     proto,
@@ -106,6 +122,7 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     superHotRef: refs.superHotRef,
     bindHotRef: refs.bindHotRef,
     fieldCursorRef: refs.fieldCursorRef,
+    eraseCursorRef: refs.eraseCursorRef,
     weightAtRef: refs.weightAtRef,
     overrideRef: refs.overrideRef,
     resizeRef: refs.resizeRef,

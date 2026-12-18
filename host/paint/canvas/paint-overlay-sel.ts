@@ -61,8 +61,8 @@ export function drawMarquee(
   const x2 = b.x * cam.scale + cam.ox;
   const y2 = b.y * cam.scale + cam.oy;
   ctx.save();
-  ctx.fillStyle = 'rgba(255,209,102,.06)';
-  ctx.strokeStyle = 'rgba(255,209,102,.85)';
+  ctx.fillStyle = 'rgba(77,134,200,.08)';
+  ctx.strokeStyle = 'rgba(77,134,200,.95)';
   ctx.lineWidth = 1;
   ctx.setLineDash([6, 4]);
   ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
@@ -75,10 +75,17 @@ function drawObbBox(ctx: CanvasRenderingContext2D, obb: Obb, cam: Viewport): voi
   ctx.save();
   ctx.translate(obb.cx * cam.scale + cam.ox, obb.cy * cam.scale + cam.oy);
   ctx.rotate((obb.rot * Math.PI) / 180);
-  ctx.strokeStyle = 'rgba(255,209,102,.85)';
+  ctx.strokeStyle = 'rgba(77,134,200,.95)';
   ctx.lineWidth = 1;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(-obb.hw * cam.scale, -obb.hh * cam.scale, obb.hw * 2 * cam.scale, obb.hh * 2 * cam.scale);
+  // 尺寸标注（稿子 01 的 "420×236"）：跟着框转，压在框下沿外面
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(231,237,245,.72)';
+  ctx.font = '11px ui-sans-serif, system-ui, "Microsoft YaHei UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(`${Math.round(obb.hw * 2)} × ${Math.round(obb.hh * 2)}`, 0, obb.hh * cam.scale + 6);
   ctx.restore();
 }
 

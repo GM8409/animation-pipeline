@@ -1,7 +1,7 @@
 ﻿// 引力场（M2-04）：抄 draw `edit.js:applyField` —— 拖过的地方，半径内的点按
 // `t = 1 - dist/R`、`w = t²(3-2t)` 跟手走。只改当前几何实例的点，不碰权重 / 骨 / 绑定。
 import { useRef } from 'react';
-import type { Fit } from './paint-geom.ts';
+import type { Fit, PartHandles } from './paint-geom.ts';
 import { partHandlesOf } from './paint-geom.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 
@@ -12,7 +12,7 @@ interface Pt {
 }
 
 export interface FieldDrag {
-  /** 拖动开始时的点集（原型局部），每帧从它重算，避免误差累积。 */
+  /** 拖动开始时的点集（原型局部）；首帧兜底用，持续拖动时每帧把上一帧结果继续传进来。 */
   readonly points: Points;
   readonly last: Pt;
 }
@@ -46,6 +46,30 @@ export function fieldStep(drag: FieldDrag, next: Pt, radiusPx: number, fit: Fit,
   });
 }
 
+/** 带自转 / 骨帧的口径：点集存原始点空间，屏幕距离按世界点量，位移逆旋转回原始空间再加权。
+ *  `points` 必须是**当前帧的活点集**（上一帧 move 的结果），每帧只按本帧位移增量累积；
+ *  不能每帧都拿 begin 时的快照重算，否则拖多远都只剩最后一小步（draw 的 `applyField` 就是原地累加）。
+ *  恒等变换时与 `fieldStep` 完全一致；预览与提交都不用再换算。 */
+export function fieldStepInHandles(drag: FieldDrag, next: Pt, radiusPx: number, fit: Fit, handles: PartHandles, points: Points): Points {
+  const dx = (next.x - drag.last.x) / fit.scale;
+  const dy = (next.y - drag.last.y) / fit.scale;
+  if (dx === 0 && dy === 0) return points;
+  const o = handles.toLocal({ x: 0, y: 0 });
+  const q = handles.toLocal({ x: dx, y: dy });
+  const rx = q.x - o.x;
+  const ry = q.y - o.y;
+  return points.map(([x, y]) => {
+    const world = handles.toWorld({ x, y });
+    const sx = fit.ox + world.x * fit.scale;
+    const sy = fit.oy + world.y * fit.scale;
+    const dist = Math.hypot(sx - next.x, sy - next.y);
+    if (dist > radiusPx) return [x, y] as const;
+    const t = 1 - dist / radiusPx;
+    const w = t * t * (3 - 2 * t);
+    return [x + rx * w, y + ry * w] as const;
+  });
+}
+
 /**
  * 画布上的引力场拖动：按下取当前点集，移动只改预览点，抬手交一次 `onCommit`
  * （与拖点同一条"拖动只改浮层、松手才落盘"的口径）。
@@ -68,7 +92,8 @@ export function usePaintFieldDrag(deps: {
     begin: (point) => {
       if (!deps.on || deps.part === null) return false;
       const handles = partHandlesOf(deps.proto, deps.part);
-      if (handles?.points == null) return false;      const points = handles.points.map((item) => [item.x, item.y] as const);
+      if (handles?.points == null || handles.local == null) return false;
+      const points = handles.local;
       state.current = { drag: { points, last: point }, points };
       return true;
     },
@@ -77,8 +102,11 @@ export function usePaintFieldDrag(deps: {
       const fit = deps.fit();
       const size = deps.canvas();
       if (now === null || point === null || fit === null || size === null) return now?.points ?? null;
+      const handles = deps.part === null ? null : partHandlesOf(deps.proto, deps.part);
+      if (handles === null) return now.points;
       const rpx = fieldRadiusPx(deps.radius, size.width, size.height);
-      const points = fieldStep(now.drag, point, rpx, fit, now.points);
+      // 用上一帧留下的活点集继续推，而不是 now.drag.points 的 begin 快照：与 draw 的 applyField 同口径。
+      const points = fieldStepInHandles(now.drag, point, rpx, fit, handles, now.points);
       state.current = { drag: { ...now.drag, last: point }, points };
       return points;
     },

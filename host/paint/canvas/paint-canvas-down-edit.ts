@@ -22,19 +22,36 @@ export function downEditSub(options: CanvasDownOptions): boolean {
     return true;
   }
   if (handles.points === null || handles.local === null) return false;
+  const startMarquee = (): boolean => {
+    options.marqueeRef.current = { a: point, b: point, add: event.shiftKey, moved: false };
+    options.capture();
+    return true;
+  };
   if (editSub === 'edge') {
-    const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, 8 / cam.scale);
-    options.onPickEdge?.(hit === null ? null : [hit.a, hit.b], event.shiftKey);
-    if (hit !== null && !event.shiftKey) {
+    // 边在原始点空间：世界指针先经 toLocal 退回（骨帧 + 自转反转），命中口径才与 rot=0 一致。
+    const at = handles.toLocal(point);
+    const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, at, 8 / cam.scale);
+    if (hit === null) {
+      if (!event.shiftKey) options.onPickEdge?.(null, false);
+      return startMarquee();
+    }
+    options.onPickEdge?.([hit.a, hit.b], event.shiftKey);
+    if (!event.shiftKey) {
       pointDragRef.current = { part: part!, index: hit.a, indices: [hit.a, hit.b], start: point, points0: handles.local, changed: false };
       options.capture();
     }
     return true;
   }
   if (editSub === 'face') {
-    const hit = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, point);
-    options.onPickFace?.(hit < 0 ? null : hit, event.shiftKey);
-    if (hit >= 0 && !event.shiftKey) {
+    // 面环也在原始点空间：指针同样先退回原始点空间再做内测。
+    const at = handles.toLocal(point);
+    const hit = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, at);
+    if (hit < 0) {
+      if (!event.shiftKey) options.onPickFace?.(null, false);
+      return startMarquee();
+    }
+    options.onPickFace?.(hit, event.shiftKey);
+    if (!event.shiftKey) {
       const face = handles.faces![hit]!;
       const indices = [...face.loop, ...(face.holes ?? []).flat()];
       pointDragRef.current = { part: part!, index: face.loop[0]!, indices, start: point, points0: handles.local, changed: false };
@@ -42,15 +59,18 @@ export function downEditSub(options: CanvasDownOptions): boolean {
     }
     return true;
   }
+  if (editSub === 'bone') return false;
   const index = hitPoint(handles.points, point, 9 / cam.scale);
   if (index >= 0 && event.shiftKey) {
     options.onPickSecond?.(index);
     return true;
   }
-  options.onPickPoint?.(index < 0 ? null : index);
-  if (index >= 0) {
-    pointDragRef.current = { part: part!, index, start: point, points0: handles.local, changed: false };
-    options.capture();
+  if (index < 0) {
+    if (!event.shiftKey) options.onPickPoint?.(null);
+    return startMarquee();
   }
+  options.onPickPoint?.(index);
+  pointDragRef.current = { part: part!, index, start: point, points0: handles.local, changed: false };
+  options.capture();
   return true;
 }

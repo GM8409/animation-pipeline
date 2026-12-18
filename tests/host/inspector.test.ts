@@ -81,9 +81,10 @@ describe('参数表 · schema → 字段', () => {
     expect(fields.find((field) => field.label === 'ease')).toMatchObject({ kind: 'enum', options: ['linear', 'inOut'], blank: true });
   });
 
-  it('pose:<骨> 走 PoseParamsSchema；表外动作（vanish）没有面板', () => {
+  it('pose:<骨> 走 PoseParamsSchema；vanish 给出 opacity 一对；真表外动作没有面板', () => {
     expect(paramFields('pose:b23', { deg: 35 })).toMatchObject([{ label: 'deg', kind: 'number', value: 35 }]);
-    expect(paramFields('vanish', {})).toEqual([]);
+    expect(paramFields('vanish', {})).toMatchObject([{ label: 'opacity', kind: 'pair', blank: true }]);
+    expect(paramFields('pulse', {})).toEqual([]);
   });
 
   it('writeAt / eraseAt：不就地改，清空 = 删键', () => {
@@ -124,12 +125,12 @@ describe('改参数 · 落盘前过 schema', () => {
     expect(() => patchBehavior(clip, 'b2', { params: { to: { x: 0 } } })).toThrow(EditError);
   });
 
-  it('表外动作不给改：vanish 的参数没有 schema', () => {
-    const withVanish: Clip = {
+  it('表外动作不给改：pulse 的参数没有 schema', () => {
+    const withPulse: Clip = {
       ...clip,
-      behaviors: [{ bid: 'b8', id: 'A', action: 'vanish', at: 2, dur: 0.3, params: {} } as Clip['behaviors'][number]],
+      behaviors: [{ bid: 'b8', id: 'A', action: 'pulse', at: 2, dur: 0.3, params: {} } as Clip['behaviors'][number]],
     };
-    expect(() => patchBehavior(withVanish, 'b8', { params: { effect: 'fade' } })).toThrow(/不在参数表里/);
+    expect(() => patchBehavior(withPulse, 'b8', { params: { effect: 'fade' } })).toThrow(/不在参数表里/);
   });
 });
 

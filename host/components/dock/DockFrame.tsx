@@ -1,15 +1,15 @@
-// 坞壳：标题 28 + 折叠 + 一行摘要（UI v2 稿子 06 帧的 Dock）
+// 坞壳：照 draw 的 `section.dock > header.dock-head + .dock-body`（`apps/paint/web/app.css`）。
 //
 // 折叠状态是**视图态**，放组件自己的 `useState` 是对的（arch-4 G7：useState 只许存视图态）。
-// 它不进 store、不进文件——折起来这件事跟工程无关。
+// 它不进 store、不进文件——折起来这件事跟工程无关。折叠态记进 localStorage（`ui.dock.<page>.<id>`）。
 //
-// UI v2 起两件事变了：
-//   1. 标题行给一行 `summary`：折起来的时候还能读出"里面现在是什么"（稿子 04 的右栏三段靠它）；
-//   2. 折叠态记进 localStorage（`ui.dock.<page>.<id>`）——"上次折起来的，这次还折着"。
-// 每页各记各的：绘画台的"姿态"和剪辑页的"姿态"不是同一块。
+// 显隐不在这里定：绘画台由 `dock-gate` 的注册表说了算（draw 的 `hidden` 那套），
+// 闸门为 null（剪辑页 / 没有 Provider）时恒显示。
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Empty } from '../atoms/Empty.tsx';
+import { useDockGate } from '../../paint/docks/dock-gate.ts';
+import type { PaintDockId } from '../../paint/docks/dock-layout.ts';
 
 const storageKey = (page: string, id: string): string => `ui.dock.${page}.${id}`;
 
@@ -36,6 +36,7 @@ export interface DockFrameProps {
 
 export function DockFrame({ id, title, summary, emptyHint, page = 'paint', children }: DockFrameProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() => !readOpen(page, id));
+  const gate = useDockGate();
   const toggle = (): void => {
     const next = !collapsed;
     setCollapsed(next);
@@ -46,26 +47,33 @@ export function DockFrame({ id, title, summary, emptyHint, page = 'paint', child
     }
   };
   return (
-    <section className={collapsed ? 'dock dock--closed' : 'dock'} data-dock={id} data-open={collapsed ? '0' : '1'}>
-      <header className="dock__head" data-open={collapsed ? undefined : '1'} onClick={toggle}>
+    <section className="dock" data-dock={id} data-open={collapsed ? '0' : '1'} hidden={gate !== null && !gate.isOpen(id as PaintDockId)}>
+      <header className="dock-head">
+        <span>{title}</span>
+        {summary === undefined ? null : <span className="muted">{summary}</span>}
         <button
           type="button"
-          className="dock__caret-btn"
+          className="dock-x"
           data-testid={`dock-${id}-toggle`}
           aria-expanded={!collapsed}
-          onClick={(event) => {
-            event.stopPropagation();
-            toggle();
-          }}
+          title={collapsed ? '展开这块' : '折叠这块'}
+          onClick={toggle}
         >
-          {collapsed ? '▸' : '▾'}
+          {collapsed ? '+' : '−'}
         </button>
-        <strong>{title}</strong>
-        {summary === undefined ? null : <span className="dock__sum">{summary}</span>}
+        {gate === null ? null : (
+          <button
+            type="button"
+            className="dock-x"
+            data-testid={`dock-${id}-close`}
+            title="关闭（从「视图」再打开）"
+            onClick={() => gate.close(id as PaintDockId)}
+          >
+            ×
+          </button>
+        )}
       </header>
-      {collapsed ? null : (
-        <div className="dock__body">{emptyHint === undefined ? children : <Empty>{emptyHint}</Empty>}</div>
-      )}
+      {collapsed ? null : <div className="dock-body">{emptyHint === undefined ? children : <Empty>{emptyHint}</Empty>}</div>}
     </section>
   );
 }

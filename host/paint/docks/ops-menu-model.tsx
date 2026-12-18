@@ -8,7 +8,10 @@ import type { ReactElement } from 'react';
 export type PaintOpsMenuProps = {
   readonly x: number;
   readonly y: number;
-  readonly count: number;
+  /** 选中实例数（部件）。 */
+  readonly partCount: number;
+  /** 选中骨数；`partCount + boneCount` 才是 draw `sel` 的 count。 */
+  readonly boneCount: number;
   /** 方向键步长（屏幕像素，draw `#stepPx` 0.1–40）。 */
   readonly step: number;
   /** 方向键挪谁（draw `popTargetName`）；空 = 没选实例，步长那行整块收起。 */
@@ -25,13 +28,15 @@ export type PaintOpsMenuProps = {
   readonly onClose: () => void;
 };
 
-/** 菜单项：`disabled` 时 `title` 说原因，点击空转（菜单自己不管关，调用方关）。 */
-export function menuItem(label: string, run: () => void, disabled = false, reason = ''): ReactElement {
+/** 菜单项：`disabled` 时 `title` 说原因，点击空转（菜单自己不管关，调用方关）。
+ *  样式走 draw 的 `.pop-btn`（part-lab.css），`testId` 给行为测试一把稳定钥匙。 */
+export function menuItem(label: string, run: () => void, disabled = false, reason = '', testId?: string): ReactElement {
   return (
     <button
       type="button"
       role="menuitem"
-      className="paint-ops-item"
+      className="pop-btn"
+      data-testid={testId}
       disabled={disabled}
       title={disabled && reason !== '' ? reason : label}
       onClick={() => {

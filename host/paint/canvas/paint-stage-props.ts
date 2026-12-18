@@ -5,12 +5,14 @@ import { PaintStage } from '../PaintChrome.tsx';
 import type { PaintState } from '../PaintShell.tsx';
 import { brushStageProps } from '../hooks/paint-brush-session.ts';
 import { fieldStageProps } from './paint-field-props.ts';
-import { nextEdges, nextFaces, pointCountOf } from '../ops/paint-mutations.ts';
+import { nextEdges, nextFaces, pointCountOf, unionEdges, unionFaces } from '../ops/paint-mutations.ts';
 import { isPaintPart } from './paint-scene.ts';
 
 export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStage> {
   const { found, width, height, tree } = paint.scene;
-  const { bone, part, selParts, selBones, skeleton, edit, editSub, skeletonTab, pose, setPose, ik, ikOn, bindPick, superPick, createTool, createOpts, show, fitKey, focus, setBone, setPart, addMode, point, point2, edges, faces, actions, beginPending, boneChain, weight, brush } = paint;
+  const { bone, part, selParts, selBones, skeleton, edit, editSub, skeletonTab, pose, setPose, ik, ikOn, bindPick, superPick, createTool, createOpts, show, fitKey, focus, layer, setBone, setPart, addMode, point, point2, selPoints, edges, faces, actions, beginPending, boneChain, weight, brush, pending } = paint;
+  // 有待定实例时画布不再接新的创建手势：先把它「完成 / 取消」定下来（不然再拖一下会把上一件悄悄顶掉）
+  const activeTool = createTool !== null && paint.pending === null ? createTool : null;
   return {
     found,
     onNewProto: paint.newProto,
@@ -22,6 +24,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     parts: selParts,
     onPickParts: paint.pickParts,
     skeleton,
+    bonesVisible: paint.bonesVisible,
     edit,
     editSub,
     skeletonTab,
@@ -40,13 +43,17 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     addMode,
     point,
     point2,
+    points: selPoints,
     edges,
     faces,
-    createTool,
-    createOpts: createTool === null ? {} : createOpts[createTool],
+    createTool: activeTool,
+    createOpts: activeTool === null ? {} : createOpts[activeTool],
+    pendingId: pending?.id ?? null,
     showGrid: show.grid,
     showAxes: show.axes,
     solid: show.solid,
+    showOthers: show.others,
+    layer,
     step: paint.nudge.step,
     scaleRef: paint.nudge.scaleRef,
     onStep: paint.nudge.setStep,
@@ -58,6 +65,8 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     onPick: setBone,
     onPickPart: setPart,
     onAng: actions.onAng,
+    onBoneEdit: (bone, change) => { const path = paint.scene.current; if (path !== null) void actions.onBone(path, change); },
+    draftHeld: paint.draftHeld,
     onPose: (_boneId, next) => setPose(next),
     onPoseBegin: paint.beginPose,
     onBox: actions.onBox,
@@ -90,21 +99,24 @@ function pickCallbacks(paint: PaintState) {
   };
 }
 
-/** 创建几何的两条交回：落件完成 / 拖框太小被丢弃。 */
+/** 创建几何的两条交回：骨链整链落完才退创建；拖框太小被丢弃。 */
 function createCallbacks(paint: PaintState) {
-  const { setCreateTool, setCreateNote } = paint;
+  const { exitCreate, setCreateNote } = paint;
   return {
-    onCreateDone: () => setCreateTool(null),
+    onCreateDone: () => exitCreate(),
     onCreateDiscard: () => setCreateNote('没有落下部件：拖框要拉出明显尺寸，工具仍在'),
   };
 }
 
 /** 编辑点 / 边 / 面的选中与落盘点回调（点集改动统一走 onPoints）。 */
 function pointEditCallbacks(paint: PaintState, found: PaintState['scene']['found']) {
-  const { setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, split, setPart } = paint;
+  const { setPoint, setPoint2, setEdges, setFaces, setAddMode, actions, split, setPart, pickPoints } = paint;
   return {
     onPickPoint: setPoint,
     onPickSecond: (index: number | null) => setPoint2(index),
+    onPickPoints: pickPoints,
+    onPickEdges: (list: readonly (readonly [number, number])[], additive: boolean) => setEdges((prev) => (additive ? unionEdges(prev, list) : [...list])),
+    onPickFaces: (list: readonly number[], additive: boolean) => setFaces((prev) => (additive ? unionFaces(prev, list) : [...list])),
     onAddPoint: (partId: string, next: readonly [number, number]) => {
       actions.onAddPoint(partId, next);
       setPoint(pointCountOf(found, partId));

@@ -27,9 +27,10 @@ export function reboxPart(part: Part, box: Box): Part {
     return { ...part, box, ...moved, paint: { ...paint, points, strokes } };
   }
   if (paint.type === 'paint') {
-    // 手绘笔迹是盒局部坐标（原点 0,0），所以"旧帧"是 0 起点的盒，别直接拿 old（可能带非零原点）。
+    // 手绘笔迹是盒局部坐标（原点 0,0），旧/新盒都按 0 起点重映射，不能把新盒原点写进局部点里。
     const from = { x: 0, y: 0, w: old.w, h: old.h };
-    return { ...part, box, ...moved, paint: { ...paint, strokes: fitStrokes(paint.strokes, from, box) } };
+    const to = { x: 0, y: 0, w: box.w, h: box.h };
+    return { ...part, box, ...moved, paint: { ...paint, strokes: fitStrokes(paint.strokes, from, to) } };
   }
   if (paint.type === 'shape' && paint.strokes?.length) {
     return { ...part, box, ...moved, paint: { ...paint, strokes: fitStrokes(paint.strokes, old, box) } };

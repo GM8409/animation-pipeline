@@ -69,6 +69,7 @@ export async function initProject(targetDir, options = {}) {
   const proto = {
     kind: id,
     engine: 'fig',
+    coords: 'world',
     unit: 1,
     bones: [{ id: 'root', parent: null, x: 0, y: 0, ang: 0, len: 0 }],
     layers: [{ id: 'layer1', name: '图层 1' }],
@@ -149,7 +150,7 @@ export async function createProto(rootDir, options = {}) {
   const kind = idOk((options.kind ?? nextProtoKind(taken)).trim());
   if (taken.has(kind)) protoError.taken(kind);
 
-  const blank = { kind, engine: 'fig', unit: 1, bones: [], parts: [], layers: [{ id: 'layer1', name: '图层 1' }] };
+  const blank = { kind, engine: 'fig', coords: 'world', unit: 1, bones: [], parts: [], layers: [{ id: 'layer1', name: '图层 1' }] };
   const doc = checkProto(blank, fileOf(kind), '素材名过不了 schema');
   const dir = path.join(root, 'prototypes', kind);
   await assertDirFree(dir);

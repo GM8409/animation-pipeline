@@ -102,9 +102,7 @@ export function TimelineDock({
         >
           <Scale duration={clip.duration} step={stepFor(px)} pxPerSec={px} beats={beats} />
           <div className="mt-6">
-            {behaviors.length === 0 ? (
-              <Empty>{emptyHint}</Empty>
-            ) : (
+            {behaviors.length === 0 ? null : (
               <BehaviorTrack
                 behaviors={withPreview(behaviors, preview)}
                 pxPerSec={px}
@@ -130,6 +128,8 @@ export function TimelineDock({
           <PlayHead local={local} pxPerSec={px} clipStart={clipStart} duration={duration} />
         </div>
       </div>
+      {/* 空态挪到轨区外面：以前塞在 track 里，播放头那条红线会直接穿过这句字（2026-12-16 手操看到） */}
+      {behaviors.length === 0 ? <Empty>{emptyHint}</Empty> : null}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 // B8i · 绘画台的"拖角改盒"几何：把手位置、世界点 → 局部、拖角 → 新盒
 //
 // 只测纯函数（`partHandlesOf`）：画布上的指针事件是薄壳，把几何算对才是这事的核心。
-// 三条硬要求：把手落在**画出来的**四个角上（含骨转与 unit）、带 `rot` 的部件不给把手、
-// 拖角时对角固定且宽高至少 1。
+// 三条硬要求：把手落在**画出来的**四个角上（含骨转与 unit）、带 `rot` 的部件点集给转过的世界点
+// 且 toLocal/toWorld 互逆、拖角时对角固定且宽高至少 1。
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { partHandlesOf } from '../../host/paint/canvas/paint-geom';
@@ -58,11 +58,10 @@ describe('partHandlesOf · 把手', () => {
     expect(handles.corners[1]).toMatchObject({ x: 40, y: -20 });
   });
 
-  it('带 `rot` 的部件给转过的角点，但不给点编辑（点集没有旋转后的定义）', () => {
-    const handles = partHandlesOf(rig(0, { rot: 30 }), 'hand')!;
-    expect(handles.points).toBeNull();
-    expect(handles.local).toBeNull();
-    // 盒 (0,-10,20,20) 绕盒中心 (10,0) 转 30°
+  it('带 `rot` 的部件：角点给转过的；显式点集给世界点，local/edges/faces 非空，toLocal/toWorld 互逆', () => {
+    const paint = { type: 'shape', points: [[0, -10], [20, -10], [20, 10], [0, 10]], faces: [{ loop: [0, 1, 2, 3] }] };
+    const handles = partHandlesOf(rig(0, { rot: 30, paint }), 'hand')!;
+    // 盒 (0,-10,20,20) 绕盒中心 (10,0) 转 30°；点集与盒同形，世界点 = 转过的角点
     const expected = [
       { x: 6.3397, y: -13.6603 },
       { x: 23.6603, y: -3.6603 },
@@ -72,7 +71,21 @@ describe('partHandlesOf · 把手', () => {
     expected.forEach((point, i) => {
       expect(handles.corners[i]!.x).toBeCloseTo(point.x, 3);
       expect(handles.corners[i]!.y).toBeCloseTo(point.y, 3);
+      expect(handles.points?.[i]!.x).toBeCloseTo(point.x, 3);
+      expect(handles.points?.[i]!.y).toBeCloseTo(point.y, 3);
     });
+    // 原始点集 / 边 / 面永远给（命中与加点都在原始点空间）
+    expect(handles.local).toEqual(paint.points);
+    expect(handles.edges).not.toBeNull();
+    expect(handles.faces).not.toBeNull();
+    // 往返：toLocal(toWorld(p)) = p（骨帧为单位阵时即绕支点反转 30°）
+    for (const pair of paint.points as readonly number[][]) {
+      const px = pair[0]!;
+      const py = pair[1]!;
+      const back = handles.toLocal(handles.toWorld({ x: px, y: py }));
+      expect(back.x).toBeCloseTo(px, 6);
+      expect(back.y).toBeCloseTo(py, 6);
+    }
     expect(partHandlesOf(rig(), 'nope')).toBeNull();
   });
 

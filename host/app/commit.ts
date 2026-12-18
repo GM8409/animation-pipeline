@@ -11,9 +11,9 @@ import { markWritten, markWrittenGroup } from './last-write.ts';
 import { beginBatch, endBatch } from './history.ts';
 import { postDoc } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
-import { addInstance, clearPose, patchBehavior, removeInstance, setPose, shiftInstances } from './patch.ts';
+import { addInstance, clearPose, patchBehavior, removeInstance, setPose, shiftInstances, transformInstance } from './patch.ts';
 import { addBehavior } from './patch-add.ts';
-import type { MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
+import type { InstanceTransform, MoveDelta, NewInstance, BehaviorPatch, PoseSet } from './patch.ts';
 import type { NewBehavior } from './patch-add.ts';
 import { groupSelection, pruneGroups, ungroupSelection } from './patch-groups.ts';
 import { dropBoneTracks } from './patch-bind.ts';
@@ -52,6 +52,18 @@ export async function commitInstance(
   base?: string,
 ): Promise<CommitResult> {
   return await commitClip(target, file, shiftInstances(clip, ids, delta), base, clip);
+}
+
+/** 改实例基础变换（画布拖 bbox / 拖四角）：改 appear 的 x / y / scale，落一次盘。 */
+export async function commitTransform(
+  target: WriterTarget,
+  file: string,
+  clip: Clip,
+  id: string,
+  next: InstanceTransform,
+  base?: string,
+): Promise<CommitResult> {
+  return await commitClip(target, file, transformInstance(clip, id, next), base, clip);
 }
 
 /** 造一个实例（B6c）：一条 `appear` 行为，落一条 `/op`。 */

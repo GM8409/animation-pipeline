@@ -4,6 +4,16 @@
 // 只有这里一处。换 canvas / 换 skia / 换离屏渲染，都只改这一个文件。
 import type { Raster } from '../../../contract/types.ts';
 
+let scratchCanvas: HTMLCanvasElement | null = null;
+
+function scratchOf(width: number, height: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || width <= 0 || height <= 0) return null;
+  if (scratchCanvas === null) scratchCanvas = document.createElement('canvas');
+  if (scratchCanvas.width !== width) scratchCanvas.width = width;
+  if (scratchCanvas.height !== height) scratchCanvas.height = height;
+  return scratchCanvas;
+}
+
 export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
   return {
     save: () => ctx.save(),
@@ -13,6 +23,35 @@ export function contextRaster(ctx: CanvasRenderingContext2D): Raster {
     scale: (factor) => ctx.scale(factor, factor),
     alpha: (value) => {
       ctx.globalAlpha = value;
+    },
+    isolate: (draw) => {
+      const scratch = scratchOf(ctx.canvas.width, ctx.canvas.height);
+      const sctx = scratch?.getContext('2d') ?? null;
+      if (scratch === null || sctx === null) {
+        draw(contextRaster(ctx));
+        return;
+      }
+      const m = ctx.getTransform();
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalAlpha = 1;
+      sctx.globalCompositeOperation = 'source-over';
+      sctx.clearRect(0, 0, scratch.width, scratch.height);
+      sctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+      draw(contextRaster(sctx));
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(scratch, 0, 0);
+      ctx.restore();
+    },
+    cutPath: (d, lineWidth) => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke(new Path2D(d));
+      ctx.restore();
     },
     rect: (x, y, w, h, color, radius) => {
       ctx.fillStyle = color;

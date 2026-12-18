@@ -2,7 +2,10 @@
   "kind": "card",
   "engine": "fig",
   "layers": [
-    { "id": "layer1", "name": "图层 1" }
+    {
+      "id": "layer1",
+      "name": "图层 1"
+    }
   ],
   "unit": 1,
   "bones": [
@@ -199,5 +202,6 @@
         ]
       }
     }
-  ]
+  ],
+  "coords": "world"
 }

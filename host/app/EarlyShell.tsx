@@ -16,13 +16,13 @@ export function EarlyShell({ state }: { state: ReturnType<typeof sceneStore.get>
   if (state.loading) {
     return (
       <div className="shell" data-testid="shell" data-state="loading">
-        <p className="empty">读取 {state.root} …</p>
+        <p className="note">读取 {state.root} …</p>
       </div>
     );
   }
   return (
     <div className="shell" data-testid="shell" data-state="error">
-      <p className="empty">读不进来：{state.error}</p>
+      <p className="note">读不进来：{state.error}</p>
     </div>
   );
 }

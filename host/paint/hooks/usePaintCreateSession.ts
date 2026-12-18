@@ -30,22 +30,25 @@ export function usePaintCreateSession<T extends SceneLike>(
     setPending((prev) => (prev !== null && prev.source.tool === tool ? rebuildPending(prev, merged) : prev));
   };
 
-  const beginPending = (shape: NewShapePart, boneId: string | null, source: CreateSource): void => {
-    if (baseScene.current === null || baseScene.found === null || baseScene.found.proto.engine !== 'fig') return;
+  const beginPending = (shape: NewShapePart, boneId: string | null, source: CreateSource): string | null => {
+    if (baseScene.current === null || baseScene.found === null || baseScene.found.proto.engine !== 'fig') return null;
     const proto = baseScene.found.proto;
     const target = layer ?? proto.layers?.[0]?.id ?? 'layer1';
-    if (proto.layers?.find((item) => item.id === target)?.locked === true) return;
+    if (proto.layers?.find((item) => item.id === target)?.locked === true) return null;
     const id = nextPartIdOf(proto.parts.map((item) => item.id));
     setPending({ id, material: baseScene.current, bone: boneId, ...(layer === null ? {} : { layer }), part: nameNewPart(shape, proto.parts), source });
     pickPart(id);
+    return id;
   };
 
-  const commitPending = (): void => {
-    if (pending === null) return;
-    void bones.edit(pending.material, { k: 'partAdd', id: pending.id, bone: pending.bone, ...(pending.layer === undefined ? {} : { layer: pending.layer }), ...pending.part }).then((ok) => {
-      if (!ok) return;
+  /** 返回是否写盘成功：`PAINTLAB.create(...).commit()` 要能等到"服务端真的收下"。 */
+  const commitPending = (): Promise<boolean> => {
+    if (pending === null) return Promise.resolve(false);
+    return bones.edit(pending.material, { k: 'partAdd', id: pending.id, bone: pending.bone, ...(pending.layer === undefined ? {} : { layer: pending.layer }), ...pending.part }).then((ok) => {
+      if (!ok) return false;
       setPending(null);
       pickPart(pending.id);
+      return true;
     });
   };
 

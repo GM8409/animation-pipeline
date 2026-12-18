@@ -19,9 +19,24 @@ body,
 body {
   background: var(--bg-app);
   color: var(--fg);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  /* 显式给中文族：只写 ui-sans-serif / system-ui 时，Windows 上的中文会落到宋体，
+     手测截图里"开 / 显 / 适配"那排就是宋体，和稿子的无衬线完全两个东西 */
+  font-family: ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
   font-size: var(--t-lg);
   line-height: 1.5;
+  /* 暗底浅字在 Windows 上默认发虚，关掉次像素抗锯齿更像"印上去的" */
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0.01em;
+}
+
+/* 数字一律等宽：时间码、坐标、段长在跳动时不抖位 */
+[data-testid='clock'],
+input[type='number'],
+.num input,
+.mono {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .shell {
@@ -37,6 +52,7 @@ body {
   padding: var(--gap-2) var(--gap-2) 10px;
   border-right: 1px solid var(--line);
   background: var(--bg-panel);
+  box-shadow: var(--panel-top);
 }
 
 .rail-title {
@@ -111,23 +127,31 @@ body {
   flex: 1;
 }
 
-/* 工具条：画布顶上一条，按钮 24 高、间距 6 */
+/* 工具条：画布顶上一条，按钮 24 高、间距 6；底部压一道暗线，跟画布分开 */
 .toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
+  overflow: hidden;
   padding: 0 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-panel);
+  box-shadow:
+    var(--panel-top),
+    0 2px 8px #00000059;
 }
 
+/* 工具条按钮：一律有底有边（照 draw 的 #2c3a52），一眼看得出能按；
+   只有整条里最主的那一个（播放 / 放映 / 适配）填 accent */
 .toolbar button {
   flex: 0 0 auto;
+  white-space: nowrap;
   padding: 3px 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
-  background: var(--bg-raised);
+  background: var(--btn-face);
   color: var(--fg);
   font-size: var(--t-md);
   white-space: nowrap;
@@ -135,7 +159,21 @@ body {
 }
 
 .toolbar button:hover {
-  background: var(--bg-hover);
+  background: var(--btn-face-hover);
+  color: var(--fg);
+}
+
+/* 图标按钮（撤销 / 重做 / 适配）：文字版在 1380 宽的窗口里放不下，
+   "适配"会被右栏切掉半个字（2026-12-16 手测截图），稿子 01 也是图标 */
+.toolbar button.toolbar-ico {
+  width: 26px;
+  min-width: 26px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .toolbar button[data-on='1'] {
@@ -144,36 +182,66 @@ body {
   color: var(--fg);
 }
 
-/* 画布区：底色比面板更暗 */
+/* 主操作（播放 / 放映 / 适配）：整条工具条只给它们填色 */
+.toolbar button[data-testid='play'],
+.toolbar button[data-testid='play-open'],
+.toolbar button[data-testid='paint-fit'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.toolbar button[data-testid='play']:hover,
+.toolbar button[data-testid='play-open']:hover,
+.toolbar button[data-testid='paint-fit']:hover {
+  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
+  color: var(--on-accent);
+}
+
+/* 画布区：底色比面板更暗，并且"凹"进去——四周一圈暗边 + 顶部内阴影，
+   让画布看起来是工作台里的一个坑，而不是又一块面板 */
 .stage {
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
   background: var(--bg-canvas);
+  box-shadow:
+    inset 0 0 0 1px #00000099,
+    inset 0 18px 36px -22px #000000cc;
 }
 
-/* 侧栏 / 右侧坞：标题小一号、灰一档，内容自己排 */
+/* 侧栏 / 右侧坞：面板"浮"在画布上方，朝画布投一道浅影 */
 .docks {
   background: var(--bg-panel);
   overflow: auto;
+  border-left: 1px solid var(--line);
+  box-shadow: -10px 0 28px #00000059;
 }
 
 .side {
   padding: var(--gap-3);
   background: var(--bg-panel);
   overflow: auto;
+  border-left: 1px solid var(--line);
+  box-shadow: -10px 0 28px #00000059;
 }
 
 .side h2 {
-  margin: var(--gap-4) 0 6px;
+  margin: var(--gap-4) 0 8px;
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--line);
   color: var(--fg-dim);
-  font-size: var(--t-md);
+  font-size: var(--t-sm);
   font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .side h2:first-child {
   margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .side button {
@@ -235,12 +303,18 @@ textarea {
   min-width: 0;
   height: var(--h-row);
   padding: 0 6px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-line);
   border-radius: var(--r);
-  background: var(--bg-raised);
+  background: var(--field-bg);
   color: var(--fg);
   font: inherit;
   font-size: var(--t-md);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--focus-line);
 }
 
 select {

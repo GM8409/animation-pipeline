@@ -23,7 +23,10 @@
     "paths": {
       "@contract/*": ["./contract/*"],
       "@runtime/*": ["./runtime/*"],
-      "@host/*": ["./host/*"]
+      "@host/*": ["./host/*"],
+      "@app/*": ["./host/app/*"],
+      "@paint/*": ["./host/paint/*"],
+      "@components/*": ["./host/components/*"]
     }
   },
   "include": ["contract/**/*.ts", "runtime/**/*.ts"]

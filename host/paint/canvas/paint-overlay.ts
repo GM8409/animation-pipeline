@@ -6,26 +6,54 @@ import type { Stick } from '../../../runtime/bones.ts';
 import type { Box } from '../../../contract/types.ts';
 import type { Viewport } from '../../viewport.ts';
 
-/** 骨链叠在素材上：选中的骨（多选时全部）加粗变亮（draw 骨架态里"选中的骨"就是这个观感）。 */
-export function drawSticks(ctx: CanvasRenderingContext2D, sticks: readonly Stick[], cam: Viewport, bones: readonly string[]): void {
+/**
+ * 骨链叠在素材上：选中的骨（多选时全部）加粗变亮。
+ * `dimOthers` = draw 的 `brushView`（归点笔刷真激活）：非选中骨压到 12% 透明，别抢刷点视线；
+ * 平时（编辑 · 骨未开笔刷 / 对象态 / 骨架态）整树不透明。
+ * 线色沿用 pipeline 既有绿骨板：选中琥珀 `#ffd166`，其余绿 `#39d98a`；深色描边打底照 draw。
+ */
+export function drawSticks(
+  ctx: CanvasRenderingContext2D,
+  sticks: readonly Stick[],
+  cam: Viewport,
+  bones: readonly string[],
+  dimOthers = false,
+): void {
   for (const stick of sticks) {
     const on = bones.includes(stick.id);
     const x1 = stick.x1 * cam.scale + cam.ox;
     const y1 = stick.y1 * cam.scale + cam.oy;
     const x2 = stick.x2 * cam.scale + cam.ox;
     const y2 = stick.y2 * cam.scale + cam.oy;
+    ctx.save();
+    if (dimOthers && !on) ctx.globalAlpha = 0.12;
+    // 深色描边打底：骨段压在任何图形上都能看清（draw `drawSkeletonOverlay` 描边档）。
+    ctx.strokeStyle = 'rgba(12,15,20,.55)';
+    ctx.lineWidth = (on ? 3 : 2) + 2.4;
     ctx.beginPath();
-    ctx.strokeStyle = on ? '#ffd166' : '#39d98a';
-    // 画布内部分辨率是工程输出尺寸（这里 1920×1080），显示时被 CSS 缩到几百像素：
-    // 线宽按"显示后还要看得见"给（2.5 / 4），否则骨链会缩成半像素。
-    ctx.lineWidth = on ? 4 : 2.5;
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
+    // 骨段本体：选中琥珀，其余绿。
+    ctx.strokeStyle = on ? '#ffd166' : '#39d98a';
+    ctx.lineWidth = on ? 4 : 2.5;
     ctx.beginPath();
-    ctx.fillStyle = on ? '#ffd166' : '#2a8a5c';
-    ctx.arc(x1, y1, on ? 7 : 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    // 两端关节圆点（起点是父、末端接子）。
+    const joint = (x: number, y: number): void => {
+      ctx.beginPath();
+      ctx.fillStyle = on ? '#ffd166' : '#2a8a5c';
+      ctx.arc(x, y, on ? 7 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#12151b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    };
+    joint(x1, y1);
+    joint(x2, y2);
+    ctx.restore();
   }
 }
 
@@ -61,7 +89,8 @@ export function drawRotateHandle(
 /** 对象态选中一块时的四个拖角把手：8px 实心方块，比虚线框显眼（draw 的 shape 把手同形）。 */
 export function drawHandles(ctx: CanvasRenderingContext2D, corners: readonly { readonly x: number; readonly y: number }[], cam: Viewport): void {
   ctx.save();
-  ctx.fillStyle = '#ffd166';
+  // 把手与选择框用同一个 accent 蓝：和"吸附/创建"的暖黄分开，选中的东西一眼是一组
+  ctx.fillStyle = '#4d86c8';
   ctx.strokeStyle = '#0b0b0f';
   ctx.lineWidth = 1;
   for (const point of corners) {
@@ -101,13 +130,17 @@ export function drawPoints(
   selected: number | null,
   cam: Viewport,
   extra: number | null = null,
+  more: readonly number[] = [],
 ): void {
+  const picked = new Set<number>(more);
+  if (selected !== null) picked.add(selected);
+  if (extra !== null) picked.add(extra);
   ctx.save();
   ctx.lineWidth = 1.2;
   points.forEach((point, index) => {
     const x = point.x * cam.scale + cam.ox;
     const y = point.y * cam.scale + cam.oy;
-    const on = index === selected || index === extra;
+    const on = picked.has(index);
     ctx.beginPath();
     ctx.fillStyle = on ? '#ffce6e' : '#eef2f7';
     ctx.strokeStyle = '#1b2029';

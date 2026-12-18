@@ -1,5 +1,5 @@
 // 归点坞的入参（P2 从 `PaintWeightDock.tsx` 签名里搬出）。
-import type { BoneNode } from '../../../runtime/bones.ts';
+import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
 
 export type PaintWeightDockProps = {
@@ -7,4 +7,6 @@ export type PaintWeightDockProps = {
   readonly node: BoneNode | null;
   readonly path: string;
   readonly onBone: (path: string, change: { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }) => void;
+  readonly onBoneLive?: (path: string, change: BoneEdit, session: string) => void;
+  readonly onBoneLiveEnd?: () => void;
 };

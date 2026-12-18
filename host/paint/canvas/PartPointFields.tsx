@@ -32,39 +32,56 @@ export function PartPointFields({
 }) {
   const { shape, faceCount } = paint;
   if (shape === null) return null;
+  const wts = proto.parts.find((item) => item.id === part)?.wts;
+  let one = 0;
+  let multi = 0;
+  let off = 0;
+  for (const ws of wts ?? []) {
+    if (ws == null) off += 1;
+    else if (ws.length > 1) multi += 1;
+    else one += 1;
+  }
+  const weightState = weightStatusOf(proto, part);
   return (
     <>
+      {/* 只读值用 `b`：draw 的字段行就是 `<span>标签</span><b>值</b>`（如 `#selCount`）。
+          套 `<span class="note">` 会被 `.row span{width:52px}` 压成两行。 */}
       <Field label="点状态">
-        <span className="muted" data-testid="part-point-status">
+        <b data-testid="part-point-status">
           {shape.points?.length ?? 0} 点 · {faceCount} 面 · {shape.wires?.length ?? 0} 线
-        </span>
+        </b>
       </Field>
       <Field label="权重">
-        <span className="muted" data-testid="part-weight-status">
-          {WEIGHT_LABEL[weightStatusOf(proto, part)]}
-        </span>
+        <b data-testid="part-weight-status">
+          {WEIGHT_LABEL[weightState]}
+          {wts === undefined ? null : ` · 单骨 ${one} / 多骨 ${multi} / 空 ${off}`}
+        </b>
       </Field>
-      {faceCount < 2 ? null : (
+      {/* 两颗「整行大按钮」压成一行小字钮，靠右放：
+          整宽实心钮在右栏属于导航级动作，而这两颗都是「改这块」的局部动作。 */}
+      <div className="btns">
+        {faceCount < 2 ? null : (
+          <button
+            type="button"
+           
+            data-testid="part-face-split"
+            title="在这块实例上点一个面，它会被拆出新部件（Esc 取消）。要整件复制用「复制部件」"
+            onClick={() => onSplitFacePick?.(part)}
+          >
+            {facePick === part ? '点一个面…（Esc 取消）' : '拆出面…'}
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn--block mt-6"
-          data-testid="part-face-split"
-          title="在这块实例上点一个面，它会被拆出新部件（Esc 取消）。要整件复制用「复制部件」"
-          onClick={() => onSplitFacePick?.(part)}
+         
+          data-testid="part-delete"
+          disabled={deleteAction?.enabled === false}
+          title={deleteAction?.reason || '删除选中实例'}
+          onClick={() => onDelete(part)}
         >
-          {facePick === part ? '点一个面…（Esc 取消）' : '拆出面…'}
+          删除实例
         </button>
-      )}
-      <button
-        type="button"
-        className="btn btn--block mt-6"
-        data-testid="part-delete"
-        disabled={deleteAction?.enabled === false}
-        title={deleteAction?.reason || '删除选中实例'}
-        onClick={() => onDelete(part)}
-      >
-        删除选中实例
-      </button>
+      </div>
     </>
   );
 }

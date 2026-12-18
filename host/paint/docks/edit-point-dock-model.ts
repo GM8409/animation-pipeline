@@ -6,6 +6,7 @@
 //   `editHintOf`    底部的操作提示（含"当前加点方式"的话术）
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
+import type { FilletSessions } from './fillet-session.ts';
 
 export type Shape = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
 
@@ -29,12 +30,16 @@ export type EditPointDockProps = {
   readonly part: string | null;
   readonly point: number | null;
   readonly point2?: number | null;
+  /** 多选点全集（框选可超两点）；缺省退回 point / point2。 */
+  readonly points?: readonly number[];
   readonly editSub: PaintEditSub;
   readonly edges?: readonly (readonly [number, number])[];
   readonly faces?: readonly number[];
   readonly addMode: PaintAddMode | null;
   readonly onAddMode: (next: PaintAddMode | null) => void;
   readonly onConnect?: (a: number, b: number) => void;
+  /** 删除选中点（单点 / 两点）：剩余点数不足 2 时按钮禁用并提示直接删整件。 */
+  readonly onDeletePoints?: (indices: readonly number[]) => void;
   /** 选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）。 */
   readonly onHoleCut?: () => void;
   /** 边细分（M1-01）：给 from 表示先还原这份基准快照，再按新段数重刷。 */
@@ -43,6 +48,8 @@ export type EditPointDockProps = {
   readonly onFillEdges?: () => void;
   /** 融并选中边（M1-03）：两侧面沿边合并；边界边按删边。 */
   readonly onDissolveEdges?: () => void;
+  /** 删除选中边（draw「删除边」，与「删边端点」「融并边」并列）。 */
+  readonly onDeleteEdge?: () => void;
   /** 删边 + 两端点（M1-04）：一起硬删、不修环。 */
   readonly onEdgePointsDelete?: () => void;
   /** 边圆角（M1-05）：`from` 是本次会话的基准快照，滑块每变一次从它重算。 */
@@ -51,6 +58,8 @@ export type EditPointDockProps = {
   readonly onFilletFaces?: (faces: readonly number[], pct: number, segs: number, from?: Shape) => void;
   /** 「应用」：结束本次实时会话，下一次改动另起一步（可以接着加第二刀）。 */
   readonly onFilletEnd?: () => void;
+  /** 圆角实时会话存储（由台面壳按素材/部件持有，组件卸载后仍能复用基准快照）。 */
+  readonly filletSessions?: FilletSessions;
   /** 删面（draw「删除整面」）：只删面，边全留成 wire。 */
   readonly onDeleteFace?: () => void;
   /** 删面清边（draw「删面清边」）：面 + 专属边一起清，公共边与已有 wire 保留。 */
@@ -63,9 +72,13 @@ export type EditPointDockProps = {
   readonly onSplitFace?: () => void;
 };
 
-/** 点集指纹（坐标收到 4 位）：写回时也会 round，按它判会话是否还在同一份几何上。 */
+/** 几何指纹（点集 + 环 + 线，坐标收 4 位）：判断实时会话是否还在同一份几何上。 */
 export const shapeSig = (shape: Shape): string =>
-  JSON.stringify((shape.points ?? []).map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]));
+  JSON.stringify({
+    p: (shape.points ?? []).map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]),
+    f: shape.faces ?? [],
+    w: shape.wires ?? [],
+  });
 
 /** 状态行下面那句摘要：名字 / 点数 / 面数 + 当前选中项的读法（draw 的 `#pointInfo`）。 */
 export function editSummaryOf(args: {
@@ -75,14 +88,22 @@ export function editSummaryOf(args: {
   readonly editSub: PaintEditSub;
   readonly point: number | null;
   readonly point2: number | null;
+  readonly points?: readonly number[];
   readonly edges: readonly (readonly [number, number])[];
   readonly faces: readonly number[];
 }): string {
-  const { name, count, faceTotal, editSub, point, point2, edges, faces } = args;
+  const { name, count, faceTotal, editSub, point, point2, points, edges, faces } = args;
+  const picked = [...new Set(points ?? [point, point2].filter((item): item is number => item !== null))];
+  const pointText = editSub !== 'point' || picked.length === 0
+    ? ''
+    : picked.length === 1
+      ? `，第 ${picked[0]! + 1} 个点`
+      : picked.length === 2
+        ? `，第 ${picked[0]! + 1} 个点 + 第 ${picked[1]! + 1} 个点（Shift）`
+        : `，已选 ${picked.length} 个点`;
   return [
     `${name}：${count} 个点 · ${faceTotal} 个面`,
-    editSub === 'point' && point !== null ? `，第 ${point + 1} 个点` : '',
-    editSub === 'point' && point2 !== null ? ` + 第 ${point2 + 1} 个点（Shift）` : '',
+    pointText,
     editSub === 'edge' && edges.length > 0 ? `（${edges.map(([a, b]) => `${a}-${b}`).join(' / ')}）` : '',
     editSub === 'face' && faces.length > 0 ? `，第 ${faces.map((i) => i + 1).join(' / ')} 个面` : '',
   ].join('');
@@ -93,9 +114,9 @@ export function editHintOf(editSub: PaintEditSub, addMode: PaintAddMode | null):
   if (addMode === 'inside') return '面内加点：在面内部（洞外）点一下，落一个孤立点；再切「点」拖它。';
   if (addMode === 'mid') return '增加中点：靠近边点一下，在两端中点加一个点。';
   if (addMode === 'free') return '自由加点：靠近边点一下，在点击处加一个点。';
-  if (editSub === 'point') return '拖点移动；Shift 点第二个点后可「连接两点」；双击边加中点；Delete 删选中点。';
+  if (editSub === 'point') return '拖点移动；Shift 点第二个点后可「连接两点」；空处左键拖框可多选；双击边加中点；Delete 删选中点。';
   if (editSub === 'edge') {
-    return '点边选中，Shift 加减选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。';
+    return '点边选中，Shift 加减选，空处左键拖框可多选；选中边可「细分边」均分 2–32 段（改段数再点一次从原边重刷）；独立边围成环后可「从选中边建面」；「融并边」把选中边化掉（两侧面合并，边界边=删边）；「删边+端点」连点一起删；围成闭合环后可「删除内面」挖洞；Delete 删边（面退成 wire）。';
   }
-  return '点面内选中；Delete 只删面，边界留成 wire。';
+  return '点面内选中，Shift 加减选，空处左键拖框可多选；Delete 只删面，边界留成 wire。';
 }

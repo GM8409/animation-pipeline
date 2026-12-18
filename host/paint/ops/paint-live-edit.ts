@@ -30,14 +30,22 @@ export function shownSceneOf<T extends SceneLike>(
   return proto !== null && scene.found !== null ? ({ ...scene, found: { ...scene.found, proto } } as T) : scene;
 }
 
+/** 滑杆预览能带到 `style` 编辑里的字段（填充透明度 / 平滑；其余样式仍即时落盘）。 */
+export type StyleLive = {
+  readonly fill?: string | null;
+  readonly stroke?: string | null;
+  readonly lineWidth?: number | null;
+  readonly tension?: number | null;
+};
+
 export interface LiveEdit {
   readonly onPartAlpha: (part: string, alpha: number) => void;
   readonly onPartAlphaCommit: (part: string, alpha: number) => void;
   readonly onLayerPreview: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
   readonly onLayerCommit: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => void;
-  /** 平滑滑块：拖动只进预览，松手一条 style 落盘（照 onPartAlpha 通道）。 */
-  readonly onStylePreview: (part: string, style: { readonly tension?: number | null }) => void;
-  readonly onStyleCommit: (part: string, style: { readonly tension?: number | null }) => void;
+  /** 滑杆（填充透明度 / 平滑）：拖动只进预览，松手一条 style 落盘（照 onPartAlpha 通道）。 */
+  readonly onStylePreview: (part: string, style: StyleLive) => void;
+  readonly onStyleCommit: (part: string, style: StyleLive) => void;
 }
 
 /** 对象态两条"拖动实时、松手落盘"的通道：实例透明度（M3-07）与图层不透明度（M3-03）。 */
@@ -49,10 +57,14 @@ export function objectLiveEditOf(
     readonly onPartAlpha: (part: string, alpha: number) => Promise<boolean>;
     readonly onLayerLive: (edit: LayerEdit & { readonly k: 'layerOpacity' }) => Promise<boolean>;
     readonly onLayerLiveEnd: () => void;
-    readonly onStyle: (part: string, style: { readonly tension?: number | null }) => void;
+    readonly onStyle: (part: string, style: StyleLive) => void;
   },
 ): LiveEdit {
   const fig = proto !== undefined && proto.engine === 'fig' ? proto : undefined;
+  const paintOf = (part: string) => {
+    const target = fig?.parts.find((item) => item.id === part);
+    return target?.paint.type === 'shape' ? target.paint : undefined;
+  };
   return {
     onPartAlpha: (part, alpha) => {
       if (fig === undefined || kind === null) return;
@@ -60,6 +72,12 @@ export function objectLiveEditOf(
       if (out !== null) preview.show(kind, out.proto);
     },
     onPartAlphaCommit: (part, alpha) => {
+      // 值跟已提交的那份一样（拖回原位 / 没改）就不落盘，只撤预览替身。
+      const target = fig?.parts.find((item) => item.id === part);
+      if (target === undefined || (target.alpha ?? 1) === alpha) {
+        preview.clear();
+        return;
+      }
       // 提交落地后再撤预览替身：否则松手瞬间会闪回旧值（POST 约几十 ms）。
       void commit.onPartAlpha(part, alpha).finally(() => preview.clear());
     },
@@ -78,6 +96,20 @@ export function objectLiveEditOf(
       if (out !== null) preview.show(kind, out.proto);
     },
     onStyleCommit: (part, style) => {
+      const paint = paintOf(part);
+      if (paint !== undefined) {
+        const cur = (key: keyof StyleLive): string | number | null => {
+          if (key === 'fill') return paint.fill ?? null;
+          if (key === 'stroke') return paint.stroke ?? null;
+          if (key === 'lineWidth') return paint.lineWidth ?? null;
+          return paint.tension ?? null;
+        };
+        const keys = Object.keys(style) as (keyof StyleLive)[];
+        if (keys.every((key) => style[key] === undefined || (style[key] ?? null) === cur(key))) {
+          preview.clear();
+          return;
+        }
+      }
       commit.onStyle(part, style);
       preview.clear();
     },

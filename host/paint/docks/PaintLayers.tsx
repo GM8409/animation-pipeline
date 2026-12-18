@@ -11,9 +11,10 @@ import { layersOf, partsOfLayer } from '../../../runtime/interpreters/layers.ts'
 import { paintLayerActions } from '../ops/paint-policy.ts';
 import { findProto } from '../../lookup.ts';
 import { LayerRow } from './LayerRow.tsx';
+import { SkeletonLayerRow } from './SkeletonLayerRow.tsx';
 import { LayerTools } from './LayerTools.tsx';
 import { LayerOpacity } from './LayerOpacity.tsx';
-import { layerMoveTo, partMoveTo, pullReasonOf } from './layers-model.ts';
+import { layerMoveTo, partMoveTo, pullReasonOf, skeletonRootOf, skeletonRowShown } from './layers-model.ts';
 import type { PaintLayersProps } from './layers-model.ts';
 
 export function PaintLayers(props: PaintLayersProps) {
@@ -26,6 +27,12 @@ export function PaintLayers(props: PaintLayersProps) {
   const query = filter.trim().toLowerCase();
   const shown = query === '' ? layers : layers.filter((layer) => (layer.name ?? layer.id).toLowerCase().includes(query));
   const binds = new Map((proto === null ? [] : partBindsOf(proto)).map((item) => [item.id, item.bone] as const));
+  // 骨架合成行（draw `view/layers.js:21-33`）：数据不在 layers 里，但在图层管理里要能看见、能管理；
+  // 永远排在列表第一位（最高层），不混进可拖拽的图层行顺序。
+  const bones = proto === null ? [] : proto.bones;
+  const skelShown = skeletonRowShown(bones.length, query);
+  const rootBone = skeletonRootOf(bones);
+  const shownCount = shown.length + (skelShown ? 1 : 0);
   const active = props.layer ?? layers[0]?.id ?? null;
   const activeIndex = layers.findIndex((layer) => layer.id === active);
   const activeLayer = layers.find((item) => item.id === active) ?? null;
@@ -33,9 +40,37 @@ export function PaintLayers(props: PaintLayersProps) {
   const pullReason = pullReasonOf(mode, layers, activeLayer);
   return (
     <>
-      <h2>图层（{found?.proto.kind ?? target ?? '未选素材'}）</h2>
-      <input className="paint-filter" data-testid="paint-layer-filter" value={filter} placeholder="筛选图层" onChange={(event) => setFilter(event.target.value)} />
-      <ul className="paint-list paint-tree" data-testid="paint-parts">
+      {/* 图层面板先交代这份图层树属于哪份素材，再照 draw 的结构排：
+          .layer-head（标题 + 筛选）+ .layer-list（树）+ .layer-tools（操作）。
+          列表在 head 与 tools 之间独立滚动，层再多也不会把按钮挤出去。 */}
+      <div className="item layer-asset" data-testid="paint-layer-asset" title="当前素材（这份图层树属于它）">
+        <span className="dot" style={{ background: proto === null ? '#4c5665' : '#5b7fae' }} />
+        <span className="nm">{target ?? '未选素材'}</span>
+        <span className="tag">当前素材</span>
+      </div>
+      <div className="layer-head">
+        <span>
+          图层 <em className="count">{layers.length}</em>
+        </span>
+        <input
+          type="search"
+          data-testid="paint-layer-filter"
+          value={filter}
+          placeholder="筛选图层…"
+          spellCheck={false}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      </div>
+      <ul className="layer-list" data-testid="paint-parts">
+        {skelShown ? (
+          <SkeletonLayerRow
+            count={bones.length}
+            visible={props.bonesVisible}
+            on={props.bone !== null}
+            onPick={() => { if (rootBone !== null) props.onPickBone(rootBone); }}
+            onToggleVisible={props.onToggleBones}
+          />
+        ) : null}
         {shown.slice().reverse().map((layer) => (
           <LayerRow
             key={layer.id}
@@ -59,22 +94,25 @@ export function PaintLayers(props: PaintLayersProps) {
             }}
           />
         ))}
-        {shown.length === 0 ? <li className="muted">{query === '' ? '这份素材没有层' : `没有匹配「${filter.trim()}」的图层`}</li> : null}
+        {query === '' && shownCount === 0 ? <li className="layer-empty">这份素材没有层</li> : null}
+        {query !== '' && shownCount === 0 ? <li className="layer-empty">{`没有匹配「${filter.trim()}」的图层`}</li> : null}
       </ul>
-      <LayerTools
-        layers={layers}
-        active={active}
-        activeIndex={activeIndex}
-        pull={pull}
-        pullReason={pullReason}
-        actions={layerActions}
-        onAdd={props.onLayerAdd}
-        onDup={props.onLayerDup}
-        onDelete={props.onLayerDelete}
-        onEdit={props.onLayerEdit}
-        onPull={props.onPull}
-      />
-      <LayerOpacity layer={activeLayer} onPreview={props.onLayerPreview} onCommit={props.onLayerCommit} />
+      <div className="layer-tools">
+        <LayerTools
+          layers={layers}
+          active={active}
+          activeIndex={activeIndex}
+          pull={pull}
+          pullReason={pullReason}
+          actions={layerActions}
+          onAdd={props.onLayerAdd}
+          onDup={props.onLayerDup}
+          onDelete={props.onLayerDelete}
+          onEdit={props.onLayerEdit}
+          onPull={props.onPull}
+        />
+        <LayerOpacity layer={activeLayer} onPreview={props.onLayerPreview} onCommit={props.onLayerCommit} />
+      </div>
     </>
   );
 }

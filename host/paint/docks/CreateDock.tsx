@@ -5,6 +5,7 @@
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { Check } from '../../components/ui/Check.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
+import { BRUSH_WIDTH_MAX, BRUSH_WIDTH_MIN, BRUSH_WIDTH_STEP } from '../hooks/usePaintBrush.ts';
 import { CREATE_LABELS } from '../ops/paint-create.ts';
 import type { CreateOptions, PaintCreateTool } from '../ops/paint-create.ts';
 
@@ -30,7 +31,7 @@ function Options({
   if (tool === 'circle') {
     return (
       <label className="row">
-        <span className="muted">顶点数</span>
+        <span className="note">顶点数</span>
         <input
           type="number"
           data-testid="paint-opt-verts"
@@ -46,27 +47,23 @@ function Options({
   return (
     <>
       {tool === 'rect' ? (
-        <div className="btns">
-          <span className="muted">形状</span>
-          <button type="button" className="btn" data-testid="paint-opt-free" data-on={opts.rectShape !== 'square' ? '1' : undefined} onClick={() => onOpt({ rectShape: 'free' })}>
-            自由
-          </button>
-          <button type="button" className="btn" data-testid="paint-opt-square" data-on={opts.rectShape === 'square' ? '1' : undefined} onClick={() => onOpt({ rectShape: 'square' })}>
-            正方形
-          </button>
+        <div className="row">
+          <span>形状</span>
+          <div className="seg">
+            <button type="button" className={opts.rectShape !== 'square' ? 'on' : undefined} data-testid="paint-opt-free" data-on={opts.rectShape !== 'square' ? '1' : undefined} onClick={() => onOpt({ rectShape: 'free' })}>
+              自由
+            </button>
+            <button type="button" className={opts.rectShape === 'square' ? 'on' : undefined} data-testid="paint-opt-square" data-on={opts.rectShape === 'square' ? '1' : undefined} onClick={() => onOpt({ rectShape: 'square' })}>
+              正方形
+            </button>
+          </div>
         </div>
       ) : null}
       {tool === 'poly' ? (
         <Check label="点吸附" testId="paint-opt-snap" checked={opts.snap !== false} onChange={(next) => onOpt({ snap: next })} />
       ) : null}
-      <label className="row">
-        <span className="muted">圆角</span>
-        <Slider label="圆角" testId="paint-opt-fillet" value={opts.fillet ?? 0} min={0} max={50} format={(v) => `${v}%`} onInput={(fillet) => onOpt({ fillet })} />
-      </label>
-      <label className="row">
-        <span className="muted">插值点</span>
-        <Slider label="插值点" testId="paint-opt-segs" value={opts.segs ?? 4} min={0} max={32} format={(v) => `${v} 点`} onInput={(segs) => onOpt({ segs })} />
-      </label>
+      <Slider label="圆角" showLabel testId="paint-opt-fillet" value={opts.fillet ?? 0} min={0} max={50} format={(v) => `${v}%`} onInput={(fillet) => onOpt({ fillet })} />
+      <Slider label="插值点" showLabel testId="paint-opt-segs" value={opts.segs ?? 4} min={0} max={32} format={(v) => `${v} 点`} onInput={(segs) => onOpt({ segs })} />
     </>
   );
 }
@@ -99,8 +96,6 @@ export function CreateDock({
   onCancel = () => undefined,
   shapeAction,
   boneAction,
-  brush,
-  onBrushFinish = () => undefined,
 }: {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
@@ -114,54 +109,59 @@ export function CreateDock({
   readonly onCancel?: () => void;
   readonly shapeAction?: { readonly enabled: boolean; readonly reason: string };
   readonly boneAction?: { readonly enabled: boolean; readonly reason: string };
-  /** 手绘会话（M2-01）：按钮 + 颜色 / 粗细 / 浓度 + 完成 / 清空。 */
-  readonly brush?: BrushDock;
-  readonly onBrushFinish?: () => void;
 }) {
+  // 2026-12-17 定的口径（用户手测）：
+  //   1) 点「创建」不预选类型，坞里先只有「类型」一格；
+  //   2) 选中类别 → 级联选项 + 完成 / 取消一起出来，但还没创建实例，两颗按钮是灰的；
+  //   3) 画布上落了待定件 → 完成 / 取消可点，级联选项仍能改（改一下实时重建待定件）。
+  const canAct = hasPending || bonePending;
   return (
     <DockFrame id="create" title="创建几何">
-      <div className="btns mb-6">
-        {TOOLS.map((tool) => (
-          <button
-            key={tool}
-            type="button"
-            className="btn"
-            data-testid={tool === 'rect' ? 'paint-rect' : `paint-create-${tool}`}
-            data-on={createTool === tool ? '1' : undefined}
-            disabled={hasPending || (tool === 'bone' ? boneAction?.enabled === false : shapeAction?.enabled === false)}
-            title={(tool === 'bone' ? boneAction?.reason : shapeAction?.reason) || NOTES[tool]}
-            onClick={() => onTool(createTool === tool ? null : tool)}
-          >
-            {CREATE_LABELS[tool]}
-          </button>
-        ))}
-      </div>
-      {createTool !== null && onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
-      {brush === undefined ? null : (
-        <div className="divide mt-8">
-          <BrushPanel brush={brush} onFinish={onBrushFinish} />
+      {/* draw `#dock-create` 原文：类型是一组 `.seg` 分段按钮（不是一个一个按钮），
+          完成/取消才是 `.btns`。 */}
+      <div className="row">
+        <span>类型</span>
+        <div className="seg">
+          {TOOLS.map((tool) => (
+            <button
+              key={tool}
+              type="button"
+              className={createTool === tool ? 'on' : undefined}
+              aria-label={CREATE_LABELS[tool]}
+              data-testid={tool === 'rect' ? 'paint-rect' : `paint-create-${tool}`}
+              data-on={createTool === tool ? '1' : undefined}
+              disabled={hasPending || (tool === 'bone' ? boneAction?.enabled === false : shapeAction?.enabled === false)}
+              title={(tool === 'bone' ? boneAction?.reason : shapeAction?.reason) || NOTES[tool]}
+              onClick={() => onTool(createTool === tool ? null : tool)}
+            >
+              {CREATE_LABELS[tool]}
+            </button>
+          ))}
         </div>
-      )}
-      {hasPending || bonePending ? (
+      </div>
+      {/* 手绘不再塞这张卡：draw 里 `#dock-brush` 是**另一张卡**，只在画笔 / 橡皮开着时出现。
+          两块内容挤一张卡会出现两对「完成」和第三段说明（2026-12-17 截图）。 */}
+      {createTool === null ? (
+        <p className="note">选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。</p>
+      ) : (
         <>
-          <div className="btns btns--grow">
-            <button type="button" className="btn" data-testid="paint-create-done" onClick={onFinish}>
+          {onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
+          <div className="btns">
+            <button type="button" data-testid="paint-create-done" disabled={!canAct} onClick={onFinish}>
               完成
             </button>
-            <button type="button" className="btn" data-testid="paint-create-cancel" onClick={onCancel}>
+            <button type="button" data-testid="paint-create-cancel" disabled={!canAct} onClick={onCancel}>
               取消
             </button>
           </div>
           <p className="note">
             {bonePending
               ? '正在创建骨链：继续点击增加折点；点「完成」整链落盘，点「取消」放弃。'
-              : `已生成「${pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。`}
+              : hasPending
+                ? `已生成「${pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。`
+                : NOTES[createTool]}
           </p>
         </>
-      ) : (
-        <p className="note">
-          {createTool === null ? '选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。' : NOTES[createTool]}
-        </p>
       )}
     </DockFrame>
   );
@@ -170,101 +170,136 @@ export function CreateDock({
 /**
  * 画笔区块本体（M2-01/02）：对象态挂在「创建几何」坞，编辑态单独成一坞。
  * 只吃 `BrushDock`，所以两处共用同一套按钮与文案。
+ *
+ * 形态照 draw 的 `#dock-brush`：工具 / 擦除都是 `.seg` 分段（一个整体，不是一排散按钮），
+ * 颜色粗细浓度是 `.row`，收尾是 `.btns`。
  */
 export function BrushPanel({ brush, onFinish }: { readonly brush: BrushDock; readonly onFinish: () => void }) {
+  const erasing = brush.eraser !== 'off';
+  const widthText = brush.width.toFixed(3);
   return (
     <>
-      <button
-        type="button"
-        className="btn btn--block"
-        data-testid="paint-brush"
-        data-on={brush.on ? '1' : undefined}
-        title="手绘：按住左键作画；完成后生成手绘实例，或清空丢弃本批"
-        onClick={brush.toggle}
-      >
-        {brush.on ? '收笔（关画笔）' : '画笔'}
-      </button>
-      <div className="btns btns--grow">
-        <button
-          type="button"
-          className="btn"
-          data-testid="paint-eraser-whole"
-          data-on={brush.eraser === 'whole' ? '1' : undefined}
-          title="橡皮 · 整笔：擦到哪一笔就整笔删掉"
-          onClick={() => brush.setEraser(brush.eraser === 'whole' ? 'off' : 'whole')}
-        >
-          橡皮 · 整笔
-        </button>
-        <button
-          type="button"
-          className="btn"
-          data-testid="paint-eraser-fine"
-          data-on={brush.eraser === 'fine' ? '1' : undefined}
-          title="橡皮 · 精细：按半径把笔迹切开，断口宽度 = 粗细值"
-          onClick={() => brush.setEraser(brush.eraser === 'fine' ? 'off' : 'fine')}
-        >
-          橡皮 · 精细
-        </button>
+      <div className="row">
+        <span>工具</span>
+        <div className="seg">
+          <button
+            type="button"
+            className={!erasing ? 'on' : undefined}
+            data-testid="paint-brush"
+            data-on={brush.on ? '1' : undefined}
+            aria-label={brush.on ? '收笔（关画笔）' : '画笔'}
+            title={brush.on ? '收笔：结束这批笔迹（切到选择会自动保存）' : '手绘：按住左键作画；切到选择会自动保存本批笔迹'}
+            onClick={() => {
+              if (erasing) brush.setEraser('off');
+              if (!brush.on) brush.toggle();
+            }}
+          >
+            笔刷
+          </button>
+          <button
+            type="button"
+            className={erasing ? 'on' : undefined}
+            data-testid="paint-eraser"
+            data-on={erasing ? '1' : undefined}
+            aria-label="橡皮"
+            title="橡皮：擦掉已画的笔迹（擦除方式在下一行选）"
+            onClick={() => brush.setEraser(brush.eraser === 'off' ? 'fine' : 'off')}
+          >
+            橡皮
+          </button>
+        </div>
       </div>
-      {brush.eraser === 'off' ? null : (
+      {erasing ? (
+        <div className="row">
+          <span>擦除</span>
+          <div className="seg">
+            <button
+              type="button"
+              className={brush.eraser === 'fine' ? 'on' : undefined}
+              data-testid="paint-eraser-fine"
+              data-on={brush.eraser === 'fine' ? '1' : undefined}
+              aria-label="橡皮 · 精细"
+              title="橡皮 · 精细：按半径把笔迹切开，断口宽度随粗细变化"
+              onClick={() => brush.setEraser('fine')}
+            >
+              精细
+            </button>
+            <button
+              type="button"
+              className={brush.eraser === 'whole' ? 'on' : undefined}
+              data-testid="paint-eraser-whole"
+              data-on={brush.eraser === 'whole' ? '1' : undefined}
+              aria-label="橡皮 · 整笔"
+              title="橡皮 · 整笔：擦到哪一笔就整笔删掉"
+              onClick={() => brush.setEraser('whole')}
+            >
+              整笔
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {erasing ? (
         <p className="note" data-testid="paint-eraser-note">
-          按住左键在笔迹上擦：{brush.eraser === 'fine' ? '按半径切开' : '整笔删除'}（半径 = 粗细 {brush.width}）。
+          按住左键在笔迹上擦：{brush.eraser === 'fine' ? '按光标圈挖洞 / 啃缺口' : '整笔删除'}（半径随粗细）。
         </p>
-      )}
+      ) : null}
       {brush.on ? (
-        <div className="pair">
-          <span className="muted">颜色</span>
+        <label className="row">
+          <span>颜色</span>
           <input
             type="color"
-            className="swatch"
             data-testid="paint-brush-color"
             aria-label="画笔颜色"
             value={brush.color}
             onChange={(event) => brush.setColor(event.target.value)}
           />
-          <span className="muted">粗细</span>
+        </label>
+      ) : null}
+      {brush.on || erasing ? (
+        <label className="row">
+          <span>粗细</span>
           <input
             type="range"
-            className="grow"
-            data-testid="paint-brush-width"
-            aria-label="画笔粗细"
-            min={1}
-            max={40}
+            data-testid={erasing ? 'paint-eraser-radius' : 'paint-brush-width'}
+            aria-label={erasing ? '橡皮粗细' : '画笔粗细'}
+            min={BRUSH_WIDTH_MIN}
+            max={BRUSH_WIDTH_MAX}
+            step={BRUSH_WIDTH_STEP}
             value={brush.width}
             onChange={(event) => brush.setWidth(Number(event.target.value))}
           />
-          <span className="muted val">{brush.width}</span>
-        </div>
+          <b className="val">{widthText}</b>
+        </label>
       ) : null}
-      {brush.on || brush.eraser !== 'off' ? (
-        <div className="pair mt-4">
-          <span className="muted">{brush.on ? '浓度' : '半径'}</span>
+      {brush.on ? (
+        <label className="row">
+          <span>浓度</span>
           <input
             type="range"
-            className="grow"
-            data-testid={brush.on ? 'paint-brush-alpha' : 'paint-eraser-radius'}
-            aria-label={brush.on ? '画笔浓度' : '橡皮半径'}
-            min={5}
+            data-testid="paint-brush-alpha"
+            aria-label="画笔浓度"
+            min={10}
             max={100}
-            value={brush.on ? Math.round(brush.alpha * 100) : brush.width}
-            onChange={(event) => (brush.on ? brush.setAlpha(Number(event.target.value) / 100) : brush.setWidth(Number(event.target.value)))}
+            step={5}
+            value={Math.round(brush.alpha * 100)}
+            onChange={(event) => brush.setAlpha(Number(event.target.value) / 100)}
           />
-          <span className="muted val">{brush.on ? `${Math.round(brush.alpha * 100)}%` : brush.width}</span>
-        </div>
+          <b className="val">{Math.round(brush.alpha * 100)}%</b>
+        </label>
       ) : null}
-      {brush.on || brush.eraser !== 'off' || brush.count > 0 ? (
+      {brush.on || erasing || brush.count > 0 ? (
         <>
-          <div className="btns btns--grow">
-            <button type="button" className="btn" data-testid="paint-brush-done" disabled={brush.count === 0} onClick={onFinish}>
+          <div className="btns">
+            <button type="button" data-testid="paint-brush-done" disabled={brush.count === 0} onClick={onFinish}>
               完成
             </button>
-            <button type="button" className="btn" data-testid="paint-brush-clear" disabled={brush.count === 0} onClick={brush.clear}>
+            <button type="button" data-testid="paint-brush-clear" disabled={brush.count === 0} onClick={brush.clear}>
               清空
             </button>
           </div>
           <p className="note" data-testid="paint-brush-note">
             {brush.count === 0
-              ? '按住左键作画；完成后生成手绘实例，或清空丢弃本批'
+              ? '按住左键作画；完成后生成手绘实例，切到选择会自动保存本批，或清空丢弃'
               : `${brush.count} 笔待处理 · ${brush.target === null ? '完成后生成手绘实例' : `完成后追加到「${brush.target}」`}`}
           </p>
         </>

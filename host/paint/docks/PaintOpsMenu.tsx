@@ -4,13 +4,25 @@
 // 坐标相对 stage，菜单本身不读选择集。
 //
 // P2：入参类型 + `menuItem` + `useEscClose` → `ops-menu-model.ts`；步长行 → `OpsMenuStep.tsx`。
+// 外壳与按钮全走 draw 的 `.pop` / `.pop-sec` / `.pop-actions` / `.pop-btn`（part-lab.css 已随
+// host/ui/draw/part-lab.css 加载），这里只留定位用的内联 left/top。
 import { OpsMenuStep } from './OpsMenuStep.tsx';
 import { menuItem, useEscClose } from './ops-menu-model.tsx';
 import type { PaintOpsMenuProps } from './ops-menu-model.tsx';
 
+/** draw `popActionLabels`：>1 复制/删除选中对象；纯骨 复制骨/删除骨；单选实例 复制实例/删除实例。 */
+function actionLabels(partCount: number, boneCount: number): { readonly dup: string; readonly del: string } {
+  const total = partCount + boneCount;
+  if (total > 1) return { dup: '复制选中对象', del: '删除选中对象' };
+  if (partCount === 0) return { dup: '复制骨', del: '删除骨' };
+  return { dup: '复制实例', del: '删除实例' };
+}
+
 export function PaintOpsMenu(props: PaintOpsMenuProps) {
-  const { x, y, count, step, targetName = '', mirrorReason = '', onClose } = props;
+  const { x, y, partCount, boneCount, step, targetName = '', mirrorReason = '', onClose } = props;
   useEscClose(onClose);
+  const total = partCount + boneCount;
+  const labels = actionLabels(partCount, boneCount);
   return (
     <>
       <div
@@ -25,33 +37,23 @@ export function PaintOpsMenu(props: PaintOpsMenuProps) {
       <div
         role="menu"
         data-testid="paint-ops-menu"
-        className="paint-ops"
-        style={{
-          position: 'absolute',
-          left: x,
-          top: y,
-          zIndex: 41,
-          minWidth: 168,
-          padding: 4,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 3,
-          background: '#1b1b24',
-          border: '1px solid #343442',
-          borderRadius: 6,
-          boxShadow: '0 10px 28px rgba(0,0,0,.45)',
-        }}
+        className="pop"
+        style={{ position: 'absolute', left: x, top: y, zIndex: 41 }}
       >
-        <p className="note">
-          {count > 0 ? `已选 ${count} 项` : '未选中'}
-        </p>
-        {menuItem('超级选择', props.onSuperPick)}
-        {menuItem('置于顶层', props.onTop, count === 0)}
-        {menuItem('置于底层', props.onBottom, count === 0)}
-        {menuItem('复制实例', props.onDuplicate, count === 0)}
-        {menuItem('镜像复制', props.onMirror, count === 0 || mirrorReason !== '', mirrorReason || '复制一份并左右镜像')}
-        {menuItem('删除实例', props.onDelete, count === 0)}
-        {count === 0 ? null : <OpsMenuStep step={step} targetName={targetName} onStep={props.onStep} />}
+        <section className="pop-sec">
+          <div className="pop-title">操作</div>
+          <div className="pop-actions">
+            {menuItem('超级选择', props.onSuperPick, false, '', 'paint-ops-superpick')}
+            {partCount > 0 ? menuItem('置于顶层', props.onTop, false, '', 'paint-ops-top') : null}
+            {partCount > 0 ? menuItem('置于底层', props.onBottom, false, '', 'paint-ops-bottom') : null}
+            {total > 0 ? menuItem(labels.dup, props.onDuplicate, false, '', 'paint-ops-dup') : null}
+            {partCount > 0
+              ? menuItem('镜像复制', props.onMirror, mirrorReason !== '', mirrorReason || '复制所选实例并就地水平镜像', 'paint-ops-mirror')
+              : null}
+            {total > 0 ? menuItem(labels.del, props.onDelete, false, '', 'paint-ops-delete') : null}
+          </div>
+        </section>
+        {partCount > 0 ? <OpsMenuStep step={step} targetName={targetName} onStep={props.onStep} /> : null}
       </div>
     </>
   );

@@ -26,40 +26,48 @@ export function LayerTools({ layers, active, activeIndex, pull, pullReason, acti
   readonly onPull: (layer: string) => void;
 }) {
   return (
-    <div className="layer-tools" data-testid="paint-layer-tools">
-      <button type="button" data-testid="paint-layer-add" title={actions.layerAdd.reason || '新增图层'} disabled={!actions.layerAdd.enabled} onClick={onAdd}>
-        ＋ 新增图层
-      </button>
-      <button type="button" data-testid="paint-layer-dup" title={actions.layerDup.reason || '复制当前图层'} disabled={!actions.layerDup.enabled} onClick={() => active !== null && onDup(active)}>
-        复制
-      </button>
-      <button type="button" data-testid="paint-layer-del" title={actions.layerDelete.reason || '删除当前图层'} disabled={!actions.layerDelete.enabled} onClick={() => {
-        const target = layers.find((item) => item.id === active);
-        if (target !== undefined && confirm(`删除图层「${target.name ?? target.id}」及其里的部件？`)) onDelete(target.id);
-      }}>
-        删除
-      </button>
-      <button type="button" data-testid="paint-layer-up" title={activeIndex >= layers.length - 1 ? '已经在最上层' : '当前图层上移一层'} disabled={activeIndex < 0 || activeIndex >= layers.length - 1} onClick={() => onEdit({ k: 'layerMove', layer: active ?? '', to: activeIndex + 1 })}>
-        ↑
-      </button>
-      <button type="button" data-testid="paint-layer-down" title={activeIndex <= 0 ? '已经在最下层' : '当前图层下移一层'} disabled={activeIndex <= 0} onClick={() => onEdit({ k: 'layerMove', layer: active ?? '', to: activeIndex - 1 })}>
-        ↓
-      </button>
-      <button type="button" data-testid="paint-layer-pull" data-on={pull !== null && pull === active ? '1' : '0'} title={pullReason !== '' ? pullReason : (pull !== null && pull === active ? '再点一次取消迁入' : '点一下进拾取：在画布上点一个实例（组合按整组）搬进当前层；Esc / 右键取消')} disabled={pullReason !== ''} onClick={() => active !== null && onPull(active)}>
-        迁入
-      </button>
-      <button type="button" data-testid="paint-layers-hide" title="所有图层都隐藏（一次编辑，一步撤销）" disabled={layers.length === 0} onClick={() => onEdit({ k: 'layersVisible', visible: false })}>
-        全隐
-      </button>
-      <button type="button" data-testid="paint-layers-show" title="所有图层都显示" disabled={layers.length === 0} onClick={() => onEdit({ k: 'layersVisible', visible: true })}>
-        全显
-      </button>
-      <button type="button" data-testid="paint-layers-lock" title="锁定所有图层" disabled={layers.length === 0} onClick={() => onEdit({ k: 'layersLock', locked: true })}>
-        全锁
-      </button>
-      <button type="button" data-testid="paint-layers-unlock" title="解锁所有图层" disabled={layers.length === 0} onClick={() => onEdit({ k: 'layersLock', locked: false })}>
-        全解
-      </button>
+    <div data-testid="paint-layer-tools">
+      {/* 照 draw 的 `layer-tools`：三排 `.btns`（增删 / 层序与迁入 / 批量显隐锁），
+          每排三到四颗等宽，滚动区外，层再多也挤不掉。 */}
+      <div className="btns">
+        <button type="button" data-testid="paint-layer-add" title={actions.layerAdd.reason || '新增图层'} disabled={!actions.layerAdd.enabled} onClick={onAdd}>
+          ＋ 新增图层
+        </button>
+        <button type="button" data-testid="paint-layer-dup" disabled={!actions.layerDup.enabled} title={actions.layerDup.reason || '复制当前图层'} onClick={() => active !== null && onDup(active)}>
+          复制
+        </button>
+        <button type="button" data-testid="paint-layer-del" disabled={!actions.layerDelete.enabled} title={actions.layerDelete.reason || '删除当前图层'} onClick={() => {
+          const target = layers.find((item) => item.id === active);
+          if (target !== undefined && confirm(`删除图层「${target.name ?? target.id}」及其里的部件？`)) onDelete(target.id);
+        }}>
+          删除
+        </button>
+      </div>
+      <div className="btns">
+        <button type="button" data-testid="paint-layer-up" disabled={activeIndex < 0 || activeIndex >= layers.length - 1} title="当前图层上移一层" onClick={() => onEdit({ k: 'layerMove', layer: active ?? '', to: activeIndex + 1 })}>
+          ↑
+        </button>
+        <button type="button" data-testid="paint-layer-down" disabled={activeIndex <= 0} title="当前图层下移一层" onClick={() => onEdit({ k: 'layerMove', layer: active ?? '', to: activeIndex - 1 })}>
+          ↓
+        </button>
+        <button type="button" className={pull !== null && pull === active ? 'on' : undefined} data-testid="paint-layer-pull" disabled={pullReason !== ''} title={pullReason !== '' ? pullReason : '进拾取：在画布上点一个实例搬进当前层；Esc / 右键取消'} onClick={() => active !== null && onPull(active)}>
+          迁入
+        </button>
+      </div>
+      <div className="btns">
+        <button type="button" data-testid="paint-layers-hide" disabled={layers.length === 0} title="所有图层都隐藏（一次编辑，一步撤销）" onClick={() => onEdit({ k: 'layersVisible', visible: false })}>
+          全隐
+        </button>
+        <button type="button" data-testid="paint-layers-show" disabled={layers.length === 0} title="所有图层都显示" onClick={() => onEdit({ k: 'layersVisible', visible: true })}>
+          全显
+        </button>
+        <button type="button" data-testid="paint-layers-lock" disabled={layers.length === 0} title="锁定所有图层" onClick={() => onEdit({ k: 'layersLock', locked: true })}>
+          全锁
+        </button>
+        <button type="button" data-testid="paint-layers-unlock" disabled={layers.length === 0} title="解锁所有图层" onClick={() => onEdit({ k: 'layersLock', locked: false })}>
+          全解
+        </button>
+      </div>
     </div>
   );
 }

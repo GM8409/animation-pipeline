@@ -8,6 +8,10 @@ import type { PaintLayersProps } from './layers-model.ts';
 
 export type PaintSideProps = PaintLayersProps & {
   readonly view: PaintView;
+  /** 素材树是否展开（Ctrl+B / 底栏「收起」）。收起时整栏做成已收态（draw 的 `.panel-closed`）。 */
+  readonly open: boolean;
+  /** 底栏「收起 ‹」：与 Ctrl+B、竖条上的入口同一条动作。 */
+  readonly onCollapse: () => void;
   /** 画布认到的素材（兜底 kind 未回填）。 */
   readonly current?: string | null;
   readonly onPick: (kind: string) => void;
@@ -20,6 +24,16 @@ export type PaintSideProps = PaintLayersProps & {
   readonly onProtoDup: (kind: string | null) => void;
   readonly onProtoRename: (kind: string | null) => void;
   readonly onProtoDelete: (kind: string | null) => void;
+  /** 剪辑区「片段」副栏：当前片段（时间轴同步）、已进入的片段与进入/返回回调。 */
+  readonly currentClipId: string | null;
+  readonly enteredClipId: string | null;
+  readonly onPickClip: (id: string | null) => void;
+  readonly onEnterClip: (id: string) => void;
+  readonly onExitClip: () => void;
+  /** 当前片段素材列表里选中的实例（画布 fit / 实例属性面板同一条状态）。 */
+  readonly selectedInstanceId: string | null;
+  readonly onSelectInstance: (id: string) => void;
+  readonly onClearInstance: () => void;
 };
 
 export type AssetsProps = {
@@ -53,8 +67,12 @@ export const layersOf = (p: PaintSideProps): PaintLayersProps => ({
   current: p.current,
   part: p.part,
   layer: p.layer,
+  bone: p.bone,
+  bonesVisible: p.bonesVisible,
   onPickPart: p.onPickPart,
   onPickLayer: p.onPickLayer,
+  onPickBone: p.onPickBone,
+  onToggleBones: p.onToggleBones,
   onLayerAdd: p.onLayerAdd,
   onLayerDup: p.onLayerDup,
   onLayerDelete: p.onLayerDelete,

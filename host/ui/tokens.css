@@ -1,44 +1,56 @@
 /* 设计变量（UI 计划 §3）。只放「值」，不放规则；绘画台和剪辑页都 link 这一份。
    加变量前先问一句：第二个页面会不会用到？只给一个页面用的，写进那个页面的 <style>。
-   命名按用途不按颜色（--bg-panel 而不是 --gray-800），换配色时只改这里。 */
+   命名按用途不按颜色（--bg-panel 而不是 --gray-800），换配色时只改这里。
+
+   2026-12-15 换皮肤「碳灰·青」：底色压到近黑、强调从蓝换成青、圆角 6→8、控件 24→26。
+   只改值不改结构——两页与控件层全部吃变量，所以这一份就是整站的皮肤。 */
 :root {
   color-scheme: dark; /* 原生滚动条 / 表单控件跟着走深色，别在组件里再造一遍 */
 
   /* 背景：四档，越靠上越亮；画布底比面板更暗，画布才"沉"得下去 */
-  --bg-app: #0e0f13;
-  --bg-canvas: #0b0c10;
-  --bg-panel: #16171c;
-  --bg-raised: #1d1f26;
-  --bg-hover: #252833;
+  --bg-app: #11141a;
+  --bg-canvas: #0d1015;
+  --bg-panel: #151920;
+  --bg-raised: #1b212b;
+  --bg-hover: #253040;
 
   /* 分割线：半透明白，不写死灰——叠在任何底色上都成立 */
-  --line: #ffffff14;
-  --line-strong: #ffffff26;
+  --line: #252b34;
+  --line-strong: #2f3743;
+
+  /* 可点元素的"实体面"：按钮一律有底有边，一眼看得出能按（照 draw 的 #2c3a52） */
+  --btn-face: #2c3a52;
+  --btn-face-hover: #374863;
+  --field-bg: #11141a;
+  --field-line: #2b323d;
+  --focus-line: #3f6591;
 
   /* 文字三档：正文 / 次要 / 极弱（占位、禁用） */
-  --fg: #e4e6ec;
-  --fg-dim: #9aa0ad;
-  --fg-faint: #6b7280;
+  --fg: #e7edf5;
+  --fg-dim: #9aa3ad;
+  --fg-faint: #7d8794;
 
   /* 状态色 */
-  --accent: #4c8dff;
-  --accent-weak: #4c8dff26;
-  --warn: #f0b429;
-  --danger: #ef5b5b;
-  --ok: #3ecf8e;
+  --accent: #4d86c8;
+  --accent-weak: #4d86c826;
+  --on-accent: #ffffff; /* 压在 accent 上的字 */
+  --warn: #e0a63a;
+  --danger: #d9534f;
+  --ok: #4caf7d;
 
   /* 画布上的几何色：新点 / 吸附 / 骨，和面板色互不借 */
-  --stage-create: #e2644d;
-  --stage-snap: #ffce6e;
-  --stage-bone: #7ee0a8;
+  --stage-create: #ff7a59;
+  --stage-snap: #ffd166;
+  --stage-bone: #6ee7b7;
 
-  /* 尺寸：控件统一 24 高，热区不小于它 */
-  --h-row: 24px;
-  --h-toolbar: 40px;
-  --h-status: 24px;
+  /* 尺寸：控件统一 26 高，热区不小于它 */
+  --h-row: 26px;
+  --h-toolbar: 44px;
+  --h-status: 26px;
 
-  /* 圆角只有两档：6 和胶囊 */
-  --r: 6px;
+  /* 圆角三档：面板 8 / 小件 5 / 胶囊 */
+  --r: 8px;
+  --r-sm: 5px;
   --r-pill: 999px;
 
   --gap-1: 4px;
@@ -49,4 +61,12 @@
   --t-sm: 11px;
   --t-md: 12px;
   --t-lg: 13px;
+
+  /* 质感：暗色下阴影要很淡才不脏，靠一像素高光分层 */
+  --shadow-1: 0 1px 2px #00000080;
+  --shadow-2: 0 10px 28px #000000b3;
+  --panel-top: inset 0 1px 0 #ffffff0d;
+
+  /* 数字（时间码 / 坐标 / 段长）：等宽，跳数字时不抖 */
+  --font-num: ui-monospace, SFMono-Regular, 'JetBrains Mono', Consolas, monospace;
 }

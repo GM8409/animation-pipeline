@@ -2,10 +2,10 @@
 //
 // 每帧的顺序与 draw 的 `paint()` 同序；浮层预览（骨拖 / 改盒 / 拖点 / 组变换 / 框选）
 // 只在画的时候叠加，不进 frame、不进 hash。
-import { useEffect } from 'react';
-import { measureFig } from '../../../runtime/interpreters/fig.ts';
+import { useEffect, useRef } from 'react';
 import { fitOf, withAng } from './paint-geom.ts';
-import { exposeFit, exposePartFinder, exposePointsReader, exposeView } from './paint-test-hook.ts';
+import { fitBoxOf } from './paint-fit-scope.ts';
+import { exposeBones, exposeCreatePoints, exposeEditView, exposeFieldView, exposeFit, exposePartFinder, exposePointsReader, exposeView } from './paint-test-hook.ts';
 import { testPartCenterOf, testPartPointsOf } from './paint-test-part.ts';
 import { withBox, withPoints } from './paint-canvas-geom.ts';
 import { movedProto } from './paint-canvas-move.ts';
@@ -29,6 +29,7 @@ export interface PointerViews {
   readonly superHotRef: DragRefs['superHotRef'];
   readonly bindHotRef: DragRefs['bindHotRef'];
   readonly fieldCursorRef: DragRefs['fieldCursorRef'];
+  readonly eraseCursorRef: DragRefs['eraseCursorRef'];
   readonly weightAtRef: DragRefs['weightAtRef'];
   readonly overrideRef: DragRefs['overrideRef'];
   readonly resizeRef: DragRefs['resizeRef'];
@@ -39,8 +40,8 @@ export type PaintSceneIo = Pick<
   PaintCanvasProps,
   | 'proto' | 'width' | 'height' | 'scaleRef' | 'bone' | 'selBones' | 'part' | 'parts' | 'showBones'
   | 'objectMode' | 'boneEdit' | 'weight' | 'tree' | 'poseMode' | 'pose' | 'edit' | 'editSub' | 'point'
-  | 'point2' | 'edges' | 'faces' | 'createTool' | 'showGrid' | 'showAxes' | 'superPick' | 'refView'
-  | 'previewPart' | 'addMode' | 'bindPickMode' | 'fieldOn' | 'fieldR' | 'solid'
+  | 'point2' | 'points' | 'edges' | 'faces' | 'createTool' | 'pendingId' | 'showGrid' | 'showAxes' | 'superPick' | 'refView'
+  | 'previewPart' | 'addMode' | 'bindPickMode' | 'fieldOn' | 'fieldR' | 'solid' | 'showOthers' | 'layer' | 'eraseActive' | 'eraserWidth'
 > & {
   readonly version: number;
   readonly io: CanvasIo;
@@ -50,11 +51,14 @@ export type PaintSceneIo = Pick<
 export function usePaintScene(v: PaintSceneIo): void {
   const { proto, width, height, scaleRef, bone, selBones = [], part, parts = [], showBones,
     objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {},
-    edit = false, editSub = 'point', point = null, point2 = null, edges = null, faces = [],
-    createTool, showGrid = true, showAxes = true, superPick = false, refView = null, previewPart = null,
-    addMode = null, bindPickMode = null, fieldOn = false, fieldR = 14, solid = false, version, io, pointer } = v;
+    edit = false, editSub = 'point', point = null, point2 = null, points = [], edges = null, faces = [],
+    createTool, pendingId = null, showGrid = true, showAxes = true, superPick = false, refView = null, previewPart = null,
+    addMode = null, bindPickMode = null, fieldOn = false, fieldR = 14, solid = false, showOthers = true, layer = null,
+    eraseActive = false, eraserWidth, version, io, pointer } = v;
   const { canvasRef: ref, viewRef, fitRef, sticksRef, partsRef, repaint } = io;
   const { create, rig, rotate, scales, dragMove, marquee, superHotRef, bindHotRef, weightAtRef, overrideRef, resizeRef, pointPreviewRef } = pointer;
+  /** 上一次算 fit 的依据（素材 id + 画布 CSS 尺寸）；换了才重算，见下面那段注释。 */
+  const fitKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -73,32 +77,54 @@ export function usePaintScene(v: PaintSceneIo): void {
     const resize = resizeRef.current;
     const moveDrag = dragMove.moveRef.current;
     const pointPreview = pointPreviewRef.current;
-    const angled = over === null ? proto : withAng(proto, over.bone, over.ang);
+    const angled = over === null ? proto : over.proto !== undefined ? over.proto : withAng(proto, over.bone, over.ang ?? 0);
     const shaped = resize === null ? angled : withBox(angled, resize.part, resize.box);
     const dragged = moveDrag === null || !moveDrag.changed ? shaped : movedProto(shaped, moveDrag);
     const shapedView = pointPreview === null ? dragged : withPoints(dragged, pointPreview.part, pointPreview.points);
     // 组缩放 / 组旋转预览压在最上面：都已经是完整的 proto（含骨帧），不再和位移/拖点预览叠加。
     const view = rig.previewRef.current ?? scales.previewRef.current ?? rotate.previewRef.current ?? shapedView;
-    const box = measureFig(view, {});
-    const fit = fitOf(box, w, h); fitRef.current = fit;
+    // 「其他图层」关掉后只画当前层：绘制与命中都从过滤后的 parts 出（其它层既看不见也点不到）。
+    const visibleView = !showOthers && layer !== null
+      ? { ...view, parts: view.parts.filter((item) => (item.layer ?? view.layers[0]?.id) === layer) }
+      : view;
+    // 视角：draw 里 scale/cx/cy 是显式状态，只在「打开素材 / 点适配 / 进编辑」时改，
+    // **从不跟着内容包围盒自动重算**。这里原来每帧 `fitOf(measureFig(view))`，
+    // 结果是每加一块部件整幅画就重新居中缩放一次——创建矩形时按旧 fit 记下的局部坐标，
+    // 下一帧就被新 fit 搬走，框和图形对不上（2026-12-16 截图里的 96×53 空气框）。
+    // 现在只在「没有 fit」或「画布尺寸变了」时算一次；换素材由 paint-canvas-fit-switch 清 fitRef。
+    const fitKey = `${w}x${h}`;
+    if (fitRef.current === null || fitKeyRef.current !== fitKey) {
+      // 适配范围照 draw 的 `spaceBounds()`：对象 all / 编辑点线面 active / 编辑骨 tree / 骨架 bound。
+      const scope = { edit, boneEdit, objectMode, bone, selBones, part };
+      fitRef.current = fitOf(fitBoxOf(visibleView, pose, scope), w, h);
+      fitKeyRef.current = fitKey;
+    }
+    const fit = fitRef.current;
     exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
-    exposePartFinder(testPartCenterOf(view));
-    exposePointsReader(testPartPointsOf(view));
+    exposePartFinder(testPartCenterOf(visibleView));
+    exposePointsReader(testPartPointsOf(visibleView));
+    exposeCreatePoints(null); // 本帧没画待定件顶点就清掉，别留上一帧的旧值
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
     exposeView(cam);
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
-      ctx, view, pose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
-      edit, editSub, createTool, part, parts, point, point2, edges, faces, bone, selBones,
+      ctx, view: visibleView, pose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
+      edit, editSub, createTool, pendingId, part, parts, point, point2, points, edges, faces, bone, selBones,
       boneEdit, poseMode, weight, tree, restPoint: weightAtRef.current,
       superPick, bindPickMode, fieldOn, fieldR, solid,
+      eraseActive, eraserWidth,
       fieldCursor: pointer.fieldCursorRef.current,
+      eraserCursor: pointer.eraseCursorRef.current,
       superHot: superHotRef.current, bindHot: bindHotRef.current, marquee: marquee.marqueeRef.current,
       previewPart,
       refView,
+      onCreatePoints: (pts) => exposeCreatePoints(pts),
+      onEditView: (view) => exposeEditView(view),
+      onFieldView: (view) => exposeFieldView(view),
       createPreview: (context, viewport) => create.preview(context, viewport),
     });
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
-  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, edges, faces, version, addMode, showGrid, showAxes, createTool, pose, boneEdit, weight, tree, superPick, bindPickMode, scaleRef, refView, repaint]);
+    exposeBones(drawn.sticks); // 只给实测脚本：骨段世界坐标（骨探测按它映射到画布像素）
+  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, points, edges, faces, version, addMode, showGrid, showAxes, createTool, pendingId, pose, boneEdit, weight, tree, superPick, bindPickMode, fieldOn, fieldR, solid, showOthers, layer, scaleRef, refView, eraseActive, eraserWidth, repaint]);
 }

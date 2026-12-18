@@ -66,6 +66,6 @@ export function downBones(options: CanvasDownOptions): void {
   if (!boneEdit) return;
   const stick = sticks.find((item) => item.id === joint.id);
   if (stick === undefined) return;
-  dragRef.current = { bone: joint.id, joint: { x: stick.x1, y: stick.y1 } };
+  dragRef.current = { bone: joint.id, joint: { x: stick.x1, y: stick.y1 }, which: joint.which };
   options.capture();
 }

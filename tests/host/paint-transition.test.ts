@@ -18,11 +18,11 @@ describe('绘画台状态迁移', () => {
     expect(editBone).toEqual({ mode: 'edit', editSub: 'bone', skeletonTab: 'tree' });
   });
 
-  it('对象进骨架时清实例选择、关创建、选第一根骨、开姿态', () => {
+  it('对象进骨架时清实例选择、关创建、选第一根骨、开姿态，并收尾取消引力场', () => {
     const result = paintTransition(object, { mode: 'skeleton' });
     expect(result.effects).toEqual([
       'cancel-pending', 'close-create', 'clear-shape-selection', 'clear-picks', 'clear-weight',
-      'select-first-bone', 'reset-pose', 'set-tool-select', 'open-pose',
+      'select-first-bone', 'reset-pose', 'set-tool-select', 'open-pose', 'cancel-field',
     ]);
   });
 
@@ -35,16 +35,16 @@ describe('绘画台状态迁移', () => {
 
   it('骨架内切 tab 只清笔刷、开对应坞，不重置姿态', () => {
     const toTree = paintTransition(pose, { mode: 'skeleton', skeletonTab: 'tree' });
-    expect(toTree.effects).toEqual(['clear-weight', 'open-tree']);
+    expect(toTree.effects).toEqual(['clear-weight', 'open-tree', 'cancel-field']);
     const toPose = paintTransition(tree, { mode: 'skeleton', skeletonTab: 'pose' });
-    expect(toPose.effects).toEqual(['clear-weight', 'open-pose']);
+    expect(toPose.effects).toEqual(['clear-weight', 'open-pose', 'cancel-field']);
   });
 
   it('编辑骨架回对象：暂存骨草稿、清骨作用域、开实例坞', () => {
     const result = paintTransition(bone, { mode: 'object' });
     expect(result.state).toEqual({ mode: 'object', editSub: 'bone', skeletonTab: 'tree' });
     expect(result.effects).toEqual([
-      'suspend-bone-draft', 'clear-bone-scope', 'clear-edit-selection', 'open-shape',
+      'suspend-bone-draft', 'clear-bone-scope', 'clear-edit-selection', 'open-shape', 'cancel-field',
     ]);
   });
 
@@ -60,7 +60,7 @@ describe('绘画台状态迁移', () => {
     const result = paintTransition(bone, { mode: 'edit', editSub: 'face' });
     expect(result.state.editSub).toBe('face');
     expect(result.effects).toEqual([
-      'suspend-bone-draft', 'clear-bone-scope', 'clear-edit-selection', 'open-edit',
+      'suspend-bone-draft', 'clear-bone-scope', 'clear-edit-selection', 'open-edit', 'cancel-field',
     ]);
   });
 
@@ -68,5 +68,36 @@ describe('绘画台状态迁移', () => {
     expect(paintTransition(shape, { mode: 'edit', editSub: 'point' }).effects).toEqual([]);
     expect(paintTransition(tree, { mode: 'skeleton', skeletonTab: 'tree' }).effects).toEqual([]);
     expect(paintTransition(object, { mode: 'object' }).effects).toEqual([]);
+  });
+
+  describe('引力场只在编辑 · 点可用', () => {
+    it('编辑 · 点切到线带 cancel-field', () => {
+      const result = paintTransition(shape, { mode: 'edit', editSub: 'edge' });
+      expect(result.effects).toContain('cancel-field');
+    });
+
+    it('编辑 · 点切到面带 cancel-field', () => {
+      const result = paintTransition(shape, { mode: 'edit', editSub: 'face' });
+      expect(result.effects).toContain('cancel-field');
+    });
+
+    it('编辑 · 点回对象带 cancel-field', () => {
+      const result = paintTransition(shape, { mode: 'object' });
+      expect(result.effects).toContain('cancel-field');
+    });
+
+    it('编辑 · 点进骨架带 cancel-field', () => {
+      const result = paintTransition(shape, { mode: 'skeleton' });
+      expect(result.effects).toContain('cancel-field');
+    });
+
+    it('对象进编辑 · 点不带 cancel-field', () => {
+      const result = paintTransition(object, { mode: 'edit', editSub: 'point' });
+      expect(result.effects).not.toContain('cancel-field');
+    });
+
+    it('编辑 · 点原地不动是 no-op，effects 为空', () => {
+      expect(paintTransition(shape, { mode: 'edit', editSub: 'point' }).effects).toEqual([]);
+    });
   });
 });

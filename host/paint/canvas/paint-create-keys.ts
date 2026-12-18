@@ -15,14 +15,25 @@ interface CreateKeysOptions {
   readonly cancelKey: number;
   readonly finish: () => void;
   readonly cancel: () => void;
+  /** 回退最后一个待定点；true = 已消费，避免再触发全局撤销。 */
+  readonly onBackspace: () => boolean;
 }
 
 export function useCreateKeys(options: CreateKeysOptions): void {
-  const { proto, bone, createTool, createOpts, finishKey, cancelKey, finish, cancel } = options;
+  const { proto, bone, createTool, createOpts, finishKey, cancelKey, finish, cancel, onBackspace } = options;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (createTool !== 'bone' && createTool !== 'line' && createTool !== 'poly') return;
+      const target = event.target as HTMLElement | null;
+      if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (event.key === 'Backspace' || (event.ctrlKey && event.key.toLowerCase() === 'z')) {
+        if (onBackspace()) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
       if (event.key === 'Enter') {
         event.preventDefault();
         finish();
@@ -30,9 +41,9 @@ export function useCreateKeys(options: CreateKeysOptions): void {
         cancel();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // `finish` / `cancel` 每次渲染都是新闭包；重挂监听只会丢一次按键，不必进依赖。
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // `finish` / `cancel` / `onBackspace` 每次渲染都是新闭包；重挂监听只会丢一次按键，不必进依赖。
   }, [createTool, bone, proto, createOpts]);
 
   useEffect(() => {

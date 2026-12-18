@@ -32,6 +32,8 @@ export interface PaintDraftHandle {
   /** 结束实时会话（draw 的「应用」）：下一次改动从当前几何重新起手，可叠加第二刀。 */
   readonly endLive: () => void;
   readonly dirty: boolean;
+  /** 当前素材的草稿是否存在且改过（不论此刻在哪个模式）：切模式判断"要不要恢复编辑视角"。 */
+  readonly heldDirty: boolean;
   readonly status: string | undefined;
   readonly commit: () => void;
   readonly cancel: () => void;
@@ -192,6 +194,7 @@ export function usePaintDraft(
     proto: held?.proto ?? null,
     ...writes,
     dirty: held !== undefined && isDirty(held),
+    heldDirty: id !== null && drafts[id] !== undefined && isDirty(drafts[id]),
     status,
     undoStep,
     redoStep,

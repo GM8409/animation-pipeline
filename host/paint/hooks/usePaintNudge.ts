@@ -17,6 +17,8 @@ export interface NudgeDeps {
   readonly part: string | null;
   readonly point: number | null;
   readonly point2: number | null;
+  /** 编辑态多选点全集（框选可超两点）；缺省退回 point / point2。 */
+  readonly points?: readonly number[];
   readonly apply: (edit: PartEdit) => void;
 }
 
@@ -37,7 +39,7 @@ export function usePaintNudge(deps: NudgeDeps): NudgeHandle {
     (dxPx: number, dyPx: number): void => {
       if (deps.proto === null) return;
       const [dx, dy] = nudgeDeltaOf(dxPx, dyPx, scaleRef.current);
-      const indices = [deps.point, deps.point2].filter((index): index is number => index !== null);
+      const indices = [...new Set(deps.points ?? [deps.point, deps.point2].filter((index): index is number => index !== null))];
       // 编辑态只移点（没选点就不动）；对象态才移实例——两态不互相兜底。
       const edit = deps.edit
         ? nudgePointsOf(deps.proto, deps.part, indices, dx, dy)

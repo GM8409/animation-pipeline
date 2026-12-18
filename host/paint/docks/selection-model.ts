@@ -21,6 +21,11 @@ export type PaintSelectionDockProps = {
   /** 解绑选中实例（一次 `boneAll` 原子提交）。 */
   readonly onUnbind: () => void;
   readonly unbindReason: string;
+  /** 对象态批量绑定 / 换父骨拾取入口。 */
+  readonly bindPickMode?: 'bone' | 'part' | 'relChild' | 'relParent' | null;
+  readonly bindEnabled?: boolean;
+  readonly onBind?: () => void;
+  readonly onRelBind?: (kind: 'child' | 'parent', bone: string | null) => void;
   /** 组合 / 解组：组是同层成员集合，不碰几何。 */
   readonly onGroup: () => void;
   readonly onUngroup: () => void;

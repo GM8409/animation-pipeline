@@ -23,8 +23,8 @@ export function LayerOpacity({ layer, onPreview, onCommit }: {
     setDraft(null);
   };
   return (
-    <div className="layer-tools" data-testid="paint-layer-opacity-row">
-      <span className="muted nowrap">不透明度</span>
+    <div className="row" data-testid="paint-layer-opacity-row">
+      <span>不透明度</span>
       <input
         type="range"
         data-testid="paint-layer-opacity"
@@ -45,9 +45,8 @@ export function LayerOpacity({ layer, onPreview, onCommit }: {
         onPointerUp={settle}
         onKeyUp={settle}
         onBlur={settle}
-        style={{ width: 110 }}
       />
-      <span className="muted" data-testid="paint-layer-opacity-value">{pct}%</span>
+      <b data-testid="paint-layer-opacity-value">{pct}%</b>
     </div>
   );
 }

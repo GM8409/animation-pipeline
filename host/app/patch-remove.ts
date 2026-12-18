@@ -9,13 +9,20 @@
 //      这份数据本来就有问题，宁可当场报出来）；
 //   3. **允许删到实例一条块都不剩**：那是"这一段里它不出现"，是合法表达，不是错误。
 import type { Clip } from '../../contract/schema/clip.ts';
+import { normalizeClip } from '../../contract/schema/clip.ts';
+import { isExistence } from '../../contract/life.ts';
 import { assertNoConflicts } from '../../runtime/conflict.ts';
 import { EditError } from './patch.ts';
 
-export function removeBehavior(clip: Clip, bid: string): Clip {
+export function removeBehavior(input: Clip, bid: string): Clip {
+  const clip = normalizeClip(input);
   const target = clip.behaviors.find((behavior) => behavior.bid === bid);
   if (target === undefined) throw new EditError(`这一段没有 bid = "${bid}" 的行为块（可能已被删掉）`);
-  const result: Clip = { ...clip, behaviors: clip.behaviors.filter((behavior) => behavior.bid !== bid) };
+  // 删存在块 = 删掉整个实例在本段的全部痕迹（动作段不能留在存在区间外当孤儿）。
+  const kept = isExistence(target)
+    ? clip.behaviors.filter((behavior) => behavior.id !== target.id)
+    : clip.behaviors.filter((behavior) => behavior.bid !== bid);
+  const result: Clip = { ...clip, behaviors: kept };
   assertNoConflicts(result);
   return result;
 }

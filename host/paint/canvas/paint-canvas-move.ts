@@ -9,6 +9,21 @@ import { toLocal } from './paint-geom.ts';
 
 export type MoveBoxes = readonly { readonly id: string; readonly box: Box }[];
 
+interface MoveStep {
+  readonly boxes: MoveBoxes;
+  readonly dx: number;
+  readonly dy: number;
+  readonly unit?: number;
+}
+
+/** 几何存静息原型空间：世界位移直接除 unit 加到盒上，与绑定骨朝向无关。 */
+export function movedBoxes(drag: MoveStep): MoveBoxes {
+  const unit = drag.unit ?? 1;
+  const lx = drag.dx / unit;
+  const ly = drag.dy / unit;
+  return drag.boxes.map((item) => ({ id: item.id, box: offsetBox(item.box, lx, ly) }));
+}
+
 /** 画布内指针 → 素材局部坐标（画布被 CSS 缩放过：先换到画布像素，再过视图）。 */
 export function canvasLocalOf(
   el: HTMLCanvasElement,
@@ -22,14 +37,9 @@ export function canvasLocalOf(
   return toLocal(x, y, cam);
 }
 
-/** 整组拖动预览：把每块原盒按 dx / dy 平移后套到 proto 上。 */
-export function movedProto(proto: CanvasProto, drag: { readonly boxes: MoveBoxes; readonly dx: number; readonly dy: number }): CanvasProto {
-  return withBoxes(proto, drag.boxes.map((item) => ({ id: item.id, box: offsetBox(item.box, drag.dx, drag.dy) })));
-}
-
-/** 整组拖动抬手要落盘的盒（与预览同一份算式）。 */
-export function movedBoxes(drag: { readonly boxes: MoveBoxes; readonly dx: number; readonly dy: number }): MoveBoxes {
-  return drag.boxes.map((item) => ({ id: item.id, box: offsetBox(item.box, drag.dx, drag.dy) }));
+/** 整组拖动预览：每块静息原型盒直接按世界位移除 unit 平移后套到 proto 上。 */
+export function movedProto(proto: CanvasProto, drag: MoveStep): CanvasProto {
+  return withBoxes(proto, movedBoxes(drag));
 }
 
 /** 指针 → 画布局部坐标（画布被 CSS 缩放过，要先换算）；没有元素 / 视口时返回 null。 */

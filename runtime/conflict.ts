@@ -8,7 +8,9 @@
 //   3. **粒度是 `structure:<骨id>`，不是整组。** 两只手同刻各转各的必须放行
 //      （todo-3 前置发现 3）；骨名从 `pose:<骨>` 的 action 名解析。
 import type { Clip } from '../contract/schema/clip.ts';
+import { normalizeClip } from '../contract/schema/clip.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
+import { isExistence } from '../contract/life.ts';
 import { VERB_WRITES } from '../contract/types.ts';
 
 export interface Conflict {
@@ -81,9 +83,13 @@ const DUST = 1e-9;
  * 不再另写一个 `overlaps()`：两条并列的判据里，只要有一条是"更宽"的，另一条就永远测不到
  * （第一版就是这么写的，把判据改成闭区间，18 条用例一条都没红）。
  */
-export function conflictsOf(clip: Clip): readonly Conflict[] {
+export function conflictsOf(input: Clip): readonly Conflict[] {
+  const clip = normalizeClip(input);
   const lanes = new Map<string, Behavior[]>();
   for (const behavior of clip.behaviors) {
+    // 存在块给出的是初值/寿命，不是"整段寿命都在写 position/opacity"的并发动作；
+    // 把它算进区间冲突会让每条 move 都跟自己的存在块冲突。
+    if (isExistence(behavior) || behavior.action === 'vanish') continue;
     const lane = lanes.get(behavior.id);
     if (lane === undefined) lanes.set(behavior.id, [behavior]);
     else lane.push(behavior);

@@ -29,11 +29,12 @@ export function usePaintProject(
     pickPart(null);
     setMode('object');
   };
-  const newProto = (): void => {
-    void protoCreate.create().then((made) => {
+  /** 新建素材并选中它；返回新素材 kind（失败 / 取消为 null）。按钮与 PAINTLAB.newProto 共用。 */
+  const newProto = (): Promise<string | null> =>
+    protoCreate.create().then((made) => {
       if (made !== null) pick(made);
+      return made;
     });
-  };
   const openProject = (next: string): void => {
     sceneStore.set((prev) => ({ ...prev, root: next }));
     setPicker(null);

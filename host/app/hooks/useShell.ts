@@ -50,7 +50,9 @@ export function useShell() {
   // 面板态（F11-1）：竖条管“哪个视图 + 收不收”。它没有跨页面的意义，不进 store
   //（store 只装“要能撤销 / 要能被探针读”的东西）。
   const [view, setView] = useState<SideView>('projects');
+  // 左侧副栏（段 / 层）默认展开，照绘画台「素材」副栏的初始态；竖条本身另有 mini 态（52px 图标条）。
   const [sideOpen, setSideOpen] = useState(true);
+  const [railMini, setRailMini] = useState(false);
   useSceneLoad(state.root);
   useJumpIn(state.scene);
   return {
@@ -72,6 +74,8 @@ export function useShell() {
     setView,
     sideOpen,
     setSideOpen,
+    railMini,
+    setRailMini,
     total: totalDuration(),
   };
 }

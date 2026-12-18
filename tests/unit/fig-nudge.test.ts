@@ -91,9 +91,17 @@ describe('编辑态：只挪选中的点', () => {
     expect(paint.type === 'shape' && paint.points).toEqual([[4, 6], [100, 0], [104, 56], [0, 50]]);
   });
 
-  it('转过 90° 的块：点编辑本来就不许（`editableShapeOf` 拦自转），微移一并 return null', () => {
-    // 与拖点同一条既有口径：带自转的块"点一动包围盒中心就动"，先归零自转再改点。
-    expect(nudgePointsOf(protoOf(), 'turned', [0], 10, 0)).toBeNull();
+  it('转过 90° 的块：世界方向先逆旋转回原始点空间，再加到选中点上', () => {
+    const proto = protoOf();
+    const edit = nudgePointsOf(proto, 'turned', [0], 10, 0);
+    expect(edit?.k).toBe('points');
+    const out = editPartOf(proto, edit!);
+    const paint = out.parts.find((part) => part.id === 'turned')!.paint;
+    // 世界 +x 方向对 rot 90° 的块 = 原始空间 -y 方向（toLocalDir(10,0,90) = [0,-10]），其余点不动
+    expect(paint.type === 'shape' && paint.points).toEqual([[200, -10], [240, 0], [240, 40], [200, 40]]);
+    // 自转与支点原样保留，不烘焙、不归零
+    const turned = out.parts.find((part) => part.id === 'turned')!;
+    expect(turned.rot).toBe(90);
   });
 
   it('没选点 / 不是几何块 → null', () => {

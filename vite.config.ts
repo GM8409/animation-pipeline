@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolveProject } from './tools/project.mjs';
@@ -17,12 +18,16 @@ export default defineConfig({
       '@contract': '/contract',
       '@runtime': '/runtime',
       '@host': '/host',
+      '@app': '/host/app',
+      '@paint': '/host/paint',
+      '@components': '/host/components',
     },
   },
   server: {
     fs: {
-      // 工程可以在仓库外，所以必须显式放行（远程 Linux 上尤其重要）
-      allow: [process.cwd(), project.root, ...project.allow],
+      // 工程可以在仓库外，所以必须显式放行（远程 Linux 上尤其重要）；
+      // 行为测试把夹具拷到系统临时目录，引擎 code.js 走 /@fs/ 取，临时目录也要放行。
+      allow: [process.cwd(), project.root, ...project.allow, os.tmpdir()],
     },
   },
   build: {

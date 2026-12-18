@@ -88,6 +88,7 @@ export function protoFromDrawRig(draw) {
   const proto = {
     kind: draw.kind,
     engine: 'fig',
+    coords: 'world',
     unit: draw.unit ?? 1,
     bones: rig.bones,
     parts: [],

@@ -25,14 +25,14 @@
   padding: 0 9px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
-  background: var(--bg-raised);
+  background: var(--btn-face);
   color: var(--fg);
   font-size: var(--t-md);
   white-space: nowrap;
   cursor: pointer;
 }
 .btn:hover {
-  background: var(--bg-hover);
+  background: var(--btn-face-hover);
 }
 .btn[data-on='1'] {
   border-color: var(--accent);
@@ -68,6 +68,102 @@
 .btn--block {
   width: 100%;
   justify-content: center;
+}
+/* 显示/视图的勾选组：两列小格，勾选框在左、字在右 */
+.view-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.view-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  font-size: var(--t-sm);
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+.view-check input {
+  margin: 0;
+}
+.view-check input:disabled + span {
+  color: var(--fg-faint);
+}
+
+/* 剪辑页素材行：一行一样材，名字 + meta 在左，「↗ 去绘画台」悬停才出现。
+   原来是满宽两行按钮 + 一颗「改」，四份素材就是一堵按钮墙。 */
+.proto-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.proto-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 4px;
+}
+.proto-row:hover {
+  background: var(--bg-hover);
+}
+.proto-pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.proto-pick:hover {
+  color: var(--fg);
+}
+.proto-pick strong {
+  flex: 0 0 auto;
+  color: var(--fg);
+  font-weight: 600;
+}
+.proto-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-faint);
+  font-size: 10px;
+  text-align: right;
+}
+.proto-go {
+  flex: 0 0 auto;
+  width: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-faint);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+}
+.proto-row:hover .proto-go,
+.proto-go:focus-visible {
+  opacity: 1;
+}
+.proto-go:hover {
+  color: var(--accent);
+}
+
+/* 靠右的一排小动作钮（拆出面 / 删除实例）：不铺满整行，避免和导航级主按钮抢重量 */
+.btns--end {
+  justify-content: flex-end;
 }
 .btn:disabled {
   opacity: 0.4;
@@ -154,6 +250,24 @@
 .field__grow {
   flex: 1;
   min-width: 0;
+}
+
+/* 盒的 2×2 网格（稿子 01）：x y 一行、w h 一行，每格窄框 + 后缀 */
+.field--box {
+  align-items: flex-start;
+}
+.field--box .field__label {
+  line-height: var(--h-row);
+}
+.box-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  flex: 1;
+  min-width: 0;
+}
+.box-grid .num__v {
+  width: 100%;
 }
 
 /* ── 数值输入：右对齐、单位在右 ──────────────────────────────────────────── */
@@ -580,6 +694,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  /* grid/flex 项默认 min-width:auto，素材行那种长副信息会把整列顶出右栏 */
+  min-width: 0;
 }
 
 /* 小注：11px 极弱字，不抢正文 */
@@ -655,6 +771,8 @@
 /* 竖向堆叠：grid 一列、行间 6 */
 .stack {
   display: grid;
+  /* minmax(0,1fr)：默认 auto 列会被内容的最小宽度撑开，长文案直接顶穿右栏 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -694,7 +812,115 @@
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 整行占满、左对齐的按钮（原型/动作列表项） */
-.btn--fill { flex: 1; text-align: left; }
+/* min-width: 0 是必须的：flex 项默认按内容算最小宽度，素材行的副信息一长就把按钮撑出右栏 */
+.btn--fill { flex: 1; min-width: 0; text-align: left; }
+
+/* 次级按钮：侧栏里那些"偶尔用一次"的动作（复制 / 重命名 / 删除 / 全隐全显…）。
+   都做成实心蓝底时，一栏里 10 颗同级按钮，主次全糊在一起——稿子 01 的侧栏只给主操作上面子 */
+.btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--fg-dim);
+  font-size: var(--t-sm);
+  padding: 2px 6px;
+}
+.btn--quiet:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+/* 无框 + 危险色（右下角「删除实例」）：只留红字，不铺红块 */
+.btn--quiet.btn--danger {
+  border-color: transparent;
+  background: transparent;
+  color: var(--danger);
+}
+.btn--quiet.btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+/* 标题行上的小图标钮（素材：复制 / 删除 / 新建）：22×20，不占列表空间 */
+.btn--ico-sm {
+  width: 22px;
+  min-width: 22px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 4px;
+}
+.btn--ico-sm:disabled {
+  opacity: 0.3;
+}
+
+/* 图标方钮（创建几何那一排）：32 宽，只放一个字符，文字进 title / aria-label */
+.btn--ico {
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* 折叠菜单（侧栏里的「⋯」）：低频动作全收进去，界面上只留一颗。
+   <details> 原生开合，不引弹层库；点外面不自动关，但再点一次 summary 就关了 */
+.menu {
+  position: relative;
+  display: inline-block;
+}
+.menu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.menu > summary::-webkit-details-marker { display: none; }
+.menu__list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--bg-raised);
+  box-shadow: 0 12px 28px #000000a6;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.menu__list .paint-ops-item {
+  width: 100%;
+  text-align: left;
+  font-size: var(--t-sm);
+  padding: 5px 8px;
+}
+.menu__sep { height: 1px; margin: 3px 2px; background: var(--line); }
+.project-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.project-foot__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-faint);
+  font-size: var(--t-sm);
+}
+.btn--fill .note { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 时间轴：关键帧轨道底框 / 刻度条静态底 */
 .key-track {
@@ -727,10 +953,13 @@
 }
 .rail48__item {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 46px;
+  height: 44px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--r);
@@ -768,7 +997,39 @@
 .rail48__item[data-on='1'] .rail48__badge { background: var(--accent); color: #fff; }
 .rail48__gap { flex: 1; }
 .rail48__sep { width: 20px; height: 1px; margin: var(--gap-1) 0; background: var(--line); }
-.rail48 .rail-ico { width: 16px; height: 16px; display: block; }
+.rail48 .rail-ico { width: 15px; height: 15px; display: block; }
+/* 竖条上的字：48 改 56 就为了这一行——纯图标时"不知道哪个地方能点"（2026-12-16 手测原话） */
+.rail48__label { font-size: 9px; line-height: 11px; letter-spacing: 0.02em; color: var(--fg-faint); white-space: nowrap; }
+/* 剪辑页的竖条仍是 46px 窄格，而 RailItem 已按 draw 改成横向 flex（icon 15 + gap 6 + padding 6
+   只剩 13px，两个字放不下会折成"打/开"两行）：窄格里改回图标在上、字在下。 */
+.rail48 .rail-item {
+  flex-direction: column;
+  gap: 1px;
+  justify-content: center;
+  width: 46px;
+  min-height: 44px;
+  padding: 0 2px;
+}
+.rail48 .rail-label { font-size: 9px; line-height: 11px; white-space: nowrap; }
+/* 角标同理：`.rail48__badge` 的类名已随 RailItem 改成 draw 的 `.badge`，窄格里贴右上角，
+   贴右下会压在那行字上。 */
+.rail48 .rail-item { position: relative; }
+.rail48 .rail-item .badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: var(--r-pill);
+  background: var(--bg-raised);
+  color: var(--fg-dim);
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rail48__item:hover .rail48__label,
+.rail48__item[data-on='1'] .rail48__label { color: var(--fg-dim); }
 
 /* ── 时间轴：块右端手柄 hover 才显形；热区 8px 保存在组件内联 ──────────────── */
 .behavior-edge { opacity: 0; transition: opacity 120ms linear; }

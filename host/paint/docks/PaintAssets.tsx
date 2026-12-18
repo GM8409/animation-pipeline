@@ -1,8 +1,7 @@
 // 素材面板：一份素材一张骨——点一行就换台面（另一份素材是另一套骨）。
 //
-// P2 从 `PaintSide.tsx` 切出：侧栏只剩"两路分派"，这里只画「选择素材 + 所属工程」。
-// draw 的对应视图是 `viewProjects`；工程动作（新建 / 打开）与素材动作（复制 / 重命名 / 删除）
-// 都归这一页，因为它们都回答"我现在在哪份素材、哪个工程里"。
+// 只有三件事：新建素材 / 复制 / 删除。工程不在这栏（新建工程与打开工程都在竖条上，
+// 整个 app 不列工程清单——工程只以文件夹形式出现）；图层在竖条「图层」页。
 import type { AssetsProps } from './paint-side-model.ts';
 
 export function PaintAssets({
@@ -10,54 +9,49 @@ export function PaintAssets({
   kind,
   onPick,
   onNewProto,
-  onNewProject,
-  onOpenProject,
   onProtoDup,
   onProtoRename,
   onProtoDelete,
-}: AssetsProps) {
+}: Pick<AssetsProps, 'state' | 'kind' | 'onPick' | 'onNewProto' | 'onProtoDup' | 'onProtoRename' | 'onProtoDelete'>) {
   const scene = state.scene;
   const count = scene?.prototypes.length ?? 0;
   return (
     <>
-      <h2 className="side-head">
-        选择素材
-        <button type="button" className="side-add" data-testid="paint-add-proto" title="新建素材：空白原型（0 骨 0 部件）" onClick={onNewProto}>
-          ＋
-        </button>
-      </h2>
-      <ul className="paint-list" data-testid="paint-assets-list">
+      <h2>素材</h2>
+      {/* 清单照 draw 的 `.item`：类型点 + 名字 + 行尾 tag，选中整块 `#2c3a52`。
+          双击一行 = 重命名（能力不丢，不占按钮）。 */}
+      <div className="list" data-testid="paint-assets-list">
         {(scene?.prototypes ?? []).map((proto) => (
-          <li key={proto.kind}>
-            <button type="button" className="btn" data-testid={`asset-${proto.kind}`} data-on={proto.kind === kind ? '1' : undefined} onClick={() => onPick(proto.kind)}>
-              {proto.kind}
-              <span className="badge">{proto.engine === 'fig' ? `${proto.parts.length} 部件` : proto.engine}</span>
-            </button>
-          </li>
+          <div
+            key={proto.kind}
+            className={proto.kind === kind ? 'item on' : 'item'}
+            data-testid={`asset-${proto.kind}`}
+            role="button"
+            tabIndex={0}
+            onClick={() => onPick(proto.kind)}
+            onDoubleClick={() => onProtoRename(proto.kind)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onPick(proto.kind);
+            }}
+            title={`${proto.kind} · ${proto.engine === 'fig' ? `${proto.parts.length} 部件` : proto.engine}（双击重命名）`}
+          >
+            <span className="dot" style={{ background: proto.engine === 'fig' ? '#5b7fae' : '#8f7fc0' }} />
+            {proto.kind}
+            <span className="tag">{proto.engine === 'fig' ? `${proto.parts.length}p` : proto.engine}</span>
+          </div>
         ))}
-        {(scene?.prototypes.length ?? 0) === 0 ? <li className="muted">这个工程还没有素材</li> : null}
-      </ul>
+        {(scene?.prototypes.length ?? 0) === 0 ? <p className="note">这个工程还没有素材</p> : null}
+      </div>
+      {/* 三件事：新建一份、复制一份、删一份（draw 的 .btns） */}
       <div className="btns">
-        <button type="button" className="btn" data-testid="paint-proto-dup" title="复制这份素材（目录一起复制，选中副本）" disabled={kind === null} onClick={() => onProtoDup(kind)}>
+        <button type="button" data-testid="paint-add-proto" title="新建素材：空白原型（0 骨 0 部件）" onClick={onNewProto}>
+          新建
+        </button>
+        <button type="button" data-testid="paint-proto-dup" disabled={kind === null} title="复制当前素材（目录一起复制，选中副本）" onClick={() => onProtoDup(kind)}>
           复制
         </button>
-        <button type="button" className="btn" data-testid="paint-proto-rename" title="重命名这份素材（目录与登记表同名）" disabled={kind === null} onClick={() => onProtoRename(kind)}>
-          重命名…
-        </button>
-        <button type="button" className="btn btn--danger" data-testid="paint-proto-delete" title={count <= 1 ? '至少留一份素材' : '删除这份素材（目录一起删除）'} disabled={kind === null || count <= 1} onClick={() => onProtoDelete(kind)}>
+        <button type="button" data-testid="paint-proto-delete" disabled={kind === null || count <= 1} title={count <= 1 ? '至少留一份素材' : '删除当前素材（目录一起删除）'} onClick={() => onProtoDelete(kind)}>
           删除
-        </button>
-      </div>
-      <h2>所属工程</h2>
-      <p className="muted" data-testid="paint-project">
-        {state.root ?? '—'}
-      </p>
-      <div className="btns">
-        <button type="button" className="btn" data-testid="paint-new" title="新建工程：开一个空工程（再自己建素材）" onClick={onNewProject}>
-          新建工程
-        </button>
-        <button type="button" className="btn" data-testid="paint-open" title="打开另一个工程（目录选择）" onClick={onOpenProject}>
-          打开…
         </button>
       </div>
     </>

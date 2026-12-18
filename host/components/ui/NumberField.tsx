@@ -16,6 +16,13 @@ export interface NumberFieldProps {
   readonly unit?: string;
 }
 
+/** 显示用：最多两位小数、去掉尾零（45.9301686945106 → 45.93，320 → 320）。 */
+function fmt(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  const r = Math.round(n * 100) / 100;
+  return String(r);
+}
+
 export function NumberField({ value, onCommit, step = 0.1, min, label, testId, unit }: NumberFieldProps) {
   // 草稿只活在这一个 input 元素上：ref 里存一份，commit 同步清空，blur 再进来就没事可做。
   const draft = useRef<string | null>(null);
@@ -31,17 +38,19 @@ export function NumberField({ value, onCommit, step = 0.1, min, label, testId, u
   };
 
   return (
-    <span className="num">
+    // width:auto 是必须的：draw 的 `.row span`（part-lab.css 87）把行内每个 span 定死 52px，
+    // 不显式覆盖的话四个数值框会被压成小方块，字母 x/w 挤到框外。
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flex: '1 1 0', minWidth: 0, width: 'auto' }}>
       <input
         // key 跟着外部值走：外部变了就换一个干净的 input，避免和正在输入的 draft 打架
         key={`${label ?? ''}:${value}`}
         type="number"
         inputMode="decimal"
-        className="num__v"
         aria-label={label}
         data-testid={testId}
-        defaultValue={String(value)}
+        defaultValue={fmt(value)}
         step={step}
+        style={{ width: '100%', minWidth: 0 }}
         onChange={(event) => {
           draft.current = event.target.value;
         }}
@@ -53,11 +62,15 @@ export function NumberField({ value, onCommit, step = 0.1, min, label, testId, u
           }
           if (event.key === 'Escape') {
             draft.current = null;
-            event.currentTarget.value = String(value);
+            event.currentTarget.value = fmt(value);
           }
         }}
       />
-      {unit === undefined ? null : <span className="num__u">{unit}</span>}
+      {/* 单位必须 `width:auto`：draw 的 `.row span{width:52px;flex:none}` 是给标签列的，
+          单位写成裸 span 会被撑成 52px，一个 `.row` 里四个数值框就全被挤成小白块。 */}
+      {unit === undefined ? null : (
+        <span style={{ width: 'auto', flex: 'none', fontSize: 9.5, color: '#6d7887' }}>{unit}</span>
+      )}
     </span>
   );
 }

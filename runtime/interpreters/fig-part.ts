@@ -175,11 +175,15 @@ export type PartEdit =
   | { readonly k: 'strokeCreate'; readonly id: string; readonly strokes: readonly Stroke[]; readonly bone: string | null; readonly layer?: string; readonly name?: string }
   /** 橡皮落盘（M2-03）：整表替换剩余笔迹；擦空的手绘实例删块、几何实例丢 `strokes`。 */
   | { readonly k: 'strokeErase'; readonly part: string; readonly strokes: readonly Stroke[] }
+  /** 一次拖动擦到多件：按表逐件擦除并原子提交，擦空的手绘实例一并删块（一步撤销）。 */
+  /** 精细橡皮：按顺序给部件追加擦除掩码笔（挖洞），可一次拖动原子写入多个部件。 */
+  | { readonly k: 'strokeCutAll'; readonly edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[] }
+  | { readonly k: 'strokeEraseAll'; readonly edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[] }
   /** 删整块部件（素材内的一个实例）；模型里点集 / 面 / 线随部件一起消失。 */
   | { readonly k: 'partDelete'; readonly part: string };
 
 export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
-  if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd' || edit.k === 'strokeErase') return strokeEditOf(proto, edit);
+  if (edit.k === 'strokeCreate' || edit.k === 'strokeAdd' || edit.k === 'strokeErase' || edit.k === 'strokeEraseAll' || edit.k === 'strokeCutAll') return strokeEditOf(proto, edit);
   if (edit.k === 'partAdd') return addPartOf(proto, edit);
   if (edit.k === 'rename') return renameOf(proto, edit);
   if (edit.k === 'partAlpha') return partAlphaOf(proto, edit);
@@ -268,16 +272,14 @@ interface EditableShape {
   readonly paint: ShapePaint;
 }
 
-/** 点编辑的共同前置：必须是显式点集、不能带自转（盒中心同时是旋转轴）。 */
+/** 点编辑的共同前置：必须是显式点集（path / 紧凑矩形拒绝）。自转 `rot` 保留不烘焙——
+ * 点集仍是权威，世界点 = 原始点绕支点转过 rot，编辑在原始点空间做，命中 / 拖点由 handles 正反变换。 */
 function editableShapeOf(proto: FigProto, partId: string): EditableShape {
   const index = proto.parts.findIndex((part) => part.id === partId);
   if (index < 0) throw new Error(`原型里没有部件 "${partId}"`);
   const target = proto.parts[index]!;
   if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
     throw new Error(`部件 "${partId}" 没有可编辑的最终点集：先把紧凑矩形展开成 points`);
-  }
-  if ((target.rot ?? 0) !== 0) {
-    throw new Error(`部件 "${partId}" 带自转：点一动包围盒中心就动，先归零自转再改点`);
   }
   return { index, paint: target.paint };
 }

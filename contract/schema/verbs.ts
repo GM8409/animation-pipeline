@@ -30,6 +30,15 @@ export type SeedGroup = SeedPair['group'];
  * 所以"这是谁生出来的"只能写在出生那一条上。没有它，id 就只是个字符串，
  * 渲染时无从知道该调哪份素材——这是 B0 的 demo 留下的真缺口（change.log #014）。
  */
+/** 渐入 / 渐出过渡：贴着存在区间的左 / 右端，`dur` 是它占用的真实时间。 */
+export const FadeParamsSchema = z
+  .object({
+    dur: z.number().finite().positive('渐入/渐出时长必须大于 0'),
+    opacity: z.tuple([z.number(), z.number()]).optional(),
+  })
+  .strict();
+export type FadeParams = z.infer<typeof FadeParamsSchema>;
+
 export const AppearParamsSchema = z
   .object({
     proto: z.string().min(1, 'proto 不能为空：实例必须说清楚自己由哪个原型生出来'),
@@ -38,8 +47,16 @@ export const AppearParamsSchema = z
     /** 出生尺寸（局部）。fig 由几何决定、忽略它；程序化原型拿它当"给定的盒子"。 */
     w: z.number().nonnegative().optional(),
     h: z.number().nonnegative().optional(),
-    /** 透明度从 → 到。不写就是"直接 1"，入场没有淡入。 */
+    /** 整体等比缩放（出生时一次性给定，围绕实例原点缩放；不写 = 1）。 */
+    scale: z.number().positive('scale 必须大于 0').optional(),
+    /** 整体旋转（度，屏幕 y 向下顺时针为正，围绕实例原点；不写 = 0）。 */
+    rot: z.number().optional(),
+    /** 旧数据的入场透明度：读取时由 `normalizeClip` 迁进 `enter`，新写不再产生。 */
     opacity: z.tuple([z.number(), z.number()]).optional(),
+    /** 渐入过渡：贴存在左端；不写 = 硬出现（瞬时满透明度）。 */
+    enter: FadeParamsSchema.optional(),
+    /** 渐出过渡：贴存在右端；不写 = 存在区间走完即消失。 */
+    exit: FadeParamsSchema.optional(),
     /**
      * 视差层（arch-3 F2 第 4 条 / R5）：`0` = 不跟镜头动，`1` = 完全跟随。不写就是 1。
      * **不进世界盒、不进 z 序**：它只在 world→screen 的最后一步乘，所以同一 t 的盒子与它无关。
@@ -114,7 +131,21 @@ export const MoveParamsSchema = z
   })
   .strict();
 
+/**
+ * `vanish`：退场 / 消失（D7 的第八个动词，与 `appear` 是一对）。
+ *
+ * 只收 `opacity`：不写就按 `[1, 0]` 淡出；淡出结束（`at + dur`）实例不再在场，
+ * 不再进 `frameAt().instances`，也点不中。`edit: true` 时视为未发生（D11），
+ * 否则编辑态看不见已经被收掉的实例。
+ */
+export const VanishParamsSchema = z
+  .object({
+    opacity: z.tuple([z.number(), z.number()]).optional(),
+  })
+  .strict();
+
 export type AppearParams = z.infer<typeof AppearParamsSchema>;
+export type VanishParams = z.infer<typeof VanishParamsSchema>;
 export type MoveParams = z.infer<typeof MoveParamsSchema>;
 
 /**
@@ -221,11 +252,12 @@ export type PointParams = z.infer<typeof PointParamsSchema>;
 /**
  * 已实现的通用动词 → 参数 schema。
  *
- * 表外只剩 `vanish`（淡出是 `appear` 的 `opacity` 反向，不是第八个动词，D7），
- * 所以它不被求值，也不算"坏文档"（见 `runtime/evaluate.ts` 的 pending）。
+ * `vanish` 与 `appear` 成对：前者管收场、后者管出生。表外动作（素材自定义能力）
+ * 仍不被求值，记进账本的 `pending`（见 `runtime/evaluate.ts`）。
  */
 export const IMPLEMENTED_VERBS = {
   appear: AppearParamsSchema,
+  vanish: VanishParamsSchema,
   move: MoveParamsSchema,
   morph: MorphParamsSchema,
   type: TypeParamsSchema,

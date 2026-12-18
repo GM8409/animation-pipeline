@@ -1,7 +1,6 @@
 // 显示 / 视图坞：draw 的 `dock-view`（其他图层、坐标轴、网格、实色预览）。
 //
-// 这四项是"人此刻怎么看"，不进 proto、不进 clip。当前素材页只有网格与坐标轴有对应；
-// 其他图层 / 实色预览还没有消费者，先如实禁用，不摆空开关。
+// 这四项是"人此刻怎么看"，不进 proto、不进 clip。其他图层关掉后画布只画当前层并只命中当前层。
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 
 export type PaintShow = {
@@ -9,48 +8,57 @@ export type PaintShow = {
   readonly axes: boolean;
   readonly others: boolean;
   readonly solid: boolean;
-  /** M3-10 日志：勾上就显示只读日志坞（draw 视图菜单里的「日志」）。 */
-  readonly log: boolean;
+  /** 摄像机幕布：勾上后，只有选中摄像机时才压暗框外。 */
+  readonly cameraMask: boolean;
 };
 
 export function ViewDock({
   show,
   onShow,
-  edit = false,
+  camera = false,
 }: {
   readonly show: PaintShow;
   readonly onShow: (next: PaintShow) => void;
-  /** ⑩ 编辑态强制半透明：实色勾选框禁用（框保留不删）。 */
+  /** 保留给调用方兼容；实色预览在编辑态也可勾选（draw 同口径）。 */
   readonly edit?: boolean;
+  /** 剪辑区才挂摄像机幕布选项（素材台面没有摄像机）。 */
+  readonly camera?: boolean;
 }) {
   return (
     <DockFrame id="view" title="显示 / 视图">
+      {/* 勾选照 draw 的 `.row`：一行一项，check + 字，不做多列网格 */}
       <label className="row">
-        <span className="muted">其他图层</span>
-        <input type="checkbox" data-testid="paint-show-others" checked={show.others} disabled title="这份素材还没有图层：不假装有" onChange={() => undefined} />
+        <input type="checkbox" data-testid="paint-show-others" checked={show.others} title="关掉后只显示当前图层（其余图层既看不见也点不到）" onChange={() => onShow({ ...show, others: !show.others })} />
+        <span>其他图层</span>
       </label>
       <label className="row">
-        <span>坐标轴</span>
         <input type="checkbox" data-testid="paint-show-axes" checked={show.axes} onChange={() => onShow({ ...show, axes: !show.axes })} />
+        <span>坐标轴</span>
       </label>
       <label className="row">
-        <span>网格</span>
         <input type="checkbox" data-testid="paint-show-grid" checked={show.grid} onChange={() => onShow({ ...show, grid: !show.grid })} />
+        <span>网格</span>
       </label>
+      {camera ? (
+        <label className="row">
+          <input
+            type="checkbox"
+            data-testid="paint-show-camera-mask"
+            checked={show.cameraMask}
+            onChange={() => onShow({ ...show, cameraMask: !show.cameraMask })}
+          />
+          <span style={{ width: 'auto', whiteSpace: 'nowrap' }}>摄像机幕布</span>
+        </label>
+      ) : null}
       <label className="row">
-        <span>日志</span>
-        <input type="checkbox" data-testid="paint-show-log" checked={show.log} onChange={() => onShow({ ...show, log: !show.log })} />
-      </label>
-      <label className="row">
-        <span>实色预览</span>
         <input
           type="checkbox"
           data-testid="paint-show-solid"
           checked={show.solid}
-          disabled={edit}
-          title={edit ? '编辑态强制半透明，实色预览不可用' : '实色预览：全部实例满不透明'}
+          title="实色预览：全部实例满不透明"
           onChange={() => onShow({ ...show, solid: !show.solid })}
         />
+        <span>实色预览</span>
       </label>
     </DockFrame>
   );

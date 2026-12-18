@@ -22,12 +22,14 @@ export function useCanvasZoom(
       const rect = el.getBoundingClientRect();
       const px = event.clientX - rect.left;
       const py = event.clientY - rect.top;
-      viewRef.current = zoomAt(viewRef.current ?? fit, event.deltaY < 0 ? 1.1 : 1 / 1.1, px, py);
+      // 绘画台照 draw `interact/index.js` 的滚轮：不夹最小 / 最大层级，放大缩小都不设限。
+      viewRef.current = zoomAt(viewRef.current ?? fit, event.deltaY < 0 ? 1.1 : 1 / 1.1, px, py, null);
       repaint();
     };
     const double = (): void => {
       // 编辑态的双击归"边上加点"（React 的 onDoubleClick），不把视图打回适配。
       if (edit) return;
+      fitRef.current = null; // 双击 = 重新适配当前范围（内容变了也居中）
       viewRef.current = null;
       repaint();
     };

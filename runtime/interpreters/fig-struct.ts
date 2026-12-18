@@ -4,9 +4,10 @@
 // 与"怎么画"分开读——这里不碰 raster，只算坐标与角度。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import round4 from '../round.ts';
-import { DEG, IDENTITY_FRAME, framesOf } from './fig-frames.ts';
+import { DEG, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
-import { normalizeWeights } from './fig-skin.ts';
+import { appendBindsOf, boundBoneIdsOf, withoutBonesOf } from './fig-chain.ts';
+import { CONNECTED_EPS, defaultRootLenOf } from './fig-child.ts';
 
 /**
  * 换父骨（B8d1）：改 `parent`，**保住世界姿态**——骨自己与它的末端在世界里一格都不动。
@@ -88,63 +89,33 @@ function inTreeOrder(bones: FigProto['bones']): FigProto['bones'] {
  *
  * 抄 draw 的两条，第三条是契约给的现成答案：
  * 1. **有子骨先拒**（原话"这根骨还有子骨，先删子骨"）——留下悬空子骨比拒绝更难查；
- * 2. **绑定依附骨头**：删骨时把挂在它上面的部件解绑（2026-12-12 起绑定只在原型上，
+ * 2. **绑定依附骨头**：删骨时把挂在它上面的部件关系摘掉（2026-12-12 起绑定只在原型上，
  *    见 `part.bone`；clip 侧只剩 `pose:<骨>` 轨道要清，那是调用方的事）；
- * 3. **部件解绑成无骨**，几何精确保持：`part.bone` 本来就允许为空（"空 = 按实例局部坐标画"，
- *    `frameOfPart` 返回 `IDENTITY_FRAME`），所以把 `box` 从骨静息局部换算到实例局部、
- *    朝向存进 `part.rot` 即可——解绑后**不再跟任何骨动**，与 draw 的 `unbind` 同义。
- *    （B8d4 第一版写的是"改挂父骨"，那是错的：父骨一转部件还会跟着转，等于没解绑。）
+ * 3. **几何一个数都不动**：2026-12-18 脱钩后几何始终存静息原型空间，删骨 / 解绑只摘
+ *    `bone / binds / wts`；多骨部件删掉其中一根时保留其余关系。
  */
 export function deleteBoneOf(proto: FigProto, boneId: string): FigProto {
   const bone = proto.bones.find((item) => item.id === boneId);
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   const kids = proto.bones.filter((item) => item.parent === boneId);
   if (kids.length > 0) throw new Error(`骨 "${boneId}" 还有子骨（${kids.map((k) => k.id).join('、')}），先删子骨`);
-  const parts = proto.parts.map((part) => {
-    if (part.bone === boneId) return rebind(proto, part, null);
-    return dropBoneWeights(part, boneId);
-  });
+  const drop = new Set([boneId]);
+  const parts = proto.parts.map((part) => (boundBoneIdsOf(part).includes(boneId) ? withoutBonesOf(part, drop) : part));
   return { ...proto, bones: proto.bones.filter((item) => item.id !== boneId), parts };
 }
 
-/** 删骨 / 解绑关系：把该骨从 `binds` 与 `wts` 同步摘掉，剩余权重重新归一。 */
-function dropBoneWeights(part: Part, boneId: string): Part {
-  const binds = part.binds?.filter((id) => id !== boneId);
-  const hadBinds = part.binds !== undefined && binds !== undefined && binds.length !== part.binds.length;
-  let wts = part.wts;
-  let changed = hadBinds;
-  if (wts !== undefined) {
-    let any = false;
-    wts = wts.map((weights) => {
-      if (weights === null) return null;
-      const kept = normalizeWeights(weights.filter((weight) => weight.bone !== boneId));
-      if (kept.length !== weights.length) changed = true;
-      if (kept.length > 0) any = true;
-      return kept.length > 0 ? kept : null;
-    });
-    if (!any) wts = undefined;
-  }
-  if (!changed) return part;
-  const next: Part = { ...part };
-  if (binds === undefined || binds.length === 0) delete next.binds;
-  else next.binds = binds;
-  if (wts === undefined) delete next.wts;
-  else next.wts = wts;
-  return next;
-}
-
 /**
- * 绑 / 解绑一个部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`boneId` 为 null = 解绑。
+ * 绑 / 解绑一个部件（draw 的 `shape.binds` 的对象态绑定）：`boneId` 为 null = 整件解绑。
  *
- * 这条是**素材**的编辑——画素材的人从画实例到出素材，不知道视频剪辑存在；绑定写在
- * `proto.json`，剪辑侧不参与（用户第 4 次强调的职责线，替换 `arch-1.6:53` 的旧口径）。
+ * 这条是**素材**的编辑——绑定写在 `proto.json`，剪辑侧不参与。
+ * 2026-12-18 脱钩后绑定**只写关系**：几何 / `rot` / `pivot` 一个数都不动，姿态变形全在渲染期算。
  *
- * 几何一格不动：draw 的 bind 不改变外观，我们的 box 存在骨局部坐标里，换骨等于换坐标系。
- * 反算方式与 `reparentOf` 同一条——世界位置之差按新骨的静息角转回局部，朝向差额记进
- * `part.rot`（`drawFig` 是"骨帧 → 缩放 → 绕 box 中心自转"，所以转中心也能精确保持）。
- *
- * **一个实例只许绑一根骨**（2026-12-13 用户拍板）：看的是基准骨 `part.bone`，`binds` 只是
- * “刷过哪些骨的影响”。已绑 `A` 再点 `B` 抛“绑定失败：暂不支持绑定多骨”，换骨须先解绑。
+ * **多骨绑定（2026-12-13 口径，2026-12-17 修正单骨实现）**：
+ *   · 未绑过 → 首次绑定：只写 `bone`，显式点集补 `binds:[骨]` 与全刚体权重基线；
+ *   · 已绑过 → **追加关系**：同一条骨链（互为祖先/后代）就把新骨加进 `binds`，
+ *     主骨 `part.bone` 不换、几何不动、已有 `wts` 一个数都不动；
+ *   · 分属两支的兄弟子骨 → `appendBindsOf` 直接抛「不在同一条骨链上」，原 proto 不动。
+ * `boneId` 为 null 才整件清掉 `bone / binds / wts`（几何留在原地）。
  */
 export function bindPartOf(proto: FigProto, partId: string, boneId: string | null): { proto: FigProto; bone: string } {
   const part = proto.parts.find((item) => item.id === partId);
@@ -152,33 +123,28 @@ export function bindPartOf(proto: FigProto, partId: string, boneId: string | nul
   if (boneId !== null && !proto.bones.some((item) => item.id === boneId)) {
     throw new Error(`原型里没有骨 "${boneId}"`);
   }
-  if ((part.bone ?? null) === boneId) return { proto, bone: boneId ?? '' };
-  // 单骨绑定只看**基准骨**（`part.bone`）：`binds` 是“刷过哪些骨的影响”，刷过第二根不算又绑了一根。
-  if (boneId !== null && part.bone !== undefined) {
-    throw new Error(`绑定失败：暂不支持绑定多骨（此实例已绑在 ${part.bone} 上，先「取消绑定」再换骨）`);
+  const existing = boundBoneIdsOf(part);
+  if (boneId === null) {
+    if (existing.length === 0) return { proto, bone: '' };
+    const cleared = withoutBonesOf(part, new Set(existing));
+    return { proto: { ...proto, parts: proto.parts.map((item) => (item.id === partId ? cleared : item)) }, bone: '' };
   }
-  const parts = proto.parts.map((item) => {
-    if (item.id !== partId) return item;
-    const next = rebind(proto, item, boneId);
-    // 换基准骨等于换坐标系：旧权重表按旧骨写，留着会把点按不存在的参照系变形。
-    // 绑定是关系，权重是结果；新关系必须同时铺一层全刚体基线（draw 的 `rigidWeightsOf`）。
-    if (next.paint.type !== 'shape' || next.paint.path !== undefined || next.paint.points === undefined) return next;
-    if (boneId === null) return next;
-    const binds = [boneId];
-    const w = round6(1 / binds.length);
-    return {
-      ...next,
-      binds,
-      wts: next.paint.points.map(() => binds.map((bone) => ({ bone, w }))),
+  if (existing.includes(boneId)) return { proto, bone: boneId };
+  if (existing.length > 0) {
+    // 已绑过：追加同链骨，保留主骨与几何；跨分支由 `appendBindsOf` 整批拒绝。
+    return { proto: appendBindsOf(proto, partId, [boneId]), bone: boneId };
+  }
+  // 首次绑定：只写关系，几何留在静息原型空间；显式点集补全刚体基线。
+  let bound: Part = { ...part, bone: boneId };
+  if (part.paint.type === 'shape' && part.paint.path === undefined && part.paint.points !== undefined) {
+    bound = {
+      ...bound,
+      binds: [boneId],
+      wts: part.paint.points.map(() => [{ bone: boneId, w: 1 }]),
     };
-  });
-  return { proto: { ...proto, parts }, bone: boneId ?? '' };
+  }
+  return { proto: { ...proto, parts: proto.parts.map((item) => (item.id === partId ? bound : item)) }, bone: boneId };
 }
-
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
-
-/** 默认骨长（原型单位）：与 `fig.ts` 的 `NEW_BONE_LEN` 同一个顺手值（60）。 */
-const ROOT_LEN = 60;
 
 /** 新骨 id：`bone<N>`，跳过已占用的（不复用已删 id：旧姿态块会跟错骨，与 `fig.ts` 同一条）。 */
 function nextBoneId(proto: FigProto): string {
@@ -203,7 +169,7 @@ export function addRootOf(proto: FigProto, at?: { readonly x: number; readonly y
   const n = proto.bones.length;
   const x = at?.x ?? (n % 4) * 24;
   const y = at?.y ?? Math.floor(n / 4) * 24;
-  const born = { id: nextBoneId(proto), parent: null, x, y, ang: 90, len: ROOT_LEN };
+  const born = { id: nextBoneId(proto), parent: null, x, y, ang: 90, len: defaultRootLenOf(proto) };
   return { proto: { ...proto, bones: inTreeOrder([...proto.bones, born]) }, bone: born.id };
 }
 
@@ -305,67 +271,14 @@ export function reparentAllOf(
   return { proto: out, bone: ids[0] ?? '' };
 }
 
-/** 换一块几何的参照骨：世界位置与朝向保持，`box` 改写、朝向差额记进 `rot`。 */
-function rebind(proto: FigProto, part: Part, boneId: string | null): Part {
-  const unit = proto.unit ?? 1;
-  const rest = framesOf(proto, undefined);
-  const from = part.bone === undefined ? IDENTITY_FRAME : rest.get(part.bone);
-  if (from === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
-  const to = boneId === null ? IDENTITY_FRAME : rest.get(boneId);
-  if (to === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
-
-  const { x, y, w, h } = part.box;
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  // 新 box 中心 = R(旧角−新角)·旧中心 + R(−新角)·(旧原点−新原点)/unit
-  const delta = (from.ang - to.ang) * DEG;
-  const dx = (from.x - to.x) / unit;
-  const dy = (from.y - to.y) / unit;
-  const back = -to.ang * DEG;
-  const tx = dx * Math.cos(back) - dy * Math.sin(back);
-  const ty = dx * Math.sin(back) + dy * Math.cos(back);
-  const nx = cx * Math.cos(delta) - cy * Math.sin(delta) + tx;
-  const ny = cx * Math.sin(delta) + cy * Math.cos(delta) + ty;
-  const rot = round6((part.rot ?? 0) + (from.ang - to.ang));
-
-  const { bone: _dropped, binds: _binds, wts: _wts, rot: _rot, ...rest0 } = part;
-
-  // 有最终点集：点集和 box 必须一起换参照系。只改 box 不改点，会立刻变成
-  // "画在旧骨那里、选中框在新骨这里"；点集做过与 box 同一个仿射后，box 再从点集派生。
-  if (part.paint.type === 'shape' && part.paint.points !== undefined) {
-    const cos = Math.cos(delta);
-    const sin = Math.sin(delta);
-    const points = part.paint.points.map(([px, py]): [number, number] => [
-      round6(px * cos - py * sin + tx),
-      round6(px * sin + py * cos + ty),
-    ]);
-    const xs = points.map(([px]) => px);
-    const ys = points.map(([, py]) => py);
-    const box = {
-      x: Math.min(...xs),
-      y: Math.min(...ys),
-      w: Math.max(...xs) - Math.min(...xs),
-      h: Math.max(...ys) - Math.min(...ys),
-    };
-    return {
-      ...rest0,
-      ...(boneId === null ? {} : { bone: boneId }),
-      box,
-      paint: { ...part.paint, points },
-      // 点已经转过 delta，`rot` 是"点集相对新盒"的自转，保持原值；再加 delta 会转两遍。
-      ...(part.rot === undefined ? {} : { rot: part.rot }),
-    };
-  }
-
-  return {
-    ...rest0,
-    ...(boneId === null ? {} : { bone: boneId }),
-    box: { x: round6(nx - w / 2), y: round6(ny - h / 2), w, h },
-    ...(rot === 0 ? {} : { rot }),
-  };
-}
-
-export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len: number, pose: Pose): { proto: FigProto; bone: string } {
+/** 拖骨末端的纯骨结构结果：改本骨 ang/len，并把刚好接在旧末端的直接子骨挪到新末端。 */
+function tipBonesOf(
+  proto: FigProto,
+  boneId: string,
+  worldAng: number,
+  len: number,
+  pose: Pose,
+): FigProto['bones'] {
   const bone = proto.bones.find((item) => item.id === boneId);
   if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
   if (!Number.isFinite(len) || len < 0) throw new Error(`骨长必须是有限非负数，收到 ${len}`);
@@ -381,15 +294,63 @@ export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len
   const parentRest = bone.parent === null ? 0 : (rest.get(bone.parent)?.ang ?? 0);
   const ang = restWorld - parentRest;
 
-  const bones = proto.bones.map((item) => {
+  return proto.bones.map((item) => {
     if (item.id === boneId) return { ...item, ang, len };
-    // 与改骨长同一条规矩：只有**刚好接在旧末端**的直接子骨跟着走。
-    // 局部坐标下这件事与父角无关（x = 旧长度、y = 0），不会因为祖宗转过角就认错。
-    if (item.parent === boneId && Math.abs(item.x - bone.len) < 1e-6 && Math.abs(item.y) < 1e-6) {
-      return { ...item, x: len, y: 0 };
+    // 与改骨长同一条规矩（draw `syncConnectedChildren`：容差 5e-4、回写 round4）：
+    // 只有**刚好接在旧末端**的直接子骨跟着走。局部坐标下这件事与父角无关
+    // （x ≈ 旧长度、y ≈ 0），不会因为祖宗转过角就认错。
+    if (item.parent === boneId && Math.abs(item.x - bone.len) < CONNECTED_EPS && Math.abs(item.y) < CONNECTED_EPS) {
+      return { ...item, x: round4(len), y: 0 };
     }
     return item;
   });
+}
+
+export function dragTipOf(proto: FigProto, boneId: string, worldAng: number, len: number, pose: Pose): { proto: FigProto; bone: string } {
+  const bones = tipBonesOf(proto, boneId, worldAng, len, pose);
+  // 几何存静息世界：装配态改静息骨只动骨架，绑定件不再需要换算局部坐标。
+  return { proto: { ...proto, bones }, bone: boneId };
+}
+
+/**
+ * 拖骨起点（draw 的 `dragBoneOrigin`，编辑·骨）：
+ * - 根骨：直接改根骨静息位置；
+ * - 子骨：把**父骨末端**拖到指针处（改父骨 ang/len），本骨起点贴回父骨新末端（`x = p.len, y = 0`）。
+ * 同样只动骨架，已绑定实例世界几何不动。
+ */
+export function dragOriginOf(
+  proto: FigProto,
+  boneId: string,
+  worldX: number,
+  worldY: number,
+): { proto: FigProto; bone: string } {
+  const bone = proto.bones.find((item) => item.id === boneId);
+  if (bone === undefined) throw new Error(`原型里没有骨 "${boneId}"`);
+  if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) {
+    throw new Error(`骨起点坐标必须是有限数，收到 (${String(worldX)}, ${String(worldY)})`);
+  }
+  const unit = proto.unit ?? 1;
+  if (bone.parent === null) {
+    const bones = proto.bones.map((item) =>
+      item.id === boneId ? { ...item, x: round4(worldX / unit), y: round4(worldY / unit) } : item,
+    );
+    return { proto: { ...proto, bones }, bone: boneId };
+  }
+  const parent = proto.bones.find((item) => item.id === bone.parent);
+  if (parent === undefined) throw new Error(`骨 "${boneId}" 的父 "${bone.parent}" 不存在`);
+  const rest = framesOf(proto, undefined);
+  const pf = rest.get(parent.id);
+  if (pf === undefined) throw new Error(`父骨 "${parent.id}" 没有静息帧`);
+  const dx = worldX - pf.x;
+  const dy = worldY - pf.y;
+  const worldAng = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const len = Math.max(0.02, Math.hypot(dx, dy) / unit);
+  const parentBones = tipBonesOf(proto, parent.id, worldAng, len, undefined);
+  const parentNow = parentBones.find((item) => item.id === parent.id);
+  if (parentNow === undefined) throw new Error(`父骨 "${parent.id}" 没有变换`);
+  const bones = parentBones.map((item) =>
+    item.id === boneId ? { ...item, x: round4(parentNow.len), y: 0 } : item,
+  );
   return { proto: { ...proto, bones }, bone: boneId };
 }
 

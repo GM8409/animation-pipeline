@@ -3,7 +3,8 @@
 // 「实例属性」里那三行是同一件事的三种情况：空白素材没东西可改、没选部件给提示、选了就出 `PartBox`。
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { PartBox } from '../canvas/PartBox.tsx';
-import { CreateDock } from './CreateDock.tsx';
+import { CreateDock, BrushPanel } from './CreateDock.tsx';
+import { ObjectBoneDock } from './ObjectBoneDock.tsx';
 import type { PaintDocksProps } from './paint-docks-model.ts';
 
 export function ObjectDocks(props: PaintDocksProps) {
@@ -14,22 +15,44 @@ export function ObjectDocks(props: PaintDocksProps) {
     onPickPart: props.onPickPart,
     onBox: props.onBox,
   };
+  // 对象态单选一根骨（没选部件、非骨架态）：shape 坞切成「骨属性」（draw syncInspector 的 oneBone）。
+  const singleBone =
+    part === null
+    && (props.selBones?.length ?? 0) === 1
+    && props.skeleton !== true
+    && found.proto.engine === 'fig';
   return (
     <>
-      {props.hasPending === true || props.selectionDock != null ? null : (
+      {props.hasPending === true || props.selectionDock != null ? null : singleBone ? (
+        <DockFrame id="shape" title="骨属性">
+          <ObjectBoneDock
+            proto={found.proto}
+            path={found.path}
+            bone={props.selBones![0]}
+            onBone={props.onBone}
+            bindPickMode={props.bindPickMode}
+            onBindToggle={props.onBindToggle}
+            onRelBind={props.onRelBind}
+            onDeleteSelection={props.onDeleteSelection ?? (() => Promise.resolve(false))}
+          />
+        </DockFrame>
+      ) : (
         <DockFrame id="shape" title="实例属性">
-          <ul className="paint-list" data-testid="paint-part-list">
-            {found.proto.engine === 'fig'
-              ? found.proto.parts.map((item) => (
-                  <li key={item.id}>
-                    <button type="button" data-testid={`dock-part-${item.id}`} data-on={item.id === part ? '1' : '0'} onClick={() => d.onPickPart(item.id)}>
-                      {item.name ?? item.id}
-                      <span className="badge">{item.paint.type}</span>
-                    </button>
-                  </li>
-                ))
-              : null}
-          </ul>
+          {/* 部件清单照 draw 的 `.srow`（一行一块，选中变蓝）：以前是 `.paint-list > button`，
+              一个部件也画成一枚白底胶囊，看着像"按钮"而不是"这一块" */}
+          {/* 没选实例时列清单方便挑；选中后只留「名称」及以下属性，避免实例多时把整张坞撑长。 */}
+          {part === null && found.proto.engine === 'fig' && found.proto.parts.length > 0 ? (
+            <div data-testid="paint-part-list">
+              {found.proto.parts.map((item) => (
+                <div key={item.id} className="srow" data-testid={`dock-part-${item.id}`} role="button" tabIndex={0} onClick={() => d.onPickPart(item.id)} onKeyDown={(event) => { if (event.key === 'Enter') d.onPickPart(item.id); }}>
+                  <span className="sind" />
+                  <span className="sw" style={{ background: '#5b7fae' }} />
+                  <span className="nm">{item.name ?? item.id}</span>
+                  <span className="sty">{item.paint.type}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {found.proto.engine === 'fig' && found.proto.parts.length === 0 ? (
             <p className="note">
               空白素材：没有部件可改。加骨在骨架姿态「进入骨架编辑」；加部件属绘画工具组，未做。
@@ -71,9 +94,13 @@ export function ObjectDocks(props: PaintDocksProps) {
         onCancel={props.onCancelCreate}
         shapeAction={actions.createShape}
         boneAction={actions.createBoneChain}
-        brush={brush}
-        onBrushFinish={onBrushFinish}
       />
+      {brush === undefined ? null : (
+        <DockFrame id="brush" title="手绘">
+          <BrushPanel brush={brush} onFinish={onBrushFinish ?? (() => undefined)} />
+          <p className="note">对象态画完会新建一个手绘实例；进编辑态选中手绘 / 几何实例后继续画，笔迹会追加到它。切到「选择」会自动保存本批笔迹。</p>
+        </DockFrame>
+      )}
     </>
   );
 }

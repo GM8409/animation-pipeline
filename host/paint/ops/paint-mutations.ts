@@ -45,6 +45,23 @@ export function nextFaces(prev: readonly number[], face: number | null, additive
   return prev.includes(face) ? prev.filter((f) => f !== face) : [...prev, face];
 }
 
+/** 框选批量并入边：与单点 Shift 不同，重复命中的已选边保持选中（draw applyBoxSelect 同口径）。 */
+export function unionEdges(
+  prev: readonly (readonly [number, number])[],
+  next: readonly (readonly [number, number])[],
+): readonly (readonly [number, number])[] {
+  const out = [...prev];
+  for (const [a, b] of next) {
+    if (!out.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) out.push([a, b]);
+  }
+  return out;
+}
+
+/** 框选批量并入面：重复命中的已选面保持选中。 */
+export function unionFaces(prev: readonly number[], next: readonly number[]): readonly number[] {
+  return [...new Set([...prev, ...next])];
+}
+
 /** 写盘动作要的那几项：`useBoneEdit` 之外的 `editLive` / `endLive` 只在编辑态由草稿提供。 */
 type ActionBones = BoneEditHandle & {
   readonly editLive?: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
@@ -61,6 +78,14 @@ export function paintActions(current: string | null, bones: ActionBones) {
     onBone: (path: string, change: BoneEdit): Promise<boolean> | undefined => {
       if (current === null) return undefined;
       return bones.edit(current, change);
+    },
+    /** 影响半径等连续输入的实时版本：同一会话只占一步撤销，松手由 onBoneLiveEnd 结束。 */
+    onBoneLive: (path: string, change: BoneEdit, session: string): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return (bones.editLive ?? bones.edit)(current, change, session);
+    },
+    onBoneLiveEnd: (): void => {
+      bones.endLive?.();
     },
     /** 图层操作返回新加 / 复制的层 id（其余返回被操作的层 id），给侧栏选层用。 */
     onLayer: async (change: LayerEdit): Promise<string | null> => {
@@ -194,7 +219,7 @@ function partActions(current: string | null, bones: ActionBones) {
       if (current === null) return Promise.resolve(false);
       return bones.edit(current, { k: 'partDelete', part });
     },
-    /** 对象态删除选择集（选中坞 / Delete）：部件直接删、骨按整棵子树删，整批一次编辑。 */
+    /** 对象态删除选择集（选中坞 / Delete）：部件直接删、骨按所在整棵树（回到根）删，整批一次编辑。 */
     onDeleteSelection: (partIds: readonly string[], boneIds: readonly string[]): Promise<boolean> => {
       if (current === null || (partIds.length === 0 && boneIds.length === 0)) return Promise.resolve(false);
       return bones.edit(current, { k: 'selectionDelete', parts: partIds, bones: boneIds });
@@ -258,6 +283,18 @@ function brushActions(current: string | null, bones: ActionBones) {
       const out = await bones.editResult(current, { k: 'strokeErase', part, strokes });
       return out.ok;
     },
+    /** 对象态橡皮一次拖动扫过多件：整批一条 `strokeEraseAll`，一次写盘 / 一步撤销。 */
+    onEraseStrokesAll: async (edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[]): Promise<boolean> => {
+      if (current === null || edits.length === 0) return false;
+      const out = await bones.editResult(current, { k: 'strokeEraseAll', edits });
+      return out.ok;
+    },
+    /** 精细橡皮（可挖洞）：按顺序给扫过的部件追加擦除掩码，多件也原子提交。 */
+    onCutStrokesAll: async (edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[]): Promise<boolean> => {
+      if (current === null || edits.length === 0) return false;
+      const out = await bones.editResult(current, { k: 'strokeCutAll', edits });
+      return out.ok;
+    },
   };
 }
 
@@ -266,6 +303,16 @@ function deleteActions(current: string | null, bones: ActionBones) {
   return {
     onDeletePoint: (part: string, index: number): void => {
       if (current !== null) void bones.edit(current, { k: 'pointDelete', part, index });
+    },
+    /** 删除多个选中点：索引从大到小逐个落，避免前面的删除把后面的下标挤偏。 */
+    onDeletePoints: async (part: string, indices: readonly number[]): Promise<boolean> => {
+      if (current === null || indices.length === 0) return false;
+      const sorted = [...new Set(indices)].sort((a, b) => b - a);
+      for (const index of sorted) {
+        const out = await bones.editResult(current, { k: 'pointDelete', part, index });
+        if (!out.ok) return false;
+      }
+      return true;
     },
     onDeleteEdge: (part: string, edges: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'edgeDelete', part, edges });

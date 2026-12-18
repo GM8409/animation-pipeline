@@ -33,12 +33,17 @@ export function BonePanel({
   onDeleteBone,
   parts,
   onBindPart,
+  onUnbindBone,
   picked,
   nodes,
   onClearPose,
   addChildAction,
   deleteBoneAction,
   diag = null,
+  weight,
+  wtR = 0,
+  onBoneLive,
+  onBoneLiveEnd,
 }: BonePanelProps) {
   const behavior = poseBehaviorOf(clip, bone);
   const deg = degOf(behavior);
@@ -57,10 +62,9 @@ export function BonePanel({
         </p>
       )}
       {onClearPose === undefined ? null : (
-        <div className="my-4">
+        <div className="btns">
           <button
             type="button"
-            className="btn"
             data-testid="pose-reset"
             title="删掉这一段的全部姿态块（pose:<骨>），骨架回静息"
             onClick={onClearPose}
@@ -82,12 +86,17 @@ export function BonePanel({
           deleteBoneAction={deleteBoneAction}
           parts={parts}
           onBindPart={onBindPart}
+          onUnbindBone={onUnbindBone}
+          weight={weight}
+          wtR={wtR}
+          onBoneLive={onBoneLive}
+          onBoneLiveEnd={onBoneLiveEnd}
         />
       )}
       {/* 绑定入口只在素材侧（2026-12-12）：clip 里已经没有 `binds` 这个字段，
           剪辑侧不该为了绑一根骨去读骨架结构。 */}
       {status === undefined ? null : (
-        <p data-testid="props-status" className="note mt-6">
+        <p data-testid="props-status" className="note">
           {status}
         </p>
       )}

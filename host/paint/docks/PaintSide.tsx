@@ -1,20 +1,50 @@
-// B8e / B8f · 绘画台的侧栏：选择素材 / 图层管理器（这份素材的部件）
+// 绘画台的左侧副栏：外框照 draw 的 `aside.side.left`（`.panel-body` 内滚动），
+// 视图只有两个：素材清单 / 图层管理器（素材内部的部件树）。
 //
-// draw 的 `viewProjects`（选择素材）与 `viewLayers`（图层管理器）在这里。
-// B8f 起**骨树搬到右侧坞**（draw 的 `dock-rigtree`）：侧栏是"列东西"，坞是"改东西"，
-// 把可点的骨树塞在侧栏里，会让人分不清"选中"与"改结构"发生在哪一层。
+// 工程不在这里：整个 app 不列工程，新建 / 打开都在竖条上，工程只以文件夹形式出现。
 //
-// P2 再拆一层：两个视图各成一件（`PaintAssets` / `PaintLayers`），入参与两路分派在
-// `paint-side-model.ts`；这里只剩"挂哪个视图"。
+// 收起照 draw：底栏 `.panel-foot` 里一颗「收起 ‹」，收放由外层 `.leftdock.panel-closed` 决定
+// （滑到主侧栏底下 + 让出宽度），这一层不再自己 `hidden`。
 import { PaintLayers } from './PaintLayers.tsx';
 import { PaintAssets } from './PaintAssets.tsx';
+import { PaintClips } from './PaintClips.tsx';
 import { assetsOf, layersOf } from './paint-side-model.ts';
 import type { PaintSideProps } from './paint-side-model.ts';
 
+/** 底栏那句话照 draw 的 `SIDE_NOTE`：说清这一栏的常用手法，不用长句。 */
+const SIDE_NOTE = {
+  assets: '双击名字改名；点一行选中，再在画布上调',
+  layers: '拖动排序；整层不透明度在下面',
+  clips: '点一行进入片段；片段里可导入工程素材',
+} as const;
+
 export function PaintSide(props: PaintSideProps) {
+  const assets = assetsOf(props);
   return (
-    <section className="side" data-testid="paint-side" data-view={props.view}>
-      {props.view === 'assets' ? <PaintAssets {...assetsOf(props)} /> : <PaintLayers {...layersOf(props)} />}
-    </section>
+    <aside className="side left" data-testid="paint-side" data-view={props.view}>
+      <div className="panel-body">
+        {props.view === 'assets' ? <PaintAssets {...assets} /> : null}
+        {props.view === 'layers' ? <PaintLayers {...layersOf(props)} /> : null}
+        {props.view === 'clips' ? (
+          <PaintClips
+            state={props.state}
+            currentClipId={props.currentClipId}
+            enteredClipId={props.enteredClipId}
+            onPickClip={props.onPickClip}
+            onEnterClip={props.onEnterClip}
+            onExitClip={props.onExitClip}
+            selectedInstanceId={props.selectedInstanceId}
+            onSelectInstance={props.onSelectInstance}
+            onClearInstance={props.onClearInstance}
+          />
+        ) : null}
+      </div>
+      <div className="panel-foot">
+        <span className="panel-foot-note">{SIDE_NOTE[props.view]}</span>
+        <button type="button" className="panel-collapse" data-testid="paint-side-collapse" title="收起左栏（Ctrl+B）" onClick={props.onCollapse}>
+          收起 <span aria-hidden="true">‹</span>
+        </button>
+      </div>
+    </aside>
   );
 }

@@ -44,10 +44,18 @@ export function unapplyPoint(x: number, y: number, view: Viewport): { x: number;
 /**
  * 以指针为锚缩放：`(px,py)` 下面那个像素在缩放前后必须停在同一处。
  * 不做锚点的缩放（只改 `scale`）会让视图往左上角跑，人会觉得"滚一下画面就飞了"。
+ * `limit` 默认沿用剪辑页的 MIN/MAX；传 `null` = 不夹（draw 绘画台滚轮缩放无层级限制）。
  */
-export function zoomAt(view: Viewport, factor: number, px: number, py: number): Viewport {
-  const scale = clampScale(view.scale * factor);
-  if (scale === view.scale) return view;
+export function zoomAt(
+  view: Viewport,
+  factor: number,
+  px: number,
+  py: number,
+  limit: { readonly min: number; readonly max: number } | null = { min: MIN_SCALE, max: MAX_SCALE },
+): Viewport {
+  const raw = view.scale * factor;
+  const scale = limit === null ? raw : Math.min(Math.max(raw, limit.min), limit.max);
+  if (!Number.isFinite(scale) || scale <= 0 || scale === view.scale) return view;
   const world = unapplyPoint(px, py, view);
   return { scale, ox: px - world.x * scale, oy: py - world.y * scale };
 }

@@ -64,7 +64,6 @@ export function PoseChannels({ clip, instanceId, proto, bones, at, onPose, onCle
           <button
             key={bone.id}
             type="button"
-            className="btn"
             data-testid={`pose-channel-${bone.id}`}
             data-on={bone.id === picked ? '1' : undefined}
             onClick={() => setPicked(bone.id)}
@@ -82,7 +81,7 @@ export function PoseChannels({ clip, instanceId, proto, bones, at, onPose, onCle
             <button
               key={span.bid}
               type="button"
-              className="blockhead"
+              className="srow"
               data-testid={`pose-track-${span.bid}`}
               onClick={() => {
                 onSelectBid(span.bid);

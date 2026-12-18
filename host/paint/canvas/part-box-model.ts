@@ -25,17 +25,17 @@ export type PartBoxProps = {
   readonly onBox: (part: string, box: Box) => void;
   readonly onRadius: (part: string, radius: number) => void;
   readonly onStyle: (part: string, style: PartStyle) => void;
-  /** 平滑滑块（⑥）：拖动只进预览，松手一条 style 落盘；填色/描边/线宽不走这里。 */
-  readonly onStylePreview?: (part: string, style: { readonly tension?: number | null }) => void;
-  readonly onStyleCommit?: (part: string, style: { readonly tension?: number | null }) => void;
+  /** 滑杆预览（平滑 / 填充透明度）：拖动只进预览，松手一条 style 落盘；色板/色块/线宽不走这里。 */
+  readonly onStylePreview?: (part: string, style: PartStyle) => void;
+  readonly onStyleCommit?: (part: string, style: PartStyle) => void;
   /** 素材自带透明度（M3-07）：拖动中只改本地预览（不写盘）。 */
   readonly onAlpha?: (part: string, alpha: number) => void;
   /** 松手：把最终值写一次盘（一次编辑 = 一步撤销）。 */
   readonly onAlphaEnd?: (part: string, alpha: number) => void;
   readonly onRename: (part: string, name: string | null) => void;
   readonly onDelete: (part: string) => void;
-  /** 解除这块实例的绑定（draw `#unbindBtn`）：几何停在原处，不再跟姿态。 */
-  readonly onUnbind?: (part: string) => void;
+  /** 解除这块实例的绑定：`bone` 给了只断这一根；几何停在原处，不再跟姿态。 */
+  readonly onUnbind?: (part: string, bone?: string | null) => void;
   readonly deleteAction?: { readonly enabled: boolean; readonly reason: string };
   /** 对象态拆面拾取（M1-09）：进拾取后点这块上的面拆成新部件。 */
   readonly facePick?: string | null;

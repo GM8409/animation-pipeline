@@ -1,4 +1,6 @@
-// UI v2 · Field：标签列宽写死，只摆标签 + 控件，children 外面不再包东西
+// Field：一行「标签 + 控件」。
+// 2026-12-16 起直接用 draw 的 `.row`（`part-lab.css`：标签宽 52、字 12px、行距 7px），
+// 不再自己定标签列宽——一处定宽，所有坞里的字段就都跟着对齐。
 import type { ReactNode } from 'react';
 
 export interface FieldProps {
@@ -7,10 +9,10 @@ export interface FieldProps {
   readonly wide?: boolean;
 }
 
-export function Field({ label, children, wide }: FieldProps) {
+export function Field({ label, children }: FieldProps) {
   return (
-    <div className="field">
-      <span className={wide ? 'field__label field__label--wide' : 'field__label'}>{label}</span>
+    <div className="row">
+      <span>{label}</span>
       {children}
     </div>
   );

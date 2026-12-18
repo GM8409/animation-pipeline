@@ -64,10 +64,11 @@ export function boneTreeOf(proto: Prototype): readonly BoneNode[] {
   return proto.engine === 'fig' ? figTree(proto) : NO_TREE;
 }
 
-/** 一块部件的绑定：`bone` 空 = 没绑（按实例局部画，draw 的 `binds: null`）。 */
+/** 一块部件的绑定：`bone` 空 = 没绑（按实例局部画，draw 的 `binds: null`）；多骨时 `binds` 列全关系。 */
 export interface PartBind {
   readonly id: string;
   readonly bone: string | null;
+  readonly binds?: readonly string[];
 }
 
 const NO_PARTS: readonly PartBind[] = [];

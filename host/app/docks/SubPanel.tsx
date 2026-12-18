@@ -39,7 +39,7 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
           {live ? <span style={{ color: 'var(--warn)' }}> · 在播</span> : null}
         </strong>
         {onRemove === undefined ? null : (
-          <button type="button" className="btn btn--danger btn--sm" data-testid={`del-sub-${block.bid}`} onClick={() => onRemove(block.bid)}>
+          <button type="button" className="pop-btn" data-testid={`del-sub-${block.bid}`} onClick={() => onRemove(block.bid)}>
             删除
           </button>
         )}
@@ -47,7 +47,7 @@ export function SubPanel({ block, onPatch, onRemove, status, at }: SubPanelProps
       <Field label="文字">
         <textarea
           key={`${block.bid}:${block.text}`}
-          className="ta"
+          className="exp"
           data-testid={`sub-text-${block.bid}`}
           aria-label="字幕文字"
           rows={2}

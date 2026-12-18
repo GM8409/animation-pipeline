@@ -76,6 +76,26 @@ export function drawBonePreview(
   ctx.restore();
 }
 
+/** 逐点草稿已落点的小白点（与骨链预览同观感）；活头（hover）不算顶点，不画。 */
+export function drawDraftDots(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { readonly x: number; readonly y: number }[],
+  cam: Viewport,
+): void {
+  if (points.length === 0) return;
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#1b2029';
+  ctx.lineWidth = 1;
+  for (const point of points) {
+    ctx.beginPath();
+    ctx.arc(point.x * cam.scale + cam.ox, point.y * cam.scale + cam.oy, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** 吸附指示：draw `render.js:1552` 的 7px 空心圆，颜色同为 `#ffce6e`。 */
 export function drawSnapMark(
   ctx: CanvasRenderingContext2D,

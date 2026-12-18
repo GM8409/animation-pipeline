@@ -37,7 +37,15 @@ afterAll(async () => {
 
 const onDisk = (file: string): string => readFileSync(path.join(work, file), 'utf8');
 
-/** 一次删骨：扫全段 + 改原型（与 `useBoneDelete` 同一条路）。 */
+/**
+ * 一次删骨：扫全段 + 改原型（与已下线的剪辑页 `useBoneDelete` 同一条路，走 `editBoneOf` →
+ * `deleteBoneOf` 的单骨口径）。
+ *
+ * 这条测的是**非对象态**的单骨删骨（draw 的 `deleteBone`：有子骨拒、只删叶）——删叶 `fore`
+ * 后 `root/upper` 保留是它的正确行为。对象态选择集删骨走 draw 的 `deleteBoneTrees`
+ * （`boneTreeIds`：选中任意骨→回到根删整棵树），在 `runtime/interpreters/fig-delete.ts`，
+ * 回归见 `tests/unit/fig-struct-extra.test.ts` 与 `tests/behavior/test_paint_bone_select.py`。
+ */
 const drop = async (bone: string) => {
   const { scene, hashes } = await loadScene(target);
   const proto = findProto(scene, 'arm')!;

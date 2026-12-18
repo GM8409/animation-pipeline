@@ -21,34 +21,40 @@ export function BatchParent({ picked, nodes, path, onBone }: BatchParentProps) {
   const parents = new Set(nodes.filter((node) => self.has(node.id)).map((node) => node.parent));
   const current = parents.size === 1 ? ([...parents][0] ?? '') : '';
   const value = target ?? current;
+  // 字段行用 draw 的 `.row`（52px 标签 + 控件），下拉用 `select.mini`；按钮一律进 `.btns`
+  // —— `.pair` / `.sel` 这两个类名 draw 里没有。
   return (
-    <div className="pair my-4" data-testid="parent-all">
-      <span className="muted">{picked.map((ref) => ref.bone).join('、')}</span>
-      <select
-        className="sel"
-        data-testid="parent-all-select"
-        value={value}
-        onChange={(event) => setTarget(event.target.value)}
-      >
-        {options.map((id) => (
-          <option key={id} value={id}>
-            {id === '' ? '（根）' : id}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className="btn"
-        data-testid="parent-all-apply"
-        disabled={path === null || onBone === undefined}
-        title={`把 ${picked.length} 根骨一起挂到 ${value === '' ? '根' : value} 下（各自的世界姿态不动）`}
-        onClick={() => {
-          if (path === null || onBone === undefined) return;
-          onBone(path, { k: 'parentAll', bones: picked.map((ref) => ref.bone), parent: value === '' ? null : value });
-        }}
-      >
-        挂过去
-      </button>
+    <div data-testid="parent-all">
+      <p className="note">{picked.map((ref) => ref.bone).join('、')}</p>
+      <label className="row">
+        <span>父骨</span>
+        <select
+          className="mini"
+          data-testid="parent-all-select"
+          value={value}
+          onChange={(event) => setTarget(event.target.value)}
+        >
+          {options.map((id) => (
+            <option key={id} value={id}>
+              {id === '' ? '（根）' : id}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="btns">
+        <button
+          type="button"
+          data-testid="parent-all-apply"
+          disabled={path === null || onBone === undefined}
+          title={`把 ${picked.length} 根骨一起挂到 ${value === '' ? '根' : value} 下（各自的世界姿态不动）`}
+          onClick={() => {
+            if (path === null || onBone === undefined) return;
+            onBone(path, { k: 'parentAll', bones: picked.map((ref) => ref.bone), parent: value === '' ? null : value });
+          }}
+        >
+          挂过去
+        </button>
+      </div>
     </div>
   );
 }

@@ -6,6 +6,7 @@
 // 形状（arch-1.7 D3 / B8）：`clip.behaviors` 是唯一正文，实例表由它派生：
 //   出现过的 id ∪ 上一段 carry 过来的 id。
 import type { Clip } from '../contract/schema/clip.ts';
+import { normalizeClip } from '../contract/schema/clip.ts';
 import type { Behavior } from '../contract/schema/behavior.ts';
 import { IMPLEMENTED_VERBS, isImplementedVerb } from '../contract/schema/verbs.ts';
 
@@ -57,7 +58,9 @@ const VERB_RANK: Readonly<Record<string, number>> = { appear: 0 };
 const rankOf = (behavior: Behavior): number => VERB_RANK[behavior.action] ?? 1;
 
 /** 每个实例一条轨：桶内按 `at` 排序，同刻先按动词次序、再按文件顺序（稳定）。 */
-export function buildLedger(clip: Clip): Ledger {
+export function buildLedger(input: Clip): Ledger {
+  // 旧工程（lifecycle 缺省）先迁成存在语义再建账：求值器只认一种口径（appear=存在块）。
+  const clip = normalizeClip(input);
   assertVerbParams(clip);
 
   const lanes = new Map<string, Behavior[]>();

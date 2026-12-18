@@ -1,21 +1,19 @@
 // F11-1 · 左侧竖条：管"打开哪个面板"，不是管模式
 //
-// UI v2（④）：纯图标 48 竖条，写法与绘画台 `PaintRailBar.tsx` 的 PaintRail 同一套——
-// 图标 16×16 线性描边、计数做右下角小角标，文字只留原生 title + aria-label。
+// 观感照绘画台的 draw `.rail`（app.css 34–163）：172px 图标 + 文字，品牌位在顶，
+// 收起成 52px 图标条（rail-mini）。结构与 PaintRailBar 的 PaintRail 同一套：
+// rail-brand / rail-items / rail-spacer / rail-foot > rail-toggle。
 // **模式不在这里**——以前三个模式键挤在 40px 竖条里，字是竖排的；draw 的模式在画布顶上的工具条（见 `ToolBar.tsx`）。
+//
+// 2026-12-17：双层侧栏（照 draw `.leftdock` = `.rail` + `.side.left`）。
+// 竖条只选"哪一栏"并显示主/副栏的开合；副栏内容在同级的 `ClipSide` 里。
+import { RailItem } from '../components/atoms/RailItem.tsx';
+
 export type SideView = 'projects' | 'layers';
 
-/** 竖条图标：14px、线性、currentColor——跟着按钮的选中态变色，不用另给一套。 */
-function Icon({ path }: { readonly path: string }) {
-  return (
-    <svg className="rail-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 const ICON_CLIP = 'M2.5 3.5h11v9h-11zM2.5 6h11M2.5 10h11M5 3.5v2.5M8 3.5v2.5M11 3.5v2.5M5 10v2.5M8 10v2.5M11 10v2.5';
-const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3';
+/** 素材：一张画框（山 + 太阳）——与绘画台「素材」同一个图标。 */
+const ICON_ASSETS = 'M2.5 3.5h11v9h-11zM2.5 10.2l3.1-3.1 2.5 2.5 1.8-1.8 3.1 3.1M11 5.2a1 1 0 1 0 0 2a1 1 0 1 0 0-2';
 const ICON_OPEN = 'M2.5 4.5h4l1.2 1.5h5.8v6.5h-11zM2.5 6h11';
 const ICON_PAINT = 'M3 13c2.5 0 3-1.5 3-3l5.2-5.2a1.6 1.6 0 00-2.2-2.2L3.8 7.8C3.8 9.8 3 13 3 13z';
 
@@ -26,6 +24,8 @@ export function Rail({
   onPaint,
   onToggle,
   open,
+  mini,
+  panelOpen,
   count,
 }: {
   readonly view: SideView;
@@ -34,68 +34,45 @@ export function Rail({
   readonly onOpen: () => void;
   /** 去绘画台做素材（同一 app 的另一页；工程与 writer 跟着走）。 */
   readonly onPaint: () => void;
+  /** 收 / 放主竖条本身（172px 带字 ↔ 52px 图标条，draw 的 `railToggle`）。 */
   readonly onToggle: () => void;
-  /** 侧栏是否展开（收起后只剩这条竖条）。 */
+  /** 主竖条是否展开带字（旧口径：`open:false` 等价收成图标条）。 */
   readonly open: boolean;
-  /** 素材数量：画在"素材"按钮右下角小角标，与 draw 的图层计数同义。 */
+  /** 主竖条收成 52px 图标条；给了就以它为准，旧调用方只传 `open` 也兼容。 */
+  readonly mini?: boolean;
+  /** 左侧副栏是否展开（决定竖条哪一格高亮）；不给就跟 `open` 走。 */
+  readonly panelOpen?: boolean;
+  /** 素材数量：画在"段"按钮行尾（draw 的 `.tag`）。 */
   readonly count: number;
 }) {
+  const isMini = mini ?? !open;
+  const sideShown = panelOpen ?? open;
   return (
-    <nav className="rail48" aria-label="面板" data-testid="rail">
-      <button
-        type="button"
-        className="rail48__item"
-        data-testid="rail-projects"
-        data-on={open && view === 'projects' ? '1' : '0'}
-        title="段与素材：这一部片的段，以及从工程引入素材造实例"
-        aria-label="段与素材"
-        onClick={() => onView('projects')}
-      >
-        <Icon path={ICON_CLIP} />
-        <span className="rail48__badge">{count}</span>
-      </button>
-      <button
-        type="button"
-        className="rail48__item"
-        data-testid="rail-layers"
-        data-on={open && view === 'layers' ? '1' : '0'}
-        title="图层管理器：这一段的实例（一个素材一个实例，不展开部件 / 骨）"
-        aria-label="图层（本段实例）"
-        onClick={() => onView('layers')}
-      >
-        <Icon path={ICON_LAYERS} />
-      </button>
-      <button
-        type="button"
-        className="rail48__item"
-        data-testid="rail-open"
-        title="打开另一个工程（回到目录选择）"
-        aria-label="打开另一个工程"
-        onClick={onOpen}
-      >
-        <Icon path={ICON_OPEN} />
-      </button>
-      <button
-        type="button"
-        className="rail48__item"
-        data-testid="rail-paint"
-        title="去绘画台：做这一部片要用的素材（骨 / 部件 / 绑定都在那边）"
-        aria-label="去绘画台做素材"
-        onClick={onPaint}
-      >
-        <Icon path={ICON_PAINT} />
-      </button>
-      <span className="rail48__gap" />
-      <button
-        type="button"
-        className="rail48__item"
-        data-testid="rail-toggle"
-        title={open ? '收起主侧栏' : '展开主侧栏'}
-        aria-label={open ? '收起主侧栏' : '展开主侧栏'}
-        onClick={onToggle}
-      >
-        <Icon path={open ? 'M6.5 4l-4 4 4 4' : 'M9.5 4l4 4-4 4'} />
-      </button>
+    <nav className={`rail${isMini ? ' rail-mini' : ''}`} aria-label="面板" data-testid="rail">
+      <div className="rail-brand" title="剪辑">
+        <span className="rail-logo">剪</span>
+        <span className="rail-name">剪辑</span>
+      </div>
+      <div className="rail-items">
+        <RailItem testId="rail-projects" label="段" path={ICON_CLIP} badge={count} on={sideShown && view === 'projects'} title="段与素材：这一部片的段，以及从工程引入素材造实例" onClick={() => onView('projects')} />
+        <RailItem testId="rail-layers" label="素材" path={ICON_ASSETS} on={sideShown && view === 'layers'} title="素材：本段实例（层级）与添加素材同一个清单" onClick={() => onView('layers')} />
+        <RailItem testId="rail-open" label="打开" path={ICON_OPEN} title="打开工程：挑一个工程文件夹（app 不列工程清单，工程就是一个文件夹）" onClick={onOpen} />
+        <RailItem testId="rail-paint" label="画笔" path={ICON_PAINT} title="去绘画台：做这一部片要用的素材（骨 / 部件 / 绑定都在那边）" onClick={onPaint} />
+      </div>
+      <div className="rail-spacer" />
+      <div className="rail-foot">
+        <button
+          type="button"
+          className="rail-toggle"
+          data-testid="rail-toggle"
+          aria-expanded={!isMini}
+          aria-label={isMini ? '展开主侧栏' : '收起主侧栏'}
+          title={isMini ? '展开主侧栏' : '收起主侧栏'}
+          onClick={onToggle}
+        >
+          {isMini ? '›' : '‹'}
+        </button>
+      </div>
     </nav>
   );
 }

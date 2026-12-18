@@ -10,9 +10,8 @@ import type { PaintEditSub } from './paint-points.ts';
 import { partHandlesOf } from './paint-geom.ts';
 import { hitEdge } from './paint-points.ts';
 import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
-import { drawWeightOverlay } from './paint-weight-overlay.ts';
+import { drawWeightOverlay, drawWeightMarks, drawWeightPoints } from './paint-weight-overlay.ts';
 import { drawSticks } from './paint-overlay.ts';
-import { drawWeightMarks } from './paint-weight-overlay.ts';
 import { boneSticksOf } from '../../../runtime/bones.ts';
 
 export function canvasDoubleClick(
@@ -38,14 +37,15 @@ export function canvasDoubleClick(
   if (options.cam === null || local === null) return;
   const handles = partHandlesOf(options.proto, options.part);
   if (handles === null || handles.local === null || handles.edges === null) return;
-  const hit = hitEdge(handles.local, handles.edges, local, 8 / options.cam.scale);
+  // 边在原始点空间：世界指针先经 toLocal 退回（骨帧 + 自转反转）再命中。
+  const hit = hitEdge(handles.local, handles.edges, handles.toLocal(local), 8 / options.cam.scale);
   if (hit === null) return;
   const a = handles.local[hit.a]!;
   const b = handles.local[hit.b]!;
   options.onInsertPoint?.(options.part, hit.a, hit.b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
 }
 
-/** 骨架这一档的叠加层：归点笔刷 / 骨线 / 姿态缓冲与前置轮廓（从画布 effect 里搬出来）。 */
+/** 骨架这一档的叠加层：骨架线 / 归点缓冲与前置轮廓 / 点状态（从画布 effect 里搬出来）。 */
 export function drawBonesMode(
   ctx: CanvasRenderingContext2D,
   options: {
@@ -59,34 +59,18 @@ export function drawBonesMode(
     readonly poseMode: boolean;
     readonly weight: PaintWeightHandle | null;
     readonly restPoint: { readonly x: number; readonly y: number } | null;
+    /** 作用域内部件 id：归点圆点 / 前置轮廓只画这些部件（draw `shapeInSpace`）。 */
+    readonly visiblePartIds?: ReadonlySet<string> | null;
   },
 ): void {
   const { cam, bone, bones, weight } = options;
-  if (weight === null) {
-    drawSticks(ctx, options.sticks, cam, bones);
-    return;
-  }
+  // 归点笔刷是否真的拿着：只有 active 才把非选中骨压暗（draw `brushView` = edit+bone+weightBrush）；
+  // 只是处于编辑 · 骨时骨架保持正常不透明，不能走 0.12 那条压暗路径。
+  const active = weight !== null && weight.active;
   const restStick = boneSticksOf(options.view, {}).find((item) => item.id === bone) ?? null;
-  if (options.boneEdit) {
-    ctx.save();
-    drawWeightLayer(ctx, options.sticks, {
-      weight,
-      view: weight.view,
-      cam,
-      tree: options.tree,
-      bone,
-      unit: options.view.unit ?? 1,
-      restPoint: options.restPoint,
-      restStick,
-      bones,
-    });
-    ctx.restore();
-    return;
-  }
-  drawSticks(ctx, options.sticks, cam, bones);
-  // 姿态态只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
-  if (options.poseMode) {
-    drawWeightMarks(ctx, {
+  const marks = weight === null
+    ? null
+    : {
       view: weight.view,
       cam,
       tree: options.tree,
@@ -97,8 +81,29 @@ export function drawBonesMode(
       restStick,
       bones,
       sticks: options.sticks,
-    });
+      visiblePartIds: options.visiblePartIds,
+    };
+
+  if (options.boneEdit) {
+    drawSticks(ctx, options.sticks, cam, bones, active);
+    if (marks !== null && weight !== null) {
+      // 缓冲 / 前置轮廓独立于笔刷开关（draw 8.7）；点状态平时也画，只有激活才叠预览圈 / hover 圈 / 刷圈。
+      drawWeightMarks(ctx, marks);
+      drawWeightPoints(ctx, {
+        ...marks,
+        active,
+        sel: weight.sel,
+        hover: weight.hover,
+        brushAt: options.restPoint,
+        radius: weight.radius,
+      });
+    }
+    return;
   }
+
+  drawSticks(ctx, options.sticks, cam, bones, false);
+  // 姿态态只给检查用的骨缓冲 / 前置轮廓，不叠点状态（draw 同）。
+  if (options.poseMode && marks !== null) drawWeightMarks(ctx, marks);
 }
 
 export function drawWeightLayer(

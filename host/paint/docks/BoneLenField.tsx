@@ -11,12 +11,18 @@ export interface BoneLenFieldProps {
   readonly path: string;
   readonly len: number;
   readonly onBone: (path: string, change: BoneEdit) => void;
+}
+
+export interface BoneActionsProps {
+  readonly bone: string;
+  readonly path: string;
+  readonly onBone: (path: string, change: BoneEdit) => void;
   readonly onDeleteBone?: (path: string, bone: string) => void;
   readonly addChildAction?: { readonly enabled: boolean; readonly reason: string };
   readonly deleteBoneAction?: { readonly enabled: boolean; readonly reason: string };
 }
 
-export function BoneLenField({ bone, path, len, onBone, onDeleteBone, addChildAction, deleteBoneAction }: BoneLenFieldProps) {
+export function BoneLenField({ bone, path, len, onBone }: BoneLenFieldProps) {
   return (
     <Field label="骨长">
       <NumberField
@@ -27,28 +33,36 @@ export function BoneLenField({ bone, path, len, onBone, onDeleteBone, addChildAc
         min={0}
         onCommit={(next) => onBone(path, { k: 'len', bone, len: next })}
       />
-      <button
-        type="button"
-        className="btn"
-        data-testid={`add-bone-${bone}`}
-        disabled={addChildAction?.enabled === false}
-        title={addChildAction?.reason || `在 ${bone} 的末端加一根子骨（默认 60）`}
-        onClick={() => onBone(path, { k: 'add', parent: bone })}
-      >
-        ＋ 子骨
-      </button>
-      {onDeleteBone === undefined ? null : (
+    </Field>
+  );
+}
+
+export function BoneActions({ bone, path, onBone, onDeleteBone, addChildAction, deleteBoneAction }: BoneActionsProps) {
+  return (
+    <>
+      {/* 按钮不能塞在 `.row` 里：draw 的 `.row` 只装控件，按钮皮肤来自 `.btns button`。 */}
+      <div className="btns">
         <button
           type="button"
-          className="btn btn--danger"
-          data-testid={`delete-bone-${bone}`}
-          disabled={deleteBoneAction?.enabled === false}
-          title={deleteBoneAction?.reason || `删掉 ${bone}：有子骨会被拒；骨上的部件解绑成无骨（位置不动）、绑在它上面的实例自动解绑`}
-          onClick={() => onDeleteBone(path, bone)}
+          data-testid={`add-bone-${bone}`}
+          disabled={addChildAction?.enabled === false}
+          title={addChildAction?.reason || `在 ${bone} 的末端加一根子骨（默认 60）`}
+          onClick={() => onBone(path, { k: 'add', parent: bone })}
         >
-          删骨
+          ＋ 子骨
         </button>
-      )}
-    </Field>
+        {onDeleteBone === undefined ? null : (
+          <button
+            type="button"
+            data-testid={`delete-bone-${bone}`}
+            disabled={deleteBoneAction?.enabled === false}
+            title={deleteBoneAction?.reason || `删掉 ${bone}：有子骨会被拒；骨上的部件解绑成无骨（位置不动）、绑在它上面的实例自动解绑`}
+            onClick={() => onDeleteBone(path, bone)}
+          >
+            删骨
+          </button>
+        )}
+      </div>
+    </>
   );
 }

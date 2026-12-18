@@ -176,4 +176,45 @@ describe('对象态删除选择集（draw 的 `selection.delete`）', () => {
     expect(out.bones).toEqual([]);
     expect(() => figEdit(bound(), { k: 'selectionDelete', parts: [], bones: ['missing'] })).toThrow(/没有骨/);
   });
+
+  it('选子骨（含叶子）：回到根，整棵骨树连同根一起删（draw 的 deleteBoneTrees → boneTreeIds）', () => {
+    // 选叶子 arm：只删它自己就留下 root 孤骨，与 draw 对象态"骨是一个整体"的口径不符。
+    const out = figEdit(bound(), { k: 'selectionDelete', parts: [], bones: ['arm'] }).proto;
+    expect(out.bones).toEqual([]);
+    expect(out.parts).toHaveLength(1);
+    expect(out.parts[0]?.bone).toBeUndefined();
+    expect(FigProtoShape.safeParse(out).success).toBe(true);
+  });
+
+  it('多棵树：只删选中骨所在的那棵整树，另一棵树一根不动', () => {
+    const result = FigProtoShape.safeParse({
+      kind: 'two',
+      engine: 'fig',
+      layers: [{ id: 'layer1', name: '图层 1' }],
+      bones: [
+        { id: 'a', parent: null, x: 0, y: 0, ang: 0, len: 100 },
+        { id: 'b', parent: 'a', x: 100, y: 0, ang: 10, len: 60 },
+        { id: 'c', parent: 'b', x: 60, y: 0, ang: 20, len: 40 },
+        { id: 'd', parent: null, x: 300, y: 0, ang: 0, len: 50 },
+        { id: 'e', parent: 'd', x: 50, y: 0, ang: 30, len: 30 },
+      ],
+      parts: [
+        { id: 'pc', bone: 'c', box: { x: 0, y: -5, w: 10, h: 10 }, paint: { type: 'shape', fill: '#fff' } },
+        { id: 'pe', bone: 'e', box: { x: 0, y: -5, w: 10, h: 10 }, paint: { type: 'shape', fill: '#eee' } },
+      ],
+    });
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues));
+    // 选中中间骨 b：整棵 a→b→c 一起没，d→e 保留且绑定还在。
+    const out = figEdit(result.data, { k: 'selectionDelete', parts: [], bones: ['b'] }).proto;
+    expect(out.bones.map((bone) => bone.id)).toEqual(['d', 'e']);
+    expect(out.parts.map((part) => [part.id, part.bone ?? null])).toEqual([['pc', null], ['pe', 'e']]);
+    expect(FigProtoShape.safeParse(out).success).toBe(true);
+  });
+
+  it('非对象态单骨删除不受影响：k:"delete" 仍只删叶、有子骨拒', () => {
+    // 骨架面板删单骨走 deleteBoneOf（draw 的 deleteBone），不经过对象态选择集删除。
+    const leafOnly = figEdit(bound(), { k: 'delete', bone: 'arm' });
+    expect(leafOnly.proto.bones.map((bone) => bone.id)).toEqual(['root']);
+    expect(() => figEdit(bound(), { k: 'delete', bone: 'root' })).toThrow(/还有子骨/);
+  });
 });

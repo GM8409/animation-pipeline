@@ -23,7 +23,7 @@ interface CreateHookOptions {
   readonly onDraftBone?: (points: readonly (readonly [number, number])[]) => void;
   /** 骨链待定点数（0 = 没有待定链），给创建坞亮「完成 / 取消」。 */
   readonly onBoneDraft?: (count: number) => void;
-  /** 落件 / 骨链收尾成功：宿主退掉创建工具。 */
+  /** 骨链收尾成功：宿主退掉创建（形状不调这条——待定件的选项还要可调）。 */
   readonly onCreateDone?: () => void;
   /** 拖框太小被丢弃：工具保留，宿主给一句状态栏提示。 */
   readonly onCreateDiscard?: () => void;
@@ -48,11 +48,13 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     if (done.kind === 'bone') {
       onBoneDraft?.(0);
       onDraftBone?.(done.points);
+      // 骨链没有待定件可继续调：整链落完就退创建
+      onCreateDone?.();
     } else {
+      // 形状落成待定件：留在创建里——坞里的选项（圆角…）还能接着调，点「完成」才定稿
       onDraftPart(done.part, bone, done.source);
     }
     repaint();
-    onCreateDone?.();
   };
   const cancel = (): void => {
     polyRef.current = null;
@@ -98,7 +100,6 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
       const made = rectPartOf({ proto, bone, tool: createTool, rect, opts: createOpts });
       if (made !== null) {
         onDraftPart(made.part, bone, made.source);
-        onCreateDone?.();
       } else {
         onCreateDiscard?.();
       }
@@ -108,11 +109,22 @@ export function usePaintCreate({ proto, bone, createTool, createOpts, onDraftPar
     }
     return isPolyTool(createTool);
   };
+  /** 逐点创建时 Backspace / Ctrl+Z 回退最后一个待定点（含骨链）。 */
+  const popPoint = (): boolean => {
+    if (!isPolyTool(createTool)) return false;
+    const draft = polyRef.current;
+    if (draft === null || draft.points.length === 0) return false;
+    const points = draft.points.slice(0, -1);
+    polyRef.current = points.length === 0 ? null : { ...draft, points };
+    if (createTool === 'bone') onBoneDraft?.(points.length);
+    repaint();
+    return true;
+  };
   const preview = (ctx: CanvasRenderingContext2D, cam: Viewport): void => {
     drawCreatePreview(ctx, cam, createTool, rectRef.current, polyRef.current);
   };
 
-  useCreateKeys({ proto, bone, createTool, createOpts, finishKey, cancelKey, finish, cancel });
+  useCreateKeys({ proto, bone, createTool, createOpts, finishKey, cancelKey, finish, cancel, onBackspace: popPoint });
 
   return { down, move, up, finish, cancel, preview };
 }

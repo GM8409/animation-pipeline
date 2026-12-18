@@ -19,6 +19,7 @@ export function edgeDockActions(
   readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
   readonly onFillEdges: () => void;
   readonly onDissolveEdges: () => void;
+  readonly onDeleteEdge: () => void;
   readonly onEdgePointsDelete: () => void;
   readonly onFilletEdges: (used: readonly Edge[], pct: number, segs: number, from?: From) => void;
   readonly onFilletFaces: (faces: readonly number[], pct: number, segs: number, from?: From) => void;
@@ -50,6 +51,10 @@ export function edgeDockActions(
     },
     onDissolveEdges: () => {
       if (part !== null) actions.onDissolveEdges(part, edges);
+      clear();
+    },
+    onDeleteEdge: () => {
+      if (part !== null && edges.length > 0) actions.onDeleteEdge(part, [...edges]);
       clear();
     },
     onEdgePointsDelete: () => {

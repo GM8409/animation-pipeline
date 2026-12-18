@@ -21,20 +21,24 @@ export function EditDocks(props: PaintDocksProps) {
           part={part}
           point={props.point ?? null}
           point2={props.point2 ?? null}
+          points={props.points ?? []}
           editSub={editSub}
           edges={props.edges ?? []}
           faces={props.faces ?? []}
           addMode={addMode}
           onAddMode={props.onAddMode ?? (() => undefined)}
           onConnect={props.onConnect}
+          onDeletePoints={props.onDeletePoints === undefined || part === null ? undefined : (indices) => props.onDeletePoints?.(part, indices)}
           onHoleCut={props.onHoleCut}
           onSubdivide={props.onSubdivide}
           onFillEdges={props.onFillEdges}
           onDissolveEdges={props.onDissolveEdges}
+          onDeleteEdge={props.onDeleteEdge}
           onEdgePointsDelete={props.onEdgePointsDelete}
           onFilletEdges={props.onFilletEdges}
           onFilletFaces={props.onFilletFaces}
           onFilletEnd={props.onFilletEnd}
+          filletSessions={props.filletSessions}
           onDeleteFace={props.onDeleteFace}
           onDeleteFaceClean={props.onDeleteFaceClean}
           onMeltFace={props.onMeltFace}
@@ -44,7 +48,7 @@ export function EditDocks(props: PaintDocksProps) {
         />
       ) : null}
       {part !== null && brush !== undefined ? (
-        <DockFrame id="edit-brush" title="手绘">
+        <DockFrame id="brush" title="手绘">
           <BrushPanel brush={brush} onFinish={props.onBrushFinish ?? (() => undefined)} />
           <p className="note">
             {paintPart ? '手绘实例：继续画会追加到这一件（点 / 线 / 面不适用）。' : '几何实例：继续画会作为笔迹挂在它上面。'}

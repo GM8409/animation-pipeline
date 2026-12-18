@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { PaintShow } from '../docks/ViewDock.tsx';
 
-const DEFAULT_SHOW: PaintShow = { grid: true, axes: true, others: true, solid: false, log: false };
+const DEFAULT_SHOW: PaintShow = { grid: true, axes: true, others: true, solid: false, cameraMask: true };
 
 export function usePaintDisplay() {
   const [show, setShow] = useState<PaintShow>(DEFAULT_SHOW);

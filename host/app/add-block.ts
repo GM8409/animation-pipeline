@@ -7,6 +7,7 @@
 // 不做的事：不给 `derive`（要两根骨名）和 `point`（要目标）生默认块。它们的参数没有"合理猜测"，
 // 猜出来的东西会落盘成一个看着像、其实无意义的块——那比不给入口更糟。
 import type { Clip } from '../../contract/schema/clip.ts';
+import { existenceOf, isExistence } from '../../contract/life.ts';
 import { writesOf } from '../../runtime/conflict.ts';
 import type { ImplementedVerb } from '../../contract/schema/verbs.ts';
 import round4 from '../../runtime/round.ts';
@@ -20,7 +21,7 @@ export interface BlockSeed {
   readonly h: number;
 }
 
-/** 屏幕上"加一块"下拉里能选的动作；顺序就是常用度。 */
+/** 屏幕上"加一块"下拉里能选的动作；顺序就是常用度。渐入/渐出不是动作块，挂在存在块两端。 */
 export const ADDABLE_VERBS = ['move', 'morph', 'type', 'emphasize'] as const;
 export type AddableVerb = (typeof ADDABLE_VERBS)[number];
 
@@ -32,6 +33,24 @@ export const VERB_LABEL: Readonly<Record<AddableVerb, string>> = {
   emphasize: '强调',
 };
 
+/** 时间轴块 / 实例面板块清单里展示的动作名（包含不可新加的 appear / point / derive / pose:*）。 */
+const ACTION_LABEL: Readonly<Record<string, string>> = {
+  appear: '存在',
+  vanish: '消失',
+  move: '移动',
+  morph: '变形',
+  type: '打字',
+  emphasize: '强调',
+  point: '指向',
+  derive: '派生',
+};
+
+/** 动作 → 界面中文；`pose:<骨>` 显示「姿态 <骨>」，不认识的素材自定义动作原样显示。 */
+export function actionLabel(action: string): string {
+  if (action.startsWith('pose:')) return `姿态 ${action.slice(5)}`;
+  return ACTION_LABEL[action] ?? action;
+}
+
 const DEFAULT_DUR = 0.6;
 
 /**
@@ -39,6 +58,7 @@ const DEFAULT_DUR = 0.6;
  *
  * 默认参数按"肉眼能看出变化"给：
  *   - `move`：往右下挪 1/4 个宽高——不动的话加块等于没加；
+ *   - `vanish`：`{}`（不写 opacity = 从当前透明度淡到 0，走完不再在场）；
  *   - `morph`：宽高各放大 20%；
  *   - `type`：给一句占位字，改字走检查器的参数表；
  *   - `emphasize`：`{}`（schema 里 `level` 可省，省了就是"强调到底"）。
@@ -57,11 +77,13 @@ export function blankBlockOf(action: AddableVerb, id: string, at: number, seed: 
 
 export const isAddableVerb = (value: string): value is AddableVerb => (ADDABLE_VERBS as readonly string[]).includes(value);
 
-/** 这个实例在段内的"故事讲到哪了"：最后一块的末尾（没有块就是 0）。 */
+/** 这个实例在段内的动作尾巴：最后一条动作的末尾（没有动作就退回存在起点）。 */
 function tailOf(clip: Clip, id: string): number {
-  let tail = 0;
+  const anchor = clip.behaviors.find((behavior) => behavior.id === id && isExistence(behavior));
+  let tail = anchor === undefined ? 0 : anchor.at;
   for (const behavior of clip.behaviors) {
-    if (behavior.id === id) tail = Math.max(tail, behavior.at + behavior.dur);
+    if (behavior.id !== id || isExistence(behavior)) continue;
+    tail = Math.max(tail, behavior.at + behavior.dur);
   }
   return tail;
 }
@@ -75,7 +97,12 @@ function tailOf(clip: Clip, id: string): number {
  * 追加到"故事讲到哪"之后，连点就是一串；想并行仍然把 `at` 改回去。
  */
 export function newBlockFor(clip: Clip, id: string, action: AddableVerb, at: number, seed: BlockSeed): NewBehavior {
-  const blank = blankBlockOf(action, id, Math.max(at, tailOf(clip, id)), seed);
+  const anchor = clip.behaviors.find((behavior) => behavior.id === id && isExistence(behavior));
+  const life = anchor === undefined ? null : existenceOf(anchor);
+  const tail = tailOf(clip, id);
+  let wanted = Math.max(at, tail);
+  if (life !== null) wanted = Math.min(Math.max(wanted, life.start), Math.max(life.start, life.end));
+  const blank = blankBlockOf(action, id, wanted, seed);
   const spot = freeStartOf(clip, id, action, blank.at, blank.dur);
   return { ...blank, at: spot.at, dur: spot.dur };
 }
@@ -99,49 +126,16 @@ export interface Placement {
 export function freeStartOf(clip: Clip, id: string, action: string, wanted: number, dur: number): Placement {
   const keys = new Set(writesOf(action).keys);
   const blocking = clip.behaviors
-    .filter((behavior) => behavior.id === id)
+    .filter((behavior) => behavior.id === id && !isExistence(behavior))
     .map((behavior) => ({ behavior, keys: writesOf(behavior.action, behavior.params).keys }))
     .filter((entry) => entry.keys.some((key) => keys.has(key)));
   let at = Math.max(0, wanted);
   let moved = false;
-  for (let round = 0; round < 4; round += 1) {
+  for (let round = 0; round < 8; round += 1) {
     const hit = blocking.filter((entry) => entry.behavior.at < at + dur && at < entry.behavior.at + entry.behavior.dur);
     if (hit.length === 0) break;
     at = Math.max(...hit.map((entry) => entry.behavior.at + entry.behavior.dur));
     moved = true;
   }
-  const limit = clip.duration;
-  // 后面挤到放不下最短块（段尾 0.2s 都不剩）：回到段首找空档。
-  // 不这么兜的话 `fit` 会硬挤出 0.2 的块、整块越出段长，落盘被 schema 打回——
-  // 手测里表现成"点了加块、回执是报错"，最难看的那种失败。
-  if (at + MIN_DUR > limit) {
-    const gap = firstGap(blocking, dur, limit);
-    if (gap !== null) return { at: round4(gap.at), dur: round4(gap.dur), moved: true };
-    return { at: round4(Math.max(0, limit - MIN_DUR)), dur: round4(Math.min(MIN_DUR, limit)), moved: true };
-  }
-  const fit = Math.max(MIN_DUR, limit - at);
-  return { at: round4(at), dur: round4(Math.min(dur, fit)), moved };
-}
-
-/** 段里最短的块：再短就点不中，也不够看。 */
-const MIN_DUR = 0.2;
-
-/**
- * 段首往后第一个放得下的空档（只避让写同一批键的块）。
- * 找不到就返回 null——调用方贴着段尾塞一个最短块，让 `addBehavior` 去吵。
- */
-function firstGap(
-  blocking: readonly { behavior: { at: number; dur: number } }[],
-  dur: number,
-  limit: number,
-): { at: number; dur: number } | null {
-  const sorted = [...blocking].sort((a, b) => a.behavior.at - b.behavior.at);
-  let cursor = 0;
-  for (const entry of sorted) {
-    const room = entry.behavior.at - cursor;
-    if (room >= MIN_DUR) return { at: cursor, dur: Math.min(dur, room) };
-    cursor = Math.max(cursor, entry.behavior.at + entry.behavior.dur);
-  }
-  const room = limit - cursor;
-  return room >= MIN_DUR ? { at: cursor, dur: Math.min(dur, room) } : null;
+  return { at: round4(at), dur: round4(dur), moved };
 }

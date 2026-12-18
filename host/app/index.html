@@ -6,123 +6,14 @@
     <!-- 空 favicon：否则探针会把一条 404 记成 console.error，真错误被它淹没 -->
     <link rel="icon" href="data:," />
     <title>anim · 剪辑</title>
+    <!-- 顺序：tokens → base → controls（共享原子组件的皮，必须在 draw 前，draw 同名规则才能盖住）
+         → draw/part-lab.css → draw/app.css（真源，一个字符不改）→ clip-shell.css（本页布局 + 撞车覆写） -->
     <link rel="stylesheet" href="/host/ui/tokens.css" />
     <link rel="stylesheet" href="/host/ui/base.css" />
-    <!-- UI v2 控件观感（按钮 / 坞 / 竖条 48 / 空态 / Toast / Banner）：base 之后加载才盖得住 -->
     <link rel="stylesheet" href="/host/ui/controls.css" />
-    <style>
-      /* 四层布局（arch-4 G1）：竖条 | 工具条 / 画布 / 时间轴 | 右栏。
-         F11-1 起竖条只管"打开哪个面板"（draw 的 `aside.rail`），模式与播放挪到画布顶上的工具条。
-         2026-12-15：底部只留时间轴（高度可拖），属性 / 姿态通道常驻右栏下半。
-         不做主题系统、不做响应式（G12）——只有这几个尺寸。 */
-      .shell {
-        grid-template-columns: 48px minmax(0, 1fr) 308px;
-        grid-template-rows: var(--h-toolbar) minmax(0, 1fr) 200px;
-      }
-      .rail48 { grid-row: 1 / 4; grid-column: 1; }
-      .toolbar { grid-row: 1; grid-column: 2; }
-      .toolbar-gap { flex: 1; }
-      .stage { grid-column: 2; grid-row: 2; }
-      .stage canvas { width: 100%; height: auto; display: block; cursor: crosshair; }
-      /* 右栏整列：上面工程 / 图层视图，下面属性 / 姿态两节；宽度由壳的内联样式定（可拖）。 */
-      .side-column { grid-column: 3; grid-row: 1 / 4; display: flex; flex-direction: column; overflow: hidden; position: relative; border-left: 1px solid var(--line); background: var(--bg-panel); }
-      .side-column .side { flex: 1; overflow: auto; border-left: 0; }
-      .side-column .docks { border-top: 1px solid var(--line); overflow: auto; max-height: 44%; }
-      /* 右栏分区标题：28 高标题行，与 dock__head 同观感（工程 / 段 / 素材 / 图层 / 选中） */
-      .side h2 {
-        height: 28px;
-        display: flex;
-        align-items: center;
-        margin: 6px 0 2px;
-        padding: 0 6px;
-        color: var(--fg);
-        font-size: var(--t-md);
-        font-weight: 600;
-      }
-      .side h2:first-child { margin-top: 0; }
-      /* 段表一行：名字(flex:1) / 段长 84 / s / 接上段 / ✕ 24×24，不再出现孤零零一个 ✕ 换行。
-         nowrap：flex 本来默认不换行，这条是兜底——哪天有人把某个子项改成 inline 或加 wrapper，也不会折行。 */
-      .segment-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; white-space: nowrap; }
-      .segment-row__name {
-        flex: 1;
-        min-width: 0;
-        text-align: left;
-        background: none;
-        border: 0;
-        color: var(--fg);
-        padding: 4px 6px;
-        border-radius: var(--r);
-        cursor: pointer;
-      }
-      .segment-row__name:hover { background: var(--bg-hover); }
-      .segment-row__dur {
-        flex: 0 0 84px;
-        height: 22px;
-        padding: 0 6px;
-        background: var(--bg-raised);
-        border: 1px solid var(--line);
-        border-radius: var(--r);
-        color: var(--fg);
-        font-size: var(--t-sm);
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-      .segment-row__spacer { flex: 1; }
-      .segment-row__del {
-        flex: 0 0 24px;
-        height: 24px;
-        display: grid;
-        place-items: center;
-        background: none;
-        border: 0;
-        border-radius: var(--r);
-        color: var(--fg-faint);
-        font-size: 14px;
-        cursor: pointer;
-      }
-      .segment-row__del:hover { color: var(--danger); background: var(--bg-hover); }
-      /* 时间轴行：只占第三行，高度由壳的内联样式定（可拖）。 */
-      .timeline-row { grid-column: 2; grid-row: 3; overflow: hidden; position: relative; border-top: 1px solid var(--line); background: var(--bg-panel); }
-      /* 摄像头竖框 9:16 + 框外半透明蒙版：纯装饰层，pointer-events 全关，不挡画布命中 */
-      .cam-frame { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 1; }
-      /* 稿子 04 的口径：框外 rgba(0,0,0,.85) 只压暗，框内叠一层 rgba(255,255,255,.07) 抬明。
-         原来只压 0.55 且框内不提亮，在 --bg-app #0e0f13 上算出来框内 #0e0f13 / 框外 rgb(6,7,9)，
-         差 8 个色阶等于没做（"黑压黑"）。现在两层叠加实测 ≥ 20 色阶，见 docs/reviews 记录。 */
-      .cam-frame__box {
-        position: relative;
-        height: 86%;
-        max-width: 72%;
-        aspect-ratio: 9 / 16;
-        border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
-        border-radius: var(--r);
-        background: rgba(255, 255, 255, 0.07);
-        box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.85);
-      }
-      .cam-frame__tag {
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        padding: 1px 6px;
-        border: 1px solid var(--line-strong);
-        border-radius: 3px;
-        background: var(--bg-raised);
-        color: var(--fg-dim);
-        font-family: ui-monospace, monospace;
-        font-size: 10px;
-        line-height: 14px;
-        white-space: nowrap;
-      }
-      /* 空段 EmptyState：压在画布中央，整层不挡命中，只有按钮可点 */
-      .stage-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 2; }
-      .stage-empty .empty { pointer-events: none; }
-      .stage-empty__actions { display: flex; gap: 6px; pointer-events: auto; }
-      /* 就地放映遮罩：全屏盖住坞与侧栏，渲染走 host/play/playback.ts。 */
-      .playback-mask { position: fixed; inset: 0; background: var(--bg-canvas); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-      .playback-stage { display: flex; align-items: center; justify-content: center; }
-      .playback-stage canvas { max-width: 92vw; max-height: 84vh; display: block; }
-      .playback-error { color: var(--danger); padding: 0 16px; text-align: center; }
-      .playback-hint { position: fixed; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center; color: var(--fg-faint); font-size: 11px; }
-    </style>
+    <link rel="stylesheet" href="/host/ui/draw/part-lab.css" />
+    <link rel="stylesheet" href="/host/ui/draw/app.css" />
+    <link rel="stylesheet" href="/host/app/clip-shell.css" />
   </head>
   <body>
     <div id="root"></div>

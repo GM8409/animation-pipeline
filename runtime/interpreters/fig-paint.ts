@@ -58,14 +58,54 @@ function paintText(part: Part, raster: Raster, text: string): void {
  * 逐段 stroke 会让每段平头收尾，转角处两条线段之间露楔形缺口；path 一次描边由
  * `raster2d` 给 round lineJoin / lineCap，转角与笔首都连续。浓度逐笔设、用完立刻还原。
  */
+function strokeD(points: readonly (readonly [number, number])[]): string {
+  if (points.length === 0) return '';
+  const d = points
+    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x} ${y}`)
+    .join(' ');
+  const [x0, y0] = points[0]!;
+  if (points.every(([x, y]) => x === x0 && y === y0)) return `${d} L ${x0 + 0.001} ${y0}`;
+  return d;
+}
+
 function paintStroke(raster: Raster, stroke: { readonly points: readonly (readonly [number, number])[]; readonly color: string; readonly width: number; readonly alpha?: number }): void {
   raster.save();
   if (stroke.alpha !== undefined && stroke.alpha !== 1) raster.alpha(stroke.alpha);
-  const d = stroke.points
-    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x} ${y}`)
-    .join(' ');
-  raster.path(d, { stroke: stroke.color, lineWidth: stroke.width });
+  raster.path(strokeD(stroke.points), { stroke: stroke.color, lineWidth: stroke.width });
   raster.restore();
+}
+
+type StrokeOp = {
+  readonly color: string;
+  readonly width: number;
+  readonly alpha?: number;
+  readonly erase?: true;
+  readonly points: readonly (readonly [number, number])[];
+};
+
+/**
+ * 有序笔迹 + 橡皮掩码：没有 erase 时直接逐笔描到主画布；有 erase 时把这件笔迹单独画进隔离层，
+ * 擦除笔在隔离层里 destination-out，合回来时只挖掉这件自己的颜料，不会伤到背景/别的部件。
+ * 后面的颜料笔按数组顺序还能把洞盖回来。
+ */
+function paintStrokeOps(raster: Raster, strokes: readonly StrokeOp[]): void {
+  const hasErase = strokes.some((stroke) => stroke.erase === true);
+  if (!hasErase || raster.isolate === undefined) {
+    for (const stroke of strokes) {
+      if (stroke.erase === true) continue;
+      paintStroke(raster, stroke);
+    }
+    return;
+  }
+  raster.isolate((layer) => {
+    for (const stroke of strokes) {
+      if (stroke.erase === true) {
+        layer.cutPath?.(strokeD(stroke.points), stroke.width);
+      } else {
+        paintStroke(layer, stroke);
+      }
+    }
+  });
 }
 
 /** 画一个已经处在骨帧里的部件。 */
@@ -88,7 +128,7 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
         raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidth: paint.lineWidth });
       }
       // 几何实例上的附加笔迹（M2-02）：压在几何之上画，不参与拓扑。
-      for (const stroke of paint.strokes ?? []) paintStroke(raster, stroke);
+      paintStrokeOps(raster, paint.strokes ?? []);
       return;
     case 'text': {
       // 实例级文案（`type` 写的 content）优先；没写就用原型自己的（静态文案）。
@@ -100,7 +140,7 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
       // 笔迹存在盒局部坐标（`makeStrokePart` 已减过盒原点）：这里先把原点补回来再画。
       raster.save();
       raster.translate(box.x, box.y);
-      for (const stroke of paint.strokes) paintStroke(raster, stroke);
+      paintStrokeOps(raster, paint.strokes);
       raster.restore();
       return;
     }

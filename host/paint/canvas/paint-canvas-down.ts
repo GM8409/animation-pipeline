@@ -45,6 +45,7 @@ export interface MoveDrag {
   readonly start: Point;
   readonly ids: readonly string[];
   readonly boxes: readonly { readonly id: string; readonly box: Box }[];
+  readonly unit: number;
   dx: number;
   dy: number;
   changed: boolean;
@@ -101,7 +102,7 @@ export interface CanvasDownOptions {
   readonly poseMode: boolean;
   readonly bindPick: boolean;
   /** 绑定拾取态：'bone' 等点骨 / 'part' 等点实例。 */
-  readonly bindPickMode?: 'bone' | 'part' | null;
+  readonly bindPickMode?: 'bone' | 'part' | 'relChild' | 'relParent' | null;
   readonly onBindBone?: (bone: string) => void;
   /** 'part' 拾取：点中实例时回调。 */
   readonly onBindPart?: (part: string) => void;
@@ -115,7 +116,7 @@ export interface CanvasDownOptions {
   readonly sticks: readonly Stick[];
   readonly boxes: readonly BoxHit[];
   readonly panRef: { current: Point | null };
-  readonly dragRef: { current: { readonly bone: string; readonly joint: Point } | null };
+  readonly dragRef: { current: { readonly bone: string; readonly joint: Point; readonly which: 'origin' | 'end' } | null };
   readonly poseDragRef: { current: { readonly bone: string; readonly joint: Point; readonly a0: number; readonly p0: number; readonly ik: boolean } | null };
   readonly pointDragRef: { current: PointDrag | null };
   readonly resizeRef: { current: ResizeDrag | null };
@@ -144,6 +145,10 @@ export interface CanvasDownOptions {
   readonly onPickParts?: (parts: readonly string[], additive: boolean) => void;
   readonly onPickPoint?: (point: number | null) => void;
   readonly onPickSecond?: (point: number | null) => void;
+  /** 编辑态空白左键框选：批量选中（`additive` = Shift 并入）。 */
+  readonly onPickPoints?: (points: readonly number[], additive: boolean) => void;
+  readonly onPickEdges?: (edges: readonly (readonly [number, number])[], additive: boolean) => void;
+  readonly onPickFaces?: (faces: readonly number[], additive: boolean) => void;
   readonly onAddPoint?: (part: string, point: readonly [number, number]) => void;
   readonly onPickEdge?: (edge: [number, number] | null, additive: boolean) => void;
   readonly onPickFace?: (face: number | null, additive: boolean) => void;
@@ -189,10 +194,14 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
     downNoBones(options);
     return;
   }
-  // 对象态骨和部件同屏（draw 的 objectView）：**实例优先**，实例没挡住才轮到骨；
-  // 都没中再走对象路由（框选 / 平移 / 四角柄）。
+  // 对象态骨和部件同屏（draw 的 `objectDown`）：
+  // ① 组柄 / 当前选中部件的角边柄与旋转柄先判（防止拖柄被骨抢走）；
+  // ② 骨优先于实例（骨在实例之上，叠在一起先选骨）；
+  // ③ 骨没中再走对象路由（实例 / 框选 / 平移）。
   if (!boneEdit && !options.poseMode) {
-    if (partUnderPointer(options, point)) {
+    if (scaleDown(options)) return;
+    if (rotateDown(options)) return;
+    if (partHandleUnderPointer(options, point)) {
       downNoBones(options);
       return;
     }
@@ -203,22 +212,23 @@ export function canvasPointerDown(options: CanvasDownOptions): void {
   downBones(options);
 }
 
-/**
- * 指针是否压在部件上（draw 的拾取顺序：实例优先，其次骨）。
- *
- * 只看"看得见且没锁"的部件：压在盒里算，压在当前部件露在盒外的角 / 边柄上也算
- * （否则拖角会被骨抢走）。多选时单块柄本来就不画，直接看盒。
- */
-export function partUnderPointer(
-  options: Pick<CanvasDownOptions, 'proto' | 'part' | 'multi' | 'boxes' | 'cam'>,
+/** 指针是否压在当前选中部件的角 / 边柄上（draw 的 `handleAt` 先于骨命中，防止拖角被骨抢走）。 */
+export function partHandleUnderPointer(
+  options: Pick<CanvasDownOptions, 'proto' | 'part' | 'multi' | 'cam'>,
   point: Point,
 ): boolean {
-  const { proto, part, multi, boxes, cam } = options;
-  if (!multi && part !== null && !lockedPart(proto, part) && !hiddenPart(proto, part)) {
-    const handles = partHandlesOf(proto, part);
-    if (handles !== null && hitHandle([...handles.corners, ...handles.sides], point, 12 / cam.scale) >= 0) return true;
-  }
-  return boxes.some((item) => !lockedPart(proto, item.id) && !hiddenPart(proto, item.id) && inBox(point, item.box));
+  const { proto, part, multi, cam } = options;
+  if (multi || part === null || lockedPart(proto, part) || hiddenPart(proto, part)) return false;
+  const handles = partHandlesOf(proto, part);
+  return handles !== null && hitHandle([...handles.corners, ...handles.sides], point, 12 / cam.scale) >= 0;
+}
+
+/** 指针是否压在可见且未锁定的实例盒上（对象态骨优先，骨没中才轮到实例）。 */
+export function partUnderPointer(
+  options: Pick<CanvasDownOptions, 'proto' | 'boxes'>,
+  point: Point,
+): boolean {
+  return options.boxes.some((item) => !lockedPart(options.proto, item.id) && !hiddenPart(options.proto, item.id) && inBox(point, item.box));
 }
 
 /** 对象态点骨：骨树框的柄 → 骨骼 → 没中再落回对象路由（部件 / 框选 / 平移）。 */
@@ -284,11 +294,11 @@ function downNoBones(options: CanvasDownOptions): void {
     const inGroup = options.parts.length > 1 && options.parts.includes(hit.id);
     if (!inGroup) options.onPickPart(hit.id);
     const ids = inGroup ? options.parts : [hit.id];
-    const boxes = ids
+    const items = ids
       .map((id) => proto.parts.find((item) => item.id === id))
-      .filter((item) => item !== undefined)
-      .map((item) => ({ id: item.id, box: item.box }));
-    options.moveRef.current = { start: point, ids, boxes, dx: 0, dy: 0, changed: false };
+      .filter((item) => item !== undefined);
+    const boxes = items.map((item) => ({ id: item.id, box: item.box }));
+    options.moveRef.current = { start: point, ids, boxes, unit: proto.unit ?? 1, dx: 0, dy: 0, changed: false };
     options.capture();
     return;
   }

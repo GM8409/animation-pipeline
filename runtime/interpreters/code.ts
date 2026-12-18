@@ -17,6 +17,7 @@ import { ATTR_GROUPS, GENERAL_VERBS } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { recordOf } from '../../contract/schema/params.ts';
 import round4 from '../round.ts';
+import { DEG } from '../angle.ts';
 
 /** 一份 `code.js` 的默认导出。`spec` 是参数**默认值**，实例覆盖是浅合并（D8）。 */
 export interface CodeExport {
@@ -238,17 +239,20 @@ export function createCode(proto: Extract<Prototype, { engine: 'code' }>, module
     spec: recordOf(Object.keys(defaults)),
     actions,
     measure(view) {
-      const local = { x: 0, y: 0, w: view.box.w, h: view.box.h };
+      const scale = view.scale ?? 1;
+      const local = { x: 0, y: 0, w: view.box.w * scale, h: view.box.h * scale };
       const spec = mergeSpec(defaults, view.spec);
       // 缺省就是"给定的盒子"（H5）：`measure(box, spec) { return box }` 不必写。
       const measured = exported.measure === undefined ? local : exported.measure(local, spec);
       return assertBox(measured, proto.kind);
     },
     draw(raster, view) {
-      const local = { x: 0, y: 0, w: view.box.w, h: view.box.h };
+      const local = { x: 0, y: 0, w: view.localBox?.w ?? view.box.w, h: view.localBox?.h ?? view.box.h };
       const spec = mergeSpec(defaults, view.spec);
+      const rot = view.rot ?? 0;
       raster.save();
       raster.translate(view.at.x, view.at.y);
+      if (rot !== 0) raster.rotate(rot * DEG);
       exported.draw(raster, local, spec);
       raster.restore();
     },

@@ -14,7 +14,6 @@ Set-Location $repo
 
 $files = @(
   'tests/host/nav.test.ts',
-  'tests/host/paint.test.tsx',
   'tests/integration/project-modal.test.tsx',
   'tests/integration/open-flow.test.tsx'
 )

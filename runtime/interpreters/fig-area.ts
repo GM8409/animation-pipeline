@@ -7,7 +7,6 @@
 //
 // 这里的点集是「世界坐标 / unit」：目标部件不绑骨、rot/pivot 被烘焙掉，渲染时只乘 unit。
 import type { FigProto, Layer, Part } from '../../contract/schema/fig.ts';
-import { framesOf } from './fig-frames.ts';
 import { meshBoxOf, shapeMeshRawOf } from './fig-shape.ts';
 import { restPointsOf } from './fig-skin.ts';
 import { signedArea, boolRings } from './fig-bool-kernel.ts';
@@ -117,7 +116,7 @@ function cleanRing(ring: readonly (readonly [number, number])[]): Ring {
 function shapeRingsOf(proto: FigProto, part: Part): readonly Ring[] | null {
   const mesh = shapeMeshRawOf(part);
   if (mesh === null || mesh.faces.length !== 1) return null;
-  const world = restPointsOf(part, framesOf(proto, undefined), unitOf(proto));
+  const world = restPointsOf(part, unitOf(proto));
   const face = mesh.faces[0]!;
   const outer = cleanRing(face.loop.map((index) => world[index]!));
   if (outer.length < 3) return null;
@@ -224,7 +223,6 @@ function mergeOf(proto: FigProto, ids: readonly string[]): AreaResult {
   }
   const locked = lockedReason(proto, parts);
   if (locked !== null) throw new Error(locked);
-  const rest = framesOf(proto, undefined);
   const unit = unitOf(proto);
   const points: [number, number][] = [];
   const faces: { loop: number[]; holes?: number[][] }[] = [];
@@ -232,7 +230,7 @@ function mergeOf(proto: FigProto, ids: readonly string[]): AreaResult {
   for (const part of parts) {
     const mesh = shapeMeshRawOf(part);
     if (mesh === null) throw new Error(`部件 "${part.id}" 没有可合并的几何`);
-    const world = restPointsOf(part, rest, unit);
+    const world = restPointsOf(part, unit);
     const offset = points.length;
     for (const [x, y] of world) points.push([round4(x / unit), round4(y / unit)]);
     for (const face of mesh.faces) {

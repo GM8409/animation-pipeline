@@ -4,6 +4,8 @@
 // 落在 80 行以内（check-size 的单函数硬线）。
 import type { Box } from '../../../contract/types.ts';
 import type { Stick } from '../../../runtime/bones.ts';
+import type { BoneEdit } from '../../../runtime/bones.ts';
+import type { FigProto } from '../../../contract/fig-types.ts';
 import type { Viewport } from '../../viewport.ts';
 import type { Fit } from './paint-geom.ts';
 import type { SuperHot } from './paint-super-pick.ts';
@@ -29,13 +31,13 @@ export interface CanvasIo {
 
 /** 一次拖动 / 一次笔画 / 一次框选的"进行中"状态。松手就清，不落盘。 */
 export interface DragRefs {
-  overrideRef: { current: { bone: string; ang: number } | null };
+  overrideRef: { current: { bone: string; ang?: number; proto?: FigProto; change?: BoneEdit } | null };
   superHotRef: { current: SuperHot | null };
   /** 绑定拾取的悬停候选（骨 / 实例）；只参与高亮，不落盘。 */
   bindHotRef: { current: SuperHot | null };
   brushRef: { current: BrushDrag | null };
   eraseRef: { current: { x: number; y: number } | null };
-  dragRef: { current: { bone: string; joint: { x: number; y: number } } | null };
+  dragRef: { current: { bone: string; joint: { x: number; y: number }; which: 'origin' | 'end' } | null };
   poseDragRef: { current: { bone: string; joint: { x: number; y: number }; a0: number; p0: number; ik: boolean } | null };
   panRef: { current: { x: number; y: number } | null };
   weightDragRef: { current: boolean };
@@ -44,6 +46,8 @@ export interface DragRefs {
   pointPreviewRef: { current: { part: string; points: readonly (readonly [number, number])[] } | null };
   /** 引力场开启时的光标位置（CSS px）：只画半径圈，不参与命中。 */
   fieldCursorRef: { current: { x: number; y: number } | null };
+  /** 橡皮悬停 / 拖动时的光标位置（CSS px）：draw 的 drawBrushGhost 圈，只画不参与命中。 */
+  eraseCursorRef: { current: { x: number; y: number } | null };
   pointDragRef: {
     current: {
       part: string;
@@ -56,6 +60,7 @@ export interface DragRefs {
     } | null;
   };
   angRef: { current: PaintCanvasProps['onAng'] };
+  onBoneEditRef: { current: NonNullable<PaintCanvasProps['onBoneEdit']> };
   onPoseRef: { current: PaintCanvasProps['onPose'] };
   onBindRef: { current: NonNullable<PaintCanvasProps['onBindPart']> };
   poseRef: { current: NonNullable<PaintCanvasProps['pose']> };

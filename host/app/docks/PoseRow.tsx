@@ -30,12 +30,12 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
 
   return (
     <div data-testid="pose-row">
-      <div className="pair mt-4" data-testid="pose-here" data-bid={here?.bid ?? ''} data-held={held?.bid ?? ''}>
-        <button type="button" className="btn btn--sm" data-testid="pose-prev-frame" title="播放头往前一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, -1))}>
+      <div className="btns mt-4" data-testid="pose-here" data-bid={here?.bid ?? ''} data-held={held?.bid ?? ''}>
+        <button type="button" data-testid="pose-prev-frame" title="播放头往前一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, -1))}>
           ‹ 帧
         </button>
         <span className="muted">{(at * 1000).toFixed(0)}ms</span>
-        <button type="button" className="btn btn--sm" data-testid="pose-next-frame" title="播放头往后一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, 1))}>
+        <button type="button" data-testid="pose-next-frame" title="播放头往后一帧（1/30s）" onClick={() => onSeekLocal(stepBy(at, 1))}>
           帧 ›
         </button>
         <span className="muted">{here === null ? '此刻无块：写入会新建' : `此刻覆盖 ${here.bid}`}</span>
@@ -48,9 +48,10 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
           value={deg}
           onChange={(event) => onDeg(event.target.value)}
         />
+      </div>
+      <div className="btns mt-4">
         <button
           type="button"
-          className="btn"
           data-testid="pose-reuse"
           disabled={!canReuse}
           title={held === null ? '此刻之前没有姿态块，无从沿用' : `沿用 ${held.bid} 的 ${held.deg}°（不改播放头）`}
@@ -62,7 +63,6 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
         </button>
         <button
           type="button"
-          className="btn"
           data-testid="pose-write"
           onClick={() => {
             const value = num(deg);
@@ -71,7 +71,7 @@ export function PoseRow({ spans, at, deg, onDeg, onSeekLocal, onWrite, onClearPo
         >
           {here === null ? '在此时刻写姿态' : `改写 ${here.bid}`}
         </button>
-        <button type="button" className="btn" data-testid="pose-clear" title="删掉本段全部 pose:<骨> 行为块（不只这个实例）" onClick={onClearPose}>
+        <button type="button" data-testid="pose-clear" title="删掉本段全部 pose:<骨> 行为块（不只这个实例）" onClick={onClearPose}>
           复位本段姿态
         </button>
       </div>

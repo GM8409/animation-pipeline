@@ -9,13 +9,24 @@ import type { Part } from '../../contract/schema/fig.ts';
 type PaintPart = Extract<Part['paint'], { type: 'paint' }>;
 export type Stroke = PaintPart['strokes'][number];
 
-/** 笔迹包围盒（含半个线宽的出血，否则线会被盒边裁掉半个像素）。 */
+/** 擦除笔和颜料笔共用同一份有序数组；擦除笔只挖洞，不参与包围盒 / 部件是否为空。 */
+export function isEraseStroke(stroke: Stroke): boolean {
+  return stroke.erase === true;
+}
+
+/** 颜料笔（不含擦除掩码）。 */
+export function paintedStrokes(strokes: readonly Stroke[]): Stroke[] {
+  return strokes.filter((stroke) => stroke.erase !== true);
+}
+
+/** 笔迹包围盒（含半个线宽的出血，否则线会被盒边裁掉半个像素）；擦除掩码不撑大盒。 */
 export function strokeBoxOf(strokes: readonly Stroke[]): Box {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const stroke of strokes) {
+    if (stroke.erase === true) continue;
     const pad = stroke.width / 2;
     for (const [x, y] of stroke.points) {
       x0 = Math.min(x0, x - pad);
@@ -53,13 +64,13 @@ export function fitStrokes(strokes: readonly Stroke[], from: Box, to: Box): Stro
   }));
 }
 
-/** 造一块手绘部件：`strokes` 以自身包围盒左上为原点，`box` 就是它的包围盒。 */
+/** 造一块手绘部件：`strokes` 是部件所在的**原型坐标**；返回的 `box` 是它们的包围盒，笔迹折成盒局部（0 起点）。 */
 export function makeStrokePart(
   id: string,
   strokes: readonly Stroke[],
   extra: { readonly name?: string; readonly layer?: string; readonly bone?: string } = {},
 ): Part {
-  if (strokes.length === 0) throw new Error('手绘实例至少要有一笔');
+  if (!strokes.some((stroke) => stroke.erase !== true)) throw new Error('手绘实例至少要有一笔');
   const box = strokeBoxOf(strokes);
   const local = shiftStrokes(strokes, -box.x, -box.y);
   return {
@@ -84,9 +95,14 @@ export function appendStrokes(part: Part, extra: readonly Stroke[]): Part {
   if (extra.length === 0) return part;
   const paint = part.paint;
   if (paint.type === 'paint') {
-    const local = shiftStrokes(extra, -part.box.x, -part.box.y);
-    const merged = [...paint.strokes, ...local];
-    return makeStrokePart(part.id, merged, { name: part.name, layer: part.layer, bone: part.bone });
+    // `extra` 与 `inkOf` 都是原型坐标；旧笔迹先从盒局部补回盒原点，合并后统一重算盒。
+    const existing = shiftStrokes(paint.strokes, part.box.x, part.box.y);
+    const made = makeStrokePart(part.id, [...existing, ...extra], {
+      name: part.name,
+      layer: part.layer,
+      bone: part.bone,
+    });
+    return { ...part, ...made };
   }
   if (paint.type === 'shape') {
     return { ...part, paint: { ...paint, strokes: [...(paint.strokes ?? []), ...extra] } };

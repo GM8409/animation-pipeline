@@ -19,13 +19,14 @@ export function addHitOf(
   mode: PaintAddMode,
 ): PaintAddHit | null {
   if (handles.local === null) return null;
+  // 面环 / 边都在原始点空间：世界指针先经 toLocal 退回（骨帧 + 自转反转），落点也写原始空间。
+  const at = handles.toLocal(point);
   if (mode === 'inside') {
-    const face = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, point);
+    const face = handles.faces === null ? -1 : hitFace(handles.local, handles.faces, at);
     if (face < 0) return null;
-    const local = handles.toLocal(point);
-    return { kind: 'inside', point: [local.x, local.y] };
+    return { kind: 'inside', point: [at.x, at.y] };
   }
-  const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, point, tol);
+  const hit = handles.edges === null ? null : hitEdge(handles.local, handles.edges, at, tol);
   if (hit === null) return null;
   if (mode === 'mid') {
     const a = handles.local[hit.a]!;

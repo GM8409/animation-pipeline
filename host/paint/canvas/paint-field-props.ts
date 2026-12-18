@@ -9,14 +9,14 @@ type Paint = {
   readonly actions: { readonly onPoints: (part: string, points: readonly (readonly [number, number])[]) => void };
 };
 
-/** 画布三件：只在「编辑 · 点」且选的是几何实例时开（手绘实例没有点集）。 */
+/** 画布三件：编辑态非骨架子态且选的是几何实例时开（点 / 线 / 面都可推点；手绘实例没有点集）。 */
 export function fieldStageProps(
   paint: Paint,
   part: string | null,
   paintPart: boolean,
 ): { readonly fieldOn: boolean; readonly fieldR: number; readonly onFieldPoints: (part: string, points: readonly (readonly [number, number])[]) => void } {
   return {
-    fieldOn: paint.fieldOn && paint.edit && paint.editSub === 'point' && part !== null && !paintPart,
+    fieldOn: paint.fieldOn && paint.edit && paint.editSub !== 'bone' && part !== null && !paintPart,
     fieldR: paint.fieldR,
     onFieldPoints: paint.actions.onPoints,
   };

@@ -5,87 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>anim · 素材</title>
-    <!-- 变量层与共用外壳（host/ui/）：配色/字阶/控件观感只在那边定义一次 -->
-    <link rel="stylesheet" href="/host/ui/tokens.css" />
-    <link rel="stylesheet" href="/host/ui/base.css" />
-    <!-- UI v2 的控件观感（按钮 / 段控 / 输入 / 坞 / 竖条 48 / 拖宽把手）：base 之后加载才盖得住 -->
-    <link rel="stylesheet" href="/host/ui/controls.css" />
-    <style>
-      /* 四层（UI v2）：竖条 48 | 素材树 200 | 画布 | 检查器 300（可拖到 360）；工具条在画布顶上。
-         坞按模式切（对象态 = 素材概览；骨架态 = 骨架树 / 姿态；编辑·骨架 = 骨架结构）。
-         这里只写"这一页怎么摆"，配色与控件观感在 host/ui/ 里。 */
-      .shell {
-        position: relative;
-        grid-template-columns: 48px 200px minmax(0, 1fr) 300px;
-        grid-template-rows: var(--h-toolbar) minmax(0, 1fr) var(--h-status);
-      }
-      /* 树收起（Ctrl+B）：第二列收成 0，画布从 892 撑到 1092 */
-      .shell[data-tree='off'] { grid-template-columns: 48px 0 minmax(0, 1fr) 300px; }
-      .shell[data-tree='off'] .side { display: none; }
-      .rail { grid-row: 1 / 4; grid-column: 1; }
-      .toolbar { grid-row: 1; grid-column: 3; }
-      .toolbar-gap { flex: 0 0 0; }
-      .toolbar [data-testid="paint-breadcrumb"] { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .toolbar [data-testid="paint-selected"] { flex: 0 0 auto; white-space: nowrap; }
-      /* 底部状态行只压在画布列上（竖条 + 树 + 检查器各自到底）。 */
-      .statusbar { grid-column: 3; grid-row: 3; display: flex; align-items: center; gap: var(--gap-3);
-        padding: 0 10px; border-top: 1px solid var(--line); background: var(--bg-panel); min-width: 0; font-size: var(--t-sm); }
-      .statusbar .hint-text { color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .statusbar .status-main { margin-left: auto; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .stage { grid-column: 3; grid-row: 2; }
-      .stage canvas { width: 100%; height: 100%; display: block; }
-      /* 右侧坞（B8f）：与 draw 的 `aside.dock` 同位置，按模式切块，不是底部常驻条。 */
-      .docks { grid-column: 4; grid-row: 1 / 4; border-left: 1px solid var(--line); }
-      .docks .dock { border-top: 1px solid var(--line); }
-      .docks .dock:first-child { border-top: 0; }
-      .docks button { white-space: nowrap; }
-      /* 素材树 200：头部与工具条同高，列表行 24，滚动只发生在树身上（检查器与画布各自滚） */
-      .side { grid-row: 1 / 4; grid-column: 2; display: flex; flex-direction: column; padding: 0;
-        border-right: 1px solid var(--line); }
-      .side-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2);
-        height: var(--h-toolbar); padding: 0 var(--gap-2) 0 10px; border-bottom: 1px solid var(--line); }
-      .side-head h2, .side-head strong { margin: 0; color: var(--fg); font-size: var(--t-md); font-weight: 600; }
-      .side-add { padding: 0 6px; line-height: 18px; font-size: var(--t-lg); }
-      .side button[data-on="1"] { border-color: var(--accent); background: var(--accent-weak); color: var(--fg); }
-      .paint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-      .paint-filter { width: 100%; margin: var(--gap-1) 0 6px; padding: 3px 6px; background: var(--bg-app); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--fg); font: inherit; }
-      .paint-list .row { justify-content: space-between; }
-      /* 对象态右键菜单（draw 的 #popOps 同位置）：按钮只有悬停高亮，不抢画布颜色。 */
-      .paint-ops-item { background: transparent; border: 0; color: var(--fg); padding: 5px var(--gap-2); border-radius: var(--r); cursor: pointer; font: inherit; }
-      .paint-ops-item:hover { background: var(--bg-hover); }
-      .paint-ops-item:disabled { opacity: 0.45; cursor: default; }
-      .paint-tree summary { list-style: none; cursor: pointer; }
-      .paint-tree summary::-webkit-details-marker { display: none; }
-      .paint-tree summary::marker { content: ''; }
-      .paint-layer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--fg); }
-      .paint-layer-caret { flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: var(--fg-dim); font-size: 10px; cursor: pointer; }
-      .paint-layer-caret:disabled { opacity: 0.3; cursor: default; }
-      .paint-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .paint-layer-rename { flex: 1 1 auto; min-width: 0; padding: 1px 4px; background: var(--bg-app); border: 1px solid var(--accent); border-radius: 3px; color: var(--fg); font: inherit; }
-      .paint-layer-actions { display: flex; flex: 0 0 auto; gap: 2px; }
-      .paint-layer-actions button { padding: 0 3px; font-size: 10px; line-height: 16px; }
-      .paint-tree li[data-visible="0"] .paint-layer-name { color: var(--fg-faint); }
-      .paint-tree > li[data-on="1"] > details > summary { background: var(--accent-weak); border-color: var(--accent); }
-      .paint-tree li.drop-above > details > summary { border-top: 2px solid var(--accent); }
-      .paint-tree li.drop-below > details > summary { border-bottom: 2px solid var(--accent); }
-      /* 实例行拖动（M3-05）：插到这一行的上 / 下，拖到图层标题 = 搬到该层顶 */
-      .paint-list li.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
-      .paint-list li.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
-      .layer-tools { display: flex; gap: var(--gap-1); padding-top: 6px; border-top: 1px solid var(--line-strong); margin-top: 6px; }
-      .layer-tools button { flex: 1 1 0; padding: 2px 4px; font-size: var(--t-sm); white-space: nowrap; }
-      .paint-tree ul { padding-left: 14px; margin-top: 3px; }
-      .paint-part-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); width: 100%; text-align: left; }
-      .paint-part-eye { flex: 0 0 auto; padding: 0 3px; border: 0; background: transparent; color: var(--fg-dim); font-size: 10px; cursor: pointer; }
-      .paint-part-eye:disabled { opacity: 0.3; cursor: default; }
-      .paint-tree li[data-visible="0"] .paint-part-row > span:first-child { color: var(--fg-faint); }
-      /* 路径面板：盖住整页（打开 / 新建都从这里走）。出现时人正要选目录，不加动画 */
-      .paint-modal { position: fixed; inset: 0; z-index: 30; overflow: auto; background: color-mix(in srgb, var(--bg-app) 94%, transparent); padding: 24px 0; }
-      .paint-modal-close { position: absolute; top: 12px; right: 16px; padding: 4px 10px; background: var(--bg-raised);
-        color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--r); cursor: pointer; }
-    </style>
+    <!-- 样式来源：draw（E:\github\anim\apps\paint\web）的两份 CSS，原样拷进 host/ui/draw/，一个字符不改。
+         要做视觉改动就去改那两份原文件再拷，不在这里覆盖——一旦允许局部覆盖，就又变成"自己那一套"。 -->
+    <link rel="stylesheet" href="/host/ui/draw/part-lab.css" />
+    <link rel="stylesheet" href="/host/ui/draw/app.css" />
+    <!-- 补丁表：只放 draw 里没有的那几条（竖条分组线），每一条都写了理由。 -->
+    <link rel="stylesheet" href="/host/paint/paint-shell-extra.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" style="height: 100%"></div>
     <script type="module" src="/host/paint/main.tsx"></script>
   </body>
 </html>

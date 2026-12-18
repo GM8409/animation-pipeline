@@ -73,7 +73,7 @@ export function SubLane({ clip, pxPerSec, local, selectedBid = null, onSelect, o
         {onAdd === undefined ? null : (
           <button
             type="button"
-            className="btn btn--sm"
+            className="pop-btn"
             data-testid="add-sub"
             onClick={() => onAdd(local)}
           >

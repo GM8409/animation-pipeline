@@ -10,6 +10,7 @@
 import { useCallback } from 'react';
 import { landClip } from './land.ts';
 import { useWriteThrough } from './write-through.ts';
+import type { WriteOptions } from './write-through.ts';
 import { commitBehavior, commitClearPose } from '../commit.ts';
 import { commitAddBlock } from '../commit-add.ts';
 import { commitRemoveBlock } from '../commit-remove.ts';
@@ -19,7 +20,7 @@ import type { NewBehavior } from '../patch-add.ts';
 
 export interface EditHandle {
   /** 改一条行为的 `at` / `dur`。失败不抛，写进 `status`（坞只显示）。 */
-  readonly edit: (clipId: string, bid: string, patch: BehaviorPatch) => Promise<void>;
+  readonly edit: (clipId: string, bid: string, patch: BehaviorPatch, options?: WriteOptions) => Promise<void>;
   /** 加一条行为块（`add.behavior`）：选实例 → 选动作 → 落盘。 */
   readonly add: (clipId: string, block: NewBehavior) => Promise<void>;
   /** 删一条行为块：删错了 Ctrl+Z 能整块还原（before 进了撤销栈）。 */
@@ -37,12 +38,17 @@ export function useEditClip(): EditHandle {
   const { run: writeThrough, status, busy } = useWriteThrough();
 
   const edit = useCallback(
-    (clipId: string, bid: string, patch: BehaviorPatch) =>
-      writeThrough(clipId, async ({ clip, file, target, base }) => {
-        const result = await commitBehavior(target, file, clip, bid, patch, base);
-        landClip(file, result.clip, result.hash);
-        return `已写入 ${file}（${result.ms} ms）`;
-      }),
+    (clipId: string, bid: string, patch: BehaviorPatch, options?: WriteOptions) =>
+      writeThrough(
+        clipId,
+        async ({ clip, file, target, base }) => {
+          const result = await commitBehavior(target, file, clip, bid, patch, base);
+          landClip(file, result.clip, result.hash);
+          const grown = result.clip.duration > clip.duration ? `，段长延到 ${result.clip.duration}s` : '';
+          return `已写入 ${file}${grown}（${result.ms} ms）`;
+        },
+        options,
+      ),
     [writeThrough],
   );
 
@@ -53,7 +59,8 @@ export function useEditClip(): EditHandle {
         landClip(file, result.clip, result.hash);
         // 落点必须说出来：段尾挤不下时块会回到段首（`freeStartOf` 的兜底），
         // 只说"已加一块"的话人会去播放头那儿找，以为没加上。
-        return `已加一块 ${block.action} · ${block.at}s 起（${result.ms} ms）`;
+        const grown = result.clip.duration > clip.duration ? `，段长延到 ${result.clip.duration}s` : '';
+        return `已加一块 ${block.action} · ${block.at}s 起${grown}（${result.ms} ms）`;
       }),
     [writeThrough],
   );

@@ -14,35 +14,43 @@ export function EdgeSubdivide({ shape, edges, onSubdivide }: {
   const last = useRef<{ base: Shape; edges: [number, number][]; sig: string } | null>(null);
   const sig = useMemo(() => shapeSig(shape), [shape]);
   const live = last.current !== null && last.current.sig === sig;
-  const run = (): void => {
+  const run = (nextN: number = n): void => {
     const base = live && last.current !== null ? last.current.base : shape;
     const used = live && last.current !== null ? last.current.edges : edges.map(([a, b]) => [a, b] as [number, number]);
     let next = '';
-    try { next = shapeSig(subdivideEdges(base, used, n)); } catch { next = ''; }
+    try { next = shapeSig(subdivideEdges(base, used, nextN)); } catch { next = ''; }
     last.current = { base, edges: used, sig: next };
-    onSubdivide?.(used, n, live ? base : undefined);
+    onSubdivide?.(used, nextN, live ? base : undefined);
   };
   return (
     <>
-      <span className="muted">
-        段数
-      </span>
-      <input
-        type="number"
-        data-testid="paint-sub-n"
-        aria-label="细分段数"
-        min={2}
-        max={32}
-        step={1}
-        value={n}
-        onChange={(event) => {
-          const next = Math.round(Number(event.target.value));
-          if (Number.isFinite(next)) setN(Math.min(32, Math.max(2, next)));
-        }}
-      />
-      <button type="button" className="btn" data-testid="paint-subdivide" disabled={!live && edges.length === 0} onClick={run}>
-        细分边
-      </button>
+      {/* draw 的写法：数字进 `.row`（`.row span` 是 52px 定宽标签，`.row input[type=number]` 有深底样式），
+          动作进 `.btns`。散着摆的话两样都拿不到皮肤。 */}
+      <label className="row">
+        <span>细分数</span>
+        <input
+          type="number"
+          data-testid="paint-sub-n"
+          aria-label="细分段数"
+          min={2}
+          max={32}
+          step={1}
+          value={n}
+          onChange={(event) => {
+            const next = Math.round(Number(event.target.value));
+            if (!Number.isFinite(next)) return;
+            const clamped = Math.min(32, Math.max(2, next));
+            setN(clamped);
+            // 已有细分会话时改数字立即按基准重刷（draw 的 subLive 同口径），不用再点一次细分。
+            if (live) run(clamped);
+          }}
+        />
+      </label>
+      <div className="btns">
+        <button type="button" data-testid="paint-subdivide" disabled={!live && edges.length === 0} onClick={() => run()}>
+          细分边
+        </button>
+      </div>
     </>
   );
 }

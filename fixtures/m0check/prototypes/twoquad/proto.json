@@ -554,5 +554,6 @@
       "name": "图层 3",
       "locked": false
     }
-  ]
+  ],
+  "coords": "world"
 }

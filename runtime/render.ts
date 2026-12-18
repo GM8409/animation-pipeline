@@ -28,6 +28,7 @@ import { assertNoConflicts } from './conflict.ts';
 import { assertMarks, marksOf } from './marks.ts';
 import { drawSubs } from './subs.ts';
 import round4 from './round.ts';
+import { rotatePoint } from './angle.ts';
 
 export interface Stage {
   readonly project: Project;
@@ -146,6 +147,7 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     w: state.size.w,
     h: state.size.h,
   };
+  const rot = state.rot ?? 0;
   const provisional: InstanceView = {
     id: state.id,
     proto: state.proto,
@@ -153,6 +155,8 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     structure: state.structure,
     content: state.content,
     box: provisionalBox,
+    ...(state.scale === undefined ? {} : { scale: state.scale }),
+    ...(rot === 0 ? {} : { rot }),
     alpha: state.alpha,
     focus: state.focus,
     depth: state.depth,
@@ -164,18 +168,55 @@ function measureInstance(state: InstanceState, material: Material, calls: DrawCa
     proto: state.proto,
     entry: 'measure',
     id: state.id,
-    args: [{ box: provisionalBox, structure: state.structure, spec: {} }],
+    args: [
+      {
+        box: provisionalBox,
+        structure: state.structure,
+        spec: {},
+        ...(state.scale === undefined ? {} : { scale: state.scale }),
+        ...(rot === 0 ? {} : { rot }),
+      },
+    ],
   });
 
   const local = material.measure === undefined ? { x: 0, y: 0, w: state.size.w, h: state.size.h } : material.measure(provisional);
-  const box: Box = {
-    x: round4(state.at.x + local.x),
-    y: round4(state.at.y + local.y),
-    w: round4(local.w),
-    h: round4(local.h),
-  };
+  const box: Box = rot === 0
+    ? {
+        x: round4(state.at.x + local.x),
+        y: round4(state.at.y + local.y),
+        w: round4(local.w),
+        h: round4(local.h),
+      }
+    : rotatedBounds(state.at, local, rot);
 
-  return { ...provisional, box };
+  return { ...provisional, box, ...(rot === 0 ? {} : { localBox: local }) };
+}
+
+/** 绕实例原点旋转后的轴对齐包围盒；`local` 是未旋转局部盒（已含 scale，相对实例原点）。 */
+function rotatedBounds(at: { readonly x: number; readonly y: number }, local: Box, rot: number): Box {
+  const pts: [number, number][] = [
+    [local.x, local.y],
+    [local.x + local.w, local.y],
+    [local.x + local.w, local.y + local.h],
+    [local.x, local.y + local.h],
+  ];
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [lx, ly] of pts) {
+    const p = rotatePoint(lx, ly, rot);
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x);
+    y1 = Math.max(y1, p.y);
+  }
+  return {
+    x: round4(at.x + x0),
+    y: round4(at.y + y0),
+    w: round4(x1 - x0),
+    h: round4(y1 - y0),
+  };
 }
 
 /** 这一帧的全部调用与实例快照。纯函数：同一 (stage, t, edit, cam) 永远同一结果。 */
@@ -221,6 +262,8 @@ export function frameAt(
           spec: view.spec,
           // `point` 写的东西没有渲染面，但必须有 hash 面：有才写键，没有就不写（不塞 `null`）。
           ...(view.relation === undefined ? {} : { relation: view.relation }),
+          ...(view.scale === undefined ? {} : { scale: view.scale }),
+          ...(view.rot === undefined ? {} : { rot: view.rot }),
         },
       ],
     });

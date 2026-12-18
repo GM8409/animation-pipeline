@@ -1,13 +1,22 @@
 // 绘画台右侧的「侧栏」块（素材 / 图层管理器）：P2 从 `PaintShell.tsx::PaintRight` 切出。
 //
-// 只负责把 `paint` 那一包按回调拆给 `PaintSide`；展开与否由外面决定（`open` 为假时整块不挂）。
+// 只负责把 `paint` 那一包按回调拆给 `PaintSide`；收放走外层 `.leftdock.panel-closed`。
 import { PaintSide } from './PaintSide.tsx';
 import type { PaintState } from '../PaintShell.ts';
+import type { PaintClipsProps } from './PaintClips.tsx';
 
-export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
-  const { state, kind, view, part, setPart, layer, setLayer, setKind, setBone, newProto, actions } = paint;
+type ClipProps = Pick<
+  PaintClipsProps,
+  'currentClipId' | 'enteredClipId' | 'onPickClip' | 'onEnterClip' | 'onExitClip' | 'selectedInstanceId' | 'onSelectInstance' | 'onClearInstance'
+>;
+
+export function PaintSideBlock({ paint, ...clipProps }: { readonly paint: PaintState } & ClipProps) {
+  const { state, kind, view, open, setOpen, part, setPart, layer, setLayer, setKind, setBone, newProto, actions } = paint;
+  const { bone, bonesVisible, toggleBones } = paint;
   return (
     <PaintSide
+      open={open}
+      onCollapse={() => setOpen(false)}
       state={state}
       kind={kind}
       current={paint.scene.current}
@@ -16,6 +25,10 @@ export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
       onPickPart={setPart}
       layer={layer}
       onPickLayer={(id) => { setLayer(id); setPart(null); }}
+      bone={bone}
+      bonesVisible={bonesVisible}
+      onPickBone={(id) => { setBone(id); }}
+      onToggleBones={toggleBones}
       onLayerAdd={() => { void actions.onLayer({ k: 'layerAdd' }).then((id) => { if (id !== null) setLayer(id); }); }}
       onLayerDup={(id) => { void actions.onLayer({ k: 'layerDup', layer: id }).then((next) => { if (next !== null) setLayer(next); }); }}
       onLayerDelete={(id) => { void actions.onLayer({ k: 'layerDelete', layer: id }).then(() => { setLayer(null); setPart(null); }); }}
@@ -38,6 +51,7 @@ export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
       onProtoDelete={paint.deleteProto}
       onNewProject={() => paint.setPicker('new')}
       onOpenProject={() => paint.setPicker('open')}
+      {...clipProps}
     />
   );
 }

@@ -18,10 +18,9 @@ export function StageEmpty({ onPick, onPaint }: StageEmptyProps) {
         title="这一段还没有实例"
         text="从右侧「段与素材」选一份素材造实例，或去绘画台先把素材做出来。"
         action={
-          <div className="stage-empty__actions">
+          <div className="btns stage-empty__actions">
             <button
               type="button"
-              className="btn btn--primary btn--sm"
               data-testid="stage-empty-pick"
               onClick={onPick}
             >
@@ -29,7 +28,6 @@ export function StageEmpty({ onPick, onPaint }: StageEmptyProps) {
             </button>
             <button
               type="button"
-              className="btn btn--ghost btn--sm"
               data-testid="stage-empty-paint"
               onClick={onPaint}
             >

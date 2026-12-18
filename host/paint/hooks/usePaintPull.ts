@@ -3,9 +3,15 @@
 // 为什么要单开一个 hook：`usePaintState` 已压在 80 行硬线附近，这四件事（拾取目标层 / 开关 /
 // 拾取回调 / 一句失败原因）自成一组，搬出来读起来也更直。
 import { useEffect, useState } from 'react';
+import type { FigProto } from '../../../contract/schema/fig.ts';
 
 /** 拾取态：`pull` 非空 = 正等着在画布上点一件搬进这一层。 */
-export function usePaintPull(mode: string, kind: string | null, onPull: (part: string, layer: string) => Promise<boolean>) {
+export function usePaintPull(
+  mode: string,
+  kind: string | null,
+  proto: FigProto | null,
+  onPull: (part: string, layer: string) => Promise<boolean>,
+) {
   const [pull, setPull] = useState<string | null>(null);
   const [pullMsg, setPullMsg] = useState<string | undefined>(undefined);
   // 切态（Tab）或换素材就退出拾取：目标层的语义已经变了。
@@ -33,6 +39,28 @@ export function usePaintPull(mode: string, kind: string | null, onPull: (part: s
     if (partId === '') {
       setPullMsg('这里没有可选实例：点可见且未锁定的实例，Esc / 右键取消');
       return;
+    }
+    if (proto !== null) {
+      const targetPart = proto.parts.find((item) => item.id === partId);
+      const firstLayer = proto.layers[0]?.id ?? 'layer1';
+      const source = proto.layers.find((item) => item.id === (targetPart?.layer ?? firstLayer));
+      const target = proto.layers.find((item) => item.id === pull);
+      if (targetPart === undefined || source === undefined) {
+        setPullMsg('迁入失败：实例或源图层不存在');
+        return;
+      }
+      if (source.id === pull) {
+        setPullMsg(`实例「${targetPart.name ?? targetPart.id}」已经在「${target?.name ?? pull}」里了`);
+        return;
+      }
+      if (source.locked === true) {
+        setPullMsg(`迁入失败：源图层「${source.name ?? source.id}」已锁定，先解锁再迁`);
+        return;
+      }
+      if (target?.locked === true) {
+        setPullMsg(`迁入失败：目标图层「${target.name ?? target.id}」已锁定，先解锁再迁`);
+        return;
+      }
     }
     void onPull(partId, pull).then((ok) => {
       setPullMsg(ok ? undefined : '迁入失败：源 / 目标图层锁定时要先解锁');

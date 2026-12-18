@@ -11,6 +11,7 @@
 import { useRef, useState } from 'react';
 import type { Clip } from '../../../contract/schema/clip.ts';
 import type { Behavior } from '../../../contract/schema/behavior.ts';
+import type { FadeParams } from '../../../contract/schema/verbs.ts';
 import { Empty } from '../../components/atoms/Empty.tsx';
 import { EnumSelect } from '../../components/atoms/EnumSelect.tsx';
 import { Field } from '../../components/ui/Field.tsx';
@@ -22,7 +23,7 @@ import { textBlocksOf } from '../../../runtime/channels.ts';
 import { SubPanel } from './SubPanel.tsx';
 import type { ParamField } from '../params.ts';
 import { eraseAt, paramFields, writeAt } from '../params.ts';
-import { ADDABLE_VERBS, VERB_LABEL, isAddableVerb } from '../add-block.ts';
+import { ADDABLE_VERBS, VERB_LABEL, actionLabel, isAddableVerb } from '../add-block.ts';
 import type { AddableVerb } from '../add-block.ts';
 
 export interface InspectorProps {
@@ -155,8 +156,69 @@ function ParamControl({ field, onPatch }: { field: ParamField; onPatch: (path: r
   return <MaybeNumber field={field} testId={testId} onCommit={(value) => onPatch(field.path, value)} />;
 }
 
+/** 存在块两端的渐入 / 渐出：时长 0 = 没有过渡（硬切）；透明度缺省时渐入走 0→1、渐出走 当前→0。 */
+function FadePair({ label, kind, fade, onChange }: {
+  readonly label: string;
+  readonly kind: 'enter' | 'exit';
+  readonly fade: FadeParams | undefined;
+  readonly onChange: (next: FadeParams | undefined) => void;
+}) {
+  const dur = fade?.dur ?? 0;
+  const pair = fade?.opacity ?? (kind === 'enter' ? [0, 1] : [1, 0]);
+  const setPair = (index: 0 | 1, value: number | null): void => {
+    if (fade === undefined) return;
+    const next: (number | null)[] = [pair[0] ?? null, pair[1] ?? null];
+    next[index] = value;
+    const lo = next[0] ?? null;
+    const hi = next[1] ?? null;
+    if (lo === null || hi === null) onChange({ dur: fade.dur });
+    else onChange({ dur: fade.dur, opacity: [lo, hi] });
+  };
+  const fieldOf = (value: number, index: 0 | 1): ParamField => ({
+    path: ['opacity', String(index)],
+    label: `${label}${index === 0 ? '起始' : '结束'}透明度`,
+    kind: 'number',
+    value,
+    blank: false,
+    min: 0,
+    max: 1,
+  });
+  return (
+    <div className="ci-fade-pair" data-testid={`fade-${kind}`}>
+      <span className={`ci-fade-name ci-fade-name-${kind}`}>{label}</span>
+      <span className="ci-fade-cell ci-fade-dur-cell">
+        <span className="ci-fade-cap">时长</span>
+        <NumberField
+          label={`${label}时长`}
+          testId={`fade-${kind}-dur`}
+          value={dur}
+          min={0}
+          unit="s"
+          onCommit={(value) => {
+            if (!(value > 0)) onChange(undefined);
+            else onChange({ ...(fade ?? {}), dur: value });
+          }}
+        />
+      </span>
+      {fade === undefined ? (
+        <span className="ci-fade-none">{kind === 'enter' ? '无（硬出现）' : '无（直接消失）'}</span>
+      ) : (
+        <span className="ci-fade-cell ci-fade-opacity">
+          <span className="ci-fade-cap">透明度</span>
+          <span className="pair">
+            <MaybeNumber field={fieldOf(pair[0] ?? 0, 0)} testId={`fade-${kind}-0`} onCommit={(value) => setPair(0, value)} />
+            <span className="ci-fade-arrow">→</span>
+            <MaybeNumber field={fieldOf(pair[1] ?? 1, 1)} testId={`fade-${kind}-1`} onCommit={(value) => setPair(1, value)} />
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** 一个行为块的参数表。改动是**整块 params** 出去（`patch.ts` 里也是整块换）。 */
 function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: BehaviorPatch) => void }) {
+  const [showAll, setShowAll] = useState(false);
   const fields = paramFields(behavior.action, behavior.params);
   const patch = (path: readonly string[], value: unknown): void => {
     const next = value === null ? eraseAt(behavior.params, path) : writeAt(behavior.params, path, value);
@@ -166,13 +228,36 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
   if (fields.length === 0) {
     return <p className="note">“{behavior.action}” 没有参数面板（不在 IMPLEMENTED_VERBS 里）</p>;
   }
+  // 面板太长的主因：schema 里所有可选参数（appear 的 scale/rot/opacity/depth、move 的 mark/dx/dy/ease…）
+  // 即使没填也各占一行。默认只显示已经填了的；空参数收进「更多参数」，要设时再展开。
+  const filled = fields.filter((field) => !field.blank);
+  const extras = fields.filter((field) => field.blank);
+  const shown = showAll || filled.length === 0 ? fields : filled;
+  // 两个数值一起的成对框、文本 / 联合（坐标或落点名）给整行，其余半行两列排。
+  const wideOf = (field: ParamField): boolean =>
+    field.kind === 'pair' || field.kind === 'text' || field.kind === 'either' || field.label === 'proto';
+
   return (
-    <div data-testid="params-form">
-      {fields.map((field) => (
-        <Field key={field.label} label={field.label}>
-          <ParamControl field={field} onPatch={patch} />
-        </Field>
-      ))}
+    <div className="ci-params-wrap">
+      <div className="ci-params" data-testid="params-form">
+        {shown.map((field) => (
+          <div key={field.label} className={`row ci-pf${wideOf(field) ? ' wide' : ''}`}>
+            <span className="ci-pf-label">{field.label}</span>
+            <ParamControl field={field} onPatch={patch} />
+          </div>
+        ))}
+      </div>
+      {extras.length > 0 && filled.length > 0 ? (
+        <button
+          type="button"
+          className="ci-more"
+          data-testid="params-more"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((value) => !value)}
+        >
+          {showAll ? '收起空参数' : `更多参数（${extras.length}）`}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -181,27 +266,29 @@ function ParamsForm({ behavior, onEdit }: { behavior: Behavior; onEdit: (patch: 
 function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void }) {
   const [verb, setVerb] = useState<AddableVerb>('move');
   return (
-    <div data-testid="add-block-row" className="pair mt-2">
-      <select
-        aria-label="新块动作"
-        data-testid="add-verb"
-        className="sel"
-        value={verb}
-        onChange={(event) => setVerb(isAddableVerb(event.target.value) ? event.target.value : 'move')}
-      >
-        {ADDABLE_VERBS.map((item) => (
-          <option key={item} value={item}>
-            {VERB_LABEL[item]}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn" data-testid="add-block" onClick={() => onAdd(verb)}>
-        加一块
-      </button>
+    <div data-testid="add-block-row" className="ci-add-wrap">
+      <div className="ci-add">
+        <select
+          aria-label="新动作类型"
+          data-testid="add-verb"
+          className="ci-sel"
+          value={verb}
+          onChange={(event) => setVerb(isAddableVerb(event.target.value) ? event.target.value : 'move')}
+        >
+          {ADDABLE_VERBS.map((item) => (
+            <option key={item} value={item}>
+              {VERB_LABEL[item]}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="ci-addbtn" data-testid="add-block" onClick={() => onAdd(verb)}>
+          添加动作
+        </button>
+      </div>
       {verb === 'emphasize' ? (
         // `emphasize` 目前只进账本与 `callHash`（`runtime/evaluate.ts` 自注"画面上暂时看不出差别"）。
         // 不说一句的话，人选"强调"、加块、画面纹丝不动，会当成坏了。
-        <span data-testid="verb-note" className="note">
+        <span data-testid="verb-note" className="note ci-add-note">
           暂无画面
         </span>
       ) : null}
@@ -209,73 +296,155 @@ function AddBlockRow({ onAdd }: { readonly onAdd: (action: AddableVerb) => void 
   );
 }
 
-/** 实例面板：身份、删除、行为块列表；点一块 → 展开它的参数。 */
+/** 实例面板：身份 + 「存在」（从出生到消失的整段生命，渐入/渐出贴两端）+ 「动作」（发生在存在区间内）。 */
 function InstancePanel({ clip, instanceId, bid, onSelectBid, onEdit, onAdd, onRemove, onDelete, status }: InspectorProps & { readonly instanceId: string }) {
   const behaviors = clip?.behaviors.filter((behavior) => behavior.id === instanceId) ?? [];
   if (clip === null) return <Empty>还没有打开工程。</Empty>;
   if (behaviors.length === 0) return <Empty>“{instanceId}” 这一段里没有行为块：它可能是 carry 进来的（B8）。</Empty>;
-  const proto = (behaviors[0]?.action === 'appear' ? (behaviors[0].params as { proto?: string }).proto : undefined) ?? '?';
+  const appear = behaviors.find((behavior) => behavior.action === 'appear');
+  const actions = behaviors.filter((behavior) => behavior.action !== 'appear' && behavior.action !== 'vanish');
+  const proto = (appear !== undefined && typeof appear.params.proto === 'string' ? appear.params.proto : undefined) ?? '?';
+  const timeText = (value: number): string => String(Number(value.toFixed(2)));
+  const existOpen = appear !== undefined && bid === appear.bid;
+  const enter = appear === undefined ? undefined : (appear.params as { enter?: FadeParams }).enter;
+  const exit = appear === undefined ? undefined : (appear.params as { exit?: FadeParams }).exit;
 
   return (
-    <div data-testid="props-dock" data-instance={instanceId} data-count={behaviors.length}>
-      <div className="row">
-        <strong data-testid="inspector-title">
-          {instanceId} <span className="muted">· {proto}</span>
+    <div className="ci-panel" data-testid="props-dock" data-instance={instanceId} data-count={behaviors.length}>
+      <div className="ci-head">
+        <strong className="ci-title" data-testid="inspector-title">
+          <span className="ci-id">{instanceId}</span>
+          <span className="ci-proto">{proto}</span>
         </strong>
         {onDelete === undefined ? null : (
-          <button type="button" className="btn btn--danger" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
+          <button type="button" className="pop-btn ci-del-inst" data-testid="delete-instance" onClick={() => onDelete(instanceId)}>
             删除
           </button>
         )}
       </div>
-      {onAdd === undefined ? null : <AddBlockRow onAdd={onAdd} />}
-      {behaviors.map((behavior) => (
-        <div key={behavior.bid} data-bid={behavior.bid} className="divide">
-          <button
-            type="button"
-            className="blockhead"
-            data-testid={`block-${behavior.bid}`}
-            data-open={bid === behavior.bid ? '1' : '0'}
-            style={{ background: bid === behavior.bid ? 'var(--bg-hover)' : 'transparent' }}
-            onClick={() => onSelectBid(bid === behavior.bid ? null : behavior.bid)}
-          >
-            <span>{behavior.action}</span>
-            <span className="muted">
-              {behavior.bid} · {behavior.at}s / {behavior.dur}s
-            </span>
-          </button>
-          {bid === behavior.bid ? (
-            <div className="pl-6" data-testid={`block-form-${behavior.bid}`}>
-              <Field label="at">
-                <NumberField label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
-              </Field>
-              <Field label="dur">
-                <NumberField label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
-              </Field>
-              <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
-              {behavior.action === 'emphasize' || behavior.action === 'point' ? (
-                // 这两种动作只进账本（`runtime/evaluate.ts` 有自注），参数改了画面也不动。
-                // demo 的 body 段就有一条 `point`、outro 段有一条 `emphasize`：不点明就是"改了没反应"。
-                <p data-testid={`no-picture-${behavior.bid}`} className="note">
-                  这个动作只记进账本，画面上暂时看不出来
-                </p>
-              ) : null}
-              {onRemove === undefined ? null : (
-                <button
-                  type="button"
-                  className="btn btn--danger btn--sm mt-4"
-                  data-testid={`del-${behavior.bid}`}
-                  onClick={() => onRemove(behavior.bid)}
-                >
-                  删除这块
-                </button>
-              )}
-            </div>
-          ) : null}
+
+      <section className="ci-section ci-exist-section" data-testid="exist-section">
+        <div className="ci-sec-head">
+          <span className="ci-sec-title">存在</span>
+          <span className="ci-sec-sub">从出现到消失的整段时间</span>
         </div>
-      ))}
+        {appear === undefined ? (
+          <p className="note ci-carry-note">本段没有新的存在块：承接上一段，整段都在场。</p>
+        ) : (
+          <div className="ci-block-wrap ci-exist-block" data-bid={appear.bid}>
+            <button
+              type="button"
+              className={`ci-block ci-exist-row srow${existOpen ? ' on' : ''}`}
+              data-testid={`block-${appear.bid}`}
+              data-open={existOpen ? '1' : '0'}
+              onClick={() => onSelectBid(existOpen ? null : appear.bid)}
+            >
+              <span className="ci-exist-range">
+                {timeText(appear.at)}s → {timeText(appear.at + appear.dur)}s
+              </span>
+              <span className="ci-block-time">存活 {timeText(appear.dur)}s</span>
+              <span className="ci-block-bid">{appear.bid}</span>
+            </button>
+            {existOpen ? (
+              <div className="ci-form ci-exist-form" data-testid={`block-form-${appear.bid}`}>
+                <div className="ci-times">
+                  <Field label="出生时刻">
+                    <NumberField label={`${appear.bid} at`} testId={`at-${appear.bid}`} value={appear.at} min={0} onCommit={(at) => onEdit(clip.id, appear.bid, { at })} />
+                  </Field>
+                  <Field label="存在时长">
+                    <NumberField label={`${appear.bid} dur`} testId={`dur-${appear.bid}`} value={appear.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, appear.bid, { dur })} />
+                  </Field>
+                </div>
+                <div className="ci-fades" data-testid={`exist-fades-${appear.bid}`}>
+                  <FadePair
+                    label="渐入"
+                    kind="enter"
+                    fade={enter}
+                    onChange={(next) => onEdit(clip.id, appear.bid, { params: next === undefined ? eraseAt(appear.params, ['enter']) : writeAt(appear.params, ['enter'], next) })}
+                  />
+                  <FadePair
+                    label="渐出"
+                    kind="exit"
+                    fade={exit}
+                    onChange={(next) => onEdit(clip.id, appear.bid, { params: next === undefined ? eraseAt(appear.params, ['exit']) : writeAt(appear.params, ['exit'], next) })}
+                  />
+                </div>
+                <div className="ci-subhead">实例参数</div>
+                <ParamsForm behavior={appear} onEdit={(patch) => onEdit(clip.id, appear.bid, patch)} />
+              </div>
+            ) : (
+              <div className="ci-exist-brief" data-testid="exist-brief">
+                <span>渐入 {enter === undefined ? '硬出现' : `${timeText(enter.dur)}s`}</span>
+                <span>渐出 {exit === undefined ? '无' : `${timeText(exit.dur)}s`}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="ci-section ci-actions-section" data-testid="actions-section">
+        <div className="ci-sec-head">
+          <span className="ci-sec-title">动作</span>
+          <span className="ci-sec-count">{actions.length}</span>
+          <span className="ci-sec-sub">发生在存在区间内</span>
+        </div>
+        <div className="ci-blocks">
+          {actions.map((behavior) => (
+            <div key={behavior.bid} data-bid={behavior.bid} className="ci-block-wrap">
+              <button
+                type="button"
+                className={`ci-block srow${bid === behavior.bid ? ' on' : ''}`}
+                data-testid={`block-${behavior.bid}`}
+                data-open={bid === behavior.bid ? '1' : '0'}
+                onClick={() => onSelectBid(bid === behavior.bid ? null : behavior.bid)}
+              >
+                <span className="ci-block-act">{actionLabel(behavior.action)}</span>
+                <span className="ci-block-bid">{behavior.bid}</span>
+                <span className="ci-block-time">
+                  {timeText(behavior.at)} → {timeText(behavior.at + behavior.dur)}s
+                </span>
+              </button>
+              {bid === behavior.bid ? (
+                <div className="ci-form" data-testid={`block-form-${behavior.bid}`}>
+                  <div className="ci-times">
+                    <Field label="起点">
+                      <NumberField label={`${behavior.bid} at`} testId={`at-${behavior.bid}`} value={behavior.at} min={0} onCommit={(at) => onEdit(clip.id, behavior.bid, { at })} />
+                    </Field>
+                    <Field label="时长">
+                      <NumberField label={`${behavior.bid} dur`} testId={`dur-${behavior.bid}`} value={behavior.dur} min={0.01} onCommit={(dur) => onEdit(clip.id, behavior.bid, { dur })} />
+                    </Field>
+                  </div>
+                  <ParamsForm behavior={behavior} onEdit={(patch) => onEdit(clip.id, behavior.bid, patch)} />
+                  {behavior.action === 'emphasize' || behavior.action === 'point' ? (
+                    // 这两种动作只进账本（`runtime/evaluate.ts` 有自注），参数改了画面也不动。
+                    // demo 的 body 段就有一条 `point`、outro 段有一条 `emphasize`：不点明就是"改了没反应"。
+                    <p data-testid={`no-picture-${behavior.bid}`} className="note ci-note">
+                      这个动作只记进账本，画面上暂时看不出来
+                    </p>
+                  ) : null}
+                  {onRemove === undefined ? null : (
+                    <div className="ci-form-foot">
+                      <button
+                        type="button"
+                        className="pop-btn ci-del-block"
+                        data-testid={`del-${behavior.bid}`}
+                        onClick={() => onRemove(behavior.bid)}
+                      >
+                        删除动作
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ))}
+          {actions.length === 0 ? <p className="note ci-empty-actions">存在期间保持静止，还没有动作。</p> : null}
+        </div>
+        {onAdd === undefined ? null : <AddBlockRow onAdd={onAdd} />}
+      </section>
+
       {status === undefined ? null : (
-        <p data-testid="props-status" className="note mt-6">
+        <p data-testid="props-status" className="note ci-status">
           {status}
         </p>
       )}

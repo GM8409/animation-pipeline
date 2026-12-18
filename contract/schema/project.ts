@@ -86,6 +86,18 @@ export const RefSchema = z
 
 export type ProjectRef = z.infer<typeof RefSchema>;
 
+/** 剪辑区取景框（世界像素矩形；编辑器的取景辅助，不进产物、不影响渲染）。 */
+export const CameraSchema = z
+  .object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    w: z.number().finite().positive(),
+    h: z.number().finite().positive(),
+  })
+  .strict();
+
+export type ProjectCamera = z.infer<typeof CameraSchema>;
+
 export const ProjectSchema = z
   .object({
     version: z.literal(SCHEMA_VERSION),
@@ -108,6 +120,8 @@ export const ProjectSchema = z
     prototypes: z.array(RelPathSchema),
     /** 参考图（只在绘画台当底图，不进产物、不参与导出）。 */
     ref: RefSchema.optional(),
+    /** 剪辑区取景框的位置与宽高（缺省 400×300 居中；在剪辑区拖动/改宽高时写回这里）。 */
+    camera: CameraSchema.optional(),
     compile: z.object({ out: z.string().min(1) }).optional(),
   })
   .strict()

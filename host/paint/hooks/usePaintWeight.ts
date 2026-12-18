@@ -36,7 +36,6 @@ export interface PaintWeightHandle {
   readonly method: 'range' | 'brush';
   readonly setMethod: (next: 'range' | 'brush') => void;
   readonly weightMode: 'add' | 'remove';
-  readonly weightKind: 'normal' | 'zero';
   /** 屏幕滑杆值：相对素材长边的比例。 */
   readonly radiusRatio: number;
   /** 已换算到原型世界单位的笔刷半径。 */
@@ -54,7 +53,6 @@ export interface PaintWeightHandle {
   readonly message: string | null;
   readonly toggle: () => void;
   readonly setWeightMode: (mode: 'add' | 'remove') => void;
-  readonly setWeightKind: (kind: 'normal' | 'zero') => void;
   readonly setRadius: (radius: number) => void;
   readonly setShowBuffer: (next: boolean) => void;
   readonly setShowPreOutline: (next: boolean) => void;
@@ -94,8 +92,8 @@ function nearestPart(view: WeightView, x: number, y: number, radius: number): { 
   return best === null ? null : { part: best };
 }
 
-function effectiveOp(mode: 'add' | 'remove', kind: 'normal' | 'zero', alt: boolean): 'add' | 'remove' {
-  if (alt || mode === 'remove' || kind === 'zero') return 'remove';
+function effectiveOp(mode: 'add' | 'remove', alt: boolean): 'add' | 'remove' {
+  if (alt || mode === 'remove') return 'remove';
   return 'add';
 }
 
@@ -158,7 +156,6 @@ function useWeightActions(options: {
   readonly setMessage: (message: string | null) => void;
   readonly active: boolean;
   readonly weightMode: 'add' | 'remove';
-  readonly weightKind: 'normal' | 'zero';
   readonly radius: number;
 }) {
   const { proto, bone, kind, edit, view, workingRef, setWorking, setSel, setHover, clear, setMessage } = options;
@@ -176,7 +173,7 @@ function useWeightActions(options: {
       setMessage('笔刷范围内没有几何顶点：靠近顶点或调大笔刷');
       return false;
     }
-    const op = effectiveOp(options.weightMode, options.weightKind, alt);
+    const op = effectiveOp(options.weightMode, alt);
     if (op === 'add' && !part.canAdd) {
       setMessage(`骨 ${bone} 不在「${part.name}」的关系里：先在对象态绑定，再刷权重`);
       return false;
@@ -191,14 +188,14 @@ function useWeightActions(options: {
     setHover({ part: part.id, index: result.changed[0]! });
     setMessage(null);
     return true;
-  }, [bone, kind, options.active, options.radius, options.weightKind, options.weightMode, proto, setHover, setMessage, setSel, setWorking, view]);
+  }, [bone, kind, options.active, options.radius, options.weightMode, proto, setHover, setMessage, setSel, setWorking, view]);
 
   const drag = useCallback((point: { readonly x: number; readonly y: number }, alt: boolean): void => {
     const stroke = workingRef.current;
     if (stroke === null || bone === null) return;
     const indices = brushIndicesAt(stroke.points, point.x, point.y, options.radius);
     if (indices.length === 0) return;
-    const result = brushRows(stroke.rows, indices, bone, effectiveOp(options.weightMode, options.weightKind, alt));
+    const result = brushRows(stroke.rows, indices, bone, effectiveOp(options.weightMode, alt));
     setHover({ part: stroke.part, index: indices[0]! });
     if (result.changed.length === 0) return;
     setWorking({ ...stroke, rows: result.rows, changed: true });
@@ -206,7 +203,7 @@ function useWeightActions(options: {
       const kept = prev !== null && prev.part === stroke.part ? prev.indices : [];
       return { part: stroke.part, indices: [...new Set([...kept, ...result.changed])] };
     });
-  }, [bone, options.radius, options.weightKind, options.weightMode, setHover, setSel, setWorking, workingRef]);
+  }, [bone, options.radius, options.weightMode, setHover, setSel, setWorking, workingRef]);
 
   const release = useCallback((): void => {
     const stroke = workingRef.current;
@@ -235,10 +232,21 @@ function useWeightActions(options: {
 /** 会话开关与提示：只存值，不碰视图或写盘。 */
 function useWeightKnobs() {
   const [active, setActive] = useState(false);
-  const [weightMode, setWeightMode] = useState<'add' | 'remove'>('add');
-  const [weightKind, setWeightKind] = useState<'normal' | 'zero'>('normal');
+  // add = 添加影响（把当前骨顶到 1）；remove = 移除影响（把当前骨从这个点摘掉）。
+  const [weightModeState, setWeightModeState] = useState<'add' | 'remove'>('add');
+  // 再点一次「移除影响」= 取消，回到默认「添加影响」。
+  const setWeightMode = useCallback((next: 'add' | 'remove'): void => {
+    setWeightModeState((prev) => (prev === next && next === 'remove' ? 'add' : next));
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
-  return { active, setActive, weightMode, setWeightMode, weightKind, setWeightKind, message, setMessage };
+  return {
+    active,
+    setActive,
+    weightMode: weightModeState,
+    setWeightMode,
+    message,
+    setMessage,
+  };
 }
 
 /** 离开可刷面 / 换骨时清场：笔刷关掉，临时表与提示一起清。 */
@@ -285,7 +293,11 @@ function useWeightToggle(
     setMessage(null);
   }, [active, canActivate, clear, reason, setActive, setMessage]);
   const setMethod = useCallback((next: 'range' | 'brush') => {
-    if ((next === 'brush') === active) return;
+    if (next === 'range') {
+      if (active) toggle();
+      return;
+    }
+    // 「手动」再点一次 = 取消，退出归点笔刷回范围。
     toggle();
   }, [active, toggle]);
   return { toggle, setMethod };
@@ -313,7 +325,7 @@ function useWeightFacts(
 export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
   const { proto, kind, bone, mode, editSub, action, edit } = options;
   const canActivate = mode === 'edit' && editSub === 'bone' && action.enabled;
-  const { active, setActive, weightMode, setWeightMode, weightKind, setWeightKind, message, setMessage } = useWeightKnobs();
+  const { active, setActive, weightMode, setWeightMode, message, setMessage } = useWeightKnobs();
   const [showBuffer, setShowBuffer] = useState(true);
   const [showPreOutline, setShowPreOutline] = useState(true);
   const brush = useWeightRadius(proto);
@@ -333,7 +345,6 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     setMessage,
     active,
     weightMode,
-    weightKind,
     radius: brush.radius,
   });
   useWeightReset(canActivate, bone, session.clear, setActive, setMessage);
@@ -346,7 +357,6 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     method: active ? 'brush' : 'range',
     setMethod,
     weightMode,
-    weightKind,
     radiusRatio: brush.ratio,
     radius: brush.radius,
     rangeCount,
@@ -360,7 +370,6 @@ export function usePaintWeight(options: PaintWeightOptions): PaintWeightHandle {
     message,
     toggle,
     setWeightMode,
-    setWeightKind,
     setRadius: brush.setRatio,
     setShowBuffer,
     setShowPreOutline,

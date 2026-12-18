@@ -26,22 +26,27 @@ export type BoneEdit =
    */
   | { readonly k: 'end'; readonly bone: string; readonly worldAng: number; readonly len: number; readonly pose?: Pose }
   /**
+   * 拖骨起点（draw 的 `dragBoneOrigin`，编辑·骨）：根骨改静息位置；子骨把父骨末端拖到
+   * `(wx, wy)` 并把本骨起点贴回父骨新末端。只动骨架，已绑定实例世界几何保持。
+   */
+  | { readonly k: 'origin'; readonly bone: string; readonly wx: number; readonly wy: number }
+  /**
    * 删骨（B8d4，draw 的 `deleteBone`）：有子骨时**抛**，理由写在 `deleteBoneOf` 里；
    * 骨上的部件由它解绑成无骨（几何保持）。绑定是原型事实（`part.bone`），所以删骨是
    * **一份文件**的编辑——剪辑侧只剩"清掉指向这根骨的姿态轨道"，那是调用方的事。
    */
   | { readonly k: 'delete'; readonly bone: string }
   /**
-   * 绑 / 解绑部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`bone` 为 null = 解绑。
-   * 几何**一格不动**——`bindPartOf` 把 box 从旧骨的静息局部换算到新骨的静息局部、
-   * 朝向差额记进 `part.rot`，世界位置与朝向都保持原样（draw 的 bind 不改变外观）。
+   * 绑 / 解绑部件（2026-12-12，draw 的 `shape.binds` 的对象态绑定）：`bone` 为 null = 整件解绑。
+   * 几何**一格不动**：首次绑定换基准帧时把 box 从旧静息局部换算到新骨的静息局部、朝向差额记进
+   * `part.rot`；已有关系再绑同链骨只追加 `binds`（跨分支拒绝），基准骨与世界几何不变。
    *
    * 这是**素材**的编辑：写 `proto.json`，剪辑侧不参与、也读不到。
    */
   | { readonly k: 'bone'; readonly part: string; readonly bone: string | null }
   /**
-   * 批量绑 / 解绑（对象多选）：一次 `boneAll`，逐块 `bindPartOf`，任何一块失败整批不写
-   * （例如其中一块已绑在别的骨上 —— 单骨绑定规则见 `bindPartOf`）。
+   * 批量绑 / 解绑（对象多选）：一次 `boneAll`，逐块 `bindPartOf`，任何一块失败整批不写。
+   * 已绑骨沿用基准帧，同链新骨追加关系（跨分支整批拒绝），不改世界几何与已有权重。
    */
   | { readonly k: 'boneAll'; readonly parts: readonly string[]; readonly bone: string | null }
   /**
@@ -74,6 +79,8 @@ export type BoneEdit =
   | { readonly k: 'name'; readonly bone: string; readonly name: string | null }
   /** 范围归点半径（draw 的 `bone.wtR`）：0 = 不参与范围归点。 */
   | { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }
+  /** IK 链（draw `setIkChain` / `clearIkChain` / `toggleIk`）：`chain: null` = 取消 IK；写素材骨架。 */
+  | { readonly k: 'ik'; readonly chain: readonly string[] | null; readonly enabled?: boolean }
   /** 一批骨统一写范围半径（draw 的「骨架共同能力」·影响半径，多值一次落盘）。 */
   | { readonly k: 'wtRAll'; readonly bones: readonly string[]; readonly wtR: number }
   /** 一批骨挂到同一父下（F7，draw 的 `reparentChildren`）：整批校验，一根被拒整批不落。 */

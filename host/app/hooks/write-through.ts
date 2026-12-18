@@ -34,9 +34,16 @@ export type Task = (args: {
   readonly base: string | undefined;
 }) => Promise<string>;
 
+export interface WriteOptions {
+  /** 直接拖拽类落盘：成功不弹底部 toast（画面已经跟着手动了，再冒一条回执是噪音）。 */
+  readonly quiet?: boolean;
+  /** 写盘结束通知（成功/失败）；拖块用它决定保留预览还是回弹。 */
+  readonly onDone?: (ok: boolean) => void;
+}
+
 export interface WriteThrough {
   /** 失败不抛：错误文案进 `status`（坞只显示）。 */
-  readonly run: (clipId: string, task: Task) => Promise<void>;
+  readonly run: (clipId: string, task: Task, options?: WriteOptions) => Promise<void>;
   readonly status: string | undefined;
   readonly busy: boolean;
 }
@@ -119,11 +126,17 @@ export function useWriteThrough(): WriteThrough {
   const [busy, setBusy] = useState(false);
 
   const run = useCallback(
-    async (clipId: string, task: Task): Promise<void> => {
+    async (clipId: string, task: Task, options?: WriteOptions): Promise<void> => {
       const state = sceneStore.get();
-      if (state.scene === null || state.root === null) return;
+      if (state.scene === null || state.root === null) {
+        options?.onDone?.(false);
+        return;
+      }
       const target = targetOf(state.root);
-      if (target === null) return;
+      if (target === null) {
+        options?.onDone?.(false);
+        return;
+      }
       setBusy(true);
       try {
         const message = await enqueueWrite(target, clipId, task, {
@@ -134,12 +147,15 @@ export function useWriteThrough(): WriteThrough {
             sceneStore.set((prev) => ({ ...prev, scene: scene as Scene, hashes, loading: false, error: null })),
         });
         dismissError();
-        say(message);
+        if (options?.quiet === true) say(undefined);
+        else say(message);
+        options?.onDone?.(true);
       } catch (error) {
         const message = explainFailure(error);
         say(message);
         // 409 重读重试一次仍失败：横幅给「重试」，再走一遍队列（重读拿新 hash）。
-        publishError(message, () => void run(clipId, task));
+        publishError(message, () => void run(clipId, task, options));
+        options?.onDone?.(false);
       } finally {
         setBusy(false);
       }

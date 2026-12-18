@@ -170,10 +170,15 @@ describe('editPartOf · 拖点', () => {
     expect(() => editPartOf(square(), { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20]] })).toThrow(/加点\/删点/);
   });
 
-  it('紧凑矩形没有可编辑点集；带自转的也不收（盒中心会漂）', () => {
+  it('紧凑矩形没有可编辑点集；带自转的显式点集允许，盒从原始点重算、rot 保留', () => {
     expect(() => editPartOf(rigged(), { k: 'points', part: 'hand', points: [] })).toThrow(/最终点集/);
     const turned = parse({ ...square(), parts: [{ ...square().parts[0]!, rot: 12 }] });
-    expect(() => editPartOf(turned, { k: 'points', part: 'body', points: [[0, 0], [20, 0], [20, 20], [0, 20]] })).toThrow(/自转/);
+    const after = parse(editPartOf(turned, { k: 'points', part: 'body', points: [[0, 0], [30, 0], [20, 20], [0, 20]] }));
+    const part = after.parts[0]!;
+    expect(part.paint.type === 'shape' && part.paint.points).toEqual([[0, 0], [30, 0], [20, 20], [0, 20]]);
+    // box 从原始点（自转之前）重算，不是旋转后的视觉外接盒；rot 原样保留
+    expect(part.box).toEqual({ x: 0, y: 0, w: 30, h: 20 });
+    expect(part.rot).toBe(12);
   });
 
   it('点退化成零宽/零高就抛：盒必须宽高为正', () => {

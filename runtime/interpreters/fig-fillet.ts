@@ -62,11 +62,12 @@ export type FilletResult = {
 
 /** 面圆角：对选中面的外环和每个洞环分别内收插点。 */
 export function filletFaces(paint: ShapePaint, faceIdxs: readonly number[], pct: number, segs: number | null): FilletResult {
+  // 对齐 draw：幅度退回 0 = 还原基准（调用方传 `from` 基准快照时，这里直接返回它）。
+  if (!(pct > 0)) return { paint, corners: 0, skipped: 0, added: 0, drop: [] };
   const mesh = meshOf(paint);
   if (mesh.points.length === 0) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
   const idxs = [...new Set(faceIdxs)].filter((i) => i >= 0 && i < mesh.faces.length);
   if (idxs.length === 0) throw new Error('先选中要圆角的面');
-  if (!(pct > 0)) throw new Error('圆角幅度为 0');
   const usage = usageOf(mesh);
   const newPts: [number, number][] = [];
   const stats: CornerStats = { corners: 0, skipped: 0, drop: new Set() };
@@ -93,13 +94,14 @@ export function filletFaces(paint: ShapePaint, faceIdxs: readonly number[], pct:
 
 /** 边圆角：按选中边集精确倒角，返回新几何 + 倒角后链上的新边（供重新选中）。 */
 export function filletEdges(paint: ShapePaint, edges: readonly (readonly [number, number])[], pct: number, segs: number | null): FilletResult & { readonly chainEdges: Edge[] } {
+  // 同面圆角：幅度 0 表示还原基准，不抛错。
+  if (!(pct > 0)) return { paint, corners: 0, skipped: 0, added: 0, drop: [], chainEdges: [] };
   const mesh = meshOf(paint);
   if (mesh.points.length === 0) throw new Error('没有最终点集：先把紧凑矩形展开成 points');
   const uniq = new Map<string, Edge>();
   for (const [a, b] of edges) uniq.set(keyOf(a, b), [a, b]);
   const links = [...uniq.values()];
   if (links.length === 0) throw new Error('先选中要圆角的边');
-  if (!(pct > 0)) throw new Error('圆角幅度为 0');
   const newPts: [number, number][] = [];
   const stats: CornerStats = { corners: 0, skipped: 0, drop: new Set() };
   // 三段的边界就是这张计划表：定角（不动 mesh）→ 弧插进环 → 重建 wire。

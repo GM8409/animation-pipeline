@@ -17,12 +17,12 @@ const label = (duration: number): string => `${Number(duration.toFixed(2))}s`;
 export function ClipBar({ spans, currentId, onPick }: ClipBarProps) {
   if (spans.length < 2) return null;
   return (
-    <div className="clip-bar pair mb-4" data-testid="clip-bar">
+    <div className="seg mb-4" data-testid="clip-bar">
       {spans.map((span) => (
         <button
           key={span.id}
           type="button"
-          className="btn btn--sm"
+          className={span.id === currentId ? 'on' : ''}
           data-testid={`clip-chip-${span.id}`}
           data-current={span.id === currentId ? '1' : '0'}
           data-on={span.id === currentId ? '1' : undefined}

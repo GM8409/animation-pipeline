@@ -1,72 +1,62 @@
-// F11-1 · "落结果"那一半：就绪后的整棵树（竖条 / 工具条 / 画布 / 右栏 / 时间轴）
+// F11-1 · "落结果"那一半：就绪后的整棵树（左侧双栏 / 全幅画布 + 悬浮工具条 + 悬浮坞 + 时间轴）
 //
 // `AppShell` 只做四态分派与键盘；取数在 `hooks/useShell.ts`，组合在这里。
 //
-// 2026-12-15 布局：底部只留时间轴（可拖高）；属性 / 姿态通道常驻右栏下半（见 `side/SideColumn.tsx`）。
-// 2026-12-13：剪辑页去掉三态与骨架结构编辑。素材内部（三态、骨树、绑定、权重）回绘画台；
-// 这里只剩“一个素材 = 一个实例”的摆位、时间轴、行为、播放，以及 `pose:<骨>` 只读通道。
-import { useEffect, useState } from 'react';
-import type { Clip } from '../../contract/schema/clip.ts';
-import { clipAt } from '../../runtime/render.ts';
-import { dispatchSession } from './commands.ts';
-import type { useStage } from './hooks/useStage.ts';
-import type { Shell } from './hooks/useShell.ts';
-import { ClipRail } from './ClipRail.tsx';
-import { ClipStage } from './ClipStage.tsx';
-import { SideColumn } from './side/SideColumn.tsx';
-import { TimelineRow } from './side/TimelineRow.tsx';
-import { ToolBar } from './ToolBar.tsx';
-import { PageOverlays } from '../components/ui/PageOverlays.tsx';
-import { gotoPaint } from '../nav.ts';
-import { protoOfSelection } from '../lookup.ts';
-import { useSubEdit } from './hooks/useSubEdit.ts';
-import { subCallbacks } from './docks/sub-callbacks.ts';
-import { spansOf } from './spans.ts';
-import { useStatus } from './status.ts';
-import { textBlocksOf } from '../../runtime/channels.ts';
-import { PlaybackOverlay } from './playback/PlaybackOverlay.tsx';
-
-/** 右栏宽度的持久化键：只存这一个数，不进工程文件、不进 store。 */
-const SIDE_W_KEY = 'anim.editor.sideW';
-
-const clampSideW = (value: number): number => Math.min(480, Math.max(260, value));
-
-/** 读持久化的宽度：空键 / NaN / 越界 / 非数字一律回默认 308，别让脏值把画布挤没。 */
-function readSideW(): number {
-  try {
-    const raw = localStorage.getItem(SIDE_W_KEY);
-    if (raw === null || raw === '') return 308;
-    const n = Number(raw);
-    return Number.isFinite(n) ? clampSideW(n) : 308;
-  } catch {
-    return 308;
-  }
-}
+// 2026-12-17 晚：剪辑区照绘画台改成"整块画布 + 悬浮件"：
+//   - 右侧整栏关掉，`ClipStage` 的画布铺满左侧双栏以外的全部区域（绘画台同款网格底色）；
+//   - 工具条浮在画布左上；属性 / 姿态通道两个 dock 浮在画布右侧；时间轴浮在底边；
+//   - 顶部按钮组加「摄像区」开关，点了才出现四周压暗、中间挖洞的取景蒙版。
+import { useState } from 'react';
+import type { CSSProperties } from 'react';
+import type { Clip } from '@contract/schema/clip.ts';
+import { clipAt } from '@runtime/render.ts';
+import { textBlocksOf } from '@runtime/channels.ts';
+import { PageOverlays } from '@components/ui/PageOverlays.tsx';
+import { dispatchSession } from '@app/commands.ts';
+import type { useStage } from '@app/hooks/useStage.ts';
+import type { Shell } from '@app/hooks/useShell.ts';
+import { ClipLeft } from '@app/ClipLeft.tsx';
+import { ClipStage } from '@app/ClipStage.tsx';
+import { ClipDocks } from '@app/side/ClipDocks.tsx';
+import { TimelineRow } from '@app/side/TimelineRow.tsx';
+import { ToolBar } from '@app/ToolBar.tsx';
+import { gotoPaint } from '@host/nav.ts';
+import { protoOfSelection } from '@host/lookup.ts';
+import { useSubEdit } from '@app/hooks/useSubEdit.ts';
+import { subCallbacks } from '@app/docks/sub-callbacks.ts';
+import { spansOf } from '@app/spans.ts';
+import { useStatus } from '@app/status.ts';
+import { PlaybackOverlay } from '@app/playback/PlaybackOverlay.tsx';
+import { DockGateContext } from '@paint/docks/dock-gate.ts';
+import type { DockGate } from '@paint/docks/dock-gate.ts';
+import { useClipDockLayout } from '@app/docks/clip-dock-layout.ts';
+import type { ClipDockId } from '@app/docks/clip-dock-layout.ts';
+import { ClipDockMenu } from '@app/docks/ClipDockMenu.tsx';
 
 export function Editor({ shell }: { readonly shell: Shell }) {
-  const { state, t, playing, selectedId, selection, bid, stage, edits, poses, undo, instances, view, setView, sideOpen, setSideOpen, total } = shell;
+  const { state, t, playing, selectedId, selection, bid, stage, edits, undo, view, setView, sideOpen, setSideOpen, total } = shell;
   const status = useStatus();
   const cut = cutOf(stage, t);
-  // 时间轴的字幕加 / 改（属性面板那份在 SideColumn 里另算）。
+  // 时间轴的字幕加 / 改（属性面板那份在 ClipDocks 里另算）。
   const subEdit = useSubEdit(cut.clipStart);
   const subs = subCallbacks(cut.clip, subEdit);
-  // 右栏宽度：长期偏好，进 localStorage（坏值回默认）；时间轴高度是单次工作姿势，保持视图态。
-  const [sideW, setSideW] = useState(readSideW);
   const [timelineH, setTimelineH] = useState(200);
   const [playback, setPlayback] = useState(false);
-  useEffect(() => {
-    try {
-      localStorage.setItem(SIDE_W_KEY, String(sideW));
-    } catch {
-      // 隐私模式写不进就当没存，不影响使用。
-    }
-  }, [sideW]);
+  const [camMask, setCamMask] = useState(false);
+  // 右坞 / 时间轴开合（默认全开；坞头 ×、视图菜单、全部收起都走同一份 layout）。
+  const docks = useClipDockLayout();
+  const gate: DockGate = {
+    isOpen: (id) => docks.isOpen(id as ClipDockId),
+    toggle: (id) => docks.toggle(id as ClipDockId),
+    close: (id) => docks.close(id as ClipDockId),
+  };
   const beats = stage?.project.beats?.beats ?? [];
   const spans = spansOf(state.scene?.clips ?? []);
   const onSelectBid = (next: string | null) => dispatchSession({ k: 'select.bid', bid: next });
   return (
+    <DockGateContext.Provider value={gate}>
     <div
-      className="shell"
+      className="shell clip-shell"
       data-testid="shell"
       data-state="ready"
       data-clips={state.scene?.clips.length ?? 0}
@@ -74,53 +64,58 @@ export function Editor({ shell }: { readonly shell: Shell }) {
       data-selected={selectedId ?? ''}
       data-sel-shapes={selection.shapes.length}
       data-side={sideOpen ? view : 'closed'}
+      data-cam-mask={camMask ? '1' : '0'}
       style={{
-        gridTemplateColumns: `48px minmax(0, 1fr)${sideOpen ? ` ${sideW}px` : ''}`,
-        gridTemplateRows: `var(--h-toolbar) minmax(0, 1fr) ${timelineH}px`,
-      }}
+        // 左侧双栏（宽度由内容撑）| 右侧整块画布。工具条 / 坞 / 时间轴全部浮在画布上。
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
+        gridTemplateRows: 'minmax(0, 1fr)',
+        '--clip-timeline-h': docks.isOpen('timeline') ? `${timelineH}px` : '0px',
+      } as CSSProperties}
     >
-      <ClipRail
-        view={view}
-        open={sideOpen}
-        count={state.scene?.prototypes.length ?? 0}
-        t={t}
-        selectedId={selectedId}
-        stage={stage}
-        onView={(next) => {
-          setView(next);
-          setSideOpen(true);
-        }}
-        onToggle={() => setSideOpen((prev) => !prev)}
-      />
-      <ToolBar playing={playing} t={t} total={total} onUndo={() => void undo.undo()} status={status} onOpenPlayback={() => setPlayback(true)} />
+      <ClipLeft shell={shell} />
       <ClipStage
         stage={stage}
         blank={isBlankCut(cut.clip)}
+        camMask={camMask}
         onPick={() => {
           setView('projects');
           setSideOpen(true);
         }}
         onPaint={() => gotoPaint(t, selectedId, protoOfSelection(stage, t, selectedId))}
       />
-      {sideOpen ? <SideColumn shell={shell} onSelectBid={onSelectBid} sideW={sideW} onSideResize={setSideW} /> : null}
-      <TimelineRow
-        clip={cut.clip}
-        instanceId={selectedId}
-        at={cut.at}
-        clipStart={cut.clipStart}
-        beats={beats}
-        spans={spans}
-        bid={bid}
-        onSelectBid={onSelectBid}
-        onEdit={edits.edit}
-        onSubAdd={subs.onSubAdd}
-        onSubPatch={subs.onSubPatch}
-        timelineH={timelineH}
-        onTimelineResize={setTimelineH}
+      <ToolBar
+        playing={playing}
+        t={t}
+        total={total}
+        onUndo={() => void undo.undo()}
+        status={status}
+        onOpenPlayback={() => setPlayback(true)}
+        camMask={camMask}
+        onToggleCamMask={() => setCamMask((prev) => !prev)}
+        dockMenu={<ClipDockMenu layout={docks} />}
       />
+      <ClipDocks shell={shell} onSelectBid={onSelectBid} />
+      {docks.isOpen('timeline') ? (
+        <TimelineRow
+          clip={cut.clip}
+          instanceId={selectedId}
+          at={cut.at}
+          clipStart={cut.clipStart}
+          beats={beats}
+          spans={spans}
+          bid={bid}
+          onSelectBid={onSelectBid}
+          onEdit={edits.edit}
+          onSubAdd={subs.onSubAdd}
+          onSubPatch={subs.onSubPatch}
+          timelineH={timelineH}
+          onTimelineResize={setTimelineH}
+        />
+      ) : null}
       {playback ? <PlaybackOverlay onExit={() => setPlayback(false)} /> : null}
       <PageOverlays />
     </div>
+    </DockGateContext.Provider>
   );
 }
 

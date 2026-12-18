@@ -21,6 +21,8 @@ import type {
 import { IMPLEMENTED_VERBS, PoseParamsSchema, SEED_PAIRS } from '../contract/schema/verbs.ts';
 import type { Mark } from '../contract/schema/project.ts';
 import { DEFAULT_MARKS } from '../contract/schema/project.ts';
+import { existenceOf, fadeDurOf } from '../contract/life.ts';
+import type { Existence } from '../contract/life.ts';
 import { resolveTo } from './marks.ts';
 import { boxedOf, initialOf } from './boxed.ts';
 import type { Acc } from './boxed.ts';
@@ -36,6 +38,10 @@ export interface InstanceState {
   readonly at: World;
   /** 出生尺寸（局部）。fig 会用自己的几何把它盖掉，程序化原型拿它当给定的盒子。 */
   readonly size: { readonly w: number; readonly h: number };
+  /** 整体等比缩放（appear.params.scale，缺省 1）；缺省时不写这个键，旧数据快照保持不变。 */
+  readonly scale?: number;
+  /** 整体旋转（appear.params.rot，缺省 0）；缺省时不写这个键，旧数据快照保持不变。 */
+  readonly rot?: number;
   /** 内容（content 组）。空对象 = 用原型自己的文案；`{text:''}` = 明确画空。 */
   readonly content: Readonly<{ readonly text?: string }>;
   readonly alpha: number;
@@ -81,14 +87,16 @@ function pointOf(behavior: Behavior): PointParams {
 }
 
 /**
- * `appear`：出生 + 初值（B8 推论 4：静态构图也是一条行为）。
+ * 存在块：铺基础属性（proto / 位置 / 尺寸 / 缩放 / 旋转 / 视差层）。
  *
- * `edit: true` 时视为已完成（D11）：`at` 之前也按"入场结束"的样子存在，
- * 否则 t=0 时那半秒后才出现的卡片选不中。只改这一件事，别的动作照常按 t 求值。
+ * 它不再是"只在 at 之后才生效的一次淡入"：在不在场、淡入淡出由 `evaluateAt` 按
+ * `existenceOf(anchor)` 的存在区间统一决定；这里只写基础初值。
  */
-function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): void {
+function applyAppearance(state: Acc, behavior: Behavior): void {
   const params = appearOf(behavior);
   state.proto = params.proto;
+  state.scale = params.scale ?? 1;
+  state.rot = params.rot ?? 0;
   // 视差层：与"在不在场"无关，出生那一刻就定了（R5 / arch-3 F2 第 4 条）。
   state.depth = params.depth ?? 1;
 
@@ -101,19 +109,35 @@ function applyAppear(state: Acc, behavior: Behavior, t: Secs, edit: boolean): vo
     if (pair.group === 'at') state.at = world(a, b);
     else state.size = { w: a, h: b };
   }
-
-  const [from, to] = params.opacity ?? [1, 1];
-
-  if (edit) {
-    state.exists = true;
-    state.alpha = to;
-    return;
-  }
-  if (t < behavior.at) return;
-
   state.exists = true;
-  const p = progressOf(behavior.at, behavior.dur, t);
+  state.alpha = 1;
+}
+
+/** 渐入：默认 0 → 1；显式给 `opacity` 时按那一对插值。 */
+function enterAlphaOf(life: Existence, t: Secs, edit: boolean): number {
+  const enter = life.enter;
+  const to = enter?.opacity?.[1] ?? 1;
+  if (edit || enter === null) return to;
+  const dur = fadeDurOf(enter, life.duration);
+  if (dur <= 0) return to;
+  const from = enter.opacity?.[0] ?? 0;
+  const p = progressOf(life.start, dur, t);
+  return lerp(from, to, p);
+}
+
+/** 渐出：贴存在右端；不写 opacity 就从此刻的透明度淡到 0（不要固定从 1 开始）。 */
+function applyExit(state: Acc, life: Existence, t: Secs): void {
+  const exit = life.exit;
+  if (exit === null) return;
+  const dur = fadeDurOf(exit, life.duration);
+  if (dur <= 0) return;
+  const start = life.end - dur;
+  if (t < start - 1e-9) return;
+  const p = progressOf(start, dur, t);
+  const from = exit.opacity?.[0] ?? state.alpha;
+  const to = exit.opacity?.[1] ?? 0;
   state.alpha = lerp(from, to, p);
+  if (p >= 1 - 1e-9 && to <= 0) state.exists = false;
 }
 
 /** `move`：从当前落点线性/缓动到 `to`（世界坐标或命名落点）。 */
@@ -281,17 +305,28 @@ export function evaluateAt(
     // 没有初值又在本段 entry 里点名了 → 是数据接错段，出口处点名报（不在这假装它在原点）。
     const carried = ledger.carried.includes(lane.id);
     const state = initialOf(seed?.get(lane.id));
+    const anchor = lane.behaviors.find((behavior) => behavior.action === 'appear');
+    const life = anchor === undefined ? null : existenceOf(anchor);
+
+    // 存在区间是第一等语义：只有 `[start, end]` 内才在场，动作块不能改变寿命。
+    // 跨段 carry 且本段没写存在块的实例没有自己的区间：整段都在（等下一段按 entry 接）。
+    // edit:true 不按区间拦（D11：编辑态要能看见并选中所有实例）。
+    if (!edit && life !== null && (t < life.start - 1e-9 || t > life.end + 1e-9)) continue;
+
+    if (life !== null) {
+      applyAppearance(state, life.anchor);
+      state.alpha = enterAlphaOf(life, t, edit);
+    }
 
     for (const behavior of lane.behaviors) {
+      // 存在块只在上面铺初值；寿命与渐入/渐出不走动作插值。
+      if (behavior.action === 'appear' || behavior.action === 'vanish') continue;
       // 素材派生能力（`pose:<骨>`）没有固定名单，只能按前缀分派；判不了的名字走 pending。
       if (behavior.action.startsWith('pose:')) {
         applyPose(state, behavior.action.slice('pose:'.length), behavior, t, edit);
         continue;
       }
       switch (behavior.action) {
-        case 'appear':
-          applyAppear(state, behavior, t, edit);
-          break;
         case 'move':
           applyMove(state, behavior, t, marks, ledger.clip);
           break;
@@ -315,6 +350,10 @@ export function evaluateAt(
           break;
       }
     }
+
+    // 渐出贴存在右端；走完到 0 就是这一帧不在场（正常熄灭，不是 carry 断线）。
+    if (life !== null && !edit) applyExit(state, life, t);
+    if (!edit && state.exists === false && life !== null) continue;
 
     // 要画就给状态、要跳过就给 null；"entry 点名却接不上""在场却没原型"都在里面点名报。
     const out = boxedOf(lane.id, state, carried);

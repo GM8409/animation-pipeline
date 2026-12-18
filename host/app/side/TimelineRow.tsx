@@ -30,7 +30,7 @@ export interface TimelineRowProps {
 export function TimelineRow(props: TimelineRowProps) {
   const { clip, instanceId, at, clipStart, beats, spans, bid, onSelectBid, onEdit, onSubAdd, onSubPatch, timelineH, onTimelineResize } = props;
   return (
-    <div className="timeline-row">
+    <div className="timeline-row" style={{ height: timelineH }}>
       <SizeGrip orientation="row" size={timelineH} min={120} max={520} onResize={onTimelineResize} testId="timeline-grip" />
       <TimelineFrame
         clip={clip}

@@ -2,14 +2,13 @@
 //
 // 三条口径：
 //  1. 步长是**屏幕像素**：素材单位 = `px / 视图缩放`（draw 同一句 `dxPx / state.scale`）；
-//  2. 对象态挪整块实例：用世界 AABB 加 dx/dy，再走 `box` 那条"盒 → 点集重算"的路；
+//  2. 对象态挪整块实例：几何存静息原型空间，世界位移直接除 `unit` 加到 `part.box`；
 //     所在层锁着就整批不动（draw 是 `currentLayer().locked` 直接 return，这里按每块判，
 //     因为多选可以跨层）；
-//  3. 编辑态只挪选中的点：世界方向要按部件自转反算回局部（draw `rotVec(-sh.rot)`），
+//  3. 编辑态只挪选中的点：世界方向要按部件自转反算回静息局部（draw `rotVec(-sh.rot)`），
 //     否则转过的部件一按方向键就往斜里跑。
 import type { Box } from '../../../contract/types.ts';
 import type { PartEdit } from '../../../runtime/interpreters/fig-part.ts';
-import { partBoxesOf } from '../../../runtime/interpreters/fig-part.ts';
 import { layerIdOf, layersOf } from '../../../runtime/interpreters/layers.ts';
 import type { Pose } from '../../../runtime/interpreters/fig-frames.ts';
 import round4 from '../../../runtime/round.ts';
@@ -45,19 +44,21 @@ function toLocalDir(dx: number, dy: number, rot: number): readonly [number, numb
 export function nudgeBoxesOf(
   proto: FigProto,
   parts: readonly string[],
-  pose: Pose,
+  _pose: Pose,
   dx: number,
   dy: number,
 ): PartEdit | null {
   if (parts.length === 0) return null;
   const locked = new Set(layersOf(proto).filter((layer) => layer.locked === true).map((layer) => layer.id));
-  const boxes = partBoxesOf(proto, pose);
+  const unit = proto.unit ?? 1;
   const edits: { readonly part: string; readonly box: Box }[] = [];
   for (const id of parts) {
-    const hit = boxes.find((item) => item.id === id);
     const target = proto.parts.find((item) => item.id === id);
-    if (hit === undefined || target === undefined || locked.has(layerIdOf(proto, target))) continue;
-    edits.push({ part: id, box: { x: round4(hit.box.x + dx), y: round4(hit.box.y + dy), w: hit.box.w, h: hit.box.h } });
+    if (target === undefined || locked.has(layerIdOf(proto, target))) continue;
+    // 几何不再存骨帧局部：世界位移只除 unit，方向永远跟屏幕 / 鼠标一致。
+    const lx = dx / unit;
+    const ly = dy / unit;
+    edits.push({ part: id, box: { x: round4(target.box.x + lx), y: round4(target.box.y + ly), w: target.box.w, h: target.box.h } });
   }
   return edits.length === 0 ? null : { k: 'boxAll', edits };
 }
@@ -73,8 +74,7 @@ export function nudgePointsOf(
   if (part === null || indices.length === 0) return null;
   const target = proto.parts.find((item) => item.id === part);
   if (target === undefined || target.paint.type !== 'shape' || target.paint.points === undefined) return null;
-  // 与拖点同一条既有口径（`editableShapeOf`）：带自转的块先归零自转再改点，这里不开口子。
-  if ((target.rot ?? 0) !== 0) return null;
+  // 带自转的块也能微移：世界方向先按 toLocalDir 逆旋转回原始点空间，再加到点上（与拖点同口径）。
   const [lx, ly] = toLocalDir(dx, dy, target.rot ?? 0);
   const points = target.paint.points.map((point, index) =>
     indices.includes(index) ? ([round4(point[0] + lx), round4(point[1] + ly)] as const) : point,

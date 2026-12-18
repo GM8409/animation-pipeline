@@ -13,6 +13,8 @@ export interface Acc {
   proto: string;
   at: World;
   size: { w: number; h: number };
+  scale: number;
+  rot: number;
   content: { text?: string };
   alpha: number;
   focus: number;
@@ -32,6 +34,8 @@ export function initialOf(from: InstanceState | undefined): Acc {
       proto: '',
       at: world(0, 0),
       size: { w: 0, h: 0 },
+      scale: 1,
+      rot: 0,
       content: {},
       alpha: 1,
       focus: 1,
@@ -45,6 +49,8 @@ export function initialOf(from: InstanceState | undefined): Acc {
     proto: from.proto,
     at: from.at,
     size: { w: from.size.w, h: from.size.h },
+    scale: from.scale ?? 1,
+    rot: from.rot ?? 0,
     content: { ...from.content },
     alpha: from.alpha,
     focus: from.focus,
@@ -90,6 +96,8 @@ export function boxedOf(id: string, state: Acc, carried: boolean): InstanceState
     proto: state.proto,
     at: world(round4(state.at.x), round4(state.at.y)),
     size: { w: round4(state.size.w), h: round4(state.size.h) },
+    ...(state.scale === 1 ? {} : { scale: round4(state.scale) }),
+    ...(state.rot === 0 ? {} : { rot: round4(state.rot) }),
     content: state.content,
     alpha: round4(state.alpha),
     focus: round4(state.focus),

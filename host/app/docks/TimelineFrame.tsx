@@ -31,9 +31,14 @@ export interface TimelineFrameProps {
 export function TimelineFrame({ clip, instanceId, beats, bid, onSelectBid, onEdit, at, clipStart, spans, onSubAdd, onSubPatch }: TimelineFrameProps) {
   return (
     <DockFrame id="timeline" title="时间轴" page="clip">
-      {/* 一行操作提示：手测第一次进来时，没人知道块能拖、空白能点、空格能播。 */}
-      <p data-testid="timeline-hint" className="note">
-        拖块改起点 · 拖右端改时长 · 点空白跳播放头 · 空格播放/停 · Delete 删选中的块 · 方向键微移实例（Shift ×10）· Ctrl+滚轮缩放
+      {/* 一行操作提示：手测第一次进来时，没人知道块能拖、空白能点、空格能播。
+          2026-12-16：整句 68 字在 1064 宽里换行挤爆时间轴，只留最常用四条，其余进 title。 */}
+      <p
+        data-testid="timeline-hint"
+        className="note"
+        title="拖块改起点 · 拖右端改时长 · 点空白跳播放头 · 空格播放/停 · Delete 删选中的块 · 方向键微移实例（Shift ×10）· Ctrl+滚轮缩放"
+      >
+        拖块改起点 · 拖右端改时长 · 点空白跳播放头 · 空格播放 · Ctrl+滚轮缩放
       </p>
       <TimelineDock
         clip={clip}

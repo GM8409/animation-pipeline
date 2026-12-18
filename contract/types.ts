@@ -97,6 +97,12 @@ export interface InstanceView {
   /** 内容：空对象 = 用原型自己的文案。`{ text: '' }` = 明确画空（`type` 的第 0 帧）。 */
   readonly content: Readonly<{ readonly text?: string }>;
   readonly box: Box;
+  /** 实例整体缩放（出生时 appear.params.scale，缺省 1）；围绕实例原点缩放。 */
+  readonly scale?: number;
+  /** 实例整体旋转（度，appear.params.rot，缺省 0）；围绕实例原点顺时针为正。 */
+  readonly rot?: number;
+  /** 未旋转的局部盒（已含 scale，相对实例原点）；只在 rot ≠ 0 时给出，给编辑器的 OBB / 拖拽使用。 */
+  readonly localBox?: Box;
   readonly alpha: number;
   /** 注意力强度（attention 组）。`emphasize` 改的是它；视觉表现归 B6，B2 只保证数值进账本与 hash。 */
   readonly focus: number;
@@ -157,6 +163,14 @@ export interface Raster {
   ): void;
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
+  /**
+   * 可选：把 `draw` 画进一张隔离的临时层，再按当前变换 / 透明度合回主画布。
+   * 给带橡皮挖洞（erase 笔）的手绘用：临时层里可以 `cutPath` 只擦自己这件的像素，
+   * 不会把背景或后面的部件一起擦掉。没实现这一项的记录器退回不挖洞的普通画法。
+   */
+  isolate?(draw: (raster: Raster) => void): void;
+  /** 可选：在 `isolate` 的临时层里用 destination-out 擦掉一条圆头描边路径。 */
+  cutPath?(d: string, lineWidth: number): void;
   /**
    * 量一段文字在给定字体下的宽度（当前坐标系单位）。
    *

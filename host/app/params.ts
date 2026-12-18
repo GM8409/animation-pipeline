@@ -88,7 +88,7 @@ function fieldOf(path: readonly string[], label: string, spec: JsonSchema, param
  * 生成一个动作的可编辑字段清单。
  *
  * 规则的边界：对象只展开一层（`to.x`），元组按 `prefixItems` 一格一个；
- * 动作不在 `IMPLEMENTED_VERBS` 里（`vanish`）返回空数组——坞上写着"这个动作没有参数面板"，
+ * 动作不在 `IMPLEMENTED_VERBS` 里（素材自定义能力）返回空数组——坞上写着"这个动作没有参数面板"，
  * 而不是假装能改。
  */
 export function paramFields(action: string, params: unknown): ParamField[] {
@@ -99,6 +99,8 @@ export function paramFields(action: string, params: unknown): ParamField[] {
   const out: ParamField[] = [];
 
   for (const [key, spec] of Object.entries(properties)) {
+    // 存在块：渐入/渐出由 InstancePanel 的专用过渡控件编辑；旧 opacity 已迁移进 enter，不再露在面板上。
+    if (action === 'appear' && (key === 'opacity' || key === 'enter' || key === 'exit')) continue;
     if (spec.type === 'object') {
       const nested = (spec.properties ?? {}) as Record<string, JsonSchema>;
       for (const [child, childSpec] of Object.entries(nested)) {

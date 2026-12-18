@@ -18,6 +18,12 @@ export interface TrackBehavior {
 
 export type DragMode = 'body' | 'edge';
 
+/** 鼠标出了行为轨道带之后块"脱轨"的位移：横向照旧由 at 决定，纵向 1:1 跟手。 */
+export interface DragVisual {
+  readonly detached: boolean;
+  readonly dy: number;
+}
+
 /** 时长下限：拖到 0 或负数没有意义（schema 也要求 > 0）。 */
 export const MIN_DUR = 0.05;
 
@@ -28,9 +34,10 @@ export const MIN_DUR = 0.05;
  * 管的、`track-session` 靠它认出"点在块上"；`clearDrag` 一 `delete` 就把 React 的属性抹掉了，
  * 之后再点这块会被当成点空白、播放头跟着乱跳（2026-12-15 手测抓到的）。
  */
-export function beginDrag(handle: HTMLElement, behavior: TrackBehavior, mode: DragMode, clientX: number): void {
+export function beginDrag(handle: HTMLElement, behavior: TrackBehavior, mode: DragMode, clientX: number, clientY = 0): void {
   handle.dataset.dragMode = mode;
   handle.dataset.dragStartX = String(clientX);
+  handle.dataset.dragStartY = String(clientY);
   handle.dataset.dragBaseAt = String(behavior.at);
   handle.dataset.dragBaseDur = String(behavior.dur);
   handle.dataset.dragBid = behavior.bid;
@@ -39,6 +46,7 @@ export function beginDrag(handle: HTMLElement, behavior: TrackBehavior, mode: Dr
 export interface Session {
   readonly mode: DragMode;
   readonly startX: number;
+  readonly startY: number;
   readonly baseAt: number;
   readonly baseDur: number;
   readonly bid: string;
@@ -49,21 +57,33 @@ const num = (value: string | undefined): number | null => (value === undefined ?
 /** 读会话：字段缺一个就当"没在拖"（指针捕获丢了的兜底）。 */
 export function readDrag(handle: HTMLElement): Session | null {
   const startX = num(handle.dataset.dragStartX);
+  const startY = num(handle.dataset.dragStartY);
   const baseAt = num(handle.dataset.dragBaseAt);
   const baseDur = num(handle.dataset.dragBaseDur);
   const bid = handle.dataset.dragBid;
   const mode = handle.dataset.dragMode;
-  if (startX === null || baseAt === null || baseDur === null || bid === undefined) return null;
+  if (startX === null || startY === null || baseAt === null || baseDur === null || bid === undefined) return null;
   if (mode !== 'body' && mode !== 'edge') return null;
-  return { mode, startX, baseAt, baseDur, bid };
+  return { mode, startX, startY, baseAt, baseDur, bid };
 }
 
 export function clearDrag(handle: HTMLElement): void {
   delete handle.dataset.dragMode;
   delete handle.dataset.dragStartX;
+  delete handle.dataset.dragStartY;
   delete handle.dataset.dragBaseAt;
   delete handle.dataset.dragBaseDur;
   delete handle.dataset.dragBid;
+}
+
+/** 脱轨判定：鼠标离开块原来所在的轨道行（`.behavior-lane` 的 26px 纵向区间）才脱轨；拖右缘永不脱轨。 */
+export function visualOfDrag(session: Session, handle: HTMLElement, clientY: number): DragVisual | null {
+  if (session.mode !== 'body') return null;
+  const lane = handle.closest<HTMLElement>('.behavior-lane');
+  if (lane === null) return null;
+  const rect = lane.getBoundingClientRect();
+  if (clientY >= rect.top && clientY <= rect.bottom) return { detached: false, dy: 0 };
+  return { detached: true, dy: clientY - session.startY };
 }
 
 /**
@@ -87,4 +107,3 @@ export function applyPreview(handle: HTMLElement, command: DragCommand, pxPerSec
   if (command.type === 'drag.edge') block.style.width = `${command.dur * pxPerSec}px`;
   else block.style.left = `${command.at * pxPerSec}px`;
 }
-
