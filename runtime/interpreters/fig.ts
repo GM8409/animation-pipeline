@@ -231,12 +231,7 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const alive = out.parts.some((part) => part.id === edit.part);
     return { proto: out, bone: '', select: alive ? [edit.part] : [] };
   }
-  if (edit.k === 'strokeEraseAll') {
-    const out = editPartOf(proto, edit);
-    const alive = new Set(out.parts.map((part) => part.id));
-    return { proto: out, bone: '', select: edit.edits.map((item) => item.part).filter((id) => alive.has(id)) };
-  }
-  if (edit.k === 'strokeCutAll') {
+  if (edit.k === 'strokeEraseAll' || edit.k === 'strokeCutAll') {
     const out = editPartOf(proto, edit);
     const alive = new Set(out.parts.map((part) => part.id));
     return { proto: out, bone: '', select: edit.edits.map((item) => item.part).filter((id) => alive.has(id)) };

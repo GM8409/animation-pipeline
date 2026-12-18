@@ -5,9 +5,9 @@ import { editBoneOf } from '../../../runtime/bones.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 import { freshPartId } from '../../../runtime/interpreters/fig-order.ts';
-import { paintedStrokes, shiftStrokes } from '../../../runtime/interpreters/fig-strokes.ts';
+import { hasPaintedStroke, paintedCount, shiftStrokes } from '../../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
-import { strokeNear } from '../../../runtime/interpreters/fig-stroke-cut.ts';
+import { beginFineCut, eraseWholeOps, extendCut } from '../../../runtime/interpreters/fig-stroke-erase.ts';
 import { eraserWorldRadiusOf, usePaintBrush } from './usePaintBrush.ts';
 import type { EraseMode } from './usePaintBrush.ts';
 
@@ -60,30 +60,21 @@ function makeEntry(part: Part): EraseEntry {
 }
 
 function applyWhole(entry: EraseEntry, local: readonly [number, number], radius: number, minHalf: number): { entry: EraseEntry; changed: boolean } {
-  if (!entry.remaining.some((stroke) => stroke.erase !== true)) return { entry, changed: false };
-  const kept = entry.remaining.filter((stroke) => stroke.erase === true || !strokeNear(stroke, local, radius, minHalf));
-  if (kept.length === entry.remaining.length) return { entry, changed: false };
-  return { entry: { ...entry, remaining: kept, hit: true }, changed: true };
+  const out = eraseWholeOps(entry.remaining, local, radius, minHalf);
+  if (!out.changed) return { entry, changed: false };
+  return { entry: { ...entry, remaining: out.ops, hit: true }, changed: true };
 }
 
-function applyFine(entry: EraseEntry, local: readonly [number, number], radius: number): { entry: EraseEntry; changed: boolean } {
+function applyFine(entry: EraseEntry, local: readonly [number, number], radius: number, minStep: number): { entry: EraseEntry; changed: boolean } {
   if (!entry.active) {
-    const painted = paintedStrokes(entry.ops);
-    if (painted.length === 0) return { entry, changed: false };
-    if (!painted.some((stroke) => strokeNear(stroke, local, radius, 0))) return { entry, changed: false };
-    const cut: Stroke = {
-      color: '#000000',
-      width: radius * 2,
-      erase: true,
-      points: [[local[0], local[1]], [local[0], local[1]]],
-    };
+    const cut = beginFineCut(entry.ops, local, radius);
+    if (cut === null) return { entry, changed: false };
     return { entry: { ...entry, cuts: [cut], active: true }, changed: true };
   }
   const cut = entry.cuts[entry.cuts.length - 1];
   if (cut === undefined) return { entry, changed: false };
-  const last = cut.points[cut.points.length - 1]!;
-  if (Math.abs(last[0] - local[0]) <= 1e-6 && Math.abs(last[1] - local[1]) <= 1e-6) return { entry, changed: false };
-  const next: Stroke = { ...cut, points: [...cut.points, [local[0], local[1]]] };
+  const next = extendCut(cut, local, minStep);
+  if (next === cut) return { entry, changed: false };
   return { entry: { ...entry, cuts: [...entry.cuts.slice(0, -1), next] }, changed: true };
 }
 
@@ -146,7 +137,7 @@ export function usePaintBrushSession(deps: {
 
   /** 落盘当前这批：先收工具状态，提交成功后选中落点件。 */
   const finish = (): void => {
-    const hasPaint = paintedStrokes(brush.strokes).length > 0;
+    const hasPaint = hasPaintedStroke(brush.strokes);
     if (proto === null || !hasPaint) {
       sessionDrag.current = false;
       brush.reset();
@@ -174,23 +165,22 @@ export function usePaintBrushSession(deps: {
     finish();
   };
 
-  /** 把当前拖动累积的擦除掩码拼成预览 proto：交给画布 overrideRef，不写盘也不进草稿。 */
-  const previewCutOf = (base: Prototype | null, edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[]): FigProto | null | undefined => {
-    if (base === null || edits.length === 0) return undefined;
-    const out = editBoneOf(base, { k: 'strokeCutAll', edits });
-    return out === null || out.proto.engine !== 'fig' ? undefined : out.proto;
-  };
-
-  const previewEraseOf = (base: Prototype | null, edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[]): FigProto | null | undefined => {
-    if (base === null || edits.length === 0) return undefined;
-    const out = editBoneOf(base, { k: 'strokeEraseAll', edits });
+  /** 把当前拖动累积的擦后状态拼成预览 proto：交给画布 overrideRef，不写盘也不进草稿。 */
+  const previewOf = (
+    base: Prototype | null,
+    edit:
+      | { readonly k: 'strokeCutAll'; readonly edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[] }
+      | { readonly k: 'strokeEraseAll'; readonly edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[] },
+  ): FigProto | null | undefined => {
+    if (base === null || edit.edits.length === 0) return undefined;
+    const out = editBoneOf(base, edit);
     return out === null || out.proto.engine !== 'fig' ? undefined : out.proto;
   };
 
   const eraseEditsOf = (entries: readonly EraseEntry[]): { readonly part: string; readonly strokes: readonly Stroke[] }[] =>
     entries.map((entry) => ({
       part: entry.part.id,
-      strokes: paintedStrokes(entry.remaining).length === 0 ? [] : entry.remaining,
+      strokes: hasPaintedStroke(entry.remaining) ? entry.remaining : [],
     }));
 
   /** 对象态第一次按下时把当前图层可擦部件的笔迹缓存起来：拖动中不再逐帧 shift 全量数组。 */
@@ -202,7 +192,7 @@ export function usePaintBrushSession(deps: {
       if (part.paint.type !== 'paint' && part.paint.type !== 'shape') continue;
       if (part.visible === false) continue;
       if ((part.layer ?? proto.layers[0]?.id) !== currentLayer) continue;
-      if (paintedStrokes(inkOf(part)).length === 0) continue;
+      if (!hasPaintedStroke(inkOf(part))) continue;
       map.set(part.id, makeEntry(part));
     }
     return map;
@@ -214,6 +204,7 @@ export function usePaintBrushSession(deps: {
     const scale = Math.max(deps.viewScaleRef.current, 1e-6);
     const radius = eraserWorldRadiusOf(brush.width, scale);
     const minHalf = 1.5 / scale;
+    const minStep = 1 / scale;
     const fine = brush.eraser === 'fine';
     const partDragging = objectDrag.current !== null || drag.current !== null;
     // 先擦本批还没落盘的手绘（draw 同一顺序）；已经在擦本批时不要中途改去擦已落盘部件。
@@ -239,10 +230,10 @@ export function usePaintBrushSession(deps: {
       const dragMap = objectDrag.current;
       let changed = false;
       for (const [id, entry] of dragMap) {
-        if (!entry.active && paintedStrokes(entry.ops).length === 0) continue;
-        if (!fine && !entry.remaining.some((stroke) => stroke.erase !== true)) continue;
+        if (!entry.active && !hasPaintedStroke(entry.ops)) continue;
+        if (!fine && !hasPaintedStroke(entry.remaining)) continue;
         const local = pointInPart(entry.part, point);
-        const out = fine ? applyFine(entry, local, radius) : applyWhole(entry, local, radius, minHalf);
+        const out = fine ? applyFine(entry, local, radius, minStep) : applyWhole(entry, local, radius, minHalf);
         if (!out.changed) continue;
         dragMap.set(id, out.entry);
         changed = true;
@@ -252,8 +243,8 @@ export function usePaintBrushSession(deps: {
         if (finals.length === 0) return undefined;
         if (!changed) return undefined;
         return fine
-          ? previewCutOf(deps.found?.proto ?? null, finals.map((entry) => ({ part: entry.part.id, cuts: entry.cuts })))
-          : previewEraseOf(deps.found?.proto ?? null, eraseEditsOf(finals));
+          ? previewOf(deps.found?.proto ?? null, { k: 'strokeCutAll', edits: finals.map((entry) => ({ part: entry.part.id, cuts: entry.cuts })) })
+          : previewOf(deps.found?.proto ?? null, { k: 'strokeEraseAll', edits: eraseEditsOf(finals) });
       }
       objectDrag.current = null;
       if (finals.length === 0) return null;
@@ -275,16 +266,16 @@ export function usePaintBrushSession(deps: {
     if (drag.current === null) drag.current = makeEntry(append);
     let entry = drag.current;
     const local = pointInPart(append, point);
-    if (fine ? entry.active || paintedStrokes(entry.ops).length > 0 : entry.remaining.some((stroke) => stroke.erase !== true)) {
-      const out = fine ? applyFine(entry, local, radius) : applyWhole(entry, local, radius, minHalf);
+    if (fine ? entry.active || hasPaintedStroke(entry.ops) : hasPaintedStroke(entry.remaining)) {
+      const out = fine ? applyFine(entry, local, radius, minStep) : applyWhole(entry, local, radius, minHalf);
       if (out.changed) {
         entry = out.entry;
         drag.current = entry;
       }
     }
     if (!done) {
-      if (fine) return entry.cuts.length > 0 ? previewCutOf(deps.found?.proto ?? null, [{ part: append.id, cuts: entry.cuts }]) : undefined;
-      return entry.hit ? previewEraseOf(deps.found?.proto ?? null, eraseEditsOf([entry])) : undefined;
+      if (fine) return entry.cuts.length > 0 ? previewOf(deps.found?.proto ?? null, { k: 'strokeCutAll', edits: [{ part: append.id, cuts: entry.cuts }] }) : undefined;
+      return entry.hit ? previewOf(deps.found?.proto ?? null, { k: 'strokeEraseAll', edits: eraseEditsOf([entry]) }) : undefined;
     }
     drag.current = null;
     if (fine) {
@@ -293,7 +284,7 @@ export function usePaintBrushSession(deps: {
       return null;
     }
     if (!entry.hit) return null;
-    const remaining = paintedStrokes(entry.remaining).length === 0 ? [] : entry.remaining;
+    const remaining = hasPaintedStroke(entry.remaining) ? entry.remaining : [];
     void deps.commitErase(append.id, remaining).then((ok) => {
       if (ok) deps.setPart(remaining.length === 0 && append.paint.type === 'paint' ? null : append.id);
     });
@@ -317,7 +308,7 @@ export function usePaintBrushSession(deps: {
       color: brush.color,
       width: brush.width,
       alpha: brush.alpha,
-      count: paintedStrokes(brush.strokes).length,
+      count: paintedCount(brush.strokes),
       target: append === null ? null : (append.name ?? append.id),
       toggle: () => {
         if (brush.on) exit();

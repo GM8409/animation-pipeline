@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Part } from '../../../contract/fig-types.ts';
-import { makeStrokePart, paintedStrokes } from '../../../runtime/interpreters/fig-strokes.ts';
+import { makeStrokePart, hasPaintedStroke } from '../../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
-import { strokeNear } from '../../../runtime/interpreters/fig-stroke-cut.ts';
+import { beginFineCut, eraseWholeOps, extendCut } from '../../../runtime/interpreters/fig-stroke-erase.ts';
 
 export type EraseMode = 'off' | 'whole' | 'fine';
 
@@ -105,33 +105,23 @@ export function usePaintBrush(scaleRef?: { readonly current: number }): {
       if (eraser === 'off') return false;
       const scale = Math.max(scaleRef?.current ?? 1, 1e-6);
       const radius = eraserWorldRadiusOf(width, scale);
-      const painted = paintedStrokes(strokes);
       if (eraser === 'whole') {
         cutRef.current = null;
-        if (painted.length === 0) return false;
-        const kept = strokes.filter((op) => op.erase === true || !strokeNear(op, point, radius, 1.5 / scale));
-        if (kept.length === strokes.length) return false;
-        const rest = paintedStrokes(kept);
-        setStrokes(rest.length === 0 ? [] : kept);
+        const out = eraseWholeOps(strokes, point, radius, 1.5 / scale);
+        if (!out.changed) return false;
+        setStrokes(hasPaintedStroke(out.ops) ? out.ops : []);
         return true;
       }
       const current = cutRef.current;
       if (current === null) {
-        if (painted.length === 0) return false;
-        if (!painted.some((op) => strokeNear(op, point, radius, 0))) return false;
-        const cut: Stroke = {
-          color: '#000000',
-          width: radius * 2,
-          erase: true,
-          points: [[point[0], point[1]], [point[0], point[1]]],
-        };
+        const cut = beginFineCut(strokes, point, radius);
+        if (cut === null) return false;
         cutRef.current = cut;
         setStrokes((prev) => [...prev, cut]);
         return true;
       }
-      const last = current.points[current.points.length - 1]!;
-      if (Math.abs(last[0] - point[0]) > 1e-6 || Math.abs(last[1] - point[1]) > 1e-6) {
-        const next: Stroke = { ...current, points: [...current.points, [point[0], point[1]]] };
+      const next = extendCut(current, point, 1 / scale);
+      if (next !== current) {
         cutRef.current = next;
         setStrokes((prev) => prev.map((op) => (op === current ? next : op)));
       }

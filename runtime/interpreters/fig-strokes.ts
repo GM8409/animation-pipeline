@@ -14,9 +14,26 @@ export function isEraseStroke(stroke: Stroke): boolean {
   return stroke.erase === true;
 }
 
+/** 至少有一条颜料笔（不含擦除掩码）；只判存在，不分配数组。 */
+export function hasPaintedStroke(strokes: readonly Stroke[]): boolean {
+  for (const stroke of strokes) {
+    if (!isEraseStroke(stroke)) return true;
+  }
+  return false;
+}
+
+/** 颜料笔数量；只数数，不分配数组。 */
+export function paintedCount(strokes: readonly Stroke[]): number {
+  let count = 0;
+  for (const stroke of strokes) {
+    if (!isEraseStroke(stroke)) count += 1;
+  }
+  return count;
+}
+
 /** 颜料笔（不含擦除掩码）。 */
 export function paintedStrokes(strokes: readonly Stroke[]): Stroke[] {
-  return strokes.filter((stroke) => stroke.erase !== true);
+  return strokes.filter((stroke) => !isEraseStroke(stroke));
 }
 
 /** 笔迹包围盒（含半个线宽的出血，否则线会被盒边裁掉半个像素）；擦除掩码不撑大盒。 */
@@ -26,7 +43,7 @@ export function strokeBoxOf(strokes: readonly Stroke[]): Box {
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const stroke of strokes) {
-    if (stroke.erase === true) continue;
+    if (isEraseStroke(stroke)) continue;
     const pad = stroke.width / 2;
     for (const [x, y] of stroke.points) {
       x0 = Math.min(x0, x - pad);
@@ -70,7 +87,7 @@ export function makeStrokePart(
   strokes: readonly Stroke[],
   extra: { readonly name?: string; readonly layer?: string; readonly bone?: string } = {},
 ): Part {
-  if (!strokes.some((stroke) => stroke.erase !== true)) throw new Error('手绘实例至少要有一笔');
+  if (!hasPaintedStroke(strokes)) throw new Error('手绘实例至少要有一笔');
   const box = strokeBoxOf(strokes);
   const local = shiftStrokes(strokes, -box.x, -box.y);
   return {
