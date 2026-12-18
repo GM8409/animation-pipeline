@@ -1,0 +1,201 @@
+// 绘画台台面的状态与写盘手柄（从 `PaintShell.tsx` 按职责拆出）。
+import { useEffect, useRef, useState } from 'react';
+import type { FilletSessions } from '../docks/fillet-session.ts';
+import { useSnap } from '../../store/useSnap.ts';
+import { sceneStore } from '../../scene-store.ts';
+import { urlParamOf } from '../../nav.ts';
+import { useBoneEdit } from './useBoneEdit.ts';
+import { useProtoCreate } from './useProtoCreate.ts';
+import { usePaintDraft } from './usePaintDraft.ts';
+import { usePaintProject } from './usePaintProject.ts';
+import { usePaintPull } from './usePaintPull.ts';
+import { usePaintPreview } from './usePaintPreview.ts';
+import { usePaintNudge } from './usePaintNudge.ts';
+import { usePaintRef } from './usePaintRef.ts';
+import { usePaintLog } from './usePaintLog.ts';
+import { objectLiveEditOf, shownSceneOf } from '../ops/paint-live-edit.ts';
+import { usePaintUndo } from './usePaintUndo.ts';
+import { usePaintHistory } from './usePaintHistory.ts';
+import type { Box } from '../../../contract/types.ts';
+import { focusLayerOf } from '../canvas/paint-layer-focus.ts';
+import { usePaintPose } from './usePaintPose.ts';
+import { usePaintDisplay } from './paint-display.ts';
+import { usePaintSelection } from './usePaintSelection.ts';
+import { usePaintCreateSession } from './usePaintCreateSession.ts';
+import { usePaintBoneChain } from './usePaintBoneChain.ts';
+import { usePaintIk } from './usePaintIk.ts';
+import { usePaintBind } from './usePaintBind.ts';
+import { makeEditToolsPack, usePaintEditTools } from './use-paint-edit-tools.ts';
+import { usePaintMode } from './usePaintMode.ts';
+import { paintPolicyFor } from '../ops/paint-policy-input.ts';
+import { paintActions } from '../ops/paint-mutations.ts';
+import { layerOfPart, paintScene } from '../canvas/paint-scene.ts';
+import { useDockWidth, usePaintTree } from './use-paint-layout.ts';
+import type { PaintView } from '../PaintChrome.tsx';
+import type { PaintAddMode } from '../canvas/paint-points.ts';
+import type { PaintCreateTool } from '../ops/paint-create.ts';
+
+/**
+ * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
+ * 写盘手柄、由状态算出的素材与骨树。
+ */
+export function usePaintState() {
+  const state = useSnap(sceneStore, (snapshot) => snapshot);
+  const [kind, setKind] = useState<string | null>(() => urlParamOf('proto'));
+  const [view, setView] = useState<PaintView>('assets');
+  const { open, setOpen, toggle: toggleTree } = usePaintTree();
+  const dockW = useDockWidth();
+  const [selPoints, setSelPoints] = useState<readonly number[]>([]);
+  // point / point2 仍对外保持原来的"第一个 / 第二个点"口径（连接两点 / 方向键 / 单测钩子），
+  // 但底层改成列表：框选一次能选任意多个点，前两个自动占位给旧接口。
+  const point = selPoints[0] ?? null;
+  const point2 = selPoints[1] ?? null;
+  const setPoint = (index: number | null): void => { setSelPoints(index === null ? [] : [index]); };
+  const setPoint2 = (index: number | null): void => {
+    setSelPoints((prev) => {
+      if (index === null) return prev.slice(0, 1);
+      return prev.includes(index) ? prev.filter((item) => item !== index) : [...prev, index];
+    });
+  };
+  const pickPoints = (indices: readonly number[], additive: boolean): void => {
+    const uniq = [...new Set(indices)];
+    setSelPoints((prev) => (additive ? [...new Set([...prev, ...uniq])] : uniq));
+  };
+  const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
+  const [faces, setFaces] = useState<readonly number[]>([]);
+  /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
+  const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
+  const [superPick, setSuperPick] = useState(false);
+  /** 创建拖框太小被丢弃的临时状态栏提示（工具保留，换工具即清）。 */
+  const [createNote, setCreateNote] = useState<string | undefined>(undefined);
+  const clearEditSelection = (): void => {
+    setPoint(null); setPoint2(null); setEdges([]); setFaces([]); setAddMode(null);
+  };
+  const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
+  /** 「创建」开着（工具条那颗点亮）：还没挑类型时 createTool 是 null —— 坞里只摆「可创建类别」。 */
+  const [createOpen, setCreateOpen] = useState(false);
+  const [fieldOn, setFieldOn] = useState(false);
+  const [fieldR, setFieldR] = useState(14);
+  /** M3-01 视角锚定：换 key 就让画布 fit 到这个盒（层包围盒）。 */
+  const [focus, setFocus] = useState<{ box: Box; key: number } | null>(null);
+  const { pose, setPose, resetPose, beginPose, undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo } = usePaintPose(kind);
+  const display = usePaintDisplay();
+  const log = usePaintLog();
+  const [picker, setPicker] = useState<'open' | 'new' | null>(null);
+  const [layer, setLayer] = useState<string | null>(null);
+  const bones = useBoneEdit();
+  const protoCreate = useProtoCreate();
+  const sceneBase = paintScene(state, kind, null);
+  const { part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, syncParts } = usePaintSelection(sceneBase.found, clearEditSelection, (id) => layerOfPart(sceneBase, id), setLayer);
+  const baseScene = paintScene(state, kind, bone);
+  const createSession = usePaintCreateSession(baseScene, bones, part, setPart, layer);
+  useEffect(() => { setLayer(null); }, [kind]);
+  useEffect(() => { setCreateNote(undefined); }, [createTool]);
+  const boneChain = usePaintBoneChain(bones, baseScene, setBone);
+  const { createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending } = createSession;
+  /** 工具条「创建」：点亮时不预选任何类型（坞里只摆「可创建类别」）；再点关掉并丢掉待定件。 */
+  const toggleCreate = (): void => {
+    if (createOpen) { setCreateOpen(false); setCreateTool(null); cancelPending(); boneChain.cancel(); }
+    else { setCreateOpen(true); setCreateTool(null); }
+  };
+  /** 坞里点类型：选中该类别并保证「创建」开着；传 null = 取消选中，回到只摆类型那一步。 */
+  const chooseCreateTool = (tool: PaintCreateTool | null): void => {
+    setCreateTool(tool);
+    if (tool !== null) setCreateOpen(true);
+  };
+  /** 退出创建（Esc / 切模式 / 点「选择」/ 关掉创建坞）：类别与待定件一起收。 */
+  const exitCreate = (): void => {
+    setCreateOpen(false); setCreateTool(null); cancelPending();
+  };
+  /** 「完成」：待定件写盘成功才退创建（服务端没收下就留在原地，还能再点）。
+   *  这里不能顺手调 cancelPending：它闭包里还是提交前的 part，会把刚落盘并选中的那件取消选中。 */
+  const finishCreate = (): Promise<boolean> => commitPending().then((ok) => {
+    if (ok) { setCreateOpen(false); setCreateTool(null); }
+    return ok;
+  });
+  /** 外部（模式迁移 / Esc）说「退创建」时统一走 exitCreate，别让 createOpen 和 createTool 打架。 */
+  const applyCreateTool = (tool: PaintCreateTool | null): void => {
+    if (tool === null) exitCreate();
+    else chooseCreateTool(tool);
+  };
+  /** 骨架显隐（draw 的 `sk.visible`，本页会话态不写盘）：图层列表顶上「骨架」行的眼睛按钮切换；
+      换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了。 */
+  const [bonesVisible, setBonesVisible] = useState(true);
+  const toggleBones = (): void => setBonesVisible((prev) => !prev);
+  const modeState = usePaintMode({
+    tree: baseScene.tree,
+    bone,
+    part,
+    say: (message, bad) => log.push(message, bad),
+    bonesVisible,
+    setBone,
+    clearPart: () => setPart(null),
+    clearEditSelection,
+    cancelPending,
+    cancelBoneChain: boneChain.cancel,
+    setCreateTool: applyCreateTool,
+    resetPose,
+    setFieldOn,
+  });
+  const { mode, editSub, skeletonTab, setMode, setEditSub, setSkeletonTab } = modeState;
+  const skeleton = mode === 'skeleton';
+  const edit = mode === 'edit';
+  const draft = usePaintDraft(pendingScene, mode, bones, () => setMode('object'));
+  // 对象态滑块的实时预览（M3-07）：拖动只改本地替身，松手才写一次盘（§6「不每帧 POST」）。
+  const preview = usePaintPreview();
+  // 圆角实时会话（draw `filletState`）：按素材/部件存基准快照；换素材 / 提交 / 取消时清掉。
+  const filletSessions = useRef<FilletSessions>(new Map()).current;
+  const scene = shownSceneOf(draft, pendingScene, preview, bone);
+  // kind 为空时画布已按「第一份素材」认到 current：把状态回填到同一口径，面板别再说「未选素材」。
+  useEffect(() => {
+    if (kind === null && scene.current !== null) setKind(scene.current);
+  }, [kind, scene.current]);
+  // 部件表以"当前可见的那份"为准（编辑态是草稿）：拆面会造出新部件，剪枝不能拿已提交版本当权威。
+  // 写在渲染里只改 ref，紧接着的选择集剪枝 effect 就能读到。
+  syncParts(scene.found?.proto.engine === 'fig' ? scene.found.proto.parts.map((item) => item.id) : null);
+
+  const actionBones = { ...bones, edit: draft.edit, editResult: draft.editResult, editLive: draft.editLive, endLive: draft.endLive };
+  const refs = usePaintRef(scene.found?.proto ?? null); // M3-09：参考图坞 + 画布底图（工程级元数据，不进撤销）
+  const actions = paintActions(scene.current, actionBones);
+  const { ik, ikOn, setIkChain, clearIk, toggleIk } = usePaintIk(
+    scene.found?.proto.engine === 'fig' ? scene.found.proto : null,
+    scene.tree,
+    bone,
+    (next) => {
+      if (scene.current === null) return;
+      void actions.onBone(scene.current, next === null ? { k: 'ik', chain: null } : { k: 'ik', chain: next.chain, enabled: next.enabled });
+    },
+  );
+  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1), bonesVisible);
+  const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode, (children, parentId) => {
+    if (scene.current !== null) void actions.onBone(scene.current, { k: 'parentAll', bones: children, parent: parentId });
+  });
+  const undo = usePaintUndo(draft, () => { setBone(null); setPart(null); setMode('object'); });
+  const history = usePaintHistory(mode, draft, { undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo }, undo);
+  const nudge = usePaintNudge({ proto: scene.found?.proto.engine === 'fig' ? scene.found.proto : null, pose, edit, selParts, part, point, point2, points: selPoints, apply: actions.onPartEdit }); // M3-08：步长在右键面板改，缩放由画布回填（scaleRef）
+  const { weight, split, brush } = usePaintEditTools(makeEditToolsPack({
+    mode, setMode, setBone, setCreateTool: applyCreateTool, cancelPending, setAddMode, setEditSub,
+    selParts, selBones, actions, clearSelection, history, nudge,
+    weight: [scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit],
+    facePick: [mode === 'object'],
+    brush: [{ found: scene.found, mode, part, layer, viewScaleRef: nudge.scaleRef, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, commitEraseAll: actions.onEraseStrokesAll, commitCutAll: actions.onCutStrokesAll, setPart }],
+    deleteSel: { mode, part, point, point2, points: selPoints, edges, faces, editSub },
+    setPoint, setPoint2, setEdges, setFaces,
+  }));
+  const { newProto, openProject, duplicateProto, renameProto, deleteProto } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker, log.push);
+  /** 迁入实例（M3-04）：拾取态在 `usePaintPull`，这里只把写盘动作接上。 */
+  const { pull, pullMsg, togglePull, pullPart } = usePaintPull(
+    mode,
+    kind,
+    scene.found?.proto.engine === 'fig' ? scene.found.proto : null,
+    actions.onPartPull,
+  );
+  /** 图层行准星：把视图锚定到这一层（空层 / 非 fig 素材不动）。 */
+  const focusLayer = (layerId: string): void => focusLayerOf(scene, pose, setFocus, layerId);
+  // 换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了；圆角会话也跟着清（别拿旧基准去还原新素材）。
+  useEffect(() => { setBonesVisible(true); filletSessions.clear(); }, [scene.current, filletSessions]);
+  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, dockW, bonesVisible, toggleBones, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, selPoints, pickPoints, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, createOpen, toggleCreate, chooseCreateTool, exitCreate, finishCreate, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, toggleRelBind: bind.toggleRel, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftHeld: draft.heldDirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: () => { filletSessions.clear(); draft.commit(); }, cancelDraft: () => { filletSessions.clear(); draft.cancel(); }, filletSessions, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, draft.proto !== null && draft.dirty ? draft.proto : pendingScene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) { filletSessions.clear(); draft.reset(); } }); } };
+}
+
+/** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */
+export type PaintState = ReturnType<typeof usePaintState>;

@@ -10,7 +10,7 @@ type PaintPart = Extract<Part['paint'], { type: 'paint' }>;
 export type Stroke = PaintPart['strokes'][number];
 
 /** 擦除笔和颜料笔共用同一份有序数组；擦除笔只挖洞，不参与包围盒 / 部件是否为空。 */
-export function isEraseStroke(stroke: Stroke): boolean {
+function isEraseStroke(stroke: Stroke): boolean {
   return stroke.erase === true;
 }
 
@@ -20,20 +20,6 @@ export function hasPaintedStroke(strokes: readonly Stroke[]): boolean {
     if (!isEraseStroke(stroke)) return true;
   }
   return false;
-}
-
-/** 颜料笔数量；只数数，不分配数组。 */
-export function paintedCount(strokes: readonly Stroke[]): number {
-  let count = 0;
-  for (const stroke of strokes) {
-    if (!isEraseStroke(stroke)) count += 1;
-  }
-  return count;
-}
-
-/** 颜料笔（不含擦除掩码）。 */
-export function paintedStrokes(strokes: readonly Stroke[]): Stroke[] {
-  return strokes.filter((stroke) => !isEraseStroke(stroke));
 }
 
 /** 丢掉排在第一条颜料笔之前的擦除掩码：有序操作语义下它们永远挖不到任何东西（整笔删掉前序颜料后留下的死掩码）。 */

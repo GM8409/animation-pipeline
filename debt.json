@@ -62,15 +62,15 @@
     {
       "id": "dead-exports",
       "where": "contract/types.ts / contract/schema/fig.ts / contract/schema/verbs.ts / host/commands.ts",
-      "count": 6,
-      "what": "只出现一次的类型导出 6 个：`FigSpec` / `SeedGroup` / `PoseParams` / `Screen` / `ClipId` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）。名单由 `check-debt.mjs` 现算，本行按最近一次 `--show` 抄",
+      "count": 8,
+      "what": "只出现一次的类型导出 8 个：`FigSpec` / `ProjectCamera` / `SeedGroup` / `VanishParams` / `PoseParams` / `Screen` / `ClipId` / `Command`——有意保留的词汇表（值导出已清零，`bones.ts` 的 `tipOf`/`drawAim` 于 2026-12-14 删除）。名单由 `check-debt.mjs` 现算，本行按最近一次 `--show` 抄",
       "impact": "无行为影响；删了对体积无收益，反而让后来人少一个名字",
       "plan": "不处理。保留它们是口径：类型词汇表不算死代码"
     },
     {
       "id": "fn-over-80",
       "where": "14 个函数（见 list，`check-size --list-fn` 可随时重列）；**80 线只当新代码上限（棘轮），存量 87–102 一档 2026-12-14 起冻结不拆、**账上数见 sizes，涨一行就红**",
-      "count": 10,
+      "count": 9,
       "list": [
         "runtime/interpreters/fig.ts::figEdit",
         "writer/projectops.mjs::initProject",
@@ -79,7 +79,6 @@
         "host/paint/docks/CreateDock.tsx::BrushPanel",
         "host/paint/docks/paint-edge-actions.ts::edgeDockActions",
         "host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock",
-        "host/paint/hooks/paint-brush-session.ts::usePaintBrushSession",
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites",
         "host/paint/hooks/usePaintWeight.ts::useWeightActions"
       ],
@@ -94,7 +93,6 @@
         "host/paint/docks/CreateDock.tsx::BrushPanel": 101,
         "host/paint/docks/paint-edge-actions.ts::edgeDockActions": 91,
         "host/paint/docks/SkeletonDocks.tsx::SkeletonPoseDock": 102,
-        "host/paint/hooks/paint-brush-session.ts::usePaintBrushSession": 101,
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites": 92,
         "host/paint/hooks/usePaintWeight.ts::useWeightActions": 87
       }

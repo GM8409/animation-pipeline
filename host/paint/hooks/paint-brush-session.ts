@@ -1,10 +1,8 @@
 import { useRef } from 'react';
 import type { Part } from '../../../contract/fig-types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
-
-type FigProto = Extract<Prototype, { engine: 'fig' }>;
 import { freshPartId } from '../../../runtime/interpreters/fig-order.ts';
-import { hasPaintedStroke, paintedCount } from '../../../runtime/interpreters/fig-strokes.ts';
+import { hasPaintedStroke } from '../../../runtime/interpreters/fig-strokes.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
 import { eraserWorldRadiusOf } from '../ops/paint-brush-metrics.ts';
 import type { EraseMode } from '../ops/paint-brush-metrics.ts';
@@ -20,6 +18,9 @@ import {
 } from '../ops/paint-erase-drag.ts';
 import type { EraseEntry } from '../ops/paint-erase-drag.ts';
 
+type FigProto = Extract<Prototype, { engine: 'fig' }>;
+type BrushHandle = ReturnType<typeof usePaintBrush>;
+
 /** 手绘完成时交给 `onBrushCommit` 的入参（新建 / 追加两档在这里定死）。 */
 export interface BrushCommit {
   readonly id: string;
@@ -28,6 +29,125 @@ export interface BrushCommit {
   readonly layer?: string;
   readonly bone?: string | null;
   readonly name?: string;
+}
+
+/** 手绘会话需要的宿主回调（从 `usePaintBrushSession` 的入参拆出，供纯函数助手复用）。 */
+export interface BrushSessionDeps {
+  readonly found: { readonly proto: Prototype } | null;
+  readonly mode: 'object' | 'edit' | 'skeleton';
+  readonly part: string | null;
+  readonly layer: string | null;
+  readonly viewScaleRef: { readonly current: number };
+  readonly commit: (input: BrushCommit) => Promise<readonly string[]>;
+  readonly commitErase: (part: string, strokes: readonly Stroke[]) => Promise<boolean>;
+  readonly commitEraseAll: (edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[]) => Promise<boolean>;
+  readonly commitCutAll: (edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[]) => Promise<boolean>;
+  readonly setPart: (id: string | null) => void;
+}
+
+interface DragRefs {
+  readonly sessionDrag: { current: boolean };
+  readonly eraseDrag: { current: Map<string, EraseEntry> | null };
+}
+
+/** 落盘当前这批：先收工具状态，提交成功后选中落点件。 */
+function finishBrush(
+  deps: BrushSessionDeps,
+  brush: BrushHandle,
+  proto: FigProto | null,
+  append: Part | null,
+  drag: DragRefs,
+): void {
+  const hasPaint = hasPaintedStroke(brush.strokes);
+  if (proto === null || !hasPaint) {
+    drag.sessionDrag.current = false;
+    drag.eraseDrag.current = null;
+    brush.reset();
+    return;
+  }
+  const strokes = brush.strokes;
+  const layer = deps.layer ?? append?.layer ?? proto.layers[0]?.id;
+  const n = proto.parts.filter((part) => (part.name ?? '').startsWith('手绘')).length + 1;
+  drag.sessionDrag.current = false;
+  drag.eraseDrag.current = null;
+  brush.reset();
+  void deps.commit({
+    id: freshPartId(new Set(proto.parts.map((part) => part.id))),
+    part: append === null ? null : append.id,
+    strokes,
+    ...(layer === undefined ? {} : { layer }),
+    ...(append === null ? { name: `手绘 ${n}` } : {}),
+  }).then((ids) => {
+    const first = ids[0];
+    if (first !== undefined) deps.setPart(first);
+  });
+}
+
+/** 橡皮一次按下 / 拖动 / 松手：编辑态落当前件，对象态扫当前图层已落盘的手绘 / 几何挂笔。 */
+function eraseStep(
+  deps: BrushSessionDeps,
+  brush: BrushHandle,
+  proto: FigProto | null,
+  append: Part | null,
+  drag: DragRefs,
+  point: { readonly x: number; readonly y: number },
+  done: boolean,
+): FigProto | null | undefined {
+  if (brush.eraser === 'off') return undefined;
+  const scale = Math.max(deps.viewScaleRef.current, 1e-6);
+  const fine = brush.eraser === 'fine';
+  const opts = { fine, radius: eraserWorldRadiusOf(brush.width, scale), minHalf: 1.5 / scale, minStep: 1 / scale };
+  // 先擦本批还没落盘的手绘（draw 同一顺序）；已经在擦本批时不要中途改去擦已落盘部件。
+  if (drag.eraseDrag.current === null) {
+    if (drag.sessionDrag.current) {
+      brush.erase([point.x, point.y], done);
+      if (done) {
+        drag.sessionDrag.current = false;
+        return null;
+      }
+      return undefined;
+    }
+    const sessionHit = brush.erase([point.x, point.y], done);
+    if (sessionHit) {
+      drag.sessionDrag.current = !done;
+      return done ? null : undefined;
+    }
+    if (done) return null;
+    if (append === null) {
+      if (deps.mode !== 'object' || proto === null) return undefined;
+      drag.eraseDrag.current = beginLayerErase(proto, deps.layer);
+    } else {
+      drag.eraseDrag.current = new Map([[append.id, makeEraseEntry(append)]]);
+    }
+  }
+  const entries = drag.eraseDrag.current;
+  const changed = applyEraseEntries(entries, point, opts);
+  const finals = eraseFinalsOf(entries, fine);
+  if (!done) return changed ? previewErase(deps.found?.proto ?? null, finals, fine) : undefined;
+  drag.eraseDrag.current = null;
+  if (finals.length === 0) return null;
+  if (fine) {
+    void deps.commitCutAll(cutEditsOf(finals));
+    return null;
+  }
+  if (append !== null) {
+    const edit = eraseEditsOf(finals)[0];
+    if (edit === undefined) return null;
+    void deps.commitErase(edit.part, edit.strokes).then((ok) => {
+      if (ok) deps.setPart(edit.strokes.length === 0 && append.paint.type === 'paint' ? null : edit.part);
+    });
+    return null;
+  }
+  const edits = eraseEditsOf(finals);
+  // 整次拖动一条原子编辑：一次写盘、一步撤销；擦空的手绘件由运行时删块。
+  void deps.commitEraseAll(edits).then((ok) => {
+    if (!ok) return;
+    for (const edit of edits) {
+      const part = entries.get(edit.part)?.part;
+      if (edit.strokes.length === 0 && part?.paint.type === 'paint' && deps.part === edit.part) deps.setPart(null);
+    }
+  });
+  return null;
 }
 
 /**
@@ -39,18 +159,7 @@ export interface BrushCommit {
  * - 拖动状态机在 `ops/paint-erase-drag.ts`，这里只处理会话优先级、预览接线和提交；
  * - 离开手绘（点「选择」/ 切工具）时自动落盘当前这一批，不丢笔迹；橡皮擦可再擦已落盘的。
  */
-export function usePaintBrushSession(deps: {
-  readonly found: { readonly proto: Prototype } | null;
-  readonly mode: 'object' | 'edit' | 'skeleton';
-  readonly part: string | null;
-  readonly layer: string | null;
-  readonly viewScaleRef: { readonly current: number };
-  readonly commit: (input: BrushCommit) => Promise<readonly string[]>;
-  readonly commitErase: (part: string, strokes: readonly Stroke[]) => Promise<boolean>;
-  readonly commitEraseAll: (edits: readonly { readonly part: string; readonly strokes: readonly Stroke[] }[]) => Promise<boolean>;
-  readonly commitCutAll: (edits: readonly { readonly part: string; readonly cuts: readonly Stroke[] }[]) => Promise<boolean>;
-  readonly setPart: (id: string | null) => void;
-}): {
+export function usePaintBrushSession(deps: BrushSessionDeps): {
   readonly active: boolean;
   readonly eraseActive: boolean;
   readonly preview: Part | null;
@@ -84,97 +193,7 @@ export function usePaintBrushSession(deps: {
   const eraseDrag = useRef<Map<string, EraseEntry> | null>(null);
   // 本批还没落盘的手绘正在被擦：即使松手那一下没再命中，也要继续按会话收尾而不是去擦已落盘部件。
   const sessionDrag = useRef(false);
-
-  /** 落盘当前这批：先收工具状态，提交成功后选中落点件。 */
-  const finish = (): void => {
-    const hasPaint = hasPaintedStroke(brush.strokes);
-    if (proto === null || !hasPaint) {
-      sessionDrag.current = false;
-      eraseDrag.current = null;
-      brush.reset();
-      return;
-    }
-    const strokes = brush.strokes;
-    const layer = deps.layer ?? append?.layer ?? proto.layers[0]?.id;
-    const n = proto.parts.filter((part) => (part.name ?? '').startsWith('手绘')).length + 1;
-    sessionDrag.current = false;
-    eraseDrag.current = null;
-    brush.reset();
-    void deps.commit({
-      id: freshPartId(new Set(proto.parts.map((part) => part.id))),
-      part: append === null ? null : append.id,
-      strokes,
-      ...(layer === undefined ? {} : { layer }),
-      ...(append === null ? { name: `手绘 ${n}` } : {}),
-    }).then((ids) => {
-      const first = ids[0];
-      if (first !== undefined) deps.setPart(first);
-    });
-  };
-
-  const exit = (): void => {
-    if (!brush.on && brush.eraser === 'off' && brush.strokes.length === 0) return;
-    finish();
-  };
-
-  /** 橡皮一次按下 / 拖动 / 松手：编辑态落当前件，对象态扫当前图层已落盘的手绘 / 几何挂笔。 */
-  const eraseAt = (point: { readonly x: number; readonly y: number }, done: boolean): FigProto | null | undefined => {
-    if (brush.eraser === 'off') return undefined;
-    const scale = Math.max(deps.viewScaleRef.current, 1e-6);
-    const fine = brush.eraser === 'fine';
-    const opts = { fine, radius: eraserWorldRadiusOf(brush.width, scale), minHalf: 1.5 / scale, minStep: 1 / scale };
-    // 先擦本批还没落盘的手绘（draw 同一顺序）；已经在擦本批时不要中途改去擦已落盘部件。
-    if (eraseDrag.current === null) {
-      if (sessionDrag.current) {
-        brush.erase([point.x, point.y], done);
-        if (done) {
-          sessionDrag.current = false;
-          return null;
-        }
-        return undefined;
-      }
-      const sessionHit = brush.erase([point.x, point.y], done);
-      if (sessionHit) {
-        sessionDrag.current = !done;
-        return done ? null : undefined;
-      }
-      if (done) return null;
-      if (append === null) {
-        if (deps.mode !== 'object' || proto === null) return undefined;
-        eraseDrag.current = beginLayerErase(proto, deps.layer);
-      } else {
-        eraseDrag.current = new Map([[append.id, makeEraseEntry(append)]]);
-      }
-    }
-    const entries = eraseDrag.current;
-    const changed = applyEraseEntries(entries, point, opts);
-    const finals = eraseFinalsOf(entries, fine);
-    if (!done) return changed ? previewErase(deps.found?.proto ?? null, finals, fine) : undefined;
-    eraseDrag.current = null;
-    if (finals.length === 0) return null;
-    if (fine) {
-      void deps.commitCutAll(cutEditsOf(finals));
-      return null;
-    }
-    if (append !== null) {
-      const edit = eraseEditsOf(finals)[0];
-      if (edit === undefined) return null;
-      void deps.commitErase(edit.part, edit.strokes).then((ok) => {
-        if (ok) deps.setPart(edit.strokes.length === 0 && append.paint.type === 'paint' ? null : edit.part);
-      });
-      return null;
-    }
-    const edits = eraseEditsOf(finals);
-    // 整次拖动一条原子编辑：一次写盘、一步撤销；擦空的手绘件由运行时删块。
-    void deps.commitEraseAll(edits).then((ok) => {
-      if (!ok) return;
-      for (const edit of edits) {
-        const part = entries.get(edit.part)?.part;
-        if (edit.strokes.length === 0 && part?.paint.type === 'paint' && deps.part === edit.part) deps.setPart(null);
-      }
-    });
-    return null;
-  };
+  const drag: DragRefs = { sessionDrag, eraseDrag };
 
   return {
     active: brush.on,
@@ -184,23 +203,27 @@ export function usePaintBrushSession(deps: {
       if (done) brush.end(points);
       else brush.move(points);
     },
-    eraseAt,
-    finish,
-    exit,
+    eraseAt: (point, done) => eraseStep(deps, brush, proto, append, drag, point, done),
+    finish: () => finishBrush(deps, brush, proto, append, drag),
+    exit: () => {
+      if (!brush.on && brush.eraser === 'off' && brush.strokes.length === 0) return;
+      finishBrush(deps, brush, proto, append, drag);
+    },
     dock: {
       on: brush.on,
       eraser: brush.eraser,
       color: brush.color,
       width: brush.width,
       alpha: brush.alpha,
-      count: paintedCount(brush.strokes),
+      count: brush.strokes.filter((item) => item.erase !== true).length,
       target: append === null ? null : (append.name ?? append.id),
       toggle: () => {
-        if (brush.on) exit();
-        else {
-          brush.setEraser('off');
-          brush.toggle();
+        if (brush.on) {
+          finishBrush(deps, brush, proto, append, drag);
+          return;
         }
+        brush.setEraser('off');
+        brush.toggle();
       },
       setEraser: brush.setEraser,
       setColor: brush.setColor,

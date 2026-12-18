@@ -3,7 +3,7 @@
 //
 // 坐标口径与传入的 `ops` 一致（调用方负责把指针换算到同一套坐标）。
 import type { Stroke } from './fig-strokes.ts';
-import { hasPaintedStroke, isEraseStroke, pruneLeadingMasks } from './fig-strokes.ts';
+import { hasPaintedStroke, pruneLeadingMasks } from './fig-strokes.ts';
 import { strokeNear } from './fig-stroke-hit.ts';
 import type { Pt } from './fig-stroke-hit.ts';
 
@@ -15,7 +15,7 @@ export function eraseWholeOps(
   minHalf = 0,
 ): { readonly ops: readonly Stroke[]; readonly changed: boolean } {
   if (!hasPaintedStroke(ops)) return { ops, changed: false };
-  const kept = ops.filter((stroke) => isEraseStroke(stroke) || !strokeNear(stroke, point, radius, minHalf));
+  const kept = ops.filter((stroke) => stroke.erase === true || !strokeNear(stroke, point, radius, minHalf));
   if (kept.length === ops.length) return { ops, changed: false };
   return { ops: pruneLeadingMasks(kept), changed: true };
 }
@@ -24,7 +24,7 @@ export function eraseWholeOps(
  *  单点点击时保留两个相同点（schema 至少 2 点），渲染端会把重合点当成圆头点处理。 */
 export function beginFineCut(ops: readonly Stroke[], point: Pt, radius: number): Stroke | null {
   if (!hasPaintedStroke(ops)) return null;
-  const hit = ops.some((stroke) => !isEraseStroke(stroke) && strokeNear(stroke, point, radius, 0));
+  const hit = ops.some((stroke) => stroke.erase !== true && strokeNear(stroke, point, radius, 0));
   if (!hit) return null;
   return {
     color: '#000000',
