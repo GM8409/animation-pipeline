@@ -63,7 +63,7 @@ export function ProtoList({ prototypes, disabled, onCreate, stage, t, selectedId
               className="item-pick"
               data-testid={`create-${proto.kind}`}
               disabled={disabled}
-              title={`点一下在「${clip?.name ?? clip?.id ?? '这一段'}」造一个 ${proto.kind} 实例`}
+              title={`点一下在「${clip?.id ?? '这一段'}」造一个 ${proto.kind} 实例`}
               onClick={() => onCreate(proto.kind)}
             >
               <strong>{proto.kind}</strong>

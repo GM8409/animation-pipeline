@@ -15,6 +15,7 @@ export interface ActionsProps {
   readonly canInit: boolean;
   readonly title: string;
   readonly out: string;
+  readonly busy: boolean;
   readonly onTitle: (title: string) => void;
   readonly onOut: (out: string) => void;
   readonly onOpenHere: () => void;

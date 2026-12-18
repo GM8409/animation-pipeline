@@ -16,19 +16,21 @@ export function ObjectDocks(props: PaintDocksProps) {
     onBox: props.onBox,
   };
   // 对象态单选一根骨（没选部件、非骨架态）：shape 坞切成「骨属性」（draw syncInspector 的 oneBone）。
-  const singleBone =
+  const soloBone =
     part === null
-    && (props.selBones?.length ?? 0) === 1
     && props.skeleton !== true
-    && found.proto.engine === 'fig';
+    && found.proto.engine === 'fig'
+    && props.selBones?.length === 1
+      ? props.selBones[0]
+      : undefined;
   return (
     <>
-      {props.hasPending === true || props.selectionDock != null ? null : singleBone ? (
+      {props.hasPending === true || props.selectionDock != null ? null : soloBone !== undefined ? (
         <DockFrame id="shape" title="骨属性">
           <ObjectBoneDock
             proto={found.proto}
             path={found.path}
-            bone={props.selBones![0]}
+            bone={soloBone}
             onBone={props.onBone}
             bindPickMode={props.bindPickMode}
             onBindToggle={props.onBindToggle}

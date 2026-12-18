@@ -7,7 +7,7 @@
 // 2026-12-17 晚：竖条「层」改名「素材」——一个清单既列本段实例（层级），也列可添加的素材；
 // 段页只留段表。
 import { frameAt } from '@runtime/render.ts';
-import type { sceneStore } from '@app/scene-store.ts';
+import type { sceneStore } from '../scene-store.ts';
 import { dispatchSession } from '@app/commands.ts';
 import type { useStage } from '@app/hooks/useStage.ts';
 import type { SideView } from '@app/Rail.tsx';
