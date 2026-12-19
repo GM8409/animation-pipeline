@@ -1,5 +1,6 @@
 // text 画法在运行时注册表里的处理项（排版绘制 / 色板 / 盒）。
 import { layoutText } from '../text-layout.ts';
+import { round6 } from '../../round.ts';
 import type { PartKindDef, PartOf, RuntimeAbilities } from './types.ts';
 
 type TextPart = PartOf<'text'>;
@@ -52,6 +53,7 @@ function draw(part: TextPart, raster: Parameters<PartKindDef<'text'>['draw']>[1]
 function abilities(_part: TextPart): RuntimeAbilities {
   return {
     geometry: false,
+    mesh: false,
     brushEdit: false,
     strokes: false,
     weights: false,
@@ -76,4 +78,9 @@ export const textKind: PartKindDef<'text'> = {
   rotate: null,
   scale: null,
   style: null,
+  points: null,
+  bake: (part, dx, dy) => ({
+    box: { ...part.box, x: round6(part.box.x + dx), y: round6(part.box.y + dy) },
+    paint: part.paint,
+  }),
 };

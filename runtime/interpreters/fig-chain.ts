@@ -7,6 +7,7 @@
 //   · `part.binds` 是能受哪些骨影响的集合；已有 `wts` 一个数都不动。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizeWeights } from './fig-skin.ts';
+import { partPointsOf } from './part-kind.ts';
 
 const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
 
@@ -81,9 +82,10 @@ export function withoutBonesOf(part: Part, drop: ReadonlySet<string>): Part {
 
 /** 每个点都按 `binds` 均分（draw 的 `rigidWeightsOf`）；没有显式点集就返回 undefined。 */
 export function rigidBaselineOf(part: Part, binds: readonly string[]): Part['wts'] {
-  if (part.paint.type !== 'shape' || part.paint.points === undefined || binds.length === 0) return undefined;
+  const points = partPointsOf(part);
+  if (points === undefined || binds.length === 0) return undefined;
   const w = round6(1 / binds.length);
-  return part.paint.points.map(() => binds.map((bone) => ({ bone, w })));
+  return points.map(() => binds.map((bone) => ({ bone, w })));
 }
 
 /**

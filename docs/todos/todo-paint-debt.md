@@ -347,3 +347,15 @@
 - **host 消费**：`paint-scene.ts`、`paint-policy-input.ts`、`usePaintState.ts`、`paint-brush-session.ts`、`paint-lab-brush.ts`、`paint-erase-drag.ts` 改查 `partAbilitiesOf(part)`，不再自己拼 `paint.type / points` 判断。
 - **测试**：新增 `tests/unit/part-kind-runtime.test.ts`（穷尽与逐实例能力位），`tests/host/paint-policy-input.test.ts` 补紧凑矩形 / path 的几何收紧用例。
 - **仍未动**：`fig-migrate / fig-weight / fig-weight-edit / fig-shape / fig-mesh / fig-tri / fig-chain / fig-skin / fig-texture / fig-order / fig-bind / fig-struct` 等形状内部拓扑判断；`host/paint/ops/part-view.ts` 仍读契约标签；组件注册表仍只覆盖图层行。
+
+### 9.7 第三阶段：显式点集 / 迁移 / 权重与绑定入口收口（2026-12-19）
+
+- **注册表补两项处理**：
+  - `PartKindDef.points` + `partPointsOf(part)`：统一回答"这块部件有没有可编辑显式点集"；shape 仅在非 path 时返回 `paint.points`，紧凑矩形 / path / 手绘 / 文字 / 图片返回 `undefined`（path 即使带了 `points` 也不认）。
+  - `PartKindDef.bake`：旧坐标迁移的按画法平移下放到各处理项（shape 点集平移并重算盒 / path 平移 / compact 搬盒 + 笔迹 / 手绘与文字只搬盒 / media 带 anchor）；`fig-migrate.ts` 只保留 `tx/ty/rot/pivot` 外层算式，SVG path 平移拆到 `fig-path.ts`，`round6` 提到 `runtime/round.ts`。
+- **新增运行时能力位 `mesh`**：表示可展开成几何网格（含紧凑矩形，path 与其余画法不算）；`fig-area` 合并 / 布尔、`fig-skin` 蒙皮外轮廓、`fig.ts` 蒙皮绘制改读 `partAbilitiesOf(part).mesh`，不再手写 `type === 'shape' && path === undefined`。
+- **点集 / 权重 / 绑定入口改查能力**：
+  - `fig-weight.ts` / `fig-weight-edit.ts`：权重视图、范围归点、权重表写入与重置统一走 `partAbilitiesOf(part).weights` + `partPointsOf(part)`；顺手堵掉 "path 同时带 points" 在 `rigidRowsOf / rigidBaselineOf / isRigidWeights` 里的旧漏判。
+  - `fig-chain.ts`、`fig-bind.ts`、`fig-struct.ts` 绑定基线 / 骨诊断 / 首次绑定铺基线改 `partPointsOf`；`fig-order.ts` 镜像复制、`fig-face-split.ts` 拆面、`fig-tri.ts` 三角化、`fig-part.ts` 改盒 / 圆角 / 点编辑前置改能力位。
+- **测试**：`part-kind-runtime.test.ts` 增加 `mesh` 断言、`partPointsOf`（含 path 带 points 反例）与四种画法的 `bake` 用例；全量 vitest 114 文件 / 938 测试通过，行为测试（flow / agent_ops / texture / bone_relations / ui_bone_bind）18/18 通过。
+- **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍保留 `paint.type === 'shape'` 守卫（形状内部模块，且 `fig-shape` 被 `part-kinds/shape` 反向引用，不能改读注册表）；`fig-part-rotate` / `fig-stroke-*` 仍用 `paint.type` 拼错误文案；`fig.ts` 的 media 加载拦截仍是显式类型判断；`host/paint/ops/part-view.ts` 仍读契约标签；组件注册表仍只覆盖图层行。

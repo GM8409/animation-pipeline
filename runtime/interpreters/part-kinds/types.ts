@@ -12,6 +12,8 @@ export type PartOf<T extends Paint['type']> = Part & { readonly paint: PaintOf<T
 export interface RuntimeAbilities {
   /** 点 / 线 / 面几何编辑（path 没有可编辑点集）。 */
   readonly geometry: boolean;
+  /** 可展开成几何网格并参与蒙皮 / 布尔 / 合并（含紧凑矩形，path 与其余画法不算）。 */
+  readonly mesh: boolean;
   readonly brushEdit: boolean;
   readonly strokes: boolean;
   /** 可绑逐点权重（需要显式点集）。 */
@@ -76,4 +78,8 @@ export interface PartKindDef<T extends Paint['type']> {
   readonly scale: ((part: PartOf<T>, ctx: ScaleCtx) => TransformResult<PaintOf<T>> | null) | null;
   /** 实例样式编辑；不支持为 null。 `partId` 只用于报错文案。 */
   readonly style: ((paint: PaintOf<T>, edit: PartStyleEdit, partId: string) => PaintOf<T>) | null;
+  /** 显式点集（部件坐标）；没有可编辑点集的画法为 null。 */
+  readonly points: ((part: PartOf<T>) => readonly (readonly [number, number])[] | undefined) | null;
+  /** 旧坐标迁移：把部件几何按 (dx, dy) 平移并返回新盒 / 新 paint（rot / pivot 由外层处理）。 */
+  readonly bake: (part: PartOf<T>, dx: number, dy: number) => TransformResult<PaintOf<T>>;
 }

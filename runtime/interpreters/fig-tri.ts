@@ -9,6 +9,7 @@ import round4 from '../round.ts';
 import { meshBoxOf } from './fig-shape.ts';
 import { refineTriangulate } from './fig-triangulate.ts';
 import { boundaryLoopsOf, isMeshShape, ringGroupsOf } from './fig-mesh.ts';
+import { partAbilitiesOf } from './part-kind.ts';
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
 type WtsRow = NonNullable<Part['wts']>[number];
@@ -107,10 +108,10 @@ export interface TriangulateOutcome {
  * 改密度始终从同一份 `from` 的边界重算，不会叠点。
  */
 export function triangulatePartOf(part: Part, density: number, from?: ShapePaint): Part {
-  if (part.paint.type !== 'shape' || part.paint.path !== undefined) {
+  if (!partAbilitiesOf(part).geometry) {
     throw new Error(`部件 "${part.id}" 不是可三角化的 points 几何`);
   }
-  const current = part.paint;
+  const current = part.paint as ShapePaint;
   const source = from ?? current;
   const sameSource = from === undefined || from === current;
   const base = baseSourceOf(source);

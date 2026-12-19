@@ -9,6 +9,7 @@ import { freshPartId } from './fig-order.ts';
 import { ringsOfFace } from './fig-ring.ts';
 import { meshBoxOf } from './fig-shape.ts';
 import { trimDroppedWts } from './fig-weight-trim.ts';
+import { partAbilitiesOf, partPointsOf } from './part-kind.ts';
 import round4 from '../round.ts';
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
@@ -30,13 +31,13 @@ export function splitFacesOf(proto: FigProto, partId: string, indexes: readonly 
   const index = proto.parts.findIndex((part) => part.id === partId);
   if (index < 0) throw new Error(`原型里没有部件 "${partId}"`);
   const target = proto.parts[index]!;
-  const paint = target.paint;
-  if (paint.type !== 'shape' || paint.path !== undefined || paint.points === undefined) {
+  if (!partAbilitiesOf(target).geometry) {
     throw new Error(`部件 "${partId}" 没有可编辑的最终点集：先把紧凑矩形展开成 points`);
   }
   if ((target.rot ?? 0) !== 0) throw new Error(`部件 "${partId}" 带自转：先归零自转再拆面`);
 
-  const points = paint.points;
+  const points = partPointsOf(target)!;
+  const paint = target.paint as ShapePaint;
   const faces = paint.faces ?? [];
   const want = [...new Set(indexes.filter((i) => Number.isInteger(i) && i >= 0 && i < faces.length))];
   if (want.length === 0) throw new Error('先选中要拆出去的面');

@@ -248,14 +248,15 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (!Number.isFinite(edit.radius) || edit.radius < 0) {
     throw new Error(`圆角必须是有限非负数，收到 ${edit.radius}`);
   }
-  if (target.paint.type !== 'shape' || target.paint.path !== undefined) {
+  if (!partAbilitiesOf(target).mesh) {
     throw new Error(`部件 "${edit.part}" 不是"矩形 + 圆角"的画法：圆角只对它有意义`);
   }
-  if (target.paint.points !== undefined) {
+  const rectPaint = target.paint as ShapePaint;
+  if (rectPaint.points !== undefined) {
     throw new Error(`部件 "${edit.part}" 已有最终点集：圆角应在创建/编辑时写进 points，不能再改 radius`);
   }
   const parts = proto.parts.map((part, i) =>
-    i === index ? { ...part, paint: { ...part.paint, radius: edit.radius } } : part,
+    i === index ? { ...part, paint: { ...rectPaint, radius: edit.radius } } : part,
   );
   return { ...proto, parts };
 }
@@ -297,10 +298,10 @@ function editableShapeOf(proto: FigProto, partId: string): EditableShape {
   const index = proto.parts.findIndex((part) => part.id === partId);
   if (index < 0) throw new Error(`原型里没有部件 "${partId}"`);
   const target = proto.parts[index]!;
-  if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
+  if (!partAbilitiesOf(target).geometry) {
     throw new Error(`部件 "${partId}" 没有可编辑的最终点集：先把紧凑矩形展开成 points`);
   }
-  return { index, paint: target.paint };
+  return { index, paint: target.paint as ShapePaint };
 }
 
 /** 三档删面（M1-07 / M1-08）：清边 / 消融（收点 + 权重删行）/ 融并面。 */

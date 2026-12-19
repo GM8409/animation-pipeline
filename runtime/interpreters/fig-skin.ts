@@ -11,6 +11,7 @@ import { DEG, IDENTITY_FRAME, cornersOf, framesOf, pivotOf } from './fig-frames.
 import type { Frame, Pose } from './fig-frames.ts';
 import { runtimeShapeOf, shapeMeshRawOf } from './fig-shape.ts';
 import type { CanonicalMesh, MeshPoint, ShapeMesh } from './fig-shape.ts';
+import { partAbilitiesOf } from './part-kind.ts';
 
 export interface Weight {
   readonly bone: string;
@@ -172,7 +173,7 @@ export function skinMeshOf(part: Part, frames: SkinFrames, unit: number): ShapeM
  */
 export function partPointsInSpaceOf(part: Part, frames: SkinFrames, unit: number): readonly MeshPoint[] {
   const weighted = part.wts !== undefined || (part.binds?.length ?? 0) > 1;
-  if (weighted && part.paint.type === 'shape' && part.paint.path === undefined) {
+  if (weighted && partAbilitiesOf(part).mesh) {
     const mesh = skinMeshOf(part, frames, unit);
     if (mesh !== null) return mesh.points;
   }

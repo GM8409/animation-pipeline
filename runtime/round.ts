@@ -10,4 +10,7 @@ const round4 = (value: number): number => {
   return rounded === 0 ? 0 : rounded;
 };
 
+/** 六位小数：旧坐标迁移（`fig-migrate`）与 path 平移沿用，不归一 `-0`。 */
+export const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+
 export default round4;

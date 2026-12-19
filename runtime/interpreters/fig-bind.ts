@@ -12,6 +12,7 @@
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { bindPartOf } from './fig-struct.ts';
 import { appendBindsOf, boundBoneIdsOf, chainOrderOf, withoutBonesOf } from './fig-chain.ts';
+import { partPointsOf } from './part-kind.ts';
 
 export { chainOrderOf };
 
@@ -89,9 +90,6 @@ export function boneDiagOf(
   bone: string,
 ): { readonly id: string; readonly parts: number; readonly points: number; readonly text: string } {
   const bound = proto.parts.filter((part) => part.bone === bone || part.binds?.includes(bone) === true);
-  const points = bound.reduce(
-    (sum, part) => sum + (part.paint.type === 'shape' ? (part.paint.points?.length ?? 0) : 0),
-    0,
-  );
+  const points = bound.reduce((sum, part) => sum + (partPointsOf(part)?.length ?? 0), 0);
   return { id: bone, parts: bound.length, points, text: `${bone} · ${bound.length} 零件 · ${points} 点` };
 }

@@ -13,6 +13,7 @@ import { signedArea, boolRings } from './fig-bool-kernel.ts';
 import type { Ring } from './fig-bool-kernel.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import { layersOf } from './layers.ts';
+import { partAbilitiesOf } from './part-kind.ts';
 import round4 from '../round.ts';
 
 export type AreaOp = 'merge' | 'trim' | 'trimIn' | 'union';
@@ -60,7 +61,7 @@ function boundReason(part: Part): string {
 }
 
 function geometryReason(part: Part): string | null {
-  if (part.paint.type !== 'shape' || part.paint.path !== undefined) return `部件 "${part.id}" 不是几何实例`;
+  if (!partAbilitiesOf(part).mesh) return `部件 "${part.id}" 不是几何实例`;
   if (part.bone !== undefined || (part.binds?.length ?? 0) > 0 || part.wts !== undefined) return boundReason(part);
   return null;
 }

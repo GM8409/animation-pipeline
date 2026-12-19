@@ -27,3 +27,8 @@ export function partKindOf(paint: Paint): AnyKindDef {
 export function partAbilitiesOf(part: Part): RuntimeAbilities {
   return partKindOf(part.paint).abilities(part);
 }
+
+/** 显式点集（部件坐标）；紧凑矩形 / path / 非几何画法返回 undefined。 */
+export function partPointsOf(part: Part): readonly (readonly [number, number])[] | undefined {
+  return partKindOf(part.paint).points?.(part);
+}

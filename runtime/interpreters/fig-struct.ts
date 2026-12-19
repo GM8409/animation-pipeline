@@ -8,6 +8,7 @@ import { DEG, framesOf } from './fig-frames.ts';
 import type { Pose } from './fig-frames.ts';
 import { appendBindsOf, boundBoneIdsOf, withoutBonesOf } from './fig-chain.ts';
 import { CONNECTED_EPS, defaultRootLenOf } from './fig-child.ts';
+import { partPointsOf } from './part-kind.ts';
 
 /**
  * 换父骨（B8d1）：改 `parent`，**保住世界姿态**——骨自己与它的末端在世界里一格都不动。
@@ -136,11 +137,12 @@ export function bindPartOf(proto: FigProto, partId: string, boneId: string | nul
   }
   // 首次绑定：只写关系，几何留在静息原型空间；显式点集补全刚体基线。
   let bound: Part = { ...part, bone: boneId };
-  if (part.paint.type === 'shape' && part.paint.path === undefined && part.paint.points !== undefined) {
+  const points = partPointsOf(part);
+  if (points !== undefined) {
     bound = {
       ...bound,
       binds: [boneId],
-      wts: part.paint.points.map(() => [{ bone: boneId, w: 1 }]),
+      wts: points.map(() => [{ bone: boneId, w: 1 }]),
     };
   }
   return { proto: { ...proto, parts: proto.parts.map((item) => (item.id === partId ? bound : item)) }, bone: boneId };

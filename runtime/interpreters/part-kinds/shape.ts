@@ -2,8 +2,9 @@
 import { meshBoxOf, shapeMeshOf } from '../fig-shape.ts';
 import { paintTexturedMesh, remapTextureRect } from '../fig-texture.ts';
 import { fitStrokes, hasPaintedStroke, pruneLeadingMasks } from '../fig-stroke-ops.ts';
+import { translatePathD } from '../fig-path.ts';
 import { paintStrokeOps } from './stroke-render.ts';
-import round4 from '../../round.ts';
+import round4, { round6 } from '../../round.ts';
 import type { PartKindDef, PartOf, PartStyleEdit, PaintOf, RuntimeAbilities } from './types.ts';
 
 type ShapePart = PartOf<'shape'>;
@@ -17,6 +18,7 @@ function abilities(part: ShapePart): RuntimeAbilities {
   const path = isPath(part);
   return {
     geometry: !path && part.paint.points !== undefined,
+    mesh: !path,
     brushEdit: true,
     strokes: true,
     weights: !path && part.paint.points !== undefined,
@@ -181,4 +183,26 @@ export const shapeKind: PartKindDef<'shape'> = {
   rotate,
   scale,
   style,
+  points: (part) => (part.paint.path === undefined ? part.paint.points : undefined),
+  bake: (part, dx, dy) => {
+    const paint = part.paint;
+    const shift = ([x, y]: readonly [number, number]): [number, number] => [round6(x + dx), round6(y + dy)];
+    const strokes = paint.strokes?.map((stroke) => ({ ...stroke, points: stroke.points.map(shift) }));
+    const movedBox = { ...part.box, x: round6(part.box.x + dx), y: round6(part.box.y + dy) };
+    if (paint.path !== undefined) {
+      return {
+        box: movedBox,
+        paint: { ...paint, ...(strokes === undefined ? {} : { strokes }), path: translatePathD(paint.path, dx, dy) },
+      };
+    }
+    if (paint.points !== undefined) {
+      const points = paint.points.map(shift);
+      const box = meshBoxOf(points);
+      return {
+        box: { x: round6(box.x), y: round6(box.y), w: round6(box.w), h: round6(box.h) },
+        paint: { ...paint, points, ...(strokes === undefined ? {} : { strokes }) },
+      };
+    }
+    return { box: movedBox, paint: { ...paint, ...(strokes === undefined ? {} : { strokes }) } };
+  },
 };

@@ -1,6 +1,7 @@
 // 权重的整表写入与全刚体重置：从 `fig-part.ts` 分出来，只管 `wts / binds`，不碰点集与盒。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizeWeights } from './fig-skin.ts';
+import { partAbilitiesOf, partPointsOf } from './part-kind.ts';
 import type { Weight } from './fig-skin.ts';
 
 type WeightRow = readonly Weight[] | null;
@@ -13,11 +14,12 @@ export function setWeightsOf(
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
   const target = proto.parts[index]!;
-  if (target.paint.type !== 'shape' || target.paint.path !== undefined || target.paint.points === undefined) {
+  if (!partAbilitiesOf(target).weights) {
     throw new Error(`部件 "${edit.part}" 没有显式点集：权重只对几何实例成立`);
   }
-  if (edit.wts.length !== target.paint.points.length) {
-    throw new Error(`权重表必须与点集同长（${edit.wts.length} ≠ ${target.paint.points.length}）`);
+  const points = partPointsOf(target)!;
+  if (edit.wts.length !== points.length) {
+    throw new Error(`权重表必须与点集同长（${edit.wts.length} ≠ ${points.length}）`);
   }
   const wts = edit.wts.map((weights) => {
     if (weights === null) return null;
@@ -55,7 +57,7 @@ export function resetWeightsOf(proto: FigProto): FigProto {
   });
   const parts = proto.parts.map((part) => {
     const ids = part.binds ?? [];
-    const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+    const points = partPointsOf(part);
     if (ids.length === 0 || points === undefined) {
       if (part.wts === undefined) return part;
       const next = { ...part };

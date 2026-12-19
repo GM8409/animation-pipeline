@@ -1,7 +1,7 @@
 // paint 画法（手绘实例）在运行时注册表里的处理项。
 import { fitStrokes, hasPaintedStroke, makeStrokePart, pruneLeadingMasks, shiftStrokes } from '../fig-stroke-ops.ts';
 import { paintStrokeOps } from './stroke-render.ts';
-import round4 from '../../round.ts';
+import round4, { round6 } from '../../round.ts';
 import type { PartKindDef, PartOf, PaintOf, RuntimeAbilities } from './types.ts';
 
 type PaintPart = PartOf<'paint'>;
@@ -10,6 +10,7 @@ type StrokePaint = PaintOf<'paint'>;
 function abilities(_part: PaintPart): RuntimeAbilities {
   return {
     geometry: false,
+    mesh: false,
     brushEdit: true,
     strokes: true,
     weights: false,
@@ -69,4 +70,10 @@ export const paintKind: PartKindDef<'paint'> = {
   }),
   scale: null,
   style: null,
+  points: null,
+  // 手绘笔迹存盒局部（原点 0,0），盒平移即整体平移，笔迹坐标不动。
+  bake: (part, dx, dy) => ({
+    box: { ...part.box, x: round6(part.box.x + dx), y: round6(part.box.y + dy) },
+    paint: part.paint,
+  }),
 };

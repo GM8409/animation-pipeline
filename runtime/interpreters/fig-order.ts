@@ -10,6 +10,7 @@ import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { layerIdOf, layersOf, normalizedLayersOf } from './layers.ts';
 import { meshBoxOf } from './fig-shape.ts';
+import { partAbilitiesOf, partPointsOf } from './part-kind.ts';
 import round4 from '../round.ts';
 
 export type OrderEdit =
@@ -92,10 +93,15 @@ function mirrorPartOf(part: Part, box: Box): Part {
   if (part.bone !== undefined || (part.binds?.length ?? 0) > 0 || (part.wts?.length ?? 0) > 0) {
     throw new Error(`部件 "${part.id}" 已绑定骨，镜像复制暂不支持：先解绑再镜像`);
   }
-  if (part.paint.type !== 'shape') throw new Error(`部件 "${part.id}" 不是几何实例，镜像复制只对几何实例开放`);
-  if (part.paint.path !== undefined) throw new Error(`部件 "${part.id}" 是 path 画法，镜像复制暂不支持`);
-  const points = part.paint.points;
+  const caps = partAbilitiesOf(part);
+  if (!caps.mesh) {
+    throw new Error(caps.rebox
+      ? `部件 "${part.id}" 不是几何实例，镜像复制只对几何实例开放`
+      : `部件 "${part.id}" 是 path 画法，镜像复制暂不支持`);
+  }
+  const points = partPointsOf(part);
   if (points === undefined) return { ...part, box: { ...box } };
+  const paint = part.paint as Extract<Part['paint'], { type: 'shape' }>;
 
   const pivot = part.pivot ?? [box.x + box.w / 2, box.y + box.h / 2];
   const rad = ((part.rot ?? 0) * Math.PI) / 180;
@@ -120,7 +126,7 @@ function mirrorPartOf(part: Part, box: Box): Part {
   return {
     ...part,
     box: { x: round4(nextBox.x), y: round4(nextBox.y), w: round4(nextBox.w), h: round4(nextBox.h) },
-    paint: { ...part.paint, points: nextPoints },
+    paint: { ...paint, points: nextPoints },
   };
 }
 

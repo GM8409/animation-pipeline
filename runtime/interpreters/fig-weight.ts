@@ -11,6 +11,7 @@ import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { framesOf } from './fig-frames.ts';
 import { layersOf, layerIdOf } from './layers.ts';
 import { normalizeWeights, restPointsOf } from './fig-skin.ts';
+import { partAbilitiesOf, partPointsOf } from './part-kind.ts';
 import type { Weight } from './fig-skin.ts';
 
 export type WeightRow = readonly Weight[] | null;
@@ -80,7 +81,7 @@ function subtreeOf(proto: FigProto, bone: string): Set<string> {
 
 /** 绑定后的全刚体基线：每个点对它的 binds 等权；没有关系就是 null（静止）。 */
 function rigidRowsOf(part: Part): WeightRows {
-  const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+  const points = partPointsOf(part);
   if (points === undefined) return [];
   const binds = part.binds?.length ? part.binds : (part.bone === undefined ? [] : [part.bone]);
   if (binds.length === 0) return points.map(() => null);
@@ -90,7 +91,7 @@ function rigidRowsOf(part: Part): WeightRows {
 
 /** 部件当前权重表；没有 `wts` 时退回绑定关系铺的全刚体基线。 */
 function weightRowsOf(part: Part): WeightRows {
-  const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+  const points = partPointsOf(part);
   if (points === undefined) return [];
   if (part.wts !== undefined && part.wts.length === points.length) return part.wts;
   return rigidRowsOf(part);
@@ -104,8 +105,7 @@ function stateOf(row: WeightRow): WeightPointState {
 }
 
 function visiblePart(proto: FigProto, part: Part): boolean {
-  if (part.visible === false || part.paint.type !== 'shape' || part.paint.path !== undefined) return false;
-  if (part.paint.points === undefined) return false;
+  if (part.visible === false || !partAbilitiesOf(part).weights) return false;
   const layer = layersOf(proto).find((item) => item.id === layerIdOf(proto, part));
   return layer?.visible !== false;
 }
@@ -229,7 +229,7 @@ export function rangePatchesOf(proto: FigProto, bone: string): readonly WeightPa
   const out: WeightPatch[] = [];
   for (const part of proto.parts) {
     if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
-    const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+    const points = partPointsOf(part);
     if (points === undefined) continue;
     const world = restPointsOf(part, unit);
     if (world.length !== points.length) continue;
@@ -260,7 +260,7 @@ export function rangeCountOf(proto: FigProto, bone: string): number {
   let count = 0;
   for (const part of proto.parts) {
     if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
-    const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+    const points = partPointsOf(part);
     if (points === undefined) continue;
     const world = restPointsOf(part, unit);
     if (world.length !== points.length) continue;
@@ -277,7 +277,7 @@ function rangeCountOfMany(proto: FigProto, bones: readonly string[]): number {
     if ((proto.bones.find((item) => item.id === bone)?.wtR ?? 0) <= 0) continue;
     for (const part of proto.parts) {
       if (!usesBone(part, bone) || !visiblePart(proto, part)) continue;
-      const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+      const points = partPointsOf(part);
       if (points === undefined) continue;
       const world = restPointsOf(part, unit);
       if (world.length !== points.length) continue;
@@ -294,7 +294,7 @@ function rangeCountOfMany(proto: FigProto, bones: readonly string[]): number {
 function weightTargetCountOf(proto: FigProto, bones: readonly string[]): number {
   return bones.filter((bone) => proto.parts.some((part) => {
     if (!usesBone(part, bone) || !visiblePart(proto, part)) return false;
-    return part.paint.type === 'shape' && part.paint.points !== undefined;
+    return partAbilitiesOf(part).weights;
   })).length;
 }
 
@@ -348,7 +348,7 @@ export function multiRangeOf(proto: FigProto, bones: readonly string[]): MultiRa
 /** 权重是否就是 binds 上的等权基线（draw 的 `weightsAreRigid`）。 */
 function isRigidWeights(part: Part): boolean {
   const ids = part.binds ?? [];
-  const points = part.paint.type === 'shape' ? part.paint.points : undefined;
+  const points = partPointsOf(part);
   if (ids.length === 0) return part.wts === undefined || part.wts.every((row) => row === null || row.length === 0);
   if (part.wts === undefined || points === undefined || part.wts.length !== points.length) return false;
   const share = 1 / ids.length;

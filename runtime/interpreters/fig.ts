@@ -32,6 +32,7 @@ import type { BoneEdit } from './fig-edit.ts';
 export type { BoneEdit };
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
 import { editPartOf, partBoxesOf } from './fig-part.ts';
+import { partAbilitiesOf } from './part-kind.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
 /**
@@ -304,10 +305,10 @@ export function drawFig(
     // 只有出现逐点权重 / 多骨绑定才走蒙皮：单骨、无权重仍按旧的单帧变换画，
     // 栅格调用顺序与已有产物不变。
     const skinned = part.wts !== undefined || (part.binds?.length ?? 0) > 1;
-    if (skinned && part.paint.type === 'shape' && part.paint.path === undefined) {
+    if (skinned && partAbilitiesOf(part).mesh) {
       const mesh = skinMeshOf(part, skin, unit);
       if (mesh === null) continue;
-      const paint = part.paint;
+      const paint = part.paint as Extract<Part['paint'], { type: 'shape' }>;
       raster.save();
       if (alpha !== 1) raster.alpha(alpha);
       const composited = paint.texture !== undefined || (paint.strokes?.length ?? 0) > 0;
