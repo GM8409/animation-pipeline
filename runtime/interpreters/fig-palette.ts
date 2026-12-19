@@ -4,6 +4,7 @@
 // token 是**字符串**，不是第二套颜色字段——`paint.fill` / `paint.stroke` / `stroke.color` 里
 // 既能放 `#7aa2ff`，也能放 `blue`。渲染前在一处把它们换掉，画布与产物才是同一份颜色。
 import type { FigProto } from '../../contract/schema/fig.ts';
+import { partKindOf } from './part-kind.ts';
 
 /** 新建素材的默认可色板（draw `core.js:63` 的十个，一个不改）。 */
 export const PALETTE: Readonly<Record<string, string>> = {
@@ -33,28 +34,14 @@ export function colorOf(palette: Readonly<Record<string, string>>, value: string
 /** 这份原型里有没有 token：V 之前先扫一遍，没人用 token 就不复制（零拷贝是常态）。 */
 function hasToken(proto: FigProto, palette: Readonly<Record<string, string>>): boolean {
   const is = (value: string | undefined): boolean => value !== undefined && palette[value] !== undefined && palette[value] !== value;
-  return proto.parts.some((part) => {
-    const paint = part.paint;
-    if (paint.type === 'shape') return is(paint.fill) || is(paint.stroke) || (paint.strokes ?? []).some((stroke) => is(stroke.color));
-    if (paint.type === 'paint') return paint.strokes.some((stroke) => is(stroke.color));
-    if (paint.type === 'text') return is(paint.fill);
-    return false;
-  });
+  return proto.parts.some((part) => partKindOf(part.paint).palette.hasToken(part.paint, is));
 }
 
 /** 把这份原型里的 token 都换成色值（逐件换 paint，不动任何几何）。 */
 function resolve(proto: FigProto, palette: Readonly<Record<string, string>>): FigProto {
-  const strokes = <T extends { readonly color: string }>(list: readonly T[]): T[] =>
-    list.map((stroke) => ({ ...stroke, color: colorOf(palette, stroke.color) ?? stroke.color }));
   const parts = proto.parts.map((part) => {
-    const paint = part.paint;
-    if (paint.type === 'shape') {
-      const next = { ...paint, fill: colorOf(palette, paint.fill), stroke: colorOf(palette, paint.stroke) };
-      return { ...part, paint: paint.strokes === undefined ? next : { ...next, strokes: strokes(paint.strokes) } };
-    }
-    if (paint.type === 'paint') return { ...part, paint: { ...paint, strokes: strokes(paint.strokes) as typeof paint.strokes } };
-    if (paint.type === 'text') return { ...part, paint: { ...paint, fill: colorOf(palette, paint.fill) } };
-    return part;
+    const paint = partKindOf(part.paint).palette.resolve(part.paint, (value) => colorOf(palette, value));
+    return paint === part.paint ? part : { ...part, paint };
   });
   return { ...proto, parts };
 }

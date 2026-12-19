@@ -1,4 +1,4 @@
-// 策略取数：选中件能力从 PART_KIND_META 汇总，不能再拿“选中件数量”冒充几何数量。
+// 策略取数：选中件能力从运行时 part-kind 注册表汇总（按实例细化），不能再拿“选中件数量”冒充几何数量。
 import { describe, expect, it } from 'vitest';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { paintPolicyFor } from '../../host/paint/ops/paint-policy-input.ts';
@@ -10,6 +10,8 @@ const proto = {
   bones: [],
   parts: [
     { id: 'shape1', layer: 'layer1', paint: { type: 'shape', points: [[0, 0], [10, 0], [10, 10]] } },
+    { id: 'shapeCompact', layer: 'layer1', paint: { type: 'shape', fill: '#ffffff' } },
+    { id: 'shapePath', layer: 'layer1', paint: { type: 'shape', path: 'M0 0 L10 10' } },
     { id: 'stroke1', layer: 'layer1', paint: { type: 'paint', strokes: [] } },
     { id: 'text1', layer: 'layer1', paint: { type: 'text', text: 'hi' } },
     { id: 'media1', layer: 'layer1', paint: { type: 'media' } },
@@ -20,10 +22,17 @@ const scene = { found: { proto }, tree: [] as { id: string }[] };
 const policyOf = (selected: string[], mode: 'object' | 'edit' = 'object') =>
   paintPolicyFor(scene, mode, 'point', 'pose', null, selected[0] ?? null, 'layer1', selected);
 
-describe('paintPolicyFor · 按契约元数据汇总选中件能力', () => {
+describe('paintPolicyFor · 按运行时能力汇总选中件', () => {
   it('图形：对象态可进编辑，编辑态几何编辑可用', () => {
     expect(policyOf(['shape1']).actions.enterEdit.enabled).toBe(true);
     expect(policyOf(['shape1'], 'edit').actions.editGeometry.enabled).toBe(true);
+  });
+
+  it('紧凑矩形 / path：几何编辑不可用，但可进编辑态挂手绘笔迹', () => {
+    for (const id of ['shapeCompact', 'shapePath']) {
+      expect(policyOf([id]).actions.enterEdit.enabled).toBe(true);
+      expect(policyOf([id], 'edit').actions.editGeometry.enabled).toBe(false);
+    }
   });
 
   it('手绘：可进编辑续画，但点 / 线 / 面几何编辑不可用', () => {

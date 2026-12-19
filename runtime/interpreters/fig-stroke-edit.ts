@@ -4,7 +4,8 @@
 // 从 `fig-part.ts` 切出来只为压 400 行硬线；它仍走 `fig-strokes` 的同一套坐标口径。
 import type { FigProto } from '../../contract/schema/fig.ts';
 import type { PartEdit } from './fig-part.ts';
-import { appendStrokes, hasPaintedStroke, makeStrokePart } from './fig-strokes.ts';
+import { appendStrokes, makeStrokePart } from './fig-strokes.ts';
+import { partKindOf } from './part-kind.ts';
 import type { Stroke } from './fig-strokes.ts';
 
 type Part = FigProto['parts'][number];
@@ -51,15 +52,9 @@ export function strokeEditOf(
 /** 擦除后的整表替换（M2-03）：手绘擦空就删块，几何擦空只丢 `strokes`。 */
 function eraseOf(proto: FigProto, at: number, strokes: readonly Stroke[]): FigProto {
   const part = proto.parts[at]!;
-  const paint = part.paint;
-  if (paint.type !== 'paint' && paint.type !== 'shape') throw new Error(`部件 "${part.id}" 是 ${paint.type} 画法：没有手绘笔迹`);
-  if (!hasPaintedStroke(strokes)) {
-    if (paint.type === 'paint') return { ...proto, parts: proto.parts.filter((_, i) => i !== at) };
-    const { strokes: _drop, ...rest } = paint;
-    return replacePart(proto, at, { ...part, paint: rest });
-  }
-  const next = paint.type === 'paint'
-    ? { ...part, ...makeStrokePart(part.id, strokes, { name: part.name, layer: part.layer, bone: part.bone }) }
-    : { ...part, paint: { ...paint, strokes: [...strokes] } };
+  const handlers = partKindOf(part.paint).strokes;
+  if (handlers === null) throw new Error(`部件 "${part.id}" 是 ${part.paint.type} 画法：没有手绘笔迹`);
+  const next = handlers.erase(part, strokes);
+  if (next === null) return { ...proto, parts: proto.parts.filter((_, i) => i !== at) };
   return replacePart(proto, at, next);
 }

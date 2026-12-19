@@ -9,14 +9,14 @@ import type { PaintState } from '../hooks/usePaintState.ts';
 import type { PaintLab, PaintLabBrush, PaintStrokeInput, PaintStrokeOptions } from '../paint-lab.ts';
 import { figProtoOf, type FigProto } from './paint-lab-snapshot.ts';
 import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
-import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
+import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 
 type StrokeOrLine = readonly (readonly [number, number])[] | PaintStrokeInput;
 
 const clampWidth = (value: number): number => Math.min(BRUSH_WIDTH_MAX, Math.max(BRUSH_WIDTH_MIN, value));
 const isStrokeInput = (input: StrokeOrLine): input is PaintStrokeInput => !Array.isArray(input);
 const appendable = (candidate: Part | undefined): candidate is Part =>
-  candidate !== undefined && partKindMetaOf(candidate.paint).brushEdit;
+  candidate !== undefined && partAbilitiesOf(candidate).brushEdit;
 
 /** 落点判定：显式 part 优先；缺省复刻画笔坞 `append` 口径（仅编辑态选中 paint/shape 才追加）。 */
 function resolveTarget(

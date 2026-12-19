@@ -32,6 +32,7 @@ import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
 import { refitWts, trimDroppedWts, subdivideWts, insertPointWts } from './fig-weight-trim.ts';
 import { triangulatePartOf } from './fig-tri.ts';
+import { partAbilitiesOf } from './part-kind.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
 export function partBoxesOf(
@@ -238,7 +239,7 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
     if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
       throw new Error(`部件盒必须宽高为正，收到 ${edit.box.w}×${edit.box.h}`);
     }
-    if (target.paint.type === 'shape' && target.paint.path !== undefined) {
+    if (!partAbilitiesOf(target).rebox) {
       throw new Error(`部件 "${edit.part}" 是 path 画法：改盒不知道该怎么改路径，先不给这个入口`);
     }
     const parts = proto.parts.map((part, i) => (i === index ? reboxPart(part, edit.box) : part));

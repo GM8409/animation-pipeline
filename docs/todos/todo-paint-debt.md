@@ -336,3 +336,14 @@
   - 手绘追加 / 橡皮扫层 / PAINTLAB 追加、归点目标筛选改查 `PART_KIND_META`；`LayerRow` 的色块 / 类型短词抽到 `host/paint/ops/part-view.ts` 并穷尽 `switch`。
 - **测试**：`tests/unit/part-kinds.test.ts`、`tests/host/paint-policy-input.test.ts`、`tests/host/part-view.test.ts`，并补 `paint-policy.test.ts` 的非几何拦截用例。
 - **未动**：runtime 侧 `fig-part / fig-paint / fig-stroke-edit` 的 `type` 分派尚未进 runtime 注册表，组件注册表也只试点到图层行展示；下一步从 runtime 处理表继续。
+
+### 9.6 第二阶段：runtime part-kind 处理表（2026-12-19）
+
+- **注册表本体**：新增 `runtime/interpreters/part-kind.ts`（`PART_KINDS` 按 `Paint['type']` 映射强制穷尽、`partKindOf(paint)`、`partAbilitiesOf(part)`）与 `runtime/interpreters/part-kinds/{types,shape,paint,text,media,stroke-render}.ts`；笔迹低层几何拆到 `fig-stroke-ops.ts` 避免循环依赖，`fig-strokes.ts` 保留原名转发。
+- **运行时分派收口**：
+  - `fig-paint.ts` 绘制、`fig-palette.ts` 色板、`fig-strokes.ts` / `fig-stroke-edit.ts` 笔迹读写与擦除、`fig-part-box.ts` 改盒、`fig-part-rotate.ts` 旋转、`fig-part-scale.ts` 缩放、`fig-part-style.ts` 样式编辑全部经 `partKindOf(paint)` 分发，原 `paint.type === ...` 分支删除；错误文案保持原样。
+  - `fig-part.ts` 的改盒拒绝改用 `partAbilitiesOf(target).rebox`。
+- **运行时能力细化**：`RuntimeAbilities` 增加 `rebox / rotate / scale / style / palette`；`shape` 的 `geometry` / `weights` 收紧为 `!path && points !== undefined`（紧凑矩形不再被当成几何实例），`texture / rebox / rotate / scale` 只要求非 path；手绘 / 文字 / 图片按各自支持项登记。
+- **host 消费**：`paint-scene.ts`、`paint-policy-input.ts`、`usePaintState.ts`、`paint-brush-session.ts`、`paint-lab-brush.ts`、`paint-erase-drag.ts` 改查 `partAbilitiesOf(part)`，不再自己拼 `paint.type / points` 判断。
+- **测试**：新增 `tests/unit/part-kind-runtime.test.ts`（穷尽与逐实例能力位），`tests/host/paint-policy-input.test.ts` 补紧凑矩形 / path 的几何收紧用例。
+- **仍未动**：`fig-migrate / fig-weight / fig-weight-edit / fig-shape / fig-mesh / fig-tri / fig-chain / fig-skin / fig-texture / fig-order / fig-bind / fig-struct` 等形状内部拓扑判断；`host/paint/ops/part-view.ts` 仍读契约标签；组件注册表仍只覆盖图层行。

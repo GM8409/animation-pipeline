@@ -4,7 +4,7 @@ import type { Part } from '../../../contract/fig-types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
 import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
-import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
+import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 import { hasPaintedStroke, strokesOfPart } from '../../../runtime/interpreters/fig-strokes.ts';
@@ -63,7 +63,7 @@ export function beginLayerErase(proto: FigProto, layerId: string | null): Map<st
   const map = new Map<string, EraseEntry>();
   const currentLayer = paintLayerIdOf(proto, layerId) ?? proto.layers[0]?.id;
   for (const part of proto.parts) {
-    if (!partKindMetaOf(part.paint).strokes) continue;
+    if (!partAbilitiesOf(part).strokes) continue;
     if (part.visible === false) continue;
     if ((part.layer ?? paintLayerIdOf(proto, null) ?? proto.layers[0]?.id) !== currentLayer) continue;
     if (!hasPaintedStroke(strokesOfPart(part))) continue;
