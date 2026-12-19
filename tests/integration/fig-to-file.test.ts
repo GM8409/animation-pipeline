@@ -3,7 +3,7 @@
 // 夹具由代码生成；素材是几只实例共享的，所以判据是"重读之后同一根骨变长、新骨出现在树的正确位置"。
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
 import { loadScene } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
@@ -17,11 +17,12 @@ const FILE = 'prototypes/arm/proto.json';
 let proj: ReturnType<typeof createArmFixture>;
 let work: string;
 let target: WriterTarget;
-let close: () => Promise<void>;
+let close: (() => Promise<void>) | null = null;
 
 const sceneNow = async () => await loadScene(target);
 
-beforeAll(async () => {
+// 每条用例一份干净夹具：前一条会改 upper 骨长，共享同一目录会让「推荐子骨长」算成 120 而不是 110。
+beforeEach(async () => {
   proj = createArmFixture();
   work = proj.root;
   const started = await startWriterServer({ root: work, fsRoot: proj.base });
@@ -29,8 +30,9 @@ beforeAll(async () => {
   close = started.close;
 });
 
-afterAll(async () => {
+afterEach(async () => {
   await close?.();
+  close = null;
   proj?.dispose();
 });
 
