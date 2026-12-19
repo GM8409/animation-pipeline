@@ -4,6 +4,7 @@
 // 取对应处理项，不再手写 `paint.type === 'shape'` 的 if/switch。
 import type { Paint, Part } from '../../contract/schema/fig.ts';
 import type { PartKindDef, RuntimeAbilities } from './part-kinds/types.ts';
+import type { ShapeTextureOf } from './fig-texture.ts';
 import { shapeKind } from './part-kinds/shape.ts';
 import { paintKind } from './part-kinds/paint.ts';
 import { textKind } from './part-kinds/text.ts';
@@ -31,4 +32,9 @@ export function partAbilitiesOf(part: Part): RuntimeAbilities {
 /** 显式点集（部件坐标）；紧凑矩形 / path / 非几何画法返回 undefined。 */
 export function partPointsOf(part: Part): readonly (readonly [number, number])[] | undefined {
   return partKindOf(part.paint).points?.(part);
+}
+
+/** 静息位图纹理；不支持纹理或 path 画法返回 undefined。 */
+export function partTextureOf(part: Part): ShapeTextureOf | undefined {
+  return partKindOf(part.paint).texture?.(part);
 }

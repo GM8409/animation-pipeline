@@ -1,6 +1,7 @@
 // PAINTLAB 快照：部件 / 骨段 / 选区投影。只读，不改状态、不算第二套坐标。
 import { IDENTITY_FRAME, cornersOf } from '../../../runtime/interpreters/fig-frames.ts';
 import { boneSticksOf } from '../../../runtime/bones.ts';
+import { partKindOf, partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintState } from '../hooks/usePaintState.ts';
 import type { PaintLabBone, PaintLabPart } from '../paint-lab.ts';
@@ -16,9 +17,7 @@ export function partsSnapshot(found: { readonly proto: Prototype } | null, selec
   if (found === null || found.proto.engine !== 'fig') return [];
   const figProto = found.proto;
   return figProto.parts.map((item) => {
-    // 点 / 面 / 线在 `paint` 里（shape 的几何面：points / faces / wires），不在部件的静态类型上
     const geo = item.paint as unknown as {
-      readonly points?: readonly unknown[];
       readonly faces?: readonly unknown[];
       readonly wires?: readonly unknown[];
     };
@@ -51,12 +50,10 @@ export function partsSnapshot(found: { readonly proto: Prototype } | null, selec
       worldCenter,
       worldBox,
       worldCorners,
-      points: geo.points?.length ?? 0,
+      points: partPointsOf(item)?.length ?? 0,
       faces: geo.faces?.length ?? 0,
       wires: geo.wires?.length ?? 0,
-      strokes: item.paint.type === 'paint'
-        ? item.paint.strokes.length
-        : item.paint.type === 'shape' ? (item.paint.strokes?.length ?? 0) : 0,
+      strokes: partKindOf(item.paint).strokes?.read(item).length ?? 0,
       bound: bindList.length > 0,
       bone: item.bone ?? null,
       binds: bindList,

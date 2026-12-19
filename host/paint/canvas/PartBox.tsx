@@ -1,29 +1,49 @@
-// 实例属性：名称、盒、圆角、样式（填色 / 描边 / 透明度）、底部绑定区、点状态与操作。
-//
-// 绑定区按 draw `#dock-shape` 的落点放在样式之后（可编辑属性最底部），未绑定时整块隐藏；
-// 单骨 / 多骨统一为「绑定 · n」+ 横排胶囊标签（类型 + 骨名 + ✕），点胶囊解绑当前骨关系
-// （`actions.onUnbind([part], [bone])`）；与选中列表 / 编辑态 / 骨架态的绑定胶囊同一套皮肤。
-//
-// draw 的 `shape` 坞还多「拆分」：拆分要先有"拆出选中面"的编辑子态，暂不在对象态给假按钮。
-// 「透明度」（M3-07）已经补上：那是 draw 的 `shape.alpha`，素材自带的那种透，
-// 与剪辑侧的 `InstanceView.alpha` 相乘（arch-1.7 D2 的口径），两边都不改写对方。
-//
-// P2 再拆：类型与样式推导 → `part-box-model.ts`，填色 / 描边 / 点状态三组字段各一份组件。
-// 这里只剩"外壳"：名称、盒、圆角、三组样式字段，再把绑定区与状态按顺序摆好。
+// 实例属性：名称、盒，以及按画法从 PART_UI → PART_PANELS 查到的专属字段；
+// 透明度、绑定区这些公共块由这里组装成 afterStyle 塞回原位置（保持既有排版顺序不变）。
 import { Field } from '../../components/ui/Field.tsx';
 import { LiveNumberField } from '../../components/ui/LiveNumberField.tsx';
 import { TextInput } from '../../components/atoms/TextInput.tsx';
 import { PartAlphaField } from './PartAlphaField.tsx';
-import { PartFillFields } from './PartFillFields.tsx';
-import { PartStrokeFields } from './PartStrokeFields.tsx';
-import { PartPointFields } from './PartPointFields.tsx';
+import { PART_PANELS } from './PartPanels.tsx';
 import { paintOf } from './part-box-model.ts';
 import type { PartBoxProps } from './part-box-model.ts';
+import { partUiOf } from '../ops/part-view.ts';
 import { BindChip } from '../docks/BindChip.tsx';
 
 export type { PartBoxProps, PartStyle } from './part-box-model.ts';
 
 const KEYS = ['x', 'y', 'w', 'h'] as const;
+
+function PartBindSection({ part, binds, onUnbind }: {
+  readonly part: string;
+  readonly binds: readonly string[];
+  readonly onUnbind?: PartBoxProps['onUnbind'];
+}) {
+  if (binds.length === 0) return null;
+  return (
+    <div className="part-bind-sect" data-testid="part-bind-sect">
+      <div className="skbound-head">绑定<span className="skbound-count">· {binds.length}</span></div>
+      <div className="selection-chips">
+        {binds.map((bone) => (
+          <BindChip
+            key={bone}
+            kind="骨"
+            name={bone}
+            nameTestId={binds.length === 1 ? 'part-bind-status' : undefined}
+            rowTestId={`part-bind-${bone}`}
+            dataBone={bone}
+            action="unbind"
+            testId={binds.length === 1 ? 'part-unbind' : `part-unbind-${bone}`}
+            title={onUnbind === undefined
+              ? `绑定骨 ${bone}`
+              : `解除 ${part} 与骨 ${bone} 的绑定：几何停在原处，不再跟这根系骨`}
+            onClick={onUnbind === undefined ? undefined : () => onUnbind(part, bone)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function PartBox(props: PartBoxProps) {
   const {
@@ -35,8 +55,15 @@ export function PartBox(props: PartBoxProps) {
   const def = found.proto.engine === 'fig' ? found.proto.parts.find((item) => item.id === part) : undefined;
   if (def === undefined) return null;
   const box = def.box;
-  const radius = def.paint.type === 'shape' ? def.paint.radius : undefined;
   const binds = def.binds !== undefined && def.binds.length > 0 ? def.binds : def.bone === undefined ? [] : [def.bone];
+  const ui = partUiOf(def.paint);
+  const Panel = PART_PANELS[ui.panel];
+  const afterStyle = (
+    <>
+      <PartAlphaField part={part} alpha={def.alpha ?? 1} onAlpha={onAlpha} onAlphaEnd={onAlphaEnd} />
+      <PartBindSection part={part} binds={binds} onUnbind={onUnbind} />
+    </>
+  );
   return (
     <div data-testid="part-box" data-part={part}>
       <Field label="名称">
@@ -67,55 +94,19 @@ export function PartBox(props: PartBoxProps) {
           ))}
         </span>
       </Field>
-      {radius === undefined ? null : (
-        <Field label="圆角">
-          <LiveNumberField
-            label={`${part} 圆角`}
-            testId="part-radius"
-            value={radius}
-            step={2}
-            min={0}
-            onPreview={onRadiusPreview === undefined ? undefined : (next) => onRadiusPreview(part, next)}
-            onCommit={(next) => (onRadiusCommit ?? onRadius)(part, next)}
-          />
-        </Field>
-      )}
-      <PartFillFields part={part} paint={paint} onStyle={onStyle} onStylePreview={onStylePreview} onStyleCommit={onStyleCommit} />
-      <PartStrokeFields part={part} paint={paint} onStyle={onStyle} onStylePreview={onStylePreview} onStyleCommit={onStyleCommit} />
-      <PartAlphaField part={part} alpha={def.alpha ?? 1} onAlpha={onAlpha} onAlphaEnd={onAlphaEnd} />
-      {binds.length === 0 ? null : (
-        <div className="part-bind-sect" data-testid="part-bind-sect">
-          <div className="skbound-head">绑定<span className="skbound-count">· {binds.length}</span></div>
-          <div className="selection-chips">
-            {binds.map((bone) => (
-              <BindChip
-                key={bone}
-                kind="骨"
-                name={bone}
-                nameTestId={binds.length === 1 ? 'part-bind-status' : undefined}
-                rowTestId={`part-bind-${bone}`}
-                dataBone={bone}
-                action="unbind"
-                testId={binds.length === 1 ? 'part-unbind' : `part-unbind-${bone}`}
-                title={onUnbind === undefined
-                  ? `绑定骨 ${bone}`
-                  : `解除 ${part} 与骨 ${bone} 的绑定：几何停在原处，不再跟这根系骨`}
-                onClick={onUnbind === undefined ? undefined : () => onUnbind(part, bone)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-      {def.paint.type === 'paint' ? (
-        <p className="note" data-testid="part-paint-only">
-          手绘实例是一组笔迹，不可编辑点线面；对象模式可整体移动、拖角缩放。要加笔迹就进编辑态选中它再点手绘继续画。
-        </p>
-      ) : null}
-      <PartPointFields
-        proto={paint.proto}
+      <Panel
         part={part}
         paint={paint}
-        facePick={props.facePick ?? null}
+        shape={paint.shape}
+        afterStyle={afterStyle}
+        note={ui.note}
+        onRadius={onRadius}
+        onRadiusPreview={onRadiusPreview}
+        onRadiusCommit={onRadiusCommit}
+        onStyle={onStyle}
+        onStylePreview={onStylePreview}
+        onStyleCommit={onStyleCommit}
+        facePick={props.facePick}
         onSplitFacePick={props.onSplitFacePick}
         onDelete={onDelete}
         deleteAction={props.deleteAction}

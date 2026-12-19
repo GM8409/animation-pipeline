@@ -8,6 +8,7 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { Box } from '../../../contract/types.ts';
 import { boneTreeOf, editBoneOf } from '../../../runtime/bones.ts';
 import { layerEditOf } from '../../../runtime/interpreters/layers.ts';
+import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
 import type { PaintPreviewHandle } from '../hooks/usePaintPreview.ts';
 
@@ -82,7 +83,9 @@ export function objectLiveEditOf(
   };
   const paintOf = (part: string) => {
     const target = fig?.parts.find((item) => item.id === part);
-    return target?.paint.type === 'shape' ? target.paint : undefined;
+    return target !== undefined && partAbilitiesOf(target).style
+      ? (target.paint as Extract<typeof target.paint, { readonly type: 'shape' }>)
+      : undefined;
   };
   return {
     onBoxPreview: (part, box) => showPreview({ k: 'box', part, box }),

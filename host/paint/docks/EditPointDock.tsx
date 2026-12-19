@@ -13,6 +13,7 @@ import { FaceTriangulate } from './FaceTriangulate.tsx';
 import { EdgeSubdivide } from './EdgeSubdivide.tsx';
 import { FilletControls } from './FilletControls.tsx';
 import { isTriangleMeshOf } from '../../../runtime/interpreters/fig-mesh.ts';
+import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 import { editHintOf, editSummaryOf, hasEdgeCorner } from './edit-point-dock-model.ts';
 import type { EditPointDockProps, Shape } from './edit-point-dock-model.ts';
 import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
@@ -40,7 +41,7 @@ export function EditPointDock(props: EditPointDockProps) {
     setEntryShape(null);
   }, [found.path, part, editSub]);
   const target = part === null || found.proto.engine !== 'fig' ? undefined : found.proto.parts.find((item) => item.id === part);
-  const shape: Shape | undefined = target?.paint.type === 'shape' ? target.paint : undefined;
+  const shape: Shape | undefined = target !== undefined && partAbilitiesOf(target).geometry ? (target.paint as Shape) : undefined;
   const count = shape?.points?.length ?? 0;
   const faceTotal = shape?.faces?.length ?? 0;
   const add = (mode: PaintAddMode): void => props.onAddMode(addMode === mode ? null : mode);

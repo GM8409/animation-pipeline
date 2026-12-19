@@ -12,7 +12,7 @@ import { reboxPart } from '../../../runtime/interpreters/fig-part-box.ts';
 import { rotatePartOf } from '../../../runtime/interpreters/fig-part-rotate.ts';
 import { scalePartOf } from '../../../runtime/interpreters/fig-part-scale.ts';
 import { remapTextureRect } from '../../../runtime/interpreters/fig-texture.ts';
-import type { ShapeTextureOf } from '../../../runtime/interpreters/fig-texture.ts';
+import { partPointsOf, partTextureOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 
 type Part = Extract<Prototype, { engine: 'fig' }>['parts'][number];
@@ -97,10 +97,8 @@ function pendingProtoOf(pending: PendingCreate): FigProto {
 
 function withTransformedPart(pending: PendingCreate, part: Part): PendingCreate {
   const paint = part.paint;
-  const points = paint.type === 'shape' && paint.points !== undefined
-    ? paint.points.map(([x, y]) => [x, y] as const)
-    : pending.part.points;
-  const texture: ShapeTextureOf | undefined = paint.type === 'shape' ? paint.texture : pending.part.texture;
+  const points = partPointsOf(part)?.map(([x, y]) => [x, y] as const) ?? pending.part.points;
+  const texture = partTextureOf(part) ?? pending.part.texture;
   return {
     ...pending,
     part: {

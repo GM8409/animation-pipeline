@@ -5,6 +5,7 @@ import { extractRefTexture } from '../ops/paint-ref-texture.ts';
 import type { CanvasViewSnapshot } from '../ops/paint-ref-texture.ts';
 import { remapTextureRect } from '../../../runtime/interpreters/fig-texture.ts';
 import type { ShapeTextureOf } from '../../../runtime/interpreters/fig-texture.ts';
+import { partAbilitiesOf, partTextureOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { FilletSessions } from '../docks/fillet-session.ts';
 import { useSnap } from '../../store/useSnap.ts';
 import { sceneStore } from '../../scene-store.ts';
@@ -41,7 +42,6 @@ import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
 import type { NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
-import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 
 /**
  * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
@@ -217,16 +217,16 @@ export function usePaintState() {
   const refs = usePaintRef(scene.found?.proto ?? null, layer, actions.onLayer, setLayer, scene.found?.path ?? '');
   refsRef.current = refs;
   /** 当前可见素材（编辑态是草稿）里选中部件的静息纹理；没有 = null。 */
-  const partTextureOf = (id: string | null): ShapeTextureOf | null => {
+  const partTextureOfId = (id: string | null): ShapeTextureOf | null => {
     if (id === null || scene.found?.proto.engine !== 'fig') return null;
     const target = scene.found.proto.parts.find((item) => item.id === id);
-    return target?.paint.type === 'shape' ? target.paint.texture ?? null : null;
+    return target === undefined ? null : (partTextureOf(target) ?? null);
   };
   /** 编辑态·面能力：按选中图形外接盒从当前参考图抠纹理并写进画布草稿（走 style / 撤销）。 */
   const extractPartTexture = async (id: string): Promise<void> => {
     if (scene.found?.proto.engine !== 'fig') return;
     const target = scene.found.proto.parts.find((item) => item.id === id);
-    if (target === undefined || target.paint.type !== 'shape') { log.push('只有闭合图形可以提取纹理', true); return; }
+    if (target === undefined || !partAbilitiesOf(target).texture) { log.push('只有闭合图形可以提取纹理', true); return; }
     if (refs.textureSource === null || refs.textureSource.img === null) { log.push('请先在「参考图」坞添加一张参考图', true); return; }
     const result = await extractRefTexture(refs.textureSource, sharedViewRef.current, target.box);
     if (result.texture === null) { log.push(`参考图纹理提取失败：${result.error ?? '未知错误'}`, true); return; }
@@ -270,7 +270,7 @@ export function usePaintState() {
   const focusLayer = (layerId: string): void => focusLayerOf(scene, pose, setFocus, layerId);
   // 换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了；圆角会话也跟着清（别拿旧基准去还原新素材）。
   useEffect(() => { setBonesVisible(true); filletSessions.clear(); }, [scene.current, filletSessions]);
-  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, dockW, bonesVisible, toggleBones, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, selPoints, pickPoints, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, createOpen, toggleCreate, chooseCreateTool, exitCreate, finishCreate, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, toggleRelBind: bind.toggleRel, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftHeld: draft.heldDirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: () => { filletSessions.clear(); draft.commit(); }, cancelDraft: () => { filletSessions.clear(); draft.cancel(); }, filletSessions, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, draft.proto !== null && draft.dirty ? draft.proto : pendingScene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, viewRef: sharedViewRef, refReady: refs.ready, partTexture: partTextureOf, extractPartTexture, clearPartTexture, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) { filletSessions.clear(); draft.reset(); } }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, dockW, bonesVisible, toggleBones, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, selPoints, pickPoints, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, createOpen, toggleCreate, chooseCreateTool, exitCreate, finishCreate, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, toggleRelBind: bind.toggleRel, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftHeld: draft.heldDirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: () => { filletSessions.clear(); draft.commit(); }, cancelDraft: () => { filletSessions.clear(); draft.cancel(); }, filletSessions, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, draft.proto !== null && draft.dirty ? draft.proto : pendingScene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, viewRef: sharedViewRef, refReady: refs.ready, partTexture: partTextureOfId, extractPartTexture, clearPartTexture, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) { filletSessions.clear(); draft.reset(); } }); } };
 }
 
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */

@@ -4,6 +4,7 @@
 // 这边只有一份 **static** 适配——素材没有时间轴，画布永远停在静息态。
 import type { Box } from '../../../contract/types.ts';
 import { shapeEdges } from '../../../runtime/interpreters/fig-topo.ts';
+import { partAbilitiesOf, partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { Stick } from '../../../runtime/bones.ts';
 
@@ -174,8 +175,10 @@ export function partHandlesOf(proto: FigProto, partId: string): PartHandles | nu
       y: cy - (local.x - cx) * sinR + (local.y - cy) * cosR,
     };
   };
-  const shapePaint = part.paint.type === 'shape' ? part.paint : null;
-  const raw = shapePaint !== null && shapePaint.path === undefined && shapePaint.points !== undefined ? shapePaint.points : null;
+  const shapePaint = partAbilitiesOf(part).geometry
+    ? (part.paint as Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>)
+    : null;
+  const raw = shapePaint === null ? null : (partPointsOf(part) ?? null);
   const edges = shapePaint !== null && raw !== null ? shapeEdges(shapePaint) : null;
   const faces = shapePaint !== null && raw !== null ? (shapePaint.faces ?? []) : null;
   return {

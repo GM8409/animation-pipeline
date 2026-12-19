@@ -136,7 +136,7 @@ function eraseStep(
     const edit = eraseEditsOf(finals)[0];
     if (edit === undefined) return null;
     void deps.commitErase(edit.part, edit.strokes).then((ok) => {
-      if (ok) deps.setPart(edit.strokes.length === 0 && append.paint.type === 'paint' ? null : edit.part);
+      if (ok) deps.setPart(edit.strokes.length === 0 && partAbilitiesOf(append).strokeOnly ? null : edit.part);
     });
     return null;
   }
@@ -146,7 +146,7 @@ function eraseStep(
     if (!ok) return;
     for (const edit of edits) {
       const part = entries.get(edit.part)?.part;
-      if (edit.strokes.length === 0 && part?.paint.type === 'paint' && deps.part === edit.part) deps.setPart(null);
+      if (edit.strokes.length === 0 && part !== undefined && partAbilitiesOf(part).strokeOnly && deps.part === edit.part) deps.setPart(null);
     }
   });
   return null;

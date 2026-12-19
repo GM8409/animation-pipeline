@@ -56,6 +56,7 @@ function abilities(_part: TextPart): RuntimeAbilities {
     mesh: false,
     brushEdit: false,
     strokes: false,
+    strokeOnly: false,
     weights: false,
     texture: false,
     rebox: true,
@@ -79,6 +80,7 @@ export const textKind: PartKindDef<'text'> = {
   scale: null,
   style: null,
   points: null,
+  texture: null,
   bake: (part, dx, dy) => ({
     box: { ...part.box, x: round6(part.box.x + dx), y: round6(part.box.y + dy) },
     paint: part.paint,

@@ -4,6 +4,7 @@ import type { BoneEdit } from '../../../runtime/bones.ts';
 import type { PaintState } from '../hooks/usePaintState.ts';
 import type { PaintLab } from '../paint-lab.ts';
 import { figProtoOf } from './paint-lab-snapshot.ts';
+import { partAbilitiesOf, partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 
 type StyleInput = { readonly fill?: string | null; readonly stroke?: string | null; readonly lineWidth?: number | null };
 
@@ -21,7 +22,8 @@ export function geometryOps(paint: PaintState): Pick<
   const rawPointsOf = (partId: string): readonly (readonly [number, number])[] | null => {
     const proto = figProtoOf(paint);
     const target = proto?.parts.find((item) => item.id === partId);
-    return target?.paint.type === 'shape' ? (target.paint.points ?? []) : null;
+    if (target === undefined || !partAbilitiesOf(target).geometry) return null;
+    return partPointsOf(target) ?? [];
   };
   return {
     edges: (list) => { paint.setEdges(list ?? []); },

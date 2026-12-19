@@ -3,6 +3,7 @@
 // 「实例属性」里那三行是同一件事的三种情况：空白素材没东西可改、没选部件给提示、选了就出 `PartBox`。
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { PartBox } from '../canvas/PartBox.tsx';
+import { partSummaryOf, partSwatchOf } from '../ops/part-view.ts';
 import { CreateDock, BrushPanel } from './CreateDock.tsx';
 import { ObjectBoneDock } from './ObjectBoneDock.tsx';
 import type { PaintDocksProps } from './paint-docks-model.ts';
@@ -48,9 +49,9 @@ export function ObjectDocks(props: PaintDocksProps) {
               {found.proto.parts.map((item) => (
                 <div key={item.id} className="srow" data-testid={`dock-part-${item.id}`} role="button" tabIndex={0} onClick={() => d.onPickPart(item.id)} onKeyDown={(event) => { if (event.key === 'Enter') d.onPickPart(item.id); }}>
                   <span className="sind" />
-                  <span className="sw" style={{ background: '#5b7fae' }} />
+                  <span className="sw" style={{ background: partSwatchOf(item.paint) }} />
                   <span className="nm">{item.name ?? item.id}</span>
-                  <span className="sty">{item.paint.type}</span>
+                  <span className="sty">{partSummaryOf(item.paint)}</span>
                 </div>
               ))}
             </div>

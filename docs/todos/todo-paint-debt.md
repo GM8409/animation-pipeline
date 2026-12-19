@@ -359,3 +359,31 @@
   - `fig-chain.ts`、`fig-bind.ts`、`fig-struct.ts` 绑定基线 / 骨诊断 / 首次绑定铺基线改 `partPointsOf`；`fig-order.ts` 镜像复制、`fig-face-split.ts` 拆面、`fig-tri.ts` 三角化、`fig-part.ts` 改盒 / 圆角 / 点编辑前置改能力位。
 - **测试**：`part-kind-runtime.test.ts` 增加 `mesh` 断言、`partPointsOf`（含 path 带 points 反例）与四种画法的 `bake` 用例；全量 vitest 114 文件 / 938 测试通过，行为测试（flow / agent_ops / texture / bone_relations / ui_bone_bind）18/18 通过。
 - **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍保留 `paint.type === 'shape'` 守卫（形状内部模块，且 `fig-shape` 被 `part-kinds/shape` 反向引用，不能改读注册表）；`fig-part-rotate` / `fig-stroke-*` 仍用 `paint.type` 拼错误文案；`fig.ts` 的 media 加载拦截仍是显式类型判断；`host/paint/ops/part-view.ts` 仍读契约标签；组件注册表仍只覆盖图层行。
+
+### 9.8 第四阶段：宿主 UI 注册表与散落 `paint.type` 收口（2026-12-19）
+
+- **宿主 UI 注册表**：`host/paint/ops/part-view.ts` 改为 `PART_UI`（按 `Paint['type']` 映射强制穷尽），每项登记 `label / panel / note / swatch / summary`，统一导出 `partUiOf(paint)`；`partSwatchOf / partSummaryOf` 委托查表。`label` 仍取契约 `PART_KIND_META`。
+- **属性面板组件表**：新增 `host/paint/canvas/PartPanels.tsx`，导出 `PART_PANELS: Record<PartUiPanel, ComponentType<PartPanelProps>>`：
+  - `ShapePanel`：圆角 + `PartFillFields / PartStrokeFields` + `{afterStyle}` + `PartPointFields`，保持原字段顺序；
+  - `PaintPanel`：`{afterStyle}` + 手绘说明（`data-testid="part-paint-only"`）；
+  - `NonePanel`：只渲染 `{afterStyle}`（文字 / 图片）。
+  `PartBox.tsx` 现在只渲染名称、盒，再按 `partUiOf(paint).panel` 查 `PART_PANELS`；绑定区抽出同文件内非导出 `PartBindSection` 以守住 80 行函数硬线。`part-box-model.ts` 新增 `PartPanelProps`，`paintOf` 的 shape 判定改读 `partUiOf(def.paint).panel === 'shape'` 再窄化。
+- **对象态部件列表统一**：`host/paint/docks/ObjectDocks.tsx` 的 `paint-part-list` 行从硬编码色块 `#5b7fae` 与裸 `item.paint.type` 改为 `partSwatchOf / partSummaryOf`，与左栏图层行共用展示表（中文短词：圆角矩形→圆角、多边形→N 面、手绘件→N 笔、文字件→文字）。
+- **runtime 能力 / 访问器补齐**：
+  - `RuntimeAbilities` 新增 `strokeOnly`（仅手绘为 true，表示擦空笔迹后整块删除）；
+  - `PartKindDef` 新增 `texture` 访问器（shape 非 path 返回 `paint.texture`，path 与其余画法返回 `null / undefined`）；新增 `partTextureOf(part)`。当前值导出为 `PART_KINDS / partKindOf / partAbilitiesOf / partPointsOf / partTextureOf`（5 个，≤8）。
+- **宿主剩余 `paint.type` 判断清零**：下列文件改读 `partAbilitiesOf / partPointsOf / partTextureOf / partKindOf`：
+  - `host/paint/hooks/paint-brush-session.ts`（`strokeOnly`）、`host/paint/ops/paint-mutations.ts`（`pointCountOf`）；
+  - `host/paint/ops/paint-nudge.ts`（`nudgePointsOf`，同时修正编辑过程中误把未位移的 `points` 当返回值的问题，现返回 `next`）；
+  - `host/paint/ops/paint-pending.ts`（`withTransformedPart`）；
+  - `host/paint/hooks/usePaintState.ts`、`host/paint/hooks/usePaintTextures.ts`、`host/clip/hooks/useProtoTextures.ts`（纹理源扫描改收 `FigProto | null`，走 `partAbilitiesOf(target).texture / partTextureOf`）；
+  - `host/paint/canvas/paint-snap.ts`、`paint-canvas-rotate.ts`、`paint-geom.ts`；
+  - `host/paint/docks/EditPointDock.tsx`、`host/paint/ops/paint-live-edit.ts`、`host/paint/lab/paint-lab-geometry.ts`、`host/paint/lab/paint-lab-snapshot.ts`（`strokes` 用 `partKindOf(...).strokes?.read`；`type` 字段仍如实上报 `item.paint.type`，属展示数据不是分支）。
+  - 扫描结果：整个 `host/` 不再有散落 `paint.type` 判断，仅剩 `part-view.ts` 注册表内部取键 / 注释与 `paint-lab-snapshot.ts` 的展示上报。
+- **测试**：
+  - `tests/unit/part-kind-runtime.test.ts`：补 `strokeOnly` 与 `partTextureOf`（含 path 反例）用例；
+  - `tests/host/part-view.test.ts`：补 `PART_UI` 覆盖四种画法与 `label / panel / note` 断言，media fixture 补 `src` 以过 tsc；
+  - 类型检查（`tsconfig.json` + `tsconfig.host.json`）exit 0；全量 vitest **114 文件 / 940 测试通过**；门禁 `check-size.mjs` 73 条超线（较历史基线 74 少 1，PartBox 拆分后自身不再超 80 行，`PartPanels.tsx` 无违规）、`check-layers.mjs` 无新增越界；
+  - 行为测试 5 套件 18/18 通过（一次并发与全量 vitest / 浏览器校验同跑时出现 2 条超时 / 断言失败，隔离与单独整套复跑均通过，判定为并发资源抖动而非回归）；
+  - 浏览器实测：对象态列表 4 行中文短词 + 色块正确；切图层 rail 后左栏 4 行一致；逐个点选矩形 / 多边形 / 手绘 / 文字，右侧面板分别出现形状字段、点状态「4 点 · 2 面 · 0 线」、手绘说明、纯公共壳；console error 0。
+- **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍是形状内部守卫，不读注册表；`fig-part-rotate` / `fig-stroke-*` 错误文案里的 `paint.type`；`fig.ts` 的 media 加载拦截；`contract/schema/fig.ts` 保持只允许 `contract/` 与 `runtime/interpreters/` 读取（`paint-pending.ts` 历史越层 import 未新增）。

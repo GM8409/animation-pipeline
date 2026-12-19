@@ -13,6 +13,7 @@ function abilities(_part: PaintPart): RuntimeAbilities {
     mesh: false,
     brushEdit: true,
     strokes: true,
+    strokeOnly: true,
     weights: false,
     texture: false,
     rebox: true,
@@ -71,6 +72,7 @@ export const paintKind: PartKindDef<'paint'> = {
   scale: null,
   style: null,
   points: null,
+  texture: null,
   // 手绘笔迹存盒局部（原点 0,0），盒平移即整体平移，笔迹坐标不动。
   bake: (part, dx, dy) => ({
     box: { ...part.box, x: round6(part.box.x + dx), y: round6(part.box.y + dy) },

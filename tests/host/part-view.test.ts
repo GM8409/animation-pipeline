@@ -1,8 +1,17 @@
-// 图层行展示取数：纯函数从 paint 画法算出色块与类型短词，新增类型由穷尽 switch 兜住。
+// 宿主 UI 注册表：展示取数（色块 / 类型短词 / 面板归属）按画法穷尽，新增类型漏登记会编译报错。
 import { describe, expect, it } from 'vitest';
-import { partSummaryOf, partSwatchOf } from '../../host/paint/ops/part-view.ts';
+import { PART_UI, partSummaryOf, partSwatchOf, partUiOf } from '../../host/paint/ops/part-view.ts';
 
 describe('part-view', () => {
+  it('PART_UI 覆盖四种画法，面板归属 / 标签 / 说明一并登记', () => {
+    expect(Object.keys(PART_UI).sort()).toEqual(['media', 'paint', 'shape', 'text']);
+    expect(partUiOf({ type: 'shape', fill: '#fff' })).toMatchObject({ label: '图形', panel: 'shape' });
+    expect(partUiOf({ type: 'paint', strokes: [] })).toMatchObject({ label: '手绘', panel: 'paint' });
+    expect(partUiOf({ type: 'text', text: 'hi', fontSize: 12 })).toMatchObject({ label: '文字', panel: 'none' });
+    expect(partUiOf({ type: 'media', src: 'a.png' })).toMatchObject({ label: '图片', panel: 'none' });
+    expect(partUiOf({ type: 'paint', strokes: [] }).note).toContain('手绘实例是一组笔迹');
+  });
+
   it('色块按画法取自己的颜色，缺省用默认蓝', () => {
     expect(partSwatchOf(undefined)).toBe('#5b7fae');
     expect(partSwatchOf({ type: 'paint', strokes: [{ color: '#ff0000' }] } as never)).toBe('#ff0000');

@@ -11,6 +11,7 @@ import type { RotateEdit } from '../canvas/paint-canvas-rotate.ts';
 import type { ScaleEdit } from '../canvas/paint-canvas-scale.ts';
 import type { RigSim } from '../../../runtime/interpreters/fig-rig.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
+import { partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 
 type Found = { readonly proto: Prototype; readonly path: string } | null;
 
@@ -21,7 +22,7 @@ type ShapePaint = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]
 export function pointCountOf(found: Found, part: string): number {
   if (found === null || found.proto.engine !== 'fig') return 0;
   const target = found.proto.parts.find((item) => item.id === part);
-  return target?.paint.type === 'shape' ? (target.paint.points?.length ?? 0) : 0;
+  return target === undefined ? 0 : (partPointsOf(target)?.length ?? 0);
 }
 
 /** 边多选：普通点选替换，Shift 加减；空白清空。 */

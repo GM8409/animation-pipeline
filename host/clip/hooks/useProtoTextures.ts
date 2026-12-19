@@ -3,6 +3,7 @@
 // 未加载完 / 加载失败的纹理 resolve 返回 null，texture-mesh 会退回只画手绘 / 填色，不阻塞渲染。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
+import { partAbilitiesOf, partTextureOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import type { TextureResolver } from '../../components/canvas/raster2d.ts';
 
@@ -16,8 +17,8 @@ function textureSourcesOf(prototypes: readonly Prototype[]): string[] {
   for (const proto of prototypes) {
     if (proto.engine !== 'fig') continue;
     for (const part of proto.parts) {
-      if (part.paint.type !== 'shape') continue;
-      const src = part.paint.texture?.src;
+      if (!partAbilitiesOf(part).texture) continue;
+      const src = partTextureOf(part)?.src;
       if (src !== undefined && !out.includes(src)) out.push(src);
     }
   }

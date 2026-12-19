@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sceneStore } from '../../scene-store.ts';
 import { useSnap } from '../../store/useSnap.ts';
 import { targetOf } from '../../open-project.ts';
+import type { FigProto } from '../../../contract/fig-types.ts';
+import { partAbilitiesOf, partTextureOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { TextureResolver } from '../../components/canvas/raster2d.ts';
 
 export interface PaintTextures {
@@ -11,25 +13,18 @@ export interface PaintTextures {
   readonly resolve: TextureResolver;
 }
 
-/** 只需读到「哪些几何带位图纹理」这一件事，不把引擎私有的 schema 类型带进宿主层。 */
-interface TextureProtoLike {
-  readonly parts: readonly {
-    readonly paint: { readonly type: string; readonly texture?: { readonly src: string } };
-  }[];
-}
-
-function textureSourcesOf(proto: TextureProtoLike | null): string[] {
+function textureSourcesOf(proto: FigProto | null): string[] {
   if (proto === null) return [];
   const out: string[] = [];
   for (const part of proto.parts) {
-    if (part.paint.type !== 'shape') continue;
-    const src = part.paint.texture?.src;
+    if (!partAbilitiesOf(part).texture) continue;
+    const src = partTextureOf(part)?.src;
     if (src !== undefined && !out.includes(src)) out.push(src);
   }
   return out;
 }
 
-export function usePaintTextures(proto: TextureProtoLike | null): PaintTextures {
+export function usePaintTextures(proto: FigProto | null): PaintTextures {
   const root = useSnap(sceneStore, (snapshot) => snapshot.root);
   const sources = useMemo(() => textureSourcesOf(proto), [proto]);
   const key = sources.join('|');

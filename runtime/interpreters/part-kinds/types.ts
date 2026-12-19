@@ -16,6 +16,8 @@ export interface RuntimeAbilities {
   readonly mesh: boolean;
   readonly brushEdit: boolean;
   readonly strokes: boolean;
+  /** 手绘实例：没有几何盒面，内容只有笔迹，擦空后整块删除。 */
+  readonly strokeOnly: boolean;
   /** 可绑逐点权重（需要显式点集）。 */
   readonly weights: boolean;
   readonly texture: boolean;
@@ -80,6 +82,8 @@ export interface PartKindDef<T extends Paint['type']> {
   readonly style: ((paint: PaintOf<T>, edit: PartStyleEdit, partId: string) => PaintOf<T>) | null;
   /** 显式点集（部件坐标）；没有可编辑点集的画法为 null。 */
   readonly points: ((part: PartOf<T>) => readonly (readonly [number, number])[] | undefined) | null;
+  /** 静息位图纹理；不支持纹理的画法为 null。 */
+  readonly texture: ((part: PartOf<T>) => ShapeTextureOf | undefined) | null;
   /** 旧坐标迁移：把部件几何按 (dx, dy) 平移并返回新盒 / 新 paint（rot / pivot 由外层处理）。 */
   readonly bake: (part: PartOf<T>, dx: number, dy: number) => TransformResult<PaintOf<T>>;
 }

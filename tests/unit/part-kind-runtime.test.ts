@@ -1,7 +1,7 @@
 // 运行时 part-kind 注册表：画法穷尽、按实例细化能力位（含 shape 的 path / 无点集差异）。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
-import { PART_KINDS, partAbilitiesOf, partKindOf, partPointsOf } from '../../runtime/interpreters/part-kind.ts';
+import { PART_KINDS, partAbilitiesOf, partKindOf, partPointsOf, partTextureOf } from '../../runtime/interpreters/part-kind.ts';
 
 const part = (paint: Part['paint']): Part =>
   ({ id: 'p', box: { x: 0, y: 0, w: 10, h: 10 }, paint }) as Part;
@@ -38,15 +38,15 @@ describe('part-kind 运行时注册表', () => {
 
   it('手绘 / 文字 / 图片：只开各自支持的能力', () => {
     expect(partAbilitiesOf(part({ type: 'paint', strokes: [] }))).toMatchObject({
-      geometry: false, mesh: false, brushEdit: true, strokes: true, weights: false, texture: false,
+      geometry: false, mesh: false, brushEdit: true, strokes: true, strokeOnly: true, weights: false, texture: false,
       rebox: true, rotate: true, scale: false, style: false, palette: true,
     });
     expect(partAbilitiesOf(part({ type: 'text', text: 'hi', fontSize: 12 }))).toMatchObject({
-      geometry: false, mesh: false, brushEdit: false, strokes: false, weights: false, texture: false,
+      geometry: false, mesh: false, brushEdit: false, strokes: false, strokeOnly: false, weights: false, texture: false,
       rebox: true, rotate: false, scale: false, style: false, palette: true,
     });
     expect(partAbilitiesOf(part({ type: 'media', src: 'a.png' }))).toMatchObject({
-      geometry: false, mesh: false, brushEdit: false, strokes: false, weights: false, texture: false,
+      geometry: false, mesh: false, brushEdit: false, strokes: false, strokeOnly: false, weights: false, texture: false,
       rebox: true, rotate: false, scale: false, style: false, palette: false,
     });
   });
@@ -59,6 +59,14 @@ describe('part-kind 运行时注册表', () => {
     expect(partPointsOf(part({ type: 'paint', strokes: [] }))).toBeUndefined();
     expect(partPointsOf(part({ type: 'text', text: 'hi', fontSize: 12 }))).toBeUndefined();
     expect(partPointsOf(part({ type: 'media', src: 'a.png' }))).toBeUndefined();
+  });
+
+  it('partTextureOf 只返回非 path 几何的静息纹理', () => {
+    const texture = { src: 'a.png', rect: { x: 0, y: 0, w: 10, h: 10 } };
+    expect(partTextureOf(part({ type: 'shape', texture }))).toBe(texture);
+    expect(partTextureOf(part({ type: 'shape', path: 'M0 0 L1 1', texture }))).toBeUndefined();
+    expect(partTextureOf(part({ type: 'paint', strokes: [] }))).toBeUndefined();
+    expect(partTextureOf(part({ type: 'text', text: 'hi', fontSize: 12 }))).toBeUndefined();
   });
 
   it('bake 按画法平移：点集重算盒、path 平移、手绘/文字只搬盒、媒体带 anchor', () => {

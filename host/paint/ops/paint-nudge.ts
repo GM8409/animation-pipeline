@@ -13,6 +13,7 @@ import { layerIdOf, layersOf } from '../../../runtime/interpreters/layers.ts';
 import type { Pose } from '../../../runtime/interpreters/fig-frames.ts';
 import round4 from '../../../runtime/round.ts';
 import type { FigProto } from '../../../contract/fig-types.ts';
+import { partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 
 /** draw `#stepPx`：`min=0.1 max=40`，空值 / 非数字回 1。 */
 export const NUDGE_MIN = 0.1;
@@ -73,11 +74,12 @@ export function nudgePointsOf(
 ): PartEdit | null {
   if (part === null || indices.length === 0) return null;
   const target = proto.parts.find((item) => item.id === part);
-  if (target === undefined || target.paint.type !== 'shape' || target.paint.points === undefined) return null;
+  const points = target === undefined ? undefined : partPointsOf(target);
+  if (points === undefined) return null;
   // 带自转的块也能微移：世界方向先按 toLocalDir 逆旋转回原始点空间，再加到点上（与拖点同口径）。
-  const [lx, ly] = toLocalDir(dx, dy, target.rot ?? 0);
-  const points = target.paint.points.map((point, index) =>
+  const [lx, ly] = toLocalDir(dx, dy, target?.rot ?? 0);
+  const next = points.map((point, index) =>
     indices.includes(index) ? ([round4(point[0] + lx), round4(point[1] + ly)] as const) : point,
   );
-  return { k: 'points', part, points };
+  return { k: 'points', part, points: next };
 }

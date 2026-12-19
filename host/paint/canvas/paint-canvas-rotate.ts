@@ -4,6 +4,7 @@ import type { Viewport } from '../../viewport.ts';
 import type { CanvasProto } from './paint-canvas-geom.ts';
 import { editPartOf } from '../../../runtime/interpreters/fig-part.ts';
 import { partFrameOf } from './paint-geom.ts';
+import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 
 export interface RotatePoint {
   readonly x: number;
@@ -109,7 +110,7 @@ export function obbHandleOf(obb: Obb, cam: Viewport): { readonly top: RotatePoin
 export function rotatableOf(proto: CanvasProto, ids: readonly string[]): boolean {
   return ids.every((id) => {
     const part = proto.parts.find((item) => item.id === id);
-    return part !== undefined && (part.paint.type === 'paint' || (part.paint.type === 'shape' && part.paint.path === undefined));
+    return part !== undefined && partAbilitiesOf(part).rotate;
   });
 }
 

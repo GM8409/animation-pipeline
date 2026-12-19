@@ -21,6 +21,7 @@ function abilities(part: ShapePart): RuntimeAbilities {
     mesh: !path,
     brushEdit: true,
     strokes: true,
+    strokeOnly: false,
     weights: !path && part.paint.points !== undefined,
     texture: !path,
     rebox: !path,
@@ -184,6 +185,7 @@ export const shapeKind: PartKindDef<'shape'> = {
   scale,
   style,
   points: (part) => (part.paint.path === undefined ? part.paint.points : undefined),
+  texture: (part) => (part.paint.path === undefined ? part.paint.texture : undefined),
   bake: (part, dx, dy) => {
     const paint = part.paint;
     const shift = ([x, y]: readonly [number, number]): [number, number] => [round6(x + dx), round6(y + dy)];

@@ -4,6 +4,7 @@
 // 换成屏幕点；`shapekit.js:250` 用 9px 屏幕容差找最近。这里保留同一口径，只把
 // "屏幕距离"换算成当前的骨局部距离，避免把相机缩放带进创建事件。
 import type { Prototype } from '../../../contract/schema/prototype.ts';
+import { partAbilitiesOf, partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
 import { partPointsInSpaceOf, skinFramesOf } from '../../../runtime/interpreters/fig-skin.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
@@ -19,8 +20,7 @@ export function snapPointsOf(proto: FigProto): SnapPoint[] {
   const skin = skinFramesOf(proto, {});
   const out: SnapPoint[] = [];
   for (const part of proto.parts) {
-    const paint = part.paint;
-    if (paint.type !== 'shape' || paint.points === undefined || paint.path !== undefined) continue;
+    if (!partAbilitiesOf(part).geometry || partPointsOf(part) === undefined) continue;
     for (const [x, y] of partPointsInSpaceOf(part, skin, unit)) out.push({ x, y });
   }
   return out;
