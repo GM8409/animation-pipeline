@@ -35,8 +35,13 @@ export type PaintActionId = (typeof PAINT_ACTION_IDS)[number];
 export type PaintLayerActionId = 'layerAdd' | 'layerDup' | 'layerDelete' | 'layerRename' | 'layerVisible' | 'layerLock';
 
 export interface PaintSelection {
+  /** 选中的部件总数（任意画法都算，删除 / 绑定按这个门槛）。 */
   readonly shapes: number;
   readonly bones: number;
+  /** 其中具备点 / 线 / 面几何的数量（几何编辑按这个门槛）；缺省沿用 shapes 口径。 */
+  readonly geometry?: number;
+  /** 其中可进编辑态续画笔迹的数量（手绘实例 / 几何挂笔）；缺省沿用 shapes 口径。 */
+  readonly brushEdit?: number;
 }
 
 export interface PaintPolicyInput {
@@ -175,6 +180,9 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
   const editBone = caps.editRig;
   const skeletonPose = caps.pose;
   const selected = input.selection.shapes + input.selection.bones;
+  const geometry = input.selection.geometry ?? input.selection.shapes;
+  const brushEdit = input.selection.brushEdit ?? input.selection.shapes;
+  const partEditable = geometry > 0 || brushEdit > 0;
   const noProject = input.hasProject ? '' : '当前没有工程';
   const createReason = noProject !== '' ? noProject : (input.layerLocked ? '当前图层已锁定，请先解锁' : '创建只在对象模式可用');
   return {
@@ -183,9 +191,9 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
     ...bindActions(input, caps, selected),
     editGeometry: act(
       editShape,
-      editShape && input.selection.shapes > 0 && !input.partLocked,
+      editShape && geometry > 0 && !input.partLocked,
       !editShape ? '几何编辑只在编辑 · 点 / 线 / 面可用'
-        : (input.selection.shapes === 0 ? '先在对象态选一个几何实例'
+        : (geometry === 0 ? '先在对象态选一个几何实例'
           : (input.partLocked ? '实例所在图层已锁定，请先解锁' : '当前实例不可编辑')),
     ),
     // 进编辑的门槛（draw `editView`：没选实例 / 骨时按钮点不动；骨不存在或骨架隐藏也禁入）。
@@ -193,14 +201,16 @@ function actionOf(input: PaintPolicyInput, caps: PaintCapabilities): Record<Pain
     enterEdit: act(
       true,
       input.hasProject && (input.mode === 'edit'
-        || input.selection.shapes > 0
+        || partEditable
         || (input.selection.bones > 0 && boneExists && bonesVisible)),
       noProject !== '' ? noProject
         : (input.mode === 'edit' ? ''
           : input.selection.bones > 0
             ? (!boneExists ? '选中的骨架已不存在，请重新选择'
               : (!bonesVisible ? '骨架当前隐藏，请先显示' : '先在对象态选一块实例或一根骨，再点「编辑」'))
-            : '先在对象态选一块实例或一根骨，再点「编辑」'),
+            : (input.selection.shapes > 0 && !partEditable
+              ? '选中的实例没有点 / 线 / 面，也不能续画笔迹'
+              : '先在对象态选一块实例或一根骨，再点「编辑」')),
     ),
     editRig: act(editBone, editBone, '骨架结构只在编辑 · 骨架可用'),
     addRoot: act(

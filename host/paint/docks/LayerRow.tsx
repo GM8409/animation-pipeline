@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
 import { isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 import { layerDropProps } from './layer-drop.ts';
+import { partSummaryOf, partSwatchOf } from '../ops/part-view.ts';
 import type { LayerRowProps, PartRow } from './layers-model.ts';
 
 type DropSide = 'above' | 'below' | null;
@@ -203,27 +204,6 @@ export function LayerRow(props: LayerRowProps) {
 
 const stop = (event: { stopPropagation: () => void }): void => event.stopPropagation();
 
-/** 实例行色块 / 类型：照 draw 的 `.sic > .sw` + `.sty`（色块取实例画法，类型给可读短词）。 */
-function partSwatch(item: PartRow): string {
-  const paint = item.paint;
-  if (paint === undefined) return '#5b7fae';
-  if (paint.type === 'paint') return paint.strokes[0]?.color ?? '#5b7fae';
-  if (paint.type === 'shape') return paint.fill ?? paint.stroke ?? '#5b7fae';
-  if (paint.type === 'text') return paint.fill ?? '#5b7fae';
-  return '#5b7fae';
-}
-
-function partType(item: PartRow): string {
-  const paint = item.paint;
-  if (paint === undefined) return 'shape';
-  if (paint.type === 'paint') return `${paint.strokes.length} 笔`;
-  if (paint.type === 'shape') {
-    if (paint.points !== undefined) return paint.faces !== undefined ? `${paint.faces.length} 面` : `${paint.points.length} 点`;
-    return paint.radius !== undefined ? '圆角' : '矩形';
-  }
-  return paint.type === 'text' ? '文字' : '图片';
-}
-
 /** 实例行：对齐 draw 的 `.srow`（`.sind` 缩进 + `.sic > .sw` 颜色块 + `.nm` 名字 + `.sty` 类型 + `.sse` 显隐）。 */
 function PartRowItem({ item, bone, picked, locked, drop, layerId, onDrop, onPickPart, onLayerEdit, onMovePart }: {
   readonly item: PartRow;
@@ -278,10 +258,10 @@ function PartRowItem({ item, bone, picked, locked, drop, layerId, onDrop, onPick
     >
       <span className="sind" />
       <span className="sic">
-        <span className="sw" style={{ background: partSwatch(item) }} />
+        <span className="sw" style={{ background: partSwatchOf(item.paint) }} />
       </span>
       <span className="nm">{item.name ?? item.id}</span>
-      <span className="sty">{partType(item)}</span>
+      <span className="sty">{partSummaryOf(item.paint)}</span>
       <button
         type="button"
         className={hidden ? 'sse off' : 'sse'}

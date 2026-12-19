@@ -41,6 +41,7 @@ import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
 import type { NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
+import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
 
 /**
  * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
@@ -169,10 +170,16 @@ export function usePaintState() {
       换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了。 */
   const [bonesVisible, setBonesVisible] = useState(true);
   const toggleBones = (): void => setBonesVisible((prev) => !prev);
+  const selectedPartDef = baseScene.found?.proto.engine === 'fig' ? baseScene.found.proto.parts.find((item) => item.id === part) : undefined;
+  // 草稿里新拆出的部件还不在已提交原型里：能力未知就放行（undefined），别把编辑态切子面拦住；没选中才是 null（拦）。
+  const selectedPartCaps = selectedPartDef !== undefined
+    ? partKindMetaOf(selectedPartDef.paint)
+    : (part === null ? null : undefined);
   const modeState = usePaintMode({
     tree: baseScene.tree,
     bone,
     part,
+    partCaps: selectedPartCaps,
     say: (message, bad) => log.push(message, bad),
     bonesVisible,
     setBone,
@@ -235,7 +242,7 @@ export function usePaintState() {
       void actions.onBone(scene.current, next === null ? { k: 'ik', chain: null } : { k: 'ik', chain: next.chain, enabled: next.enabled });
     },
   );
-  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length || (part === null ? 0 : 1), selBones.length || (bone === null ? 0 : 1), bonesVisible);
+  const policy = paintPolicyFor(scene, mode, editSub, skeletonTab, bone, part, layer, selParts.length > 0 ? selParts : (part === null ? [] : [part]), selBones.length || (bone === null ? 0 : 1), bonesVisible);
   const bind = usePaintBind(actions.onBindParts, selParts, selBones, part, mode, (children, parentId) => {
     if (scene.current !== null) void actions.onBone(scene.current, { k: 'parentAll', bones: children, parent: parentId });
   });

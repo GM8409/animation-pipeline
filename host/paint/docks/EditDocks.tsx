@@ -6,16 +6,17 @@
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { EditPointDock } from './EditPointDock.tsx';
 import { BrushPanel } from './CreateDock.tsx';
-import { isPaintPart } from '../canvas/paint-scene.ts';
+import { hasPartBrushEdit, hasPartGeometry } from '../canvas/paint-scene.ts';
 import type { PaintDocksProps } from './paint-docks-model.ts';
 
 export function EditDocks(props: PaintDocksProps) {
   const { found, part, brush, editSub = 'point', addMode = null } = props;
   if (found === null) return null;
-  const paintPart = isPaintPart(found, part);
+  const geometry = hasPartGeometry(found, part);
+  const brushEdit = hasPartBrushEdit(found, part);
   return (
     <>
-      {editSub !== 'bone' && !paintPart ? (
+      {editSub !== 'bone' && geometry ? (
         <EditPointDock
           found={found}
           part={part}
@@ -59,11 +60,11 @@ export function EditDocks(props: PaintDocksProps) {
           field={props.field}
         />
       ) : null}
-      {part !== null && brush !== undefined ? (
+      {part !== null && brush !== undefined && brushEdit ? (
         <DockFrame id="brush" title="手绘">
           <BrushPanel brush={brush} onFinish={props.onBrushFinish ?? (() => undefined)} />
           <p className="note">
-            {paintPart ? '手绘实例：继续画会追加到这一件（点 / 线 / 面不适用）。' : '几何实例：继续画会作为笔迹挂在它上面。'}
+            {geometry ? '几何实例：继续画会作为笔迹挂在它上面。' : '手绘实例：继续画会追加到这一件（点 / 线 / 面不适用）。'}
           </p>
         </DockFrame>
       ) : null}

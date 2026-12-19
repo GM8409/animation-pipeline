@@ -9,8 +9,10 @@ export interface DockState {
   readonly editSub: 'point' | 'edge' | 'face' | 'bone';
   readonly skeletonTab: 'tree' | 'pose';
   readonly part: string | null;
-  /** 选中的是不是手绘实例（手绘没有点 / 线 / 面）。 */
-  readonly paintPart: boolean;
+  /** 选中的是不是几何实例（有点 / 线 / 面，见契约 PART_KIND_META.geometry）。 */
+  readonly partGeometry: boolean;
+  /** 选中的部件能不能在编辑态续画笔迹（几何挂笔 / 手绘追加）。 */
+  readonly partBrushEdit: boolean;
   readonly selParts: number;
   readonly selBones: number;
   /** 有还没完成的待定创建件：这时「实例属性」让位给创建坞。 */
@@ -33,15 +35,15 @@ export function dockAvailable(id: PaintDockId, s: DockState): boolean {
     case 'create':
       return s.mode === 'object';
     case 'brush':
-      return s.mode === 'object' || (s.mode === 'edit' && s.part !== null);
+      return s.mode === 'object' || (s.mode === 'edit' && s.part !== null && s.partBrushEdit);
     case 'edit-point':
-      return s.mode === 'edit' && s.editSub === 'point' && !s.paintPart;
+      return s.mode === 'edit' && s.editSub === 'point' && s.partGeometry;
     case 'edit-edge':
-      return s.mode === 'edit' && s.editSub === 'edge' && !s.paintPart;
+      return s.mode === 'edit' && s.editSub === 'edge' && s.partGeometry;
     case 'edit-face':
-      return s.mode === 'edit' && s.editSub === 'face' && !s.paintPart;
+      return s.mode === 'edit' && s.editSub === 'face' && s.partGeometry;
     case 'field':
-      return s.mode === 'edit' && s.editSub !== 'bone' && s.part !== null && !s.paintPart;
+      return s.mode === 'edit' && s.editSub !== 'bone' && s.part !== null && s.partGeometry;
     case 'rigtree':
       return (s.mode === 'skeleton' && s.skeletonTab === 'tree') || (s.mode === 'edit' && s.editSub === 'bone');
     case 'pose':

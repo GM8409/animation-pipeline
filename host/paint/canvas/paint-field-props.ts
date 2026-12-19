@@ -13,10 +13,10 @@ type Paint = {
 export function fieldStageProps(
   paint: Paint,
   part: string | null,
-  paintPart: boolean,
+  partGeometry: boolean,
 ): { readonly fieldOn: boolean; readonly fieldR: number; readonly onFieldPoints: (part: string, points: readonly (readonly [number, number])[]) => void } {
   return {
-    fieldOn: paint.fieldOn && paint.edit && paint.editSub !== 'bone' && part !== null && !paintPart,
+    fieldOn: paint.fieldOn && paint.edit && paint.editSub !== 'bone' && part !== null && partGeometry,
     fieldR: paint.fieldR,
     onFieldPoints: paint.actions.onPoints,
   };

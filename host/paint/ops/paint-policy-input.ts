@@ -5,6 +5,7 @@ import type { PaintEditSub } from '../canvas/paint-points.ts';
 import type { PaintMode, PaintPolicy, PaintSkeletonTab } from './paint-policy.ts';
 import { paintPolicy } from './paint-policy.ts';
 import { isRefLayer, paintLayerIdOf, paintLayersOf } from '../../../runtime/interpreters/layer-kinds.ts';
+import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
 
 export function paintPolicyFor(
   scene: {
@@ -17,7 +18,7 @@ export function paintPolicyFor(
   bone: string | null,
   part: string | null,
   layer: string | null,
-  shapes: number = part === null ? 0 : 1,
+  selectedParts: readonly string[] = part === null ? [] : [part],
   bonesSel: number = bone === null ? 0 : 1,
   bonesVisible: boolean = true,
 ): PaintPolicy {
@@ -29,8 +30,17 @@ export function paintPolicyFor(
     : undefined;
   const activeLayer = layer === null ? undefined : proto?.layers?.find((item) => item.id === layer);
   const paintCount = proto === null ? 0 : paintLayersOf(proto).length;
+  // 选中件能力从契约元数据派生：总数用于删除 / 绑定，几何与续画分别按能力位计数。
+  const selectedDefs = proto === null
+    ? []
+    : selectedParts.flatMap((id) => {
+      const found = proto.parts.find((item) => item.id === id);
+      return found === undefined ? [] : [found];
+    });
+  const geometry = selectedDefs.filter((item) => partKindMetaOf(item.paint).geometry).length;
+  const brushEdit = selectedDefs.filter((item) => partKindMetaOf(item.paint).brushEdit).length;
   const weightable = bone !== null && (proto?.parts.some((item) => {
-    if (item.paint.type !== 'shape' || item.paint.points === undefined) return false;
+    if (!partKindMetaOf(item.paint).weights || item.paint.type !== 'shape' || item.paint.points === undefined) return false;
     if (item.bone === bone) return true;
     if (item.binds?.includes(bone) === true) return true;
     return item.wts?.some((row) => row?.some((weight) => weight.bone === bone)) === true;
@@ -43,7 +53,7 @@ export function paintPolicyFor(
     hasProject: scene.found !== null,
     hasSkeleton: scene.tree.length > 0,
     boneCount: scene.tree.length,
-    selection: { shapes: shapes, bones: bonesSel },
+    selection: { shapes: selectedParts.length, geometry, brushEdit, bones: bonesSel },
     partLocked: partDef?.layer !== undefined && proto?.layers?.find((item) => item.id === partDef.layer)?.locked === true,
     layerLocked: layerId !== undefined && proto?.layers?.find((item) => item.id === layerId)?.locked === true,
     selectedBoneBound: weightable,

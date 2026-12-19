@@ -7,6 +7,7 @@ import type { PaintEditSub } from '../canvas/paint-points.ts';
 import { paintTransition } from '../ops/paint-transition.ts';
 import type { PaintEffect, PaintState, PaintTransitionTarget } from '../ops/paint-transition.ts';
 import type { PaintCreateTool } from '../ops/paint-create.ts';
+import type { PartKindMeta } from '../../../contract/schema/part-kinds.ts';
 
 export interface PaintModeHandle {
   readonly mode: PaintMode;
@@ -20,8 +21,10 @@ export interface PaintModeHandle {
 interface PaintModeOptions {
   readonly tree: readonly { readonly id: string }[];
   readonly bone: string | null;
-  /** 当前选中的实例（点 / 线 / 面只能基于实例编辑，骨架编辑态没有实例选中）。 */
+  /** 当前选中实例（点 / 线 / 面只能基于实例编辑，骨架编辑态没有实例选中）。 */
   readonly part: string | null;
+  /** 选中实例的契约能力（按画法查表）；没选中 = null；缺省不拦截（兼容旧调用）。 */
+  readonly partCaps?: Pick<PartKindMeta, 'geometry' | 'brushEdit'> | null;
   /** 被拒绝的切换给一条日志提示（对齐 draw setSub 的 logMsg）。 */
   readonly say: (message: string, bad?: boolean) => void;
   /** 骨架行眼睛是否显示：隐藏时选中骨也不进编辑 · 骨（draw `editView` 同口径）。 */
@@ -59,6 +62,18 @@ function runEffect(effect: PaintEffect, opt: PaintModeOptions): void {
 export function usePaintMode(opt: PaintModeOptions): PaintModeHandle {
   const [state, setState] = useState<PaintState>({ mode: 'object', editSub: 'point', skeletonTab: 'pose' });
   const go = (target: PaintTransitionTarget): void => {
+    // 进编辑 · 点/线/面 的唯一门槛：选中实例必须有几何或续画能力（手绘只有续画，文字 / 图片都没有）。
+    if (opt.partCaps !== undefined && target.mode === 'edit' && target.editSub !== 'bone') {
+      const caps = opt.partCaps;
+      if (opt.part === null || caps === null || (!caps.geometry && !caps.brushEdit)) {
+        opt.say(opt.part === null ? '先选中一个可编辑实例，再进入编辑' : '当前实例没有可编辑的点 / 线 / 面或笔迹', true);
+        return;
+      }
+      if (target.editSub !== 'point' && !caps.geometry) {
+        opt.say('当前实例没有点 / 线 / 面几何，不能切换点 / 线 / 面编辑', true);
+        return;
+      }
+    }
     // 对齐 draw setSub：编辑 · 骨架不直接切到点 / 线 / 面。
     // 进入骨架编辑时实例选择已清空（同 draw enterEditBone → clearShapeSelection），
     // 没有当前几何实例就切过去会丢掉骨树作用域、把别的实例漏进编辑态。

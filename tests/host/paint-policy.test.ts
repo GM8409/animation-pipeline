@@ -243,6 +243,18 @@ describe('绘画台状态策略', () => {
     expect(noProject.actions.enterEdit.reason).toContain('没有工程');
   });
 
+  it('非几何实例：删除照旧可用，进编辑 / 几何编辑按能力位拦截（手绘可续画）', () => {
+    const text = paintPolicy(input({ selection: { shapes: 1, bones: 0, geometry: 0, brushEdit: 0 } }));
+    expect(text.actions.deleteSelection.enabled).toBe(true);
+    expect(text.actions.enterEdit.enabled).toBe(false);
+    expect(text.actions.enterEdit.reason).toContain('没有点');
+    expect(paintPolicy(input({ mode: 'edit', editSub: 'point', selection: { shapes: 1, bones: 0, geometry: 0, brushEdit: 0 } })).actions.editGeometry.enabled).toBe(false);
+
+    const stroke = paintPolicy(input({ selection: { shapes: 1, bones: 0, geometry: 0, brushEdit: 1 } }));
+    expect(stroke.actions.enterEdit.enabled).toBe(true);
+    expect(stroke.actions.editGeometry.enabled).toBe(false);
+  });
+
   it('策略返回完整的动作键，不在当前面的动作保持不可用', () => {
     const policy = paintPolicy(input({ mode: 'edit', editSub: 'bone' }));
     expect(Object.keys(policy.actions).sort()).toEqual([

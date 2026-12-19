@@ -19,7 +19,7 @@ import { offToolsOnClose } from './docks/dock-close.ts';
 import { useDockEvents } from './docks/dock-events.ts';
 import { DockMenu } from './docks/DockMenu.tsx';
 import { hintOf, statusOf } from './ops/paint-status.ts';
-import { isPaintPart } from './canvas/paint-scene.ts';
+import { hasPartBrushEdit, hasPartGeometry } from './canvas/paint-scene.ts';
 import { usePaintLab } from './hooks/usePaintLab.ts';
 import { usePaintState } from './hooks/usePaintState.ts';
 import type { PaintState } from './hooks/usePaintState.ts';
@@ -140,7 +140,8 @@ export function PaintArea() {
                 editSub,
                 skeletonTab: paint.skeletonTab,
                 part,
-                paintPart: isPaintPart(scene.found, part),
+                partGeometry: hasPartGeometry(scene.found, part),
+                partBrushEdit: hasPartBrushEdit(scene.found, part),
                 selParts: selParts.length,
                 selBones: selBones.length,
                 hasPending: pending !== null,
@@ -209,7 +210,7 @@ export function PaintArea() {
           canUndo={paint.canUndo}
           canRedo={paint.canRedo}
           undoBusy={undoBusy}
-          subLocked={isPaintPart(scene.found, part)}
+          subLocked={part !== null && !hasPartGeometry(scene.found, part)}
         />
         <PaintStageBlock paint={paint} />
         <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />

@@ -18,6 +18,7 @@ import {
 } from '../ops/paint-erase-drag.ts';
 import type { EraseEntry } from '../ops/paint-erase-drag.ts';
 import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
+import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 type BrushHandle = ReturnType<typeof usePaintBrush>;
@@ -189,7 +190,7 @@ export function usePaintBrushSession(deps: BrushSessionDeps): {
   const brush = usePaintBrush(deps.viewScaleRef);
   const proto = deps.found?.proto.engine === 'fig' ? deps.found.proto : null;
   const target = proto === null ? undefined : proto.parts.find((part) => part.id === deps.part);
-  const append = deps.mode === 'edit' && target !== undefined && (target.paint.type === 'paint' || target.paint.type === 'shape') ? target : null;
+  const append = deps.mode === 'edit' && target !== undefined && partKindMetaOf(target.paint).brushEdit ? target : null;
   // 橡皮拖拽：对象态一份 map 装整层可擦部件，编辑态只装当前件；指针事件期间只改本地快照。
   const eraseDrag = useRef<Map<string, EraseEntry> | null>(null);
   // 本批还没落盘的手绘正在被擦：即使松手那一下没再命中，也要继续按会话收尾而不是去擦已落盘部件。

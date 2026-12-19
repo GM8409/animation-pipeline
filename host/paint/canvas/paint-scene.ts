@@ -5,6 +5,8 @@ import type { SceneState } from '../../scene-store.ts';
 import { findProto } from '../../lookup.ts';
 import { boneTreeOf } from '../../../runtime/bones.ts';
 import { defaultPaintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
+import { partKindMetaOf } from '../../../contract/schema/part-kinds.ts';
+import type { PartKindMeta } from '../../../contract/schema/part-kinds.ts';
 
 /** 取数：当前素材、它的骨树、选中的骨、画布尺寸。 */
 export function paintScene(state: SceneState, kind: string | null, bone: string | null) {
@@ -31,8 +33,19 @@ export function layerOfPart(scene: ReturnType<typeof paintScene>, id: string | n
   return proto.parts.find((item) => item.id === id)?.layer ?? defaultPaintLayerIdOf(proto);
 }
 
-/** 选中的部件是不是手绘实例（`paint` 与几何 `shape` 的工具集不同，M2-02）。 */
-export function isPaintPart(found: ReturnType<typeof paintScene>['found'], part: string | null): boolean {
-  if (found === null || part === null || found.proto.engine !== 'fig') return false;
-  return found.proto.parts.some((item) => item.id === part && item.paint.type === 'paint');
+/** 选中部件的能力元数据（按画法查契约登记表）；没选中 / 不在原型里 = null。 */
+export function partMetaOf(found: ReturnType<typeof paintScene>['found'], part: string | null): PartKindMeta | null {
+  if (found === null || part === null || found.proto.engine !== 'fig') return null;
+  const target = found.proto.parts.find((item) => item.id === part);
+  return target === undefined ? null : partKindMetaOf(target.paint);
+}
+
+/** 选中的是不是几何实例（有点 / 线 / 面编辑能力；手绘、文字、图片都不是）。 */
+export function hasPartGeometry(found: ReturnType<typeof paintScene>['found'], part: string | null): boolean {
+  return partMetaOf(found, part)?.geometry === true;
+}
+
+/** 选中部件能不能在编辑态续画笔迹（几何挂笔 / 手绘追加）。 */
+export function hasPartBrushEdit(found: ReturnType<typeof paintScene>['found'], part: string | null): boolean {
+  return partMetaOf(found, part)?.brushEdit === true;
 }

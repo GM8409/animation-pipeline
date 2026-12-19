@@ -6,7 +6,7 @@ import type { PaintState } from '../PaintShell.tsx';
 import { brushStageProps } from '../hooks/paint-brush-session.ts';
 import { fieldStageProps } from './paint-field-props.ts';
 import { nextEdges, nextFaces, pointCountOf, unionEdges, unionFaces } from '../ops/paint-mutations.ts';
-import { isPaintPart } from './paint-scene.ts';
+import { hasPartGeometry } from './paint-scene.ts';
 
 export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStage> {
   const { found, width, height, tree } = paint.scene;
@@ -84,7 +84,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     ...createCallbacks(paint),
     ...pointEditCallbacks(paint, found),
     ...brushStageProps(brush),
-    ...fieldStageProps(paint, part, isPaintPart(found, part)),
+    ...fieldStageProps(paint, part, hasPartGeometry(found, part)),
     onPoints: actions.onPoints,
     onReorder: actions.onReorder,
     onDuplicate: actions.onDuplicate,

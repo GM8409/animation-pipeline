@@ -325,3 +325,14 @@
 ### 9.4 参考图层的关系
 
 参考图走 `LayerShape.kind = 'ref'` + `ref` 字段，**不进 `parts`、不进 `paint.type`**，因此不受本条 part 类型散落分支的债影响；实施时参考层判断也应集中在单个 `layer-kind` helper/注册项里，不再复制散落的 `kind === 'ref'` 分支。
+
+### 9.5 小范围试点（2026-12-19）
+
+- **契约表**：新增 `contract/schema/part-kinds.ts` 的 `PART_KIND_META`（`label / geometry / brushEdit / strokes / weights / texture`），用 `satisfies Record<Paint['type'], PartKindMeta>` 强制穷尽；`partKindMetaOf()` 是统一取数口。
+- **host 消费**：
+  - `paint-policy-input.ts` 改收选中件 id，按元数据汇总 `geometry / brushEdit` 计数（`PaintSelection` 增加两个可选能力位）；文字 / 图片不再被当作几何实例，删除仍可用；手绘可进编辑续画，但 `editGeometry` 置灰。
+  - `usePaintMode.ts` 进编辑 / 切点线面走同一份能力门禁（Tab / Digit1 也拦）；`usePaintState.ts` 传入选中件能力（草稿新拆出的部件未知时放行）。
+  - `paint-scene.ts` 用 `partMetaOf / hasPartGeometry / hasPartBrushEdit` 取代 `isPaintPart`；`dock-availability.ts`、`EditDocks.tsx`、`paint-field-props.ts` 改为读能力位。
+  - 手绘追加 / 橡皮扫层 / PAINTLAB 追加、归点目标筛选改查 `PART_KIND_META`；`LayerRow` 的色块 / 类型短词抽到 `host/paint/ops/part-view.ts` 并穷尽 `switch`。
+- **测试**：`tests/unit/part-kinds.test.ts`、`tests/host/paint-policy-input.test.ts`、`tests/host/part-view.test.ts`，并补 `paint-policy.test.ts` 的非几何拦截用例。
+- **未动**：runtime 侧 `fig-part / fig-paint / fig-stroke-edit` 的 `type` 分派尚未进 runtime 注册表，组件注册表也只试点到图层行展示；下一步从 runtime 处理表继续。
