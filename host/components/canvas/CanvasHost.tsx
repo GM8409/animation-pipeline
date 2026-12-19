@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Raster } from '../../../contract/types.ts';
 import { contextRaster } from './raster2d.ts';
+import type { TextureResolver } from './raster2d.ts';
 
 export interface CanvasHostProps {
   readonly width: number;
@@ -20,6 +21,8 @@ export interface CanvasHostProps {
   readonly paint: (raster: Raster) => void;
   /** 变一次画一次：同一 token 重复 render 不会重画（避免同一个 t 被画两遍）。 */
   readonly paintToken?: number;
+  /** 可选纹理解析器：给了才提供 Raster.texturedMesh（静息位图纹理 / 蒙皮手绘）。 */
+  readonly resolveTexture?: TextureResolver;
 }
 
 function readDpr(): number {
@@ -27,7 +30,7 @@ function readDpr(): number {
   return Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
 }
 
-export function CanvasHost({ width, height, paint, paintToken }: CanvasHostProps) {
+export function CanvasHost({ width, height, paint, paintToken, resolveTexture }: CanvasHostProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // paint 每次 render 都是新函数；用 ref 转一手，免得它进了依赖数组、每帧都重挂。
   const paintRef = useRef(paint);
@@ -57,8 +60,8 @@ export function CanvasHost({ width, height, paint, paintToken }: CanvasHostProps
     if (ctx === null) throw new Error('拿不到 2d context：画布尺寸或环境不对');
     // 逻辑坐标 = CSS 像素；后备缓冲乘了 dpr，每次重画前把变换归位到 dpr。
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintRef.current(contextRaster(ctx, dpr));
-  }, [width, height, paintToken, dpr]);
+    paintRef.current(contextRaster(ctx, dpr, resolveTexture));
+  }, [width, height, paintToken, dpr, resolveTexture]);
 
   return <canvas ref={canvasRef} />;
 }

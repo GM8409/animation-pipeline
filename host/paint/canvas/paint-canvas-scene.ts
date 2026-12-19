@@ -12,9 +12,10 @@ import { world } from '../../../contract/types.ts';
 import { drawFig, figPartBoxes } from '../../../runtime/interpreters/fig.ts';
 import { expandGroupIdsOf } from '../../../runtime/interpreters/layer-groups.ts';
 import { contextRaster } from '../../components/canvas/raster2d.ts';
+import type { TextureResolver } from '../../components/canvas/raster2d.ts';
 import { drawBackdrop } from './backdrop.ts';
-import { drawCalLines, drawRefImage } from './paint-canvas-ref.ts';
-import type { PaintRefView } from './paint-ref-types.ts';
+import { drawPaintRefs } from './paint-canvas-ref-layers.ts';
+import type { PaintRefView, RefDragState } from './paint-ref-types.ts';
 import { drawEdgesOutline, drawFacePick, drawPoints } from './paint-overlay.ts';
 import { drawMarquee, drawObjectSelection } from './paint-overlay-sel.ts';
 import { drawSuperPickBone, drawSuperPickBox, drawSuperPickCrosshair, drawSuperPickLabel } from './paint-overlay-pick.ts';
@@ -76,8 +77,12 @@ export interface PaintSceneOptions {
   readonly superPick: boolean;
   /** 绑定拾取态：'part' 时非目标实例压暗成底图（复用 superPick 的 alphaOf 通道）。 */
   readonly bindPickMode?: 'bone' | 'part' | 'relChild' | 'relParent' | null;
-  /** 参考图（M3-09）：底图在实例之前画；定标中再叠三条虚线。 */
+  /** 参考图（M3-09 → 参考图层）：底图在实例之前画；待定框定 / 选中框也走这一通道。 */
   readonly refView?: PaintRefView | null;
+  /** 参考图拖动预览（拖框放置 / 平移 / 拖角缩放）：只活在一帧绘制里，不落盘。 */
+  readonly refDrag?: RefDragState | null;
+  /** 静息纹理位图解析器（按资产路径取已加载图片）；不传 = 位图纹理暂不显示，手绘仍走贴图。 */
+  readonly textureOf?: TextureResolver;
   readonly superHot: SuperHot | null;
   /** 绑定拾取的悬停候选（骨 / 实例）。 */
   readonly bindHot?: SuperHot | null;
@@ -111,11 +116,7 @@ export function drawPaintScene(options: PaintSceneOptions): {
   const cssScale = Math.hypot(base.a, base.b) || 1;
   drawBackdrop(ctx, width, height, cam, { grid: options.showGrid, axes: options.showAxes });
   const refView = options.refView ?? null;
-  if (refView !== null) {
-    const drawOptions = { ref: refView.ref, img: refView.img, natural: { w: refView.w, h: refView.h }, cam, width, height, show: refView.show, alpha: refView.alpha };
-    drawRefImage(ctx, drawOptions);
-    if (refView.cal !== null) drawCalLines(ctx, { ...drawOptions, cal: refView.cal });
-  }
+  if (refView !== null) drawPaintRefs(ctx, refView, options.refDrag ?? null, cam, width, height);
   // 编辑 · 骨作用域：当前选中骨所在整棵树；其它骨树骨架与部件不画、也点不到（draw editBoneScopeIds）。
   const highlighted = options.selBones.length > 0 ? options.selBones : (options.bone === null ? [] : [options.bone]);
   const scopeIds = options.boneEdit ? editBoneScopeIds(view, highlighted) : null;
@@ -228,7 +229,7 @@ function drawInstanceLayer(
   ctx.save();
   ctx.translate(cam.ox, cam.oy);
   ctx.scale(cam.scale, cam.scale);
-  drawFig(drawView, pose, contextRaster(ctx, cssScale), world(0, 0), undefined, { alphaOf });
+  drawFig(drawView, pose, contextRaster(ctx, cssScale, options.textureOf), world(0, 0), undefined, { alphaOf });
   ctx.restore();
 }
 

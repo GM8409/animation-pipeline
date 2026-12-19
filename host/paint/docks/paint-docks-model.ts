@@ -23,6 +23,12 @@ export type PaintDocksProps = PaintDocksBase & PaintDocksEdit;
 
 /** 组一：选了什么 / 什么态 / 三个外挂节点。 */
 export type PaintDocksBase = {
+  /** 参考图是否已加载（创建坞的「从参考图提取纹理」与面属性提取按钮用）。 */
+  readonly refReady?: boolean;
+  /** 选中件已有的静息纹理（面属性坞显示清除入口）。 */
+  readonly partTexture?: import('../../../runtime/interpreters/fig-texture.ts').ShapeTextureOf | null;
+  readonly onExtractTexture?: (part: string) => void;
+  readonly onClearTexture?: (part: string) => void;
   /** 坞的显隐注册表（draw 的 `dockRegistry`）。没给 = 全显示（旧行为）。 */
   readonly layout?: PaintDockLayout;
   /** 坞头 × 关掉某张卡之后的联动（退对应工具），由壳来给；「视图」菜单勾掉也是同一条。 */
@@ -108,6 +114,10 @@ export type PaintDocksEdit = {
   readonly onSubdivideEnd?: () => void;
   /** 取消细分实时会话（「取消」）。 */
   readonly onSubdivideCancel?: () => void;
+  /** 三角化实时生成 / 调密度、应用、取消。 */
+  readonly onTriangulateLive?: (density: number, from?: import('./edit-point-dock-model.ts').Shape) => Promise<boolean>;
+  readonly onTriangulateEnd?: () => void;
+  readonly onTriangulateCancel?: () => void;
   /** 从选中独立边围面（M1-02）。 */
   readonly onFillEdges?: () => void;
   /** 融并选中边（M1-03）。 */

@@ -15,6 +15,7 @@ import { useCanvasVersion } from './paint-canvas-size.ts';
 import { useSpacePan } from '../hooks/useSpacePan.ts';
 import { useCanvasPointer } from './useCanvasPointer.ts';
 import { usePaintScene } from './usePaintScene.ts';
+import { usePaintTextures } from '../hooks/usePaintTextures.ts';
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
 
 export function PaintCanvas(props: PaintCanvasProps) {
@@ -35,7 +36,8 @@ export function PaintCanvas(props: PaintCanvasProps) {
   const io = { canvasRef: ref, viewRef, fitRef, sticksRef, partsRef, spaceRef, repaint };
   const pointer = useCanvasPointer(props, io);
   const { create, setCursor, superHotRef, weightAtRef } = pointer;
-  usePaintScene({ ...props, version, io, pointer });
+  const textures = usePaintTextures(proto);
+  usePaintScene({ ...props, version, io, pointer, textureOf: textures.resolve, textureVersion: textures.version });
 
   useEffect(() => {
     // 十字丝只留给超级选择与绑定拾取；空格 / 平移 = grab；其余一律正常箭头。

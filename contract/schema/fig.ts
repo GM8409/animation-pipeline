@@ -95,6 +95,19 @@ const StrokeShape = z
   })
   .strict();
 
+/**
+ * 几何实例的静息纹理（draw 参考图抠图提取）：位图资产 + 在原型局部坐标里的贴图矩形。
+ * 手绘笔迹仍走 `strokes`；渲染时两者一起作为静息表面纹理，按蒙皮后的三角网逐三角形变形。
+ */
+const ShapeTextureShape = z
+  .object({
+    /** 工程内图片资产路径（`media/tex/...`）。 */
+    src: RelPathSchema,
+    /** 位图映射到的静息矩形（与 `points` / `box` 同坐标系）；位图整张拉伸铺满这个矩形。 */
+    rect: BoxSchema,
+  })
+  .strict();
+
 const ShapePaintShape = z
   .object({
     type: z.literal('shape'),
@@ -124,9 +137,18 @@ const ShapePaintShape = z
      * 手绘实例走 `type:'paint'`，两种画法共用同一份 `StrokeShape`。
      */
     strokes: z.array(StrokeShape).min(1).optional(),
+    /** 整件几何的静息位图纹理（参考图提取）；与 `strokes` 一起随蒙皮网格变形。 */
+    texture: ShapeTextureShape.optional(),
   })
   .strict()
   .superRefine((paint, ctx) => {
+    if (paint.texture !== undefined && paint.path !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['texture'],
+        message: 'texture 只支持 points 网格，path 画法没有可蒙皮的三角网',
+      });
+    }
     if (paint.path !== undefined && paint.points !== undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -373,7 +395,7 @@ export const FigProtoShape = z
 export type FigProto = z.infer<typeof FigProtoShape>;
 export type Bone = FigProto['bones'][number];
 export type Part = FigProto['parts'][number];
-export type { Layer, LayerGroup } from './fig-layer.ts';
+export type { Layer, LayerGroup, RefLayer, RefLayerData } from './fig-layer.ts';
 export type Socket = NonNullable<FigProto['sockets']>[number];
 export type Paint = Part['paint'];
 

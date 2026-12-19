@@ -1,19 +1,19 @@
-// M3-09 参考图坞：draw `dock-ref`（选图 / 三线定标 / 移除 / 显示 / 透明度 45%）
+// 参考图坞：选图 → 画布虚线框 ⇒ 参考图层（默认加锁）。显隐 / 锁定 / 不透明度 / 改名 / 删除 / 层序都复用图层能力。
 //
-// 为什么"定标"是按钮而不是"上传完自动进"：draw 上传后确实自动 `startCal()`，但重定标
-// 只能靠这个按钮；两处共用同一个动作，按钮既有入口也当"重定标"用。
+// 旧工程级 `project.ref` 仅保留只读兼容：还留在旧工程里时显示它的文件名，可单独移除。
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import type { PaintRefHandle } from '../hooks/usePaintRef.ts';
 
 export function RefDock({ refs }: { readonly refs: PaintRefHandle }) {
+  const pending = refs.pending;
+  const name = pending !== null ? pending.name : (refs.sourceLabel || '未选择');
+  const legacyOnly = refs.legacy !== null && refs.layers.length === 0;
   return (
     <DockFrame id="ref" title="参考图">
-      {/* draw 的结构：一行「文件名」+ 一行三颗按钮（选择 / 定标 / 移除）。
-          以前把三颗按钮塞进 .row 里，标签列 52px 把名字挤成两行。 */}
       <div className="row">
         <span>图片</span>
         <span className="note" data-testid="paint-ref-name" style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {refs.name}
+          {name}
         </span>
       </div>
       <input
@@ -28,39 +28,44 @@ export function RefDock({ refs }: { readonly refs: PaintRefHandle }) {
         }}
       />
       <div className="btns">
-        <button type="button" data-testid="paint-ref-pick" title="选一张参考图（png / jpg / webp / gif，≤12 MB）" onClick={(event) => {
-          const input = event.currentTarget.parentElement?.parentElement?.querySelector<HTMLInputElement>('[data-testid="paint-ref-file"]');
-          input?.click();
-        }}>
-          选择…
+        <button
+          type="button"
+          data-testid="paint-ref-pick"
+          title={pending !== null ? '先把当前待放参考图拖进画布，或取消框定' : '选一张参考图（png / jpg / webp / gif）；选完在画布拖虚线框划定范围'}
+          disabled={pending !== null}
+          onClick={(event) => {
+            const input = event.currentTarget.parentElement?.parentElement?.querySelector<HTMLInputElement>('[data-testid="paint-ref-file"]');
+            input?.click();
+          }}
+        >
+          添加参考图…
         </button>
-        <button type="button" data-testid="paint-ref-cal" title="三线定标：依次点头顶、脚底、身体中线（已定过就是重定）" onClick={refs.startCal} disabled={!refs.ready}>
-          三线定标
-        </button>
-        <button type="button" data-testid="paint-ref-clear" title="移除参考图（工程文件里也删掉）" onClick={refs.clear} disabled={refs.ref === null}>
-          移除
-        </button>
+        {pending !== null ? (
+          <button type="button" data-testid="paint-ref-cancel" title="取消放置并清理未被引用的上传图片（Esc）" onClick={refs.cancelPlace}>
+            取消框定
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-testid="paint-ref-clear"
+            title={legacyOnly ? '移除旧工程级参考图' : '参考图层请在左侧图层里删除；这里只清理旧工程级 project.ref'}
+            disabled={refs.legacy === null}
+            onClick={refs.clearLegacy}
+          >
+            移除旧图
+          </button>
+        )}
       </div>
-      <label className="row">
-        <span>显示</span>
-        <input type="checkbox" data-testid="paint-ref-show" checked={refs.show} onChange={() => refs.setShow(!refs.show)} />
-      </label>
-      <label className="row">
-        <span className="note">透明度</span>
-        <input
-          type="range"
-          className="grow"
-          min={0}
-          max={100}
-          step={5}
-          value={Math.round(refs.alpha * 100)}
-          data-testid="paint-ref-alpha"
-          onChange={(event) => refs.setAlpha(Number(event.currentTarget.value) / 100)}
-        />
-        <span className="note val" data-testid="paint-ref-alpha-value">{Math.round(refs.alpha * 100)}%</span>
-      </label>
+      {pending !== null ? (
+        <p className="note" data-testid="paint-ref-pending">
+          在画布上拖出虚线框划定范围（Esc 取消）。
+        </p>
+      ) : null}
       <p className="note" data-testid="paint-ref-note">
         {refs.note}
+      </p>
+      <p className="note">
+        每个素材各一份参考图层；显隐 / 锁定 / 不透明度 / 改名 / 删除 / 层序走左侧图层面板。默认锁定不挡点击，解锁后可拖框或拖角；只作底图，不进部件与剪辑区。
       </p>
     </DockFrame>
   );

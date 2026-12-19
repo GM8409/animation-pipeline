@@ -26,14 +26,20 @@ export async function writeProjectRef(next: Project): Promise<string | null> {
   }
 }
 
-/** 上传一张图到 `media/ref/`；返回工程根相对路径或错误。 */
-export async function uploadRef(file: File): Promise<{ readonly path: string | null; readonly error: string | null }> {
+/** `targetOf(root).base` + 图片资产查询串（`<img>` 发不了请求头，root 走 `?root=`）。 */
+export function refAssetUrl(root: string, path: string): string {
+  const base = targetOf(root)?.base ?? '';
+  return `${base}/asset?path=${encodeURIComponent(path)}&root=${encodeURIComponent(root)}`;
+}
+
+/** 上传一张图到指定资产目录（`media/ref` / `media/tex`）；返回工程根相对路径或错误。 */
+export async function uploadAsset(file: Blob, dir: 'media/ref' | 'media/tex'): Promise<{ readonly path: string | null; readonly error: string | null }> {
   const state = sceneStore.get();
   const target = state.root === null ? null : targetOf(state.root);
   if (target === null) return { path: null, error: '没有打开的工程' };
-  const response = await fetch(`${target.base}/asset?dir=media/ref`, {
+  const response = await fetch(`${target.base}/asset?dir=${dir}`, {
     method: 'POST',
-    headers: { 'content-type': file.type, 'x-project-root': target.root },
+    headers: { 'content-type': file.type || 'application/octet-stream', 'x-project-root': target.root },
     body: file,
   });
   const body = (await response.json()) as { ok?: boolean; path?: string; errors?: { message: string }[] };
@@ -41,6 +47,16 @@ export async function uploadRef(file: File): Promise<{ readonly path: string | n
     return { path: null, error: body.errors?.[0]?.message ?? `HTTP ${response.status}` };
   }
   return { path: body.path, error: null };
+}
+
+/** 上传一张图到 `media/ref/`；返回工程根相对路径或错误。 */
+export async function uploadRef(file: File): Promise<{ readonly path: string | null; readonly error: string | null }> {
+  return uploadAsset(file, 'media/ref');
+}
+
+/** 上传一张提取出来的纹理 PNG 到 `media/tex/`。 */
+export async function uploadTexture(blob: Blob): Promise<{ readonly path: string | null; readonly error: string | null }> {
+  return uploadAsset(blob, 'media/tex');
 }
 
 /** 删资产（已经不在也算成功）；失败不弹错，只留一句备注。 */

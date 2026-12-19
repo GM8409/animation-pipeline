@@ -3,6 +3,7 @@
 import type { Part } from '../../../contract/fig-types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { editBoneOf } from '../../../runtime/bones.ts';
+import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 import { hasPaintedStroke, strokesOfPart } from '../../../runtime/interpreters/fig-strokes.ts';
@@ -59,11 +60,11 @@ export function makeEraseEntry(part: Part): EraseEntry {
 /** 对象态第一次按下：缓存当前图层可擦部件（含擦除掩码的几何挂笔）。 */
 export function beginLayerErase(proto: FigProto, layerId: string | null): Map<string, EraseEntry> {
   const map = new Map<string, EraseEntry>();
-  const currentLayer = layerId ?? proto.layers[0]?.id;
+  const currentLayer = paintLayerIdOf(proto, layerId) ?? proto.layers[0]?.id;
   for (const part of proto.parts) {
     if (part.paint.type !== 'paint' && part.paint.type !== 'shape') continue;
     if (part.visible === false) continue;
-    if ((part.layer ?? proto.layers[0]?.id) !== currentLayer) continue;
+    if ((part.layer ?? paintLayerIdOf(proto, null) ?? proto.layers[0]?.id) !== currentLayer) continue;
     if (!hasPaintedStroke(strokesOfPart(part))) continue;
     map.set(part.id, makeEraseEntry(part));
   }

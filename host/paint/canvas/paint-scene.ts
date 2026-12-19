@@ -4,6 +4,7 @@
 import type { SceneState } from '../../scene-store.ts';
 import { findProto } from '../../lookup.ts';
 import { boneTreeOf } from '../../../runtime/bones.ts';
+import { defaultPaintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 /** 取数：当前素材、它的骨树、选中的骨、画布尺寸。 */
 export function paintScene(state: SceneState, kind: string | null, bone: string | null) {
@@ -27,7 +28,7 @@ export function paintScene(state: SceneState, kind: string | null, bone: string 
 export function layerOfPart(scene: ReturnType<typeof paintScene>, id: string | null): string | null {
   if (id === null || scene.found?.proto.engine !== 'fig') return null;
   const proto = scene.found.proto;
-  return proto.parts.find((item) => item.id === id)?.layer ?? proto.layers?.[0]?.id ?? null;
+  return proto.parts.find((item) => item.id === id)?.layer ?? defaultPaintLayerIdOf(proto);
 }
 
 /** 选中的部件是不是手绘实例（`paint` 与几何 `shape` 的工具集不同，M2-02）。 */

@@ -1142,6 +1142,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
               <ClipStage
                 project={shownProject}
                 prototypes={prototypes}
+                target={target}
                 clip={shownClip}
                 t={t}
                 selectedId={selectedId}

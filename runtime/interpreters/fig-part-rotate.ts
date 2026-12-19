@@ -3,6 +3,7 @@
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { pivotOf } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
+import { remapTextureRect } from './fig-texture.ts';
 import round4 from '../round.ts';
 
 /** 角度归一到 (-180, 180]（draw 的 `normDeg`；整圈视为 0）。 */
@@ -64,6 +65,10 @@ export function rotatePartOf(
     const bounded = meshBoxOf(moved);
     box = { x: round4(bounded.x), y: round4(bounded.y), w: round4(bounded.w), h: round4(bounded.h) };
     paint = { ...part.paint, points: moved };
+  }
+  if (part.paint.type === 'shape' && part.paint.texture !== undefined) {
+    const texture = remapTextureRect(part.paint.texture, part.box, box)!;
+    paint = { ...paint, texture } as typeof part.paint;
   }
   const next: Part = { ...part, box, paint };
   if (rot === 0) {

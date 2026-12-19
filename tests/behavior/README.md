@@ -61,6 +61,7 @@ E:/miniconda3/python.exe -m pytest tests/behavior -q
 | `test_paint_create_points.py` | 3 条 | 待定矩形 / 圆形顶点随选项重建；对象态不画编辑点 |
 | `test_paint_agent_ops.py` | 7 条 | **原能力 vs agent 工具操作成对验收**：点加/插/删（真实 UI 按钮 + 画布点击 vs 工具方法）、删边/连线/回填面、挖洞（真实 UI Shift 点选内环边 + 删除内面 vs `cutHole`）、手绘（UI 画笔 vs `paintStroke`）、手绘开关（UI 工具条按钮 vs `brushToggle`，含橡皮档复位与按钮 on 态）、姿态 FK / IK 拖尾（UI 拖骨 vs `setPose` / `ikSolve`）、批量上色（逐块 `style` vs `styleMany`）；同时打印两边实测耗时 |
 | `test_paint_writes.py` | 4 条 | 滑块预览不写盘 / 松手恰好写 1 次 / 失焦不补写；`WriteWatch` 自检（空白工程现场造件再选） |
+| `test_paint_texture.py` | 1 条 | 参考图静息纹理：上传参考图 → 创建坞「提取纹理」勾选 → 完成落盘 `paint.texture` + `media/tex/*.png` → 编辑态面属性坞清除（落草稿不改盘）→ 重新提取 → 完成草稿保留 |
 
 > 替换验证：`test_paint_flow.py::test_edit_fit_only_on_fresh_entry` 里原来用 `PAINTLAB.setPoints` 整表替换挪点，已替换为 `PAINTLAB.movePoint(id, 0, p)`；整条用例断言不变且通过（2026-12-19）。
 

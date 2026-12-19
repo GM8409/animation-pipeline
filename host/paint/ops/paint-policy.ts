@@ -60,6 +60,10 @@ export interface PaintPolicyInput {
   readonly bonesVisible?: boolean;
   /** 这份素材的层数；没有素材时为 0。 */
   readonly layerCount: number;
+  /** 绘画层数量（不含参考层）；缺省按 layerCount 算。用于「不能删掉最后一个绘画层」。 */
+  readonly paintLayerCount?: number;
+  /** 当前选中的层是不是参考图层（删除参考层不受绘画层数量限制）。 */
+  readonly activeIsRef?: boolean;
   /** 当前有可操作的层（层数组非空；会话没点层时默认第一层）。 */
   readonly hasActiveLayer: boolean;
 }
@@ -122,17 +126,18 @@ function act(visible: boolean, enabled: boolean, reason: string): PaintActionSta
 
 /** 层按钮只由工程 / 层数 / 当前层决定；与绘画面无关，所以单独成函数给侧栏复用。 */
 export function paintLayerActions(
-  input: Pick<PaintPolicyInput, 'hasProject' | 'layerCount' | 'hasActiveLayer'>,
+  input: Pick<PaintPolicyInput, 'hasProject' | 'layerCount' | 'hasActiveLayer' | 'paintLayerCount' | 'activeIsRef'>,
 ): Record<PaintLayerActionId, PaintActionState> {
   const noProject = input.hasProject ? '' : '当前没有工程';
   const noLayer = input.hasActiveLayer ? '' : '先选一层';
+  const canDelete = input.activeIsRef === true ? input.layerCount > 1 : (input.paintLayerCount ?? input.layerCount) > 1;
   return {
     layerAdd: act(input.hasProject, input.hasProject, noProject),
     layerDup: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再复制'),
     layerDelete: act(
       input.hasProject,
-      input.hasProject && input.hasActiveLayer && input.layerCount > 1,
-      noProject !== '' ? noProject : (input.hasActiveLayer ? '至少保留一层' : noLayer + '再删除'),
+      input.hasProject && input.hasActiveLayer && canDelete,
+      noProject !== '' ? noProject : (input.hasActiveLayer ? '至少保留一层绘画图层' : noLayer + '再删除'),
     ),
     layerRename: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再改名'),
     layerVisible: act(input.hasProject, input.hasProject && input.hasActiveLayer, noProject !== '' ? noProject : noLayer + '再显隐'),

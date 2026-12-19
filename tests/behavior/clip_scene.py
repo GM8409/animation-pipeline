@@ -16,6 +16,9 @@ from pathlib import Path
 
 ARM_KIND = "arm"
 EMPTY_KIND = "empty"
+TEX_KIND = "tex"
+RIGID_TEX_KIND = "rigidtex"
+TEX_FILE = "media/tex/clip_tex.png"
 INTRO_FILE = "clips/intro.json"
 INTRO2_FILE = "clips/intro-2.json"
 
@@ -76,6 +79,79 @@ def empty_proto(kind: str = EMPTY_KIND) -> dict:
     }
 
 
+def tex_proto(kind: str = TEX_KIND) -> dict:
+    """带静息位图纹理 + 手绘笔迹 + 双骨逐点权重的蒙皮素材（走 drawFig 的蒙皮 texturedMesh 分支）。"""
+    return {
+        "kind": kind,
+        "engine": "fig",
+        "unit": 1,
+        "layers": [{"id": "layer1", "name": "图层 1"}],
+        "bones": [
+            {"id": "root", "name": "root", "parent": None, "x": 0, "y": 0, "ang": 0, "len": 120},
+            {"id": "tip", "name": "tip", "parent": "root", "x": 120, "y": 0, "ang": 0, "len": 80},
+        ],
+        "parts": [
+            {
+                "id": "texPart",
+                "layer": "layer1",
+                "bone": "root",
+                "binds": ["root", "tip"],
+                "wts": [
+                    [{"bone": "root", "w": 1}],
+                    [{"bone": "root", "w": 0.5}, {"bone": "tip", "w": 0.5}],
+                    [{"bone": "root", "w": 0.5}, {"bone": "tip", "w": 0.5}],
+                    [{"bone": "root", "w": 1}],
+                ],
+                "box": {"x": 0, "y": -40, "w": 200, "h": 80},
+                "paint": {
+                    "type": "shape",
+                    "points": _rect(0, -40, 200, 80),
+                    "faces": [{"loop": [0, 1, 2, 3]}],
+                    "fill": "#ffffff",
+                    "texture": {"src": TEX_FILE, "rect": {"x": 0, "y": -40, "w": 200, "h": 80}},
+                    "strokes": [{"color": "#00d084", "width": 10, "points": [[20, 0], [180, 0]]}],
+                },
+            }
+        ],
+    }
+
+
+def rigid_tex_proto(kind: str = RIGID_TEX_KIND) -> dict:
+    """非蒙皮静息纹理素材（无骨无权重，drawFig 走非蒙皮 texturedMesh 分支）。"""
+    return {
+        "kind": kind,
+        "engine": "fig",
+        "unit": 1,
+        "layers": [{"id": "layer1", "name": "图层 1"}],
+        "bones": [],
+        "parts": [
+            {
+                "id": "rigidPart",
+                "layer": "layer1",
+                "box": {"x": 0, "y": -40, "w": 200, "h": 80},
+                "paint": {
+                    "type": "shape",
+                    "points": _rect(0, -40, 200, 80),
+                    "faces": [{"loop": [0, 1, 2, 3]}],
+                    "fill": "#ffffff",
+                    "texture": {"src": TEX_FILE, "rect": {"x": 0, "y": -40, "w": 200, "h": 80}},
+                    "strokes": [{"color": "#00d084", "width": 10, "points": [[20, 0], [180, 0]]}],
+                },
+            }
+        ],
+    }
+
+
+def _write_tex_png(path: Path) -> None:
+    from PIL import Image, ImageDraw
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGB", (200, 80), "#d94b3d")
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([100, 0, 199, 79], fill="#3567d6")
+    img.save(path)
+
+
 def write_clip_project(proj: Path) -> None:
     """把临时工程恢复成剪辑区行为测试夹具（现场代码生成，不读任何磁盘 JSON 夹具）。"""
     if proj.exists():
@@ -90,6 +166,8 @@ def write_clip_project(proj: Path) -> None:
         proj.mkdir(parents=True, exist_ok=True)
     (proj / "prototypes" / ARM_KIND).mkdir(parents=True, exist_ok=True)
     (proj / "prototypes" / EMPTY_KIND).mkdir(parents=True, exist_ok=True)
+    (proj / "prototypes" / TEX_KIND).mkdir(parents=True, exist_ok=True)
+    (proj / "prototypes" / RIGID_TEX_KIND).mkdir(parents=True, exist_ok=True)
     (proj / "clips").mkdir(parents=True, exist_ok=True)
     project = {
         "version": 1,
@@ -101,7 +179,12 @@ def write_clip_project(proj: Path) -> None:
         ],
         "output": {"w": 1920, "h": 1080},
         "framing": {"aspect": 1920 / 1080, "lock": True},
-        "prototypes": [f"prototypes/{ARM_KIND}/proto.json", f"prototypes/{EMPTY_KIND}/proto.json"],
+        "prototypes": [
+            f"prototypes/{ARM_KIND}/proto.json",
+            f"prototypes/{EMPTY_KIND}/proto.json",
+            f"prototypes/{TEX_KIND}/proto.json",
+            f"prototypes/{RIGID_TEX_KIND}/proto.json",
+        ],
     }
     (proj / "project.json").write_text(json.dumps(project, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (proj / "prototypes" / ARM_KIND / "proto.json").write_text(
@@ -110,6 +193,13 @@ def write_clip_project(proj: Path) -> None:
     (proj / "prototypes" / EMPTY_KIND / "proto.json").write_text(
         json.dumps(empty_proto(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    (proj / "prototypes" / TEX_KIND / "proto.json").write_text(
+        json.dumps(tex_proto(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    (proj / "prototypes" / RIGID_TEX_KIND / "proto.json").write_text(
+        json.dumps(rigid_tex_proto(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    _write_tex_png(proj / TEX_FILE)
     for cid, rel in (("intro", INTRO_FILE), ("intro-2", INTRO2_FILE)):
         clip = {"id": cid, "duration": 5, "exit": {"kind": "cut"}, "instances": []}
         (proj / rel).write_text(json.dumps(clip, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

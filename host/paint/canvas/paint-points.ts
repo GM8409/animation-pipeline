@@ -2,18 +2,22 @@
 //
 // 与 draw 的 `edit.js:vertexAt` 同一条判据：屏幕 8px 内取最近的点，不是"点进包围盒"。
 // 拖点的数据改动在 `editPartOf({k:'points'})`；这里只回答"点到哪个点"和"挪完是什么样"。
-
 /** 最近的点的下标；`tol` 是素材局部单位（画布传 8 / scale）。 */
-export function hitPoint(points: readonly { readonly x: number; readonly y: number }[], point: { readonly x: number; readonly y: number }, tol: number): number {
+export function hitPoint(
+  points: readonly { readonly x: number; readonly y: number }[],
+  point: { readonly x: number; readonly y: number },
+  tol: number,
+): number {
   let best = -1;
   let bestD = tol;
-  points.forEach((item, index) => {
+  for (let index = 0; index < points.length; index += 1) {
+    const item = points[index]!;
     const d = Math.hypot(item.x - point.x, item.y - point.y);
     if (d <= bestD) {
       best = index;
       bestD = d;
     }
-  });
+  }
   return best;
 }
 

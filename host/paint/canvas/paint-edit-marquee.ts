@@ -55,6 +55,8 @@ export function editMarqueeHit(
     return { points: [], edges: [], faces };
   }
   const points: number[] = [];
-  handles.points.forEach((_, index) => { if (inside(index)) points.push(index); });
+  handles.points.forEach((_, index) => {
+    if (inside(index)) points.push(index);
+  });
   return { points, edges: [], faces: [] };
 }

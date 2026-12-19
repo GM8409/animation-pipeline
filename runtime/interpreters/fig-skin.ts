@@ -9,8 +9,8 @@
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { DEG, IDENTITY_FRAME, cornersOf, framesOf, pivotOf } from './fig-frames.ts';
 import type { Frame, Pose } from './fig-frames.ts';
-import { shapeMeshRawOf, smoothShapeMesh } from './fig-shape.ts';
-import type { MeshPoint, ShapeMesh } from './fig-shape.ts';
+import { runtimeShapeOf, shapeMeshRawOf } from './fig-shape.ts';
+import type { CanonicalMesh, MeshPoint, ShapeMesh } from './fig-shape.ts';
 
 export interface Weight {
   readonly bone: string;
@@ -94,10 +94,9 @@ export function partRigidOf(part: Part, frames: SkinFrames): { readonly from: Fr
   return { from, to };
 }
 
-/** 单点蒙皮：无权重 = 保持静息世界（draw 的 `null` 点）。 */
-function skinPoint(part: Part, frames: SkinFrames, point: MeshPoint, index: number, unit: number): MeshPoint {
+/** 按给定权重蒙皮一个点：空权重 = 保持静息世界（draw 的 `null` 点）。 */
+function skinPointWith(part: Part, frames: SkinFrames, point: MeshPoint, weights: readonly Weight[], unit: number): MeshPoint {
   const p0 = restVisualOf(part, point, unit);
-  const weights = weightsAt(part, index);
   if (weights.length === 0) return p0;
   let x = 0;
   let y = 0;
@@ -113,6 +112,27 @@ function skinPoint(part: Part, frames: SkinFrames, point: MeshPoint, index: numb
 }
 
 /**
+ * 规范化网格顶点（平滑边界 + 额外点）的权重：
+ *   · 平滑边界顶点按 `sources`（最近原始环线段 a→b,t）线性混合两端原始权重；
+ *   · 额外点按来源原始点索引取权重。
+ * 这样蒙皮吃的是**静息时生成的同一套顶点**，平滑拓扑不会随摆姿改变，显式三角网索引也不会错位。
+ */
+function canonicalWeightsAt(part: Part, mesh: CanonicalMesh, index: number): readonly Weight[] {
+  const source = mesh.sources[index];
+  if (source === undefined) return [];
+  if (index >= mesh.boundary || source.a === source.b || source.t <= 0) return weightsAt(part, source.a);
+  if (source.t >= 1) return weightsAt(part, source.b);
+  const a = weightsAt(part, source.a);
+  const b = weightsAt(part, source.b);
+  if (a.length === 0) return b;
+  if (b.length === 0) return a;
+  const table = new Map<string, number>();
+  for (const weight of a) table.set(weight.bone, (table.get(weight.bone) ?? 0) + weight.w * (1 - source.t));
+  for (const weight of b) table.set(weight.bone, (table.get(weight.bone) ?? 0) + weight.w * source.t);
+  return normalizeWeights([...table].map(([bone, w]) => ({ bone, w })));
+}
+
+/**
  * 原始几何点的静息世界坐标（不蒙皮、不平滑）。
  *
  * 归点笔刷必须吃这一份：`skinMeshOf` 会按 `tension` 生成新点，那些点没有权重索引，
@@ -125,15 +145,25 @@ export function restPointsOf(part: Part, unit: number): readonly MeshPoint[] {
 }
 
 /**
- * 几何实例的蒙皮网格：原始点索引取权重 → 逐点混合 → 再按 `tension` 平滑。
- * 平滑必须在蒙皮之后：平滑会生成新点，那些新点没有权重可查。
+ * 几何实例的蒙皮网格：显式三角网 + 无平滑时直接蒙皮编辑原始点（含内部点）；
+ * 有 tension 时先在静息态派生 canonical 平滑网格（保留显式内部点），再对固定顶点逐点蒙皮。
+ * 不能先蒙皮原始点再重新平滑：fillet 的分支取决于摆姿后的夹角，点数会变，导致索引错位。
  */
 export function skinMeshOf(part: Part, frames: SkinFrames, unit: number): ShapeMesh | null {
-  const raw = shapeMeshRawOf(part);
-  if (raw === null) return null;
-  const points = raw.points.map((point, index) => skinPoint(part, frames, point, index, unit));
-  const tension = part.paint.type === 'shape' ? (part.paint.tension ?? 0) : 0;
-  return smoothShapeMesh({ points, faces: raw.faces, wires: raw.wires }, tension);
+  const runtime = runtimeShapeOf(part);
+  if (runtime === null) return null;
+  const mesh = runtime.mesh;
+  const points = mesh.points.map((point, index) =>
+    skinPointWith(
+      part,
+      frames,
+      point,
+      runtime.raw ? weightsAt(part, index) : canonicalWeightsAt(part, runtime.canonical!, index),
+      unit,
+    ));
+  return mesh.tris === undefined
+    ? { points, faces: mesh.faces, wires: mesh.wires }
+    : { points, faces: mesh.faces, wires: mesh.wires, tris: mesh.tris };
 }
 
 /**

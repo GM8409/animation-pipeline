@@ -42,7 +42,12 @@ export function edgeDockActions(
   /** 「融并面」：选中面之间的公共边化掉，合成一个面。 */
   readonly onDissolveFace: () => void;
   /** 「拆出选中面」：面复制成新部件，源部件消融这几面；成功后选中新部件。 */
+  /** 拆出选中面（面复制成新部件，源部件消融这几面）。 */
   readonly onSplitFace: () => void;
+  /** 三角化：按密度生成 / 重建（from 为进入面板时的轮廓基准）。 */
+  readonly onTriangulateLive: (density: number, from?: From) => Promise<boolean>;
+  readonly onTriangulateEnd: () => void;
+  readonly onTriangulateCancel: () => void;
 } {
   return {
     onHoleCut: () => {
@@ -92,6 +97,12 @@ export function edgeDockActions(
     },
     onFilletEnd: () => actions.onFilletEnd(),
     onFilletCancel: () => actions.onFilletCancel(),
+    onTriangulateLive: (density, from) => {
+      if (part === null) return Promise.resolve(false);
+      return actions.onTriangulateLive(part, density, from);
+    },
+    onTriangulateEnd: () => actions.onTriangulateEnd(),
+    onTriangulateCancel: () => actions.onTriangulateCancel(),
     onDeleteFace: () => {
       if (part !== null && faces.length > 0) actions.onDeleteFace(part, faces);
       clearFace();

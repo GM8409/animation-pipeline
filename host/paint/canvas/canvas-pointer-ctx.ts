@@ -19,6 +19,7 @@ import type { usePaintRotate } from '../hooks/usePaintRotate.ts';
 import type { usePaintScales } from '../hooks/usePaintScales.ts';
 import type { usePaintRig } from '../hooks/usePaintRig.ts';
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
+import type { RefDragState } from './paint-ref-types.ts';
 
 export type CanvasPointerEv = ReactPointerEvent<HTMLCanvasElement>;
 
@@ -54,6 +55,12 @@ export interface DragRefs {
   eraseRafRef: { current: number | null };
   dragRef: { current: { bone: string; joint: { x: number; y: number }; which: 'origin' | 'end' } | null };
   poseDragRef: { current: { bone: string; joint: { x: number; y: number }; a0: number; p0: number; ik: boolean } | null };
+  /** 姿态拖动中的本地替身：每帧只重画画布，不把整棵 PaintArea 重新渲染。 */
+  posePreviewRef: { current: Readonly<Record<string, number>> | null };
+  /** 拖动中把姿态同步给 React（姿态坞数值 / props.pose）的节流时间戳。 */
+  poseSyncRef: { current: number };
+  /** 参考图拖动（待定框定 / 解锁参考层拖框 / 拖角缩放）：拖动中只改预览，抬手才落盘。 */
+  refDragRef: { current: RefDragState | null };
   panRef: { current: { x: number; y: number } | null };
   weightDragRef: { current: boolean };
   weightAtRef: { current: { x: number; y: number } | null };

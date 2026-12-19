@@ -5,6 +5,7 @@
 // - 线：逐点点击不闭合，回车 / 双击结束；多边形：逐点点击，至少 3 点后闭合成一面。
 // 这里只做基础形状；圆角 / 插值点 / 吸附是创建坞的选项，后一批再往这里接。
 import type { Box } from '../../../contract/types.ts';
+import type { ShapeTextureOf } from '../../../runtime/interpreters/fig-texture.ts';
 
 export type PaintCreateTool = 'line' | 'rect' | 'circle' | 'poly' | 'bone';
 
@@ -16,6 +17,8 @@ export interface CreateOptions {
   readonly verts?: number;
   /** 多边形逐点吸附（draw `shapekit.js` 的 `snap`，默认开）；线没有这项。 */
   readonly snap?: boolean;
+  /** 闭合图形落件时从参考图按外轮廓抠出纹理（需要参考图已加载）；线 / 骨没有这项。 */
+  readonly fromRef?: boolean;
 }
 
 export const CREATE_DEFAULTS: Record<PaintCreateTool, CreateOptions> = {
@@ -40,6 +43,8 @@ export interface NewShapePart {
   /** 待定件在「完成」前也能转动 / 缩放：随 partAdd 原样落盘。 */
   readonly rot?: number;
   readonly pivot?: readonly [number, number];
+  /** 参考图提取的静息纹理（创建完成后由宿主异步补上）；随 partAdd 一起落盘。 */
+  readonly texture?: ShapeTextureOf;
 }
 
 export const CREATE_LABELS: Record<PaintCreateTool, string> = {

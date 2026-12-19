@@ -244,6 +244,10 @@ function describeLayer(change: BoneEdit, bone: string, ms: number): string {
   switch (change.k) {
     case 'layerAdd':
       return `已加图层 ${bone || ''}${change.name === undefined ? '' : `「${change.name}」`}（${ms} ms）`;
+    case 'layerAddRef':
+      return `已导入参考图层 ${bone || ''}（${ms} ms）`;
+    case 'refBox':
+      return `已调整参考图层的框（${ms} ms）`;
     case 'layerDup':
       return `已复制图层 → ${bone || '新层'}（${ms} ms）`;
     case 'layerDelete':

@@ -27,6 +27,9 @@ function useDragRefs(props: PaintCanvasProps): DragRefs {
     eraseRafRef: useRef<number | null>(null),
     dragRef: useRef(null),
     poseDragRef: useRef(null),
+    posePreviewRef: useRef(null),
+    poseSyncRef: useRef(0),
+    refDragRef: useRef(null),
     panRef: useRef(null),
     weightDragRef: useRef(false),
     weightAtRef: useRef(null),
@@ -128,5 +131,7 @@ export function useCanvasPointer(props: PaintCanvasProps, io: CanvasIo) {
     overrideRef: refs.overrideRef,
     resizeRef: refs.resizeRef,
     pointPreviewRef: refs.pointPreviewRef,
+    posePreviewRef: refs.posePreviewRef,
+    refDragRef: refs.refDragRef,
   };
 }

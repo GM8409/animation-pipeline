@@ -284,3 +284,44 @@
 3. 剩下 6 条记进 `fixtures/known-red.json`，`node tools/shots.mjs --all --reset` 分**绿 / 已知红 / 意外红 / 转绿**四档，
    只在意外红时失败。首次实跑：30 条 → 绿 24 / 已知红 6 / 意外 0，约 8 分钟。
 4. 于是这条纪律改成：**改完 UI 跑 `--all`，只看"意外"那一栏**；有意外再单跑、再看输出。
+
+---
+
+## 9. 新增技术债：part 类型扩展靠散落分支，没有能力表/组件注册表（2026-12-19 记）
+
+> 来源：参考图改为「参考图层」讨论中，用户要求顺手收录的扩展债。
+> 结论：**有模式状态表，但没有 part 类型状态表/注册表**；新增一个 `paint.type` 要改 40+ 文件，属于结构债，不是单个功能的遗漏。
+
+### 9.1 现状
+
+- 已有表只覆盖「模式/面/动作/坞显隐」：
+  - `host/paint/ops/paint-policy.ts`（surface × action 的 `enabled/reason`）
+  - `host/paint/ops/paint-transition.ts`（mode/sub/tab 迁移清场表）
+  - `host/paint/docks/dock-layout.ts`（坞 id / 互斥组 / 菜单）
+- **没有**「part 类型 → 能力 / 渲染 / 编辑 / 组件」注册表。`paint-policy-input.ts` 只往策略里塞 `selection.shapes/bones` 的数量，不传类型能力；`editGeometry` 只看数量，非几何部件也能在策略层被算作 shape，真正拦截散在 handler 的类型判断里。
+- 源码中 `paint.type` / `type === 'shape'` 一类分支：约 **49 个文件、101 处**（`contract` 2、`runtime` 24、`host` 23；不含 tests/docs）。集中处如 `fig-weight.ts`、`fig-palette.ts`、`fig-strokes.ts`、`fig-paint.ts`、`fig-part-rotate.ts`、`LayerRow.tsx`。
+- 组件侧也没有注册表：`dock-layout.ts` 只登记开合/分组，真正渲染仍在 `PaintChrome` / `ObjectDocks` / `EditDocks` 里硬编码；`LayerRow` 的 swatch/类型名、`PartBox` 的字段、`EditPointDock` 的收窄都是按 `paint.type` 手写 if 链。`runtime/interpreters/registry.ts` 只登记 `engine`（fig/code/host），不是 part 画法注册表。
+
+### 9.2 文字 / media / 程序化实例的状态收录情况
+
+| 类型 | 契约 | runtime | 绘画台 UI | 剪辑区 | 当前是否进状态表 |
+| --- | --- | --- | --- | --- | --- |
+| `shape` | 完整 | 完整（渲染/拓扑/蒙皮/纹理/三角化） | 完整 | 走 fig 渲染 | 部分（只在个别函数里手写判 shape） |
+| `paint`（手绘笔迹） | 完整 | 渲染/盒变换/旋转缩放/擦除 | 创建/笔刷/橡皮/对象变换 | 走 fig 渲染 | 否（散在 `paint.type === 'paint'`） |
+| `text` | 有 `TextPaintShape` | `fig-paint.ts` 有排版绘制，支持实例 `content` 覆盖 | 只显示行标签「文字」，**没有创建/编辑入口** | 另有独立 `CoreText` 固有实例，不走 paint part | 否 |
+| `media` | 有 `MediaPaintShape` | `createFig` 明确拒绝（无像素加载器），`fig-paint` 默认抛 | 只显示行标签「图片」，无入口 | 不支持 | 否 |
+| 程序化原型 | `engine:'code' / 'host'`（不是 `paint.type`） | `code.ts` 可加载/画；`host` 抛“B6 未做” | 不设计程序化实例 | ClipCore 明确范围外 | 只在文档（arch-1.5/1.6、clip-core-model）记作范围外 |
+
+所以：**模式状态表有，类型状态表没有**；文字目前是“契约/解释器可读可画、绘画台不可创建编辑”，`media` 是保留字段，程序化实例是另一条 engine 分支且被 ClipCore 隔离。这些都没有机器可查的登记表。
+
+### 9.3 解决方向（分阶段，不阻塞参考图层）
+
+1. **契约层**：保留 `PaintShape` 判别联合；在 `contract` 增 `PART_KIND_META` 纯数据表（类型、标签、box 权威、是否有几何/可挂笔迹/可吃权重/可创建等）。
+2. **runtime 处理表**：新增 `fig` 内部 `part-kind` 注册表，用映射类型强制穷尽 `Paint` 的每个 `type`，登记 draw / rebox / rotate / scale / stroke / palette / mesh / migrate；`fig-part.ts`、`fig-paint.ts` 等分派进表，缺能力返回统一 `reason`。
+3. **host 能力表 + 严格操作**：从注册表派生 `abilitiesOf(part)`，把 `paintPolicyFor` 的输入从“shape 数量”升级为选中件能力汇总，让 UI 按钮和 handler 读同一份 `enabled/reason`（对齐 draw 的 `defineOperation/operationView` 严格函数，而不是各处手写 `type !== 'shape'`）。
+4. **host 组件表**：`PART_UI` 登记 label/swatch/属性面板组件，`LayerRow` / `PartBox` / `ObjectDocks` 只查表；组件仍留 host，不违反 `.tsx` 目录门禁。
+5. **测试与样例**：建一份 `part-kinds` 用例，遍历 `PaintShape` 每个成员，强制存在注册项、能力表、样例文档与剪辑渲染路径；新增类型缺登记直接红。
+
+### 9.4 参考图层的关系
+
+参考图走 `LayerShape.kind = 'ref'` + `ref` 字段，**不进 `parts`、不进 `paint.type`**，因此不受本条 part 类型散落分支的债影响；实施时参考层判断也应集中在单个 `layer-kind` helper/注册项里，不再复制散落的 `kind === 'ref'` 分支。

@@ -8,6 +8,7 @@ import { BRUSH_WIDTH_MAX, BRUSH_WIDTH_MIN, brushWorldWidthOf } from '../ops/pain
 import type { PaintState } from '../hooks/usePaintState.ts';
 import type { PaintLab, PaintLabBrush, PaintStrokeInput, PaintStrokeOptions } from '../paint-lab.ts';
 import { figProtoOf, type FigProto } from './paint-lab-snapshot.ts';
+import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 type StrokeOrLine = readonly (readonly [number, number])[] | PaintStrokeInput;
 
@@ -67,7 +68,7 @@ async function commitStrokes(
     .map((input) => makeStroke(paint, paint.brush.dock.width, input, options ?? {}))
     .filter((stroke): stroke is Stroke => stroke !== null);
   if (!hasPaintedStroke(strokes)) return null;
-  const layer = options?.layer ?? paint.layer ?? target.append?.layer ?? proto.layers[0]?.id;
+  const layer = options?.layer ?? paintLayerIdOf(proto, paint.layer ?? target.append?.layer) ?? proto.layers[0]?.id;
   const n = proto.parts.filter((item) => (item.name ?? '').startsWith('手绘')).length + 1;
   const id = options?.id ?? freshPartId(new Set(proto.parts.map((item) => item.id)));
   const ids = await paint.actions.onBrushCommit({

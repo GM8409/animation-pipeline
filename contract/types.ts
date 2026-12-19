@@ -127,6 +127,17 @@ export interface Raster {
     wires: readonly (readonly [number, number])[],
     paint: { readonly fill?: string; readonly stroke?: string; readonly lineWidth?: number; readonly lineWidthPx?: number },
   ): void;
+  /**
+   * 静息表面纹理按三角网逐三角形变形：`restPoints` 是静息局部点，`destPoints` 是变形后的同拓扑点，
+   * `triangles` 是同一套顶点索引；纹理由可选位图（`src` / `rect`）和有序手绘笔迹叠成静息贴图。
+   * 可选：只有带 `texture` / 蒙皮手绘的几何走这条；记录器不实现且没触发时不受影响。
+   */
+  texturedMesh?(
+    restPoints: readonly (readonly [number, number])[],
+    destPoints: readonly (readonly [number, number])[],
+    triangles: readonly (readonly [number, number, number])[],
+    texture: TexturePaintSpec,
+  ): void;
   /** 文本，垂直基线为字母中线；`x` 是锚点，按 `align` 对齐。 */
   text(text: string, x: number, y: number, opts: { align: TextAlign; font: string; color: string }): void;
   /**
@@ -148,6 +159,27 @@ export interface Raster {
 }
 
 export type TextAlign = 'left' | 'center' | 'right';
+
+/** 纹理贴图里的一笔手绘（与 schema 的 `StrokeShape` 同形；contract 不依赖引擎私有 schema）。 */
+export interface TextureStrokeOp {
+  readonly color: string;
+  readonly width: number;
+  readonly alpha?: number;
+  readonly erase?: true;
+  readonly points: readonly (readonly [number, number])[];
+}
+
+/** 送给 `Raster.texturedMesh` 的静息纹理规格：位图矩形与手绘一起铺在 `bounds` 这个局部矩形里。 */
+export interface TexturePaintSpec {
+  /** 位图资产路径（工程内相对路径）；没贴图片时可省。 */
+  readonly src?: string;
+  /** 位图在静息局部坐标里铺到的矩形。 */
+  readonly rect?: Box;
+  /** 静息局部坐标里的有序手绘笔迹（含橡皮掩码）。 */
+  readonly strokes?: readonly TextureStrokeOp[];
+  /** 整张静息贴图覆盖的局部矩形（至少盖住 `rect` 和所有颜料笔迹）。 */
+  readonly bounds: Box;
+}
 
 /** 能力声明：素材说"我能被怎么动"，不实现就进不了片子（arch-1.7 D1/D4）。 */
 export interface ActionSpec<P = unknown> {

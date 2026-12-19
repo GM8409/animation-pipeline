@@ -143,7 +143,7 @@ export function drawPoints(
     const on = picked.has(index);
     ctx.beginPath();
     ctx.fillStyle = on ? '#ffce6e' : '#eef2f7';
-    ctx.strokeStyle = '#1b2029';
+    ctx.strokeStyle = on ? '#1b2029' : '#1b2029';
     ctx.arc(x, y, on ? 4.8 : 3.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();

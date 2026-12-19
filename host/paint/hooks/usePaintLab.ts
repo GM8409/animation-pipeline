@@ -10,6 +10,7 @@ import { bonesSnapshot, partsSnapshot } from '../lab/paint-lab-snapshot.ts';
 import { geometryOps } from '../lab/paint-lab-geometry.ts';
 import { brushOps } from '../lab/paint-lab-brush.ts';
 import { poseOps } from '../lab/paint-lab-pose.ts';
+import { refOps } from '../lab/paint-lab-ref.ts';
 
 export function usePaintLab(paint: PaintState, docks: PaintDockLayout): void {
   const { scene, mode, editSub, part, selParts, bone, layer, pending, boneChain, setMode } = paint;
@@ -143,6 +144,7 @@ export function usePaintLab(paint: PaintState, docks: PaintDockLayout): void {
       ...geometryOps(paint),
       ...brushOps(paint),
       ...poseOps(paint),
+      ...refOps(paint),
     });
   });
 }

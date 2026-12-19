@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { areaReasonOf } from '../../../runtime/bones.ts';
 import type { AreaOp } from '../../../runtime/bones.ts';
+import { defaultPaintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 export type Found = { readonly proto: Prototype } | null;
@@ -71,7 +72,7 @@ export function selectionInfoOf(proto: FigProto | null, parts: readonly string[]
   const anyGrouped = selectedGroups.size > 0;
   const memberGroup = sameGroup ? groupOfId(parts[0] ?? '') : null;
   const layerIdOf = (id: string): string | undefined =>
-    proto?.parts.find((item) => item.id === id)?.layer ?? proto?.layers?.[0]?.id;
+    proto?.parts.find((item) => item.id === id)?.layer ?? (proto === null ? undefined : defaultPaintLayerIdOf(proto) ?? undefined);
   const selectedLayers = new Set(parts.map(layerIdOf));
   const locked = proto?.layers?.some((layer) => layer.locked === true && selectedLayers.has(layer.id)) ?? false;
   const groupReason = parts.length < 2

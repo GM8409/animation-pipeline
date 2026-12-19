@@ -5,6 +5,7 @@ import type { PaintCanvasProps } from './paint-canvas-props.ts';
 import { brushFinish } from './paint-canvas-brush.ts';
 import { editMarqueeHit } from './paint-edit-marquee.ts';
 import { cancelEraseFrame } from './canvas-pointer-move.ts';
+import { refPointerUp } from './canvas-pointer-ref.ts';
 
 export function canvasUp(ctx: PointerCtx): void {
   const { props, io, refs, editing } = ctx;
@@ -14,6 +15,7 @@ export function canvasUp(ctx: PointerCtx): void {
   const { field, marquee, marqueeRef, dragMove, rotate, scales, rig, create } = editing;
   const { brushRef, eraseRef, panRef, weightDragRef, overrideRef } = refs;
 
+  if (refPointerUp(ctx)) return;
   cancelEraseFrame(refs);
   if (brushRef.current !== null) { brushRef.current = brushFinish(brushRef.current, onBrushStroke); return; }
   if (eraseRef.current !== null) {
@@ -69,20 +71,27 @@ function finishDragState(
   boxRef: DragRefs['boxRef'],
 ): void {
   const { refs, io } = ctx;
-  const { dragRef, resizeRef, poseDragRef, pointDragRef, pointPreviewRef, overrideRef, angRef } = refs;
+  const { dragRef, resizeRef, poseDragRef, posePreviewRef, poseSyncRef, pointDragRef, pointPreviewRef, overrideRef, angRef } = refs;
   const drag = dragRef.current;
   const over = overrideRef.current;
   const resize = resizeRef.current;
   const poseDrag = poseDragRef.current;
   const pointDrag = pointDragRef.current;
   const pointPreview = pointPreviewRef.current;
+  const posePreview = posePreviewRef.current;
   dragRef.current = null;
   overrideRef.current = null;
   resizeRef.current = null;
   poseDragRef.current = null;
+  posePreviewRef.current = null;
+  poseSyncRef.current = 0;
   pointDragRef.current = null;
   pointPreviewRef.current = null;
-  if (poseDrag !== null) { io.repaint(); return; }
+  if (poseDrag !== null) {
+    if (posePreview !== null) refs.onPoseRef.current(poseDrag.bone, posePreview);
+    io.repaint();
+    return;
+  }
   if (pointDrag !== null) {
     if (pointDrag.changed && pointPreview !== null && pointPreview.part === pointDrag.part) onPoints?.(pointDrag.part, pointPreview.points);
     io.repaint();

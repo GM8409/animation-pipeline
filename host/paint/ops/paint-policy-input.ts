@@ -4,6 +4,7 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintEditSub } from '../canvas/paint-points.ts';
 import type { PaintMode, PaintPolicy, PaintSkeletonTab } from './paint-policy.ts';
 import { paintPolicy } from './paint-policy.ts';
+import { isRefLayer, paintLayerIdOf, paintLayersOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 export function paintPolicyFor(
   scene: {
@@ -22,7 +23,12 @@ export function paintPolicyFor(
 ): PaintPolicy {
   const proto = scene.found?.proto.engine === 'fig' ? scene.found.proto : null;
   const partDef = proto?.parts.find((item) => item.id === part) ?? null;
-  const layerId = layer ?? partDef?.layer ?? proto?.layers?.[0]?.id;
+  // 选中参考图层时，落件 / 锁定判断都回退到绘画层；参考层本身不参与部件能力。
+  const layerId = proto !== null
+    ? (paintLayerIdOf(proto, layer ?? partDef?.layer) ?? partDef?.layer ?? proto.layers?.[0]?.id)
+    : undefined;
+  const activeLayer = layer === null ? undefined : proto?.layers?.find((item) => item.id === layer);
+  const paintCount = proto === null ? 0 : paintLayersOf(proto).length;
   const weightable = bone !== null && (proto?.parts.some((item) => {
     if (item.paint.type !== 'shape' || item.paint.points === undefined) return false;
     if (item.bone === bone) return true;
@@ -44,6 +50,8 @@ export function paintPolicyFor(
     boneExists: bone !== null && scene.tree.some((item) => item.id === bone),
     bonesVisible,
     layerCount: proto === null ? 0 : (proto.layers?.length ?? 1),
+    paintLayerCount: proto === null ? 0 : paintCount,
+    activeIsRef: isRefLayer(activeLayer),
     hasActiveLayer: proto !== null,
   });
 }

@@ -3,6 +3,7 @@
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizedLayersOf } from './layers.ts';
+import type { ShapeTextureOf } from './fig-texture.ts';
 
 /** 新建部件：点集缺省是盒四角、面缺省是整圈；显式给 wires 时不默认成面。 */
 export function addPartOf(
@@ -21,6 +22,7 @@ export function addPartOf(
     readonly tension?: number;
     readonly rot?: number;
     readonly pivot?: readonly [number, number];
+    readonly texture?: ShapeTextureOf;
   },
 ): FigProto {
   if (!(edit.box.w > 0) || !(edit.box.h > 0)) {
@@ -64,6 +66,7 @@ export function addPartOf(
       ...(faces === undefined ? {} : { faces }),
       ...(wires === undefined ? {} : { wires }),
       ...(edit.tension === undefined ? {} : { tension: edit.tension }),
+      ...(edit.texture === undefined ? {} : { texture: edit.texture }),
       ...(edit.fill === null ? {} : { fill: edit.fill === undefined ? '#e8e8ef' : edit.fill }),
       ...(edit.stroke === null ? {} : { stroke: edit.stroke ?? '#1c2431' }),
       lineWidth: 1,

@@ -3,6 +3,7 @@
 import type { Box } from '../../contract/types.ts';
 import type { Part } from '../../contract/schema/fig.ts';
 import { fitStrokes } from './fig-strokes.ts';
+import { remapTextureRect } from './fig-texture.ts';
 import round4 from '../round.ts';
 
 /**
@@ -24,7 +25,8 @@ export function reboxPart(part: Part, box: Box): Part {
     const sy = box.h / old.h;
     const points = paint.points.map(([px, py]): [number, number] => [box.x + (px - old.x) * sx, box.y + (py - old.y) * sy]);
     const strokes = paint.strokes?.length ? fitStrokes(paint.strokes, old, box) : paint.strokes;
-    return { ...part, box, ...moved, paint: { ...paint, points, strokes } };
+    const texture = remapTextureRect(paint.texture, old, box);
+    return { ...part, box, ...moved, paint: { ...paint, points, strokes, ...(texture === undefined ? {} : { texture }) } };
   }
   if (paint.type === 'paint') {
     // 手绘笔迹是盒局部坐标（原点 0,0），旧/新盒都按 0 起点重映射，不能把新盒原点写进局部点里。
@@ -32,8 +34,10 @@ export function reboxPart(part: Part, box: Box): Part {
     const to = { x: 0, y: 0, w: box.w, h: box.h };
     return { ...part, box, ...moved, paint: { ...paint, strokes: fitStrokes(paint.strokes, from, to) } };
   }
-  if (paint.type === 'shape' && paint.strokes?.length) {
-    return { ...part, box, ...moved, paint: { ...paint, strokes: fitStrokes(paint.strokes, old, box) } };
+  if (paint.type === 'shape' && (paint.strokes?.length || paint.texture !== undefined)) {
+    const strokes = paint.strokes?.length ? fitStrokes(paint.strokes, old, box) : paint.strokes;
+    const texture = remapTextureRect(paint.texture, old, box);
+    return { ...part, box, ...moved, paint: { ...paint, strokes, ...(texture === undefined ? {} : { texture }) } };
   }
   return { ...part, box, ...moved };
 }

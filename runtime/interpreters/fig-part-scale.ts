@@ -5,6 +5,7 @@
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { pivotOf } from './fig-frames.ts';
 import { meshBoxOf } from './fig-shape.ts';
+import { remapTextureRect } from './fig-texture.ts';
 import round4 from '../round.ts';
 
 /**
@@ -45,6 +46,10 @@ export function scalePartOf(
     const bounded = meshBoxOf(scaled);
     box = { x: round4(bounded.x), y: round4(bounded.y), w: round4(bounded.w), h: round4(bounded.h) };
     paint = { ...part.paint, points: scaled };
+  }
+  if (part.paint.type === 'shape' && part.paint.texture !== undefined) {
+    const texture = remapTextureRect(part.paint.texture, part.box, box)!;
+    paint = { ...paint, texture } as typeof part.paint;
   }
   const next: Part = { ...part, box, paint };
   if (part.pivot !== undefined) next.pivot = [nx, ny];

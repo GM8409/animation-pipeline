@@ -17,6 +17,7 @@ import {
   previewErase,
 } from '../ops/paint-erase-drag.ts';
 import type { EraseEntry } from '../ops/paint-erase-drag.ts';
+import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 type FigProto = Extract<Prototype, { engine: 'fig' }>;
 type BrushHandle = ReturnType<typeof usePaintBrush>;
@@ -66,7 +67,7 @@ function finishBrush(
     return;
   }
   const strokes = brush.strokes;
-  const layer = deps.layer ?? append?.layer ?? proto.layers[0]?.id;
+  const layer = paintLayerIdOf(proto, deps.layer) ?? append?.layer ?? proto.layers[0]?.id;
   const n = proto.parts.filter((part) => (part.name ?? '').startsWith('手绘')).length + 1;
   drag.sessionDrag.current = false;
   drag.eraseDrag.current = null;

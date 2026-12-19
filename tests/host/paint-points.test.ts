@@ -1,6 +1,8 @@
 // B8k · 编辑态的点命中：屏幕 8px 内取最近的点；拖动只改被选中的那个
 import { describe, expect, it } from 'vitest';
+import { editViewOf } from '../../host/paint/canvas/paint-test-edit.ts';
 import { hitEdge, hitFace, hitPoint, movedPoint } from '../../host/paint/canvas/paint-points.ts';
+import { meshInteriorVerticesOf } from '../../runtime/interpreters/fig-mesh.ts';
 
 const square = [
   { x: 0, y: 0 },
@@ -18,6 +20,41 @@ describe('hitPoint', () => {
   it('都不在容差内 = -1；容差边界算命中', () => {
     expect(hitPoint(square, { x: 10, y: 10 }, 3)).toBe(-1);
     expect(hitPoint(square, { x: 0, y: 3 }, 3)).toBe(0);
+  });
+
+  it('三角化后的内部点就是普通真点：不隐藏、同样可命中', () => {
+    const all = [...square, { x: 10, y: 10 }];
+    expect(hitPoint(all, { x: 10, y: 10 }, 3)).toBe(4);
+    expect(hitPoint(all, { x: 1, y: 1 }, 3)).toBe(0);
+  });
+});
+
+describe('真实内部顶点与编辑视图', () => {
+  const meshPaint = {
+    type: 'shape',
+    points: [[0, 0], [20, 0], [20, 20], [0, 20], [10, 10]] as [number, number][],
+    faces: [
+      { loop: [0, 1, 4] }, { loop: [1, 2, 4] }, { loop: [2, 3, 4] }, { loop: [3, 0, 4] },
+    ],
+  };
+
+  it('meshInteriorVerticesOf 从真面邻接算内部顶点：被面引用且不在边界边上的点', () => {
+    expect([...meshInteriorVerticesOf(meshPaint)]).toEqual([4]);
+    expect(meshInteriorVerticesOf({ ...meshPaint, faces: [{ loop: [0, 1, 2, 3] }] }).size).toBe(0);
+    expect(meshInteriorVerticesOf({ ...meshPaint, type: 'paint' }).size).toBe(0);
+  });
+
+  it('true-point 顶点与边界点同口径投影，不再标记 interior', () => {
+    const handles = {
+      points: square.map((p) => ({ ...p })).concat([{ x: 10, y: 10 }]),
+      edges: [],
+      faces: [{ loop: [0, 1, 4] }, { loop: [1, 2, 4] }, { loop: [2, 3, 4] }, { loop: [3, 0, 4] }],
+    };
+    const base = { part: 'part1', editSub: 'point' as const, point: 4, point2: null, edges: [], faces: [] };
+    const view = editViewOf(handles, base, { scale: 1, ox: 0, oy: 0 });
+    expect(view.points).toHaveLength(5);
+    expect(view.points[4]).toMatchObject({ index: 4, x: 10, y: 10, selected: true });
+    expect('interior' in view.points[4]!).toBe(false);
   });
 });
 

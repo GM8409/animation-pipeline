@@ -6,8 +6,9 @@
 // `world = (imagePx - (x0, y0)) * scale`。
 import type { Box } from '../../../contract/types.ts';
 import type { ProjectRef } from '../../../contract/schema/index.ts';
+import type { RefLayerData } from '../../../contract/schema/fig-layer.ts';
 import type { Viewport } from '../../viewport.ts';
-import type { PaintCal, PaintRefView } from './paint-ref-types.ts';
+import type { PaintCal, RefCorner } from './paint-ref-types.ts';
 
 /** draw `refFitRect`：未定标时按视口 86% 居中预览。 */
 const REF_FIT = 0.86;
@@ -62,19 +63,6 @@ export function imagePxOf(ref: ProjectRef | null, cam: Viewport, size: RefSize, 
 }
 
 /**
- * 定标进行中：这一点交给参考图，返回 true 让画布别再走选择 / 拖动。
- *
- * 换算用**图像像素**（不是世界）：draw 的 `calClick` 也先 `canvasToImage` 再存，
- * 这样换缩放 / 重新定标都还在同一张图的同一处。
- */
-export function calClickIn(view: PaintRefView, cam: Viewport, size: { readonly width: number; readonly height: number }, world: { readonly x: number; readonly y: number }): boolean {
-  if (view.cal === null) return false;
-  const image = imagePxOf(view.ref, cam, { iw: view.w, ih: view.h, width: size.width, height: size.height }, world);
-  view.onCalAt(image);
-  return true;
-}
-
-/**
  * 三线定标的一步（纯状态机）：头顶 → 脚底 → 中线。
  *
  * 返回 `rejected`（脚底离头顶太近，重点）与 `done`（第三点，交给调用方换算 + 写盘）；
@@ -106,4 +94,60 @@ export function calFromClicks(bbox: Box | null, clicks: { readonly top: number; 
   if (bbox === null || bbox.h <= 0) return { scale: 1, x0: clicks.center, y0: top };
   const scale = bbox.h / bh;
   return { scale, x0: clicks.center - (bbox.x + bbox.w / 2) / scale, y0: bottom - (bbox.y + bbox.h) / scale };
+}
+
+/** 参考图层映射：世界坐标 → 原图像素（crop 缺省整张图；框内按比例拉伸）。 */
+export function refLayerImagePx(ref: Pick<RefLayerData, 'box' | 'crop' | 'w' | 'h'>, world: { readonly x: number; readonly y: number }): { x: number; y: number } {
+  const crop = ref.crop ?? { x: 0, y: 0, w: ref.w, h: ref.h };
+  return {
+    x: crop.x + ((world.x - ref.box.x) / ref.box.w) * crop.w,
+    y: crop.y + ((world.y - ref.box.y) / ref.box.h) * crop.h,
+  };
+}
+
+/** 两点拖出的世界框（自动归一左上 / 右下）。 */
+export function refBoxFromPoints(a: { readonly x: number; readonly y: number }, b: { readonly x: number; readonly y: number }): Box {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x, b.x) - x, h: Math.max(a.y, b.y) - y };
+}
+
+/** 平移参考框（世界位移）。 */
+export function moveRefBox(box0: Box, dx: number, dy: number): Box {
+  return { ...box0, x: box0.x + dx, y: box0.y + dy };
+}
+
+/** 拖角缩放：对角固定；宽高至少 min（世界单位，调用方按画布缩放折算）。 */
+export function resizeRefBox(box0: Box, corner: RefCorner, world: { readonly x: number; readonly y: number }, min: number): Box {
+  let x0 = box0.x;
+  let y0 = box0.y;
+  let x1 = box0.x + box0.w;
+  let y1 = box0.y + box0.h;
+  if (corner === 'nw' || corner === 'sw') x0 = Math.min(world.x, x1 - min);
+  else x1 = Math.max(world.x, x0 + min);
+  if (corner === 'nw' || corner === 'ne') y0 = Math.min(world.y, y1 - min);
+  else y1 = Math.max(world.y, y0 + min);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** 世界点落在参考框哪个角的手柄上（tolerance 为世界单位；最近者优先）。 */
+export function refCornerAt(box: Box, world: { readonly x: number; readonly y: number }, tolerance: number): RefCorner | null {
+  const corners: [RefCorner, number, number][] = [
+    ['nw', box.x, box.y],
+    ['ne', box.x + box.w, box.y],
+    ['se', box.x + box.w, box.y + box.h],
+    ['sw', box.x, box.y + box.h],
+  ];
+  let best: RefCorner | null = null;
+  let bestD = tolerance;
+  for (const [corner, x, y] of corners) {
+    const d = Math.hypot(world.x - x, world.y - y);
+    if (d <= bestD) { best = corner; bestD = d; }
+  }
+  return best;
+}
+
+/** 世界点是否在参考框内（pad 为额外世界容差，用于点框边缘选中）。 */
+export function inRefBox(box: Box, world: { readonly x: number; readonly y: number }, pad: number): boolean {
+  return world.x >= box.x - pad && world.x <= box.x + box.w + pad && world.y >= box.y - pad && world.y <= box.y + box.h + pad;
 }

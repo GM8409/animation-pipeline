@@ -50,7 +50,14 @@ export function fieldStep(drag: FieldDrag, next: Pt, radiusPx: number, fit: Fit,
  *  `points` 必须是**当前帧的活点集**（上一帧 move 的结果），每帧只按本帧位移增量累积；
  *  不能每帧都拿 begin 时的快照重算，否则拖多远都只剩最后一小步（draw 的 `applyField` 就是原地累加）。
  *  恒等变换时与 `fieldStep` 完全一致；预览与提交都不用再换算。 */
-export function fieldStepInHandles(drag: FieldDrag, next: Pt, radiusPx: number, fit: Fit, handles: PartHandles, points: Points): Points {
+export function fieldStepInHandles(
+  drag: FieldDrag,
+  next: Pt,
+  radiusPx: number,
+  fit: Fit,
+  handles: PartHandles,
+  points: Points,
+): Points {
   const dx = (next.x - drag.last.x) / fit.scale;
   const dy = (next.y - drag.last.y) / fit.scale;
   if (dx === 0 && dy === 0) return points;

@@ -4,6 +4,7 @@
 // 拾取回调 / 一句失败原因）自成一组，搬出来读起来也更直。
 import { useEffect, useState } from 'react';
 import type { FigProto } from '../../../contract/schema/fig.ts';
+import { defaultPaintLayerIdOf, isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 
 /** 拾取态：`pull` 非空 = 正等着在画布上点一件搬进这一层。 */
 export function usePaintPull(
@@ -42,9 +43,13 @@ export function usePaintPull(
     }
     if (proto !== null) {
       const targetPart = proto.parts.find((item) => item.id === partId);
-      const firstLayer = proto.layers[0]?.id ?? 'layer1';
+      const firstLayer = defaultPaintLayerIdOf(proto) ?? 'layer1';
       const source = proto.layers.find((item) => item.id === (targetPart?.layer ?? firstLayer));
       const target = proto.layers.find((item) => item.id === pull);
+      if (isRefLayer(target)) {
+        setPullMsg('迁入失败：参考图层只放图片，不能迁入实例');
+        return;
+      }
       if (targetPart === undefined || source === undefined) {
         setPullMsg('迁入失败：实例或源图层不存在');
         return;

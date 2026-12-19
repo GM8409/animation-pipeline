@@ -38,23 +38,20 @@ export function flagsOf(props: PaintStageProps): {
 function refViewOf(refs: StageRefs): PaintRefView | null {
   if (refs === null || refs === undefined) return null;
   return {
-    ref: refs.ref,
-    img: refs.img,
-    w: refs.natural.w,
-    h: refs.natural.h,
-    show: refs.show,
-    alpha: refs.alpha,
-    cal: refs.cal,
-    onCalAt: refs.calAt,
+    layers: refs.layers,
+    activeLayerId: refs.activeRefId,
+    legacy: refs.legacy,
+    pending: refs.pending,
   };
 }
 
 /** 取景：尺寸、缩放回填、网格 / 坐标轴、适配钥匙、视角锚定、素材换代钥匙。 */
-const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'showGrid' | 'showAxes' | 'solid' | 'showOthers' | 'layer' | 'fitKey' | 'focus' | 'sceneKey' | 'draftHeld'> => ({
+const frameOf = (p: PaintStageProps): Pick<View, 'width' | 'height' | 'scaleRef' | 'sharedViewRef' | 'showGrid' | 'showAxes' | 'solid' | 'showOthers' | 'layer' | 'fitKey' | 'focus' | 'sceneKey' | 'draftHeld'> => ({
   draftHeld: p.draftHeld ?? false,
   width: p.width,
   height: p.height,
   scaleRef: p.scaleRef,
+  sharedViewRef: p.sharedViewRef,
   showGrid: p.showGrid ?? true,
   showAxes: p.showAxes ?? true,
   solid: p.solid ?? false,
@@ -164,7 +161,7 @@ const createOf = (
 /** 落盘与量感回调：角度 / 姿态、盒、整组变换、骨树、参考图。 */
 const ioOf = (
   p: PaintStageProps,
-): Pick<View, 'onAng' | 'onBoneEdit' | 'onPose' | 'onPoseBegin' | 'onBox' | 'onBoxes' | 'onRotates' | 'onScales' | 'onRigs' | 'refView'> => ({
+): Pick<View, 'onAng' | 'onBoneEdit' | 'onPose' | 'onPoseBegin' | 'onBox' | 'onBoxes' | 'onRotates' | 'onScales' | 'onRigs' | 'refView' | 'onRefPlace' | 'onRefBox' | 'onPickRefLayer'> => ({
   onAng: p.onAng,
   onBoneEdit: p.onBoneEdit,
   onPose: p.onPose,
@@ -175,6 +172,9 @@ const ioOf = (
   onScales: p.onScales ?? noop,
   onRigs: p.onRigs ?? noop,
   refView: refViewOf(p.refs),
+  onRefPlace: p.onRefPlace,
+  onRefBox: p.onRefBox,
+  onPickRefLayer: p.onPickRefLayer,
 });
 
 /** 除 `proto` 外的全部画布字段（`proto` 由舞台按收窄后的 fig 素材单独给）。 */

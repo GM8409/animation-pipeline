@@ -7,6 +7,7 @@
 // 两者都在 `li` 上接 `dragover` / `drop`；实例行再 `stopPropagation`，免得一次拖动被层接走。
 import { useState } from 'react';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
+import { isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 import { layerDropProps } from './layer-drop.ts';
 import type { LayerRowProps, PartRow } from './layers-model.ts';
 
@@ -55,6 +56,13 @@ const DRAW_ICON_BODY = {
       <path d="M2.6 11 8 13.8 13.4 11" />
     </>
   ),
+  image: (
+    <>
+      <rect x="2" y="2.8" width="12" height="10.4" rx="1.6" />
+      <circle cx="5.7" cy="6.2" r="1.2" />
+      <path d="M2.6 11.4 6.4 8l2.5 2.2 2.1-1.7 2.4 2" />
+    </>
+  ),
 } as const;
 
 type DrawIconName = keyof typeof DRAW_ICON_BODY;
@@ -85,6 +93,7 @@ export function LayerRow(props: LayerRowProps) {
   const [rename, setRename] = useState<string | null>(null);
   const locked = layer.locked === true;
   const hidden = layer.visible === false;
+  const refLayer = isRefLayer(layer);
   const on = currentLayer === layer.id || members.some((item) => item.id === part);
   const commitRename = (save: boolean): void => {
     if (rename === null) return;
@@ -97,6 +106,7 @@ export function LayerRow(props: LayerRowProps) {
       data-testid={`paint-layer-${layer.id}`}
       data-on={on ? '1' : '0'}
       data-visible={hidden ? '0' : '1'}
+      data-kind={refLayer ? 'ref' : 'paint'}
       className={drop === null ? '' : `drop-${drop}`}
       draggable
       {...layerDropProps({
@@ -120,7 +130,7 @@ export function LayerRow(props: LayerRowProps) {
           {members.length > 0 ? <DrawIcon name={open ? 'chevronDown' : 'chevronRight'} size={11} /> : null}
         </button>
         <span className="lyico" aria-hidden="true">
-          <DrawIcon name="layers" size={12} />
+          <DrawIcon name={refLayer ? 'image' : 'layers'} size={12} />
         </span>
         {rename === null ? (
           <span className="nm" onDoubleClick={(event) => { event.stopPropagation(); setRename(layer.name ?? layer.id); }}>
@@ -138,13 +148,13 @@ export function LayerRow(props: LayerRowProps) {
             onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Enter') commitRename(true); else if (event.key === 'Escape') commitRename(false); }}
           />
         )}
-        <span className="cnt">{members.length || ''}</span>
+        <span className="cnt">{refLayer ? '图' : (members.length || '')}</span>
         <button
           type="button"
           className="lyf"
           data-testid={`paint-layer-focus-${layer.id}`}
-          title={members.length === 0 ? '这一层还没有部件，没法锚定视角' : '视角锚定这一层（画布 fit 到它的包围盒）'}
-          disabled={members.length === 0}
+          title={refLayer ? '视角锚定到参考图框' : (members.length === 0 ? '这一层还没有部件，没法锚定视角' : '视角锚定这一层（画布 fit 到它的包围盒）')}
+          disabled={!refLayer && members.length === 0}
           onClick={(event) => { event.stopPropagation(); props.onFocusLayer(layer.id); }}
         >
           <DrawIcon name="target" size={11} />

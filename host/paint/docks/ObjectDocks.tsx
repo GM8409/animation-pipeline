@@ -100,6 +100,7 @@ export function ObjectDocks(props: PaintDocksProps) {
         onCancel={props.onCancelCreate}
         shapeAction={actions.createShape}
         boneAction={actions.createBoneChain}
+        refReady={props.refReady === true}
       />
       {brush === undefined ? null : (
         <DockFrame id="brush" title="手绘">

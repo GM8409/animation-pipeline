@@ -8,9 +8,12 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { figPartBoxes } from '../../../runtime/interpreters/fig.ts';
 import type { Pose } from '../../../runtime/interpreters/fig-frames.ts';
 import { partsOfLayer } from '../../../runtime/interpreters/layers.ts';
+import { refLayerOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
-/** 一层里所有可见部件的世界盒并集；空层 / 层不存在 → null（调用方据此禁用按钮）。 */
+/** 一层里所有可见部件的世界盒并集；参考层取它的世界框；空层 / 层不存在 → null。 */
 export function layerBoxOf(proto: FigProto, layerId: string, pose: Pose): Box | null {
+  const refLayer = refLayerOf(proto, layerId);
+  if (refLayer !== null) return { ...refLayer.ref.box };
   const ids = new Set(partsOfLayer(proto, layerId).filter((part) => part.visible !== false).map((part) => part.id));
   if (ids.size === 0) return null;
   let x0 = Infinity;

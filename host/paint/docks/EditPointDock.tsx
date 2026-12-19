@@ -9,8 +9,10 @@ import { useEffect, useState } from 'react';
 import { shapeEdges } from '../../../runtime/interpreters/fig-topo.ts';
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { EdgeActions, FaceActions, PointActions } from './EditPointActions.tsx';
+import { FaceTriangulate } from './FaceTriangulate.tsx';
 import { EdgeSubdivide } from './EdgeSubdivide.tsx';
 import { FilletControls } from './FilletControls.tsx';
+import { isTriangleMeshOf } from '../../../runtime/interpreters/fig-mesh.ts';
 import { editHintOf, editSummaryOf, hasEdgeCorner } from './edit-point-dock-model.ts';
 import type { EditPointDockProps, Shape } from './edit-point-dock-model.ts';
 import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
@@ -19,15 +21,21 @@ export type { PaintSubdivide, Shape } from './edit-point-dock-model.ts';
 
 const TITLE: Record<PaintEditSub, string> = { point: '点属性', edge: '线属性', face: '面属性', bone: '骨属性' };
 type EdgePane = 'main' | 'fillet' | 'subdivide';
+type FacePane = 'main' | 'tri';
 
 export function EditPointDock(props: EditPointDockProps) {
   const { found, part, point, point2 = null, points, editSub, edges = [], faces = [], addMode } = props;
   const [edgePane, setEdgePane] = useState<EdgePane>('main');
+  const [facePane, setFacePane] = useState<FacePane>('main');
+  const [triDensity, setTriDensity] = useState(4);
+  const [triEntry, setTriEntry] = useState<Shape | null>(null);
   const [pickedEdges, setPickedEdges] = useState<readonly (readonly [number, number])[]>([]);
   const [entryShape, setEntryShape] = useState<Shape | null>(null);
   // 换部件 / 切点线面态时回到主线网，不把子面板状态带到另一块几何上。
   useEffect(() => {
     setEdgePane('main');
+    setFacePane('main');
+    setTriEntry(null);
     setPickedEdges([]);
     setEntryShape(null);
   }, [found.path, part, editSub]);
@@ -46,8 +54,17 @@ export function EditPointDock(props: EditPointDockProps) {
       : faces.length;
   const total = editSub === 'point' ? count : editSub === 'edge' ? edgeTotal : faceTotal;
   const unit = editSub === 'point' ? '点' : editSub === 'edge' ? '边' : '面';
+  const faceOpen = editSub === 'face' && shape !== undefined && facePane === 'tri';
   const scope = `${found.path}:${part ?? ''}`;
-  const title = pane === 'fillet' ? '圆角' : pane === 'subdivide' ? '细分边' : TITLE[editSub];
+  const title = faceOpen ? '三角化' : pane === 'fillet' ? '圆角' : pane === 'subdivide' ? '细分边' : TITLE[editSub];
+  const openTri = (): void => {
+    if (shape === undefined) return;
+    const density = triDensity;
+    setTriEntry(shape);
+    setFacePane('tri');
+    // 已是三角面就直接展示现状，不立刻重算；调密度时再从当前边界重建。
+    if (!isTriangleMeshOf(shape.faces)) void props.onTriangulateLive?.(density, shape);
+  };
   const openPane = (next: 'fillet' | 'subdivide'): void => {
     if (edges.length === 0 || shape === undefined) return;
     if (next === 'fillet' && !hasEdgeCorner(edges)) return;
@@ -106,6 +123,23 @@ export function EditPointDock(props: EditPointDockProps) {
             />
           )}
         </>
+      ) : faceOpen && shape !== undefined ? (
+        <FaceTriangulate
+          shape={shape}
+          density={triDensity}
+          onDensity={(next) => {
+            setTriDensity(next);
+            void props.onTriangulateLive?.(next, triEntry ?? shape);
+          }}
+          onApply={() => {
+            props.onTriangulateEnd?.();
+            setFacePane('main');
+          }}
+          onCancel={() => {
+            props.onTriangulateCancel?.();
+            setFacePane('main');
+          }}
+        />
       ) : (
         <>
           <p className="note" data-testid="edit-selected-count">
@@ -139,6 +173,11 @@ export function EditPointDock(props: EditPointDockProps) {
                 shape={shape}
                 faces={faces}
                 faceTotal={faceTotal}
+                texture={shape?.texture}
+                refReady={props.refReady}
+                onOpenTri={openTri}
+                onExtractTexture={props.onExtractTexture}
+                onClearTexture={props.onClearTexture}
                 onDeleteFace={props.onDeleteFace}
                 onDeleteFaceClean={props.onDeleteFaceClean}
                 onMeltFace={props.onMeltFace}

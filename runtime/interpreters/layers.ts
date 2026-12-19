@@ -2,30 +2,34 @@
 //
 // 2026-12-13 起 `layers` 是 schema 必填（至少一层）：旧 `proto.json` 已迁到新形状，
 // 读侧不再兜"没有 layers 就折单默认层"。`part.layer` 仍可缺，读侧归第一层，新写入必带。
+import type { Box } from '../../contract/types.ts';
 import type { FigProto, Layer, Part } from '../../contract/schema/fig.ts';
+import type { RefLayerData } from '../../contract/schema/fig-layer.ts';
+import { defaultPaintLayerIdOf, isRefLayer, paintLayersOf } from './layer-kinds.ts';
 
 export const DEFAULT_LAYER_ID = 'layer1';
 const DEFAULT_LAYER: Layer = { id: DEFAULT_LAYER_ID, name: '图层 1' };
 
-/** 文件里的层；数组顺序就是整层 z（底→顶）。schema 已保证非空。 */
+/** 文件里的层；数组顺序就是整层 z（底→顶）。schema 已保证非空（可能含参考层）。 */
 export function layersOf(proto: FigProto): readonly Layer[] {
   return proto.layers;
 }
 
-/** 部件属于哪一层；旧部件没有 `part.layer` 时归第一层。 */
+/** 部件属于哪一层；旧部件没有 `part.layer` 时归最底的那个绘画层（跳过参考层）。 */
 export function layerIdOf(proto: FigProto, part: Part): string {
-  return part.layer ?? layersOf(proto)[0]?.id ?? DEFAULT_LAYER_ID;
+  return part.layer ?? defaultPaintLayerIdOf(proto) ?? DEFAULT_LAYER_ID;
 }
 
-/** 某一层的部件，保留 `parts` 数组顺序（层内前后）。 */
+/** 某一层的部件，保留 `parts` 数组顺序（层内前后）；参考层没有部件，恒空。 */
 export function partsOfLayer(proto: FigProto, layerId: string): readonly Part[] {
+  if (isRefLayer(proto.layers.find((layer) => layer.id === layerId))) return [];
   return proto.parts.filter((part) => layerIdOf(proto, part) === layerId);
 }
 
-/** 渲染顺序：先按层序，再按层内部件顺序；隐藏层整层跳过。 */
+/** 渲染顺序：先按层序，再按层内部件顺序；隐藏层整层跳过，参考层跳过（只由绘画台底图通道绘制）。 */
 export function orderedPartsOf(proto: FigProto): readonly Part[] {
   return layersOf(proto)
-    .filter((layer) => layer.visible !== false)
+    .filter((layer) => !isRefLayer(layer) && layer.visible !== false)
     .flatMap((layer) => partsOfLayer(proto, layer.id))
     .filter((part) => part.visible !== false);
 }
@@ -36,7 +40,7 @@ export function orderedPartsOf(proto: FigProto): readonly Part[] {
  */
 export function normalizedLayersOf(proto: FigProto): { readonly layers: Layer[]; readonly parts: readonly Part[] } {
   const layers = [...proto.layers];
-  const first = layers[0]!.id;
+  const first = defaultPaintLayerIdOf(proto) ?? layers[0]!.id;
   return {
     layers,
     parts: proto.parts.map((part) => (part.layer === undefined ? { ...part, layer: first } : part)),
@@ -46,6 +50,10 @@ export function normalizedLayersOf(proto: FigProto): { readonly layers: Layer[];
 /** 图层操作：只在绘画台调用，返回的新原型由 `write.mjs` 的 schema 再校验。 */
 export type LayerEdit =
   | { readonly k: 'layerAdd'; readonly name?: string }
+  /** 新增参考图层（图片 + 世界框）；默认 locked:true，层序追加到顶层。 */
+  | { readonly k: 'layerAddRef'; readonly ref: RefLayerData; readonly name?: string }
+  /** 改参考图层的世界框（画布拖框移动 / 拖角缩放后落盘）。 */
+  | { readonly k: 'refBox'; readonly layer: string; readonly box: Box }
   | { readonly k: 'layerDup'; readonly layer: string }
   | { readonly k: 'layerDelete'; readonly layer: string }
   | { readonly k: 'layerMove'; readonly layer: string; readonly to: number }
@@ -74,6 +82,8 @@ interface LayerEditResult {
 export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
   switch (edit.k) {
     case 'layerAdd':
+    case 'layerAddRef':
+    case 'refBox':
     case 'layerDup':
     case 'layerDelete':
     case 'layerMove':
@@ -125,7 +135,8 @@ function duplicateLayerOf(
   const source = layers[at]!;
   const id = freshLayerId(layers);
   const usedGroups = new Set(layers.flatMap((item) => item.groups ?? []).map((group) => group.id));
-  const members = base.parts.filter((part) => (part.layer ?? layers[0]!.id) === source.id);
+  const first = defaultPaintLayerIdOf(proto) ?? layers[0]!.id;
+  const members = source.kind === 'ref' ? [] : base.parts.filter((part) => (part.layer ?? first) === source.id);
   const taken = [...base.parts];
   const idMap = new Map<string, string>();
   const copied = members.map((part) => {
@@ -145,7 +156,19 @@ function duplicateLayerOf(
       return { ...group, id: groupId, name: `${group.name.slice(0, 21)} 副本`, shapeIds };
     })
     .filter((group) => group.shapeIds.length >= 2);
-  const copy: Layer = { ...source, id, name: `${source.name ?? source.id} 副本`, ...(groups.length === 0 ? { groups: undefined } : { groups }) };
+  const baseName = source.name ?? source.id;
+  const suffixName = `${baseName} 副本`;
+  const copyName = suffixName.length <= 24 ? suffixName : `${baseName.slice(0, 21)} 副本`;
+  const refCopy: RefLayerData | undefined = source.ref === undefined
+    ? undefined
+    : { ...source.ref, box: { ...source.ref.box }, ...(source.ref.crop === undefined ? {} : { crop: { ...source.ref.crop } }) };
+  const copy: Layer = {
+    ...source,
+    id,
+    name: copyName,
+    ...(refCopy === undefined ? {} : { ref: refCopy }),
+    ...(groups.length === 0 ? { groups: undefined } : { groups }),
+  };
   layers.splice(at + 1, 0, copy);
   return { proto: { ...proto, layers, parts: [...base.parts, ...copied] }, layer: id };
 }
@@ -161,10 +184,12 @@ function pullPartOf(
 ): LayerEditResult {
   const hit = base.parts.find((part) => part.id === partId);
   if (hit === undefined) throw new Error(`没有部件 "${partId}"`);
-  const srcId = hit.layer ?? layers[0]!.id;
+  const first = defaultPaintLayerIdOf(proto) ?? layers[0]!.id;
+  const srcId = hit.layer ?? first;
   const src = layers.find((layer) => layer.id === srcId);
   const dst = layers.find((layer) => layer.id === dstId);
   if (src === undefined || dst === undefined) throw new Error(`没有图层 "${dstId}"`);
+  if (isRefLayer(src) || isRefLayer(dst)) throw new Error('参考图层只放图片，不能迁入或迁出部件');
   if (src.id === dst.id) throw new Error(`已经在「${dst.name ?? dst.id}」图层里了`);
   if (src.locked === true) throw new Error(`源图层「${src.name ?? src.id}」已锁定：先解锁再迁入`);
   if (dst.locked === true) throw new Error(`目标图层「${dst.name ?? dst.id}」已锁定：先解锁再迁入`);
@@ -200,11 +225,12 @@ function movePartOf(
 ): LayerEditResult {
   const hit = base.parts.find((part) => part.id === partId);
   if (hit === undefined) throw new Error(`没有部件 "${partId}"`);
-  const first = layers[0]!.id;
+  const first = defaultPaintLayerIdOf(proto) ?? layers[0]!.id;
   const srcId = hit.layer ?? first;
   const src = layers.find((layer) => layer.id === srcId);
   const dst = layers.find((layer) => layer.id === dstId);
   if (src === undefined || dst === undefined) throw new Error(`没有图层 "${dstId}"`);
+  if (isRefLayer(src) || isRefLayer(dst)) throw new Error('参考图层只放图片，不能拖入或拖出部件');
   if (src.locked === true) throw new Error(`源图层「${src.name ?? src.id}」已锁定：先解锁再拖`);
   if (dst.locked === true) throw new Error(`目标图层「${dst.name ?? dst.id}」已锁定：先解锁再拖`);
   const order = base.parts.filter((part) => (part.layer ?? first) === dstId).map((part) => part.id).filter((id) => id !== partId);
@@ -246,13 +272,38 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
     return { proto: { ...proto, layers: [...layers, layer], parts: [...base.parts] }, layer: id };
   }
 
+  if (edit.k === 'layerAddRef') {
+    const id = freshLayerId(layers);
+    const refCopy: RefLayerData = {
+      ...edit.ref,
+      box: { ...edit.ref.box },
+      ...(edit.ref.crop === undefined ? {} : { crop: { ...edit.ref.crop } }),
+    };
+    const layer: Layer = { id, name: edit.name ?? `参考图 ${layers.length + 1}`, locked: true, kind: 'ref', ref: refCopy };
+    return { proto: { ...proto, layers: [...layers, layer], parts: [...base.parts] }, layer: id };
+  }
+
+  if (edit.k === 'refBox') {
+    const at = layers.findIndex((layer) => layer.id === edit.layer);
+    if (at < 0) throw new Error(`没有图层 "${edit.layer}"`);
+    const cur = layers[at]!;
+    if (!isRefLayer(cur)) throw new Error(`图层 "${edit.layer}" 不是参考图层，不能改参考框`);
+    if (!(edit.box.w > 0) || !(edit.box.h > 0)) throw new Error('参考框的宽高必须大于 0');
+    layers[at] = { ...cur, ref: { ...cur.ref, box: { ...edit.box } } };
+    return { proto: { ...proto, layers, parts: [...base.parts] }, layer: edit.layer };
+  }
+
   if (edit.k === 'layerDup') return duplicateLayerOf(proto, base, layers, edit.layer);
 
   if (edit.k === 'layerDelete') {
-    if (layers.length <= 1) throw new Error('至少保留一层：删掉最后一层就等于删掉整份素材的绘制空间');
-    if (layerAt(layers, edit.layer) === null) throw new Error(`没有图层 "${edit.layer}"`);
+    const target = layerAt(layers, edit.layer);
+    if (target === null) throw new Error(`没有图层 "${edit.layer}"`);
+    if (!isRefLayer(target) && paintLayersOf(proto).length <= 1) {
+      throw new Error('至少保留一层绘画图层：删掉最后一个绘画层就没有落件空间了');
+    }
+    const first = defaultPaintLayerIdOf(proto) ?? layers[0]!.id;
     return {
-      proto: { ...proto, layers: layers.filter((layer) => layer.id !== edit.layer), parts: base.parts.filter((part) => (part.layer ?? layers[0]!.id) !== edit.layer) },
+      proto: { ...proto, layers: layers.filter((layer) => layer.id !== edit.layer), parts: base.parts.filter((part) => (part.layer ?? first) !== edit.layer) },
       layer: null,
     };
   }
@@ -269,7 +320,9 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
   }
 
   if (edit.k === 'partLayer') {
-    if (layerAt(layers, edit.layer) === null) throw new Error(`没有图层 "${edit.layer}"`);
+    const targetLayer = layerAt(layers, edit.layer);
+    if (targetLayer === null) throw new Error(`没有图层 "${edit.layer}"`);
+    if (isRefLayer(targetLayer)) throw new Error('参考图层只放图片，不能放进部件');
     if (!base.parts.some((part) => part.id === edit.part)) throw new Error(`没有部件 "${edit.part}"`);
     if (layers.some((layer) => (layer.groups ?? []).some((group) => group.shapeIds.includes(edit.part)))) {
       throw new Error(`部件 "${edit.part}" 在组合里：先解组再换层`);
@@ -289,7 +342,7 @@ export function layerEditOf(proto: FigProto, edit: LayerEdit): LayerEditResult {
     if (part === undefined) throw new Error(`没有部件 "${edit.part}"`);
     return {
       proto: { ...proto, layers, parts: base.parts.map((item) => (item.id === edit.part ? { ...item, visible: edit.visible } : item)) },
-      layer: part.layer ?? layers[0]!.id,
+      layer: part.layer ?? defaultPaintLayerIdOf(proto) ?? layers[0]!.id,
     };
   }
 

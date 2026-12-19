@@ -9,14 +9,16 @@ import { canvasPointerDown, hiddenPart, lockedPart } from './paint-canvas-down.t
 import { brushStart } from './paint-canvas-brush.ts';
 import { pixelOf } from './paint-canvas-field.ts';
 import { superHitOf } from './paint-super-pick.ts';
-import { calClickIn } from './paint-ref.ts';
+import { refPointerDown } from './canvas-pointer-ref.ts';
 import { rigObbOf, rigScopeOf } from './paint-rig.ts';
 
 export function canvasDown(ctx: PointerCtx, event: Ev): void {
   const { props, io, refs, localOf } = ctx;
-  const { width, height, brushActive = false, eraseActive = false, fieldOn = false, refView = null } = props;
+  const { brushActive = false, eraseActive = false, fieldOn = false } = props;
   const { canvasRef: ref, viewRef, fitRef } = io;
   const { overrideRef, eraseCursorRef } = refs;
+  refs.posePreviewRef.current = null;
+  refs.poseSyncRef.current = 0;
 
   // 右键：普通对象态先按命中换选（draw `onContextMenu` 前半段），菜单开关交给 `onContextMenu`。
   // 绑定拾取的取消不在这儿做——状态先变 false，紧接着 contextmenu 会误开菜单。
@@ -36,12 +38,8 @@ export function canvasDown(ctx: PointerCtx, event: Ev): void {
   const point = localOf(event);
   const fit = fitRef.current;
   if (point === null || fit === null) return;
+  if (refPointerDown(ctx, event, point)) return;
   const fieldPx = pixelOf(ref.current, event);
-  if (refView !== null) {
-    const rrect = ref.current?.getBoundingClientRect();
-    const size = rrect === undefined ? { width, height } : { width: rrect.width, height: rrect.height };
-    if (calClickIn(refView, viewRef.current ?? fit, size, point)) return;
-  }
   if (eraseActive) {
     const cursor = cursorOf(ref.current, event);
     if (cursor !== null) eraseCursorRef.current = cursor;

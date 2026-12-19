@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { FigProto } from '../../../contract/fig-types.ts';
 import { layersOf } from '../../../runtime/interpreters/layers.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
+import { isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { LayerOpacity } from './LayerOpacity.tsx';
 import { pullReasonOf } from './layers-model.ts';
@@ -30,6 +31,7 @@ export function LayerDock({ proto, layerId, mode, pull, onEdit, onPreview, onCom
     setDraft(active?.name ?? active?.id ?? '');
   }, [active?.id, active?.name]);
   const reason = pullReasonOf(mode, layers, active);
+  const refLayer = isRefLayer(active);
   const commitName = (): void => {
     if (active === null) return;
     const next = draft.trim();
@@ -61,6 +63,11 @@ export function LayerDock({ proto, layerId, mode, pull, onEdit, onPreview, onCom
             />
           </label>
           <LayerOpacity layer={active} onPreview={onPreview} onCommit={onCommit} />
+          {refLayer ? (
+            <p className="note" data-testid="paint-layer-dock-ref-note">
+              参考图层：{active.ref?.name ?? active.ref?.src ?? '图片'}（{Math.round(active.ref?.box.w ?? 0)}×{Math.round(active.ref?.box.h ?? 0)}）。只作底图，不进部件 / 剪辑区；解锁后可在画布拖框或拖角调整范围。
+            </p>
+          ) : null}
           <details className="dock-sect" open>
             <summary>操作</summary>
             <div className="dock-sect-b">

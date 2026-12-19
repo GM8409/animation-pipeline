@@ -7,9 +7,12 @@ import type { FigProto } from '../../../contract/schema/fig.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { partFromDrag, partFromPoints } from './paint-create.ts';
 import { normalizedLayersOf } from '../../../runtime/interpreters/layers.ts';
+import { paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 import { reboxPart } from '../../../runtime/interpreters/fig-part-box.ts';
 import { rotatePartOf } from '../../../runtime/interpreters/fig-part-rotate.ts';
 import { scalePartOf } from '../../../runtime/interpreters/fig-part-scale.ts';
+import { remapTextureRect } from '../../../runtime/interpreters/fig-texture.ts';
+import type { ShapeTextureOf } from '../../../runtime/interpreters/fig-texture.ts';
 import type { CreateOptions, NewShapePart, PaintCreateTool } from './paint-create.ts';
 
 type Part = Extract<Prototype, { engine: 'fig' }>['parts'][number];
@@ -64,6 +67,7 @@ export function partOfPending(pending: PendingCreate): Part {
       ...(part.fill === null || part.fill === undefined ? {} : { fill: part.fill }),
       ...(part.stroke === null || part.stroke === undefined ? {} : { stroke: part.stroke }),
       ...(part.tension === undefined ? {} : { tension: part.tension }),
+      ...(part.texture === undefined ? {} : { texture: { ...part.texture, rect: { ...part.texture.rect } } }),
     },
   };
 }
@@ -72,9 +76,7 @@ export function partOfPending(pending: PendingCreate): Part {
 export function withPendingPart(proto: Prototype, pending: PendingCreate | null): Prototype {
   if (pending === null || proto.engine !== 'fig') return proto;
   const base = normalizedLayersOf(proto);
-  const layerId = pending.layer !== undefined && base.layers.some((layer) => layer.id === pending.layer)
-    ? pending.layer
-    : base.layers[0]!.id;
+  const layerId = paintLayerIdOf(proto, pending.layer) ?? base.layers[0]!.id;
   return { ...proto, layers: base.layers, parts: [...base.parts, { ...partOfPending(pending), layer: layerId }] };
 }
 
@@ -98,6 +100,7 @@ function withTransformedPart(pending: PendingCreate, part: Part): PendingCreate 
   const points = paint.type === 'shape' && paint.points !== undefined
     ? paint.points.map(([x, y]) => [x, y] as const)
     : pending.part.points;
+  const texture: ShapeTextureOf | undefined = paint.type === 'shape' ? paint.texture : pending.part.texture;
   return {
     ...pending,
     part: {
@@ -109,6 +112,7 @@ function withTransformedPart(pending: PendingCreate, part: Part): PendingCreate 
       ...(pending.part.fill === undefined ? {} : { fill: pending.part.fill }),
       ...(pending.part.stroke === undefined ? {} : { stroke: pending.part.stroke }),
       ...(pending.part.tension === undefined ? {} : { tension: pending.part.tension }),
+      ...(texture === undefined ? {} : { texture }),
       ...(part.rot === undefined ? {} : { rot: part.rot }),
       ...(part.pivot === undefined ? {} : { pivot: [part.pivot[0], part.pivot[1]] as const }),
     },
@@ -123,10 +127,14 @@ export function rebuildPending(pending: PendingCreate, opts: CreateOptions): Pen
     : partFromDrag(source.tool, source.a, source.b, opts);
   if (made === null) return pending;
   const map = boxMapOf(pending.part.box, made.box);
+  const texture = pending.part.texture === undefined
+    ? undefined
+    : remapTextureRect(pending.part.texture, pending.part.box, made.box);
   return {
     ...pending,
     part: {
       ...made,
+      ...(texture === undefined ? {} : { texture }),
       ...(pending.part.rot === undefined ? {} : { rot: pending.part.rot }),
       ...(pending.part.pivot === undefined ? {} : { pivot: map(pending.part.pivot) }),
       name: pending.part.name,

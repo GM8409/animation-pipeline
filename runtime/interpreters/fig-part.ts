@@ -5,6 +5,7 @@
 // 仍在 `runtime/interpreters/` 下，`check-layers` 认这个前缀；切文件不等于多一层。
 import type { Box } from '../../contract/types.ts';
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
+import type { ShapeTextureOf } from './fig-texture.ts';
 import { orderedPartsOf } from './layers.ts';
 import { addPartOf } from './fig-part-add.ts';
 import type { Pose } from './fig-frames.ts';
@@ -30,6 +31,7 @@ import { partAlphaOf, styleOf } from './fig-part-style.ts';
 import { pruneGroupsOf } from './layer-groups.ts';
 import round4 from '../round.ts';
 import { refitWts, trimDroppedWts, subdivideWts, insertPointWts } from './fig-weight-trim.ts';
+import { triangulatePartOf } from './fig-tri.ts';
 
 /** 每个部件的世界 AABB（骨链变换 + 部件自转后的外接盒）。 */
 export function partBoxesOf(
@@ -142,6 +144,8 @@ export type PartEdit =
   | { readonly k: 'faceDissolve'; readonly part: string; readonly faces: readonly number[] }
   /** 拆面（M1-09，draw `splitFacesOf`）：选中面复制成新部件，源部件消融这几面。 */
   | { readonly k: 'faceSplit'; readonly part: string; readonly faces: readonly number[] }
+  /** 三角化：把面 / 网格边界直接烘成真三角面（points 追加内部点，faces 变成多个三角面）；`from` 是实时会话基准。 */
+  | { readonly k: 'triangulate'; readonly part: string; readonly density: number; readonly from?: ShapePaint }
   /**
    * 调画法（draw 实例属性坞的 填色 / 描边 / 线宽 / 平滑）：`null` = 删掉这一项、回到默认。
    * `tension` 只在有显式点集时成立（schema 同一条线）；线宽必须有限非负。
@@ -153,9 +157,11 @@ export type PartEdit =
       readonly stroke?: string | null;
       readonly lineWidth?: number | null;
       readonly tension?: number | null;
+      /** 静息纹理：传对象 = 设置 / 替换，`null` = 清除。 */
+      readonly texture?: ShapeTextureOf | null;
     }
   /** 新建一块矩形几何（四角四点 + 一个面）；`bone` 空 = 不挂骨，`layer` 空 = 当前默认层。 */
-  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number; readonly rot?: number; readonly pivot?: readonly [number, number] }
+  | { readonly k: 'partAdd'; readonly id: string; readonly box: Box; readonly bone: string | null; readonly layer?: string; readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[] }[]; readonly wires?: readonly (readonly [number, number])[]; readonly name?: string; readonly fill?: string | null; readonly stroke?: string | null; readonly tension?: number; readonly rot?: number; readonly pivot?: readonly [number, number]; readonly texture?: ShapeTextureOf }
   /** 改别名；空串 = 删掉别名、显示退回 id（与骨名同一条）。 */
   | { readonly k: 'rename'; readonly part: string; readonly name: string | null }
   /**
@@ -196,6 +202,12 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
   if (edit.k === 'weights') return setWeightsOf(proto, edit);
   if (edit.k === 'weightsAll') return edit.edits.reduce((out, item) => setWeightsOf(out, item), proto);
   if (edit.k === 'weightsReset') return resetWeightsOf(proto);
+  if (edit.k === 'triangulate') {
+    const index = proto.parts.findIndex((part) => part.id === edit.part);
+    if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);
+    const next = triangulatePartOf(proto.parts[index]!, edit.density, edit.from);
+    return { ...proto, parts: proto.parts.map((part, i) => (i === index ? next : part)) };
+  }
   if (edit.k === 'style') return styleOf(proto, edit);
   if (edit.k === 'edgeFillet' || edit.k === 'faceFillet') return filletOf(proto, edit);
   if (edit.k === 'faceSplit') return splitFacesOf(proto, edit.part, edit.faces).proto;
@@ -248,7 +260,6 @@ export function editPartOf(proto: FigProto, edit: PartEdit): FigProto {
 }
 
 type ShapePaint = Extract<Part['paint'], { type: 'shape' }>;
-/** 改别名：只动 `name`，不碰 id（`part.bone`、撤销、测试都按 id 引用）。 */
 function renameOf(proto: FigProto, edit: Extract<PartEdit, { k: 'rename' }>): FigProto {
   const index = proto.parts.findIndex((part) => part.id === edit.part);
   if (index < 0) throw new Error(`原型里没有部件 "${edit.part}"`);

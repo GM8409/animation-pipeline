@@ -16,6 +16,7 @@ import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
 import type { PaintRefHandle } from '../hooks/usePaintRef.ts';
 import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
+import type { CanvasViewSnapshot } from '../ops/paint-ref-texture.ts';
 
 export type PaintStageProps = {
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
@@ -23,6 +24,8 @@ export type PaintStageProps = {
   readonly onNewProto?: () => void;
   readonly width: number;
   readonly height: number;
+  /** 画布每帧回填的视角快照（参考图抠纹理时把世界盒换算成图像像素）。 */
+  readonly sharedViewRef?: { current: CanvasViewSnapshot | null };
   readonly bone: string | null;
   readonly selBones?: readonly string[];
   /** 骨架显隐（draw 的 `sk.visible`）：false 时画布不画骨架、不拾取骨；缺省 = 显示。 */
@@ -121,6 +124,9 @@ export type PaintStageProps = {
   readonly onReorder?: (parts: readonly string[], where: 'top' | 'bottom') => Promise<boolean>;
   readonly onDuplicate?: (parts: readonly string[], mirror: boolean) => Promise<readonly string[]>;
   readonly onDeleteSelected?: () => void;
-  /** 参考图（M3-09）：画布底图 + 定标点击。 */
+  /** 参考图（M3-09）：画布底图 + 参考图层框定 / 平移 / 拖角。 */
   readonly refs?: PaintRefHandle | null;
+  readonly onRefPlace?: (box: Box) => void;
+  readonly onRefBox?: (layerId: string, box: Box) => void;
+  readonly onPickRefLayer?: (layerId: string) => void;
 };

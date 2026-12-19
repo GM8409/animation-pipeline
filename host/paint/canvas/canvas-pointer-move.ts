@@ -13,6 +13,7 @@ import { hitPoint, movedPoints } from './paint-points.ts';
 import { superHitOf } from './paint-super-pick.ts';
 import { poseAfterDrag, solvePoseTo } from '../ops/paint-pose.ts';
 import { cursorOf } from './canvas-pointer-ctx.ts';
+import { refPointerMove } from './canvas-pointer-ref.ts';
 import type { CanvasPointerEv as Ev, DragRefs, PointerCtx } from './canvas-pointer-ctx.ts';
 
 const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
@@ -78,6 +79,7 @@ export function canvasMoveA(ctx: PointerCtx, event: Ev): boolean {
     repaint();
     return true;
   }
+  if (refPointerMove(ctx, event)) return true;
   // 引力场开着：记光标 CSS px，给场景画半径圈（draw 的 drawField）。
   if (fieldOn && edit) {
     const el = io.canvasRef.current;
@@ -173,13 +175,19 @@ function movePoseOrBuffer(
   const poseDrag = poseDragRef.current;
   if (poseDrag !== null) {
     if (point === null) return true;
-    if (poseDrag.ik && ikRef.current !== null) {
-      const next = solvePoseTo(proto, poseRef.current, ikRef.current, point);
+    const currentPose = refs.posePreviewRef.current ?? poseRef.current;
+    const next = poseDrag.ik && ikRef.current !== null
+      ? solvePoseTo(proto, currentPose, ikRef.current, point)
+      : { ...currentPose, [poseDrag.bone]: poseAfterDrag(poseDrag.p0, poseDrag.a0, angleAt(poseDrag.joint, point)) };
+    refs.posePreviewRef.current = next;
+    // 画布按帧吃本地替身直接重绘；姿态坞数值 / props.pose 每 100ms 同步一次、松手提交最终值，
+    // 避免 pointermove 高频触发整棵 PaintArea 重渲（这是姿态拖动卡顿的头号热点）。
+    const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+    if (now - refs.poseSyncRef.current >= 100) {
+      refs.poseSyncRef.current = now;
       refs.onPoseRef.current(poseDrag.bone, next);
-      return true;
     }
-    const next = poseAfterDrag(poseDrag.p0, poseDrag.a0, angleAt(poseDrag.joint, point));
-    refs.onPoseRef.current(poseDrag.bone, { ...poseRef.current, [poseDrag.bone]: next });
+    repaint();
     return true;
   }
   const fieldPoints = field.move(fieldPx);

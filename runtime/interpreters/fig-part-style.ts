@@ -34,6 +34,13 @@ export function styleOf(proto: FigProto, edit: Extract<PartEdit, { k: 'style' }>
       throw new Error(`平滑强度必须在 0–1.6，收到 ${edit.tension}`);
     } else paint.tension = edit.tension;
   }
+  if (edit.texture !== undefined) {
+    if (edit.texture === null) delete paint.texture;
+    else {
+      if (edit.texture.rect.w <= 0 || edit.texture.rect.h <= 0) throw new Error('纹理贴图矩形宽高必须为正');
+      paint.texture = edit.texture;
+    }
+  }
   if (paint.tension !== undefined && paint.points === undefined) {
     throw new Error(`部件 "${edit.part}" 没有显式点集：平滑只对点集成立`);
   }

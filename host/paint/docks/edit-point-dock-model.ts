@@ -80,6 +80,15 @@ export type EditPointDockProps = {
   readonly onDissolveFace?: () => void;
   /** 拆出选中面（draw「拆出选中面」）：面连同点复制成新部件，源部件消融这几面。 */
   readonly onSplitFace?: () => void;
+  /** 面能力 · 参考图纹理：当前件已有静息纹理；refReady 决定提取入口是否可点。 */
+  readonly texture?: Shape['texture'] | null;
+  readonly refReady?: boolean;
+  readonly onExtractTexture?: () => void;
+  readonly onClearTexture?: () => void;
+  /** 面 · 三角化：按 density 生成 / 重建三角面；`from` 是进入面板时的基准。 */
+  readonly onTriangulateLive?: (density: number, from?: Shape) => Promise<boolean> | void;
+  readonly onTriangulateEnd?: () => void;
+  readonly onTriangulateCancel?: () => void;
 };
 
 /** 几何指纹（点集 + 环 + 线，坐标收 4 位）：判断实时会话是否还在同一份几何上。 */

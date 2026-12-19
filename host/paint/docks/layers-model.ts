@@ -6,8 +6,18 @@ import { partsOfLayer } from '../../../runtime/interpreters/layers.ts';
 import type { SceneState } from '../../scene-store.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
 import type { Part } from '../../../contract/fig-types.ts';
+import type { RefLayerData } from '../../../contract/schema/fig-layer.ts';
+import { isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 
-export type Layer = { readonly id: string; readonly name?: string; readonly visible?: boolean; readonly locked?: boolean; readonly opacity?: number };
+export type Layer = {
+  readonly id: string;
+  readonly name?: string;
+  readonly visible?: boolean;
+  readonly locked?: boolean;
+  readonly opacity?: number;
+  readonly kind?: 'paint' | 'ref';
+  readonly ref?: RefLayerData;
+};
 
 export interface PartRow {
   readonly id: string;
@@ -98,6 +108,7 @@ export function skeletonRootOf(bones: readonly { readonly id: string; readonly p
 /** 「迁入」不可用的原因（空串 = 可用）。 */
 export function pullReasonOf(mode: string, layers: readonly Layer[], active: Layer | null): string {
   if (mode !== 'object') return '迁入实例只在对象模式可用（先回对象）';
+  if (active !== null && isRefLayer(active)) return '参考图层只放图片，不能迁入实例';
   if (layers.length <= 1) return '只有一层：没有可迁入的目标';
   if (active === null) return '先选一层';
   if ((active.locked ?? false) === true) return '当前图层已锁定，先解锁';

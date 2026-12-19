@@ -14,6 +14,7 @@ import type { RotateEdit } from './paint-canvas-rotate.ts';
 import type { ScaleEdit } from './paint-canvas-scale.ts';
 import type { RigSim } from '../../../runtime/interpreters/fig-rig.ts';
 import type { PaintRefView } from './paint-ref-types.ts';
+import type { CanvasViewSnapshot } from '../ops/paint-ref-texture.ts';
 
 type FigProto = CanvasProto;
 
@@ -22,6 +23,8 @@ export interface PaintCanvasProps {
   /** 这份素材的路径：换素材时它是唯一稳定的身份（`proto` 本身没有 id，`kind` 也不区分素材）。 */
   readonly sceneKey?: string;
   readonly width: number;
+  /** 画布每帧回填的视角快照（参考图抠纹理用）。 */
+  readonly sharedViewRef?: { current: CanvasViewSnapshot | null };
   /** 当前视图缩放回填（M3-08 方向键：1px 步长是屏幕像素，要除以它）。 */
   readonly scaleRef?: { current: number };
   readonly height: number;
@@ -144,8 +147,14 @@ export interface PaintCanvasProps {
   readonly onFieldPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 手绘预览块（未完成的本批笔迹）：只参与绘制，不参与命中 / 量盒。 */
   readonly previewPart?: Part | null;
-  /** 参考图（M3-09）：底图 + 定标点击；cal 非空时画布第一件事就是把它吃掉。 */
+  /** 参考图（M3-09 → 参考图层）：底图 + 选中框 / 待定框定；交互回调在下面。 */
   readonly refView?: PaintRefView | null;
+  /** 待定参考图在画布拖出虚线框：抬手交出世界框（由宿主落成 layerAddRef）。 */
+  readonly onRefPlace?: (box: Box) => void;
+  /** 解锁的参考图层拖框 / 拖角抬手：交出新的世界框（由宿主写 refBox）。 */
+  readonly onRefBox?: (layerId: string, box: Box) => void;
+  /** 对象态点到解锁的参考图层框：把当前层切到它（下一步才能拖动 / 缩放）。 */
+  readonly onPickRefLayer?: (layerId: string) => void;
   /** 拖点抬手：整份点集一次落盘，按 `part` 找部件。 */
   readonly onPoints?: (part: string, points: readonly (readonly [number, number])[]) => void;
   /** 编辑态双击边：在边的中点加一个点（拓扑重排交给运行时）。 */

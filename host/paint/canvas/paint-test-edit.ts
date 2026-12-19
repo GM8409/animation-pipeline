@@ -80,7 +80,8 @@ export function emptyEditView(part: string | null, editSub: string): PaintEditVi
  *   面 = editSub === 'face' 且 index 在 options.faces 中。
  */
 export function editViewOf(handles: EditHandlesView, source: EditViewSource, cam: Viewport): PaintEditView {
-  const points = handles.points ?? [];
+  const raw = handles.points ?? [];
+  const points = raw.map((point, index) => ({ point, index }));
   const edgeSet = new Set<string>();
   if (source.editSub === 'edge' && source.edges !== null) {
     for (const [a, b] of source.edges) {
@@ -93,7 +94,7 @@ export function editViewOf(handles: EditHandlesView, source: EditViewSource, cam
     part: source.part,
     editSub: source.editSub,
     shown: points.length > 0,
-    points: points.map((point, index) => ({
+    points: points.map(({ point, index }) => ({
       index,
       x: point.x,
       y: point.y,

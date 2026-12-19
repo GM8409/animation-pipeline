@@ -117,6 +117,23 @@ export interface PaintLabIk {
   readonly enabled: boolean;
 }
 
+/** 图层快照（含参考图层）：测试 / agent 直接断言层序、锁定、框，不靠猜 DOM。 */
+export interface PaintLabRef {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'paint' | 'ref';
+  readonly visible: boolean;
+  readonly locked: boolean;
+  readonly opacity: number;
+  readonly parts: number;
+  readonly active: boolean;
+  readonly src: string | null;
+  readonly fileName: string | null;
+  readonly w: number | null;
+  readonly h: number | null;
+  readonly box: Box | null;
+}
+
 export interface PaintLab {
   /** 一眼看全当前状态（脚本的断言都从这里读，不再去 DOM 里猜）。 */
   readonly state: () => PaintLabState;
@@ -124,6 +141,14 @@ export interface PaintLab {
   readonly editView: () => PaintEditView | null;
   /** 当前素材的部件表。 */
   readonly parts: () => readonly PaintLabPart[];
+  /** 当前素材的图层表（底→顶；参考图层带 src / box / 文件名）。 */
+  readonly refs: () => readonly PaintLabRef[];
+  /** 等待画布框定的待放参考图（没有 = null）。 */
+  readonly refPending: () => { readonly name: string; readonly w: number; readonly h: number } | null;
+  /** 把待放参考图按给定世界框落成参考图层（与画布拖虚线框同一条 layerAddRef 链）；返回新层 id。 */
+  readonly refPlace: (box: Box) => Promise<string | null>;
+  /** 改参考图层的世界框（与画布拖框 / 拖角同一条 refBox 链）；返回是否写盘成功。 */
+  readonly refBox: (layerId: string, box: Box) => Promise<boolean>;
   /** 直接选中一块（不点画布）；传 null = 清空选择。 */
   readonly select: (partId: string | null) => boolean;
   /** 直接选中一根骨（不点画布）；传 null = 清空选择。 */

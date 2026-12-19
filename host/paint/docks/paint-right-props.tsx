@@ -66,6 +66,10 @@ function docksBaseProps(paint: PaintState): PaintDocksBase {
   const { scene, policy, part, layer, skeleton, edit, editSub, skeletonTab, setSkeletonTab, setEditSub, pose, ik, ikOn, setIkChain, clearIk, toggleIk, weight, actions, refs, log, resetPose, selBones, toggleBind, toggleRelBind } = paint;
   const { found, tree, node } = scene;
   return {
+    refReady: paint.refReady,
+    partTexture: paint.partTexture(part),
+    onExtractTexture: (id) => { void paint.extractPartTexture(id); },
+    onClearTexture: (id) => paint.clearPartTexture(id),
     found,
     node,
     tree,

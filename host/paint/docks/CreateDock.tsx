@@ -23,29 +23,30 @@ function Options({
   tool,
   opts,
   onOpt,
+  refReady,
 }: {
   readonly tool: PaintCreateTool;
   readonly opts: CreateOptions;
   readonly onOpt: (next: CreateOptions) => void;
+  readonly refReady: boolean;
 }) {
-  if (tool === 'circle') {
-    return (
-      <label className="row">
-        <span className="note">顶点数</span>
-        <input
-          type="number"
-          data-testid="paint-opt-verts"
-          min={3}
-          max={512}
-          value={opts.verts ?? 24}
-          onChange={(event) => onOpt({ verts: Math.min(512, Math.max(3, Number(event.target.value))) })}
-        />
-      </label>
-    );
-  }
   if (tool === 'bone') return null;
+  const closed = tool === 'rect' || tool === 'circle' || tool === 'poly';
   return (
     <>
+      {tool === 'circle' ? (
+        <label className="row">
+          <span className="note">顶点数</span>
+          <input
+            type="number"
+            data-testid="paint-opt-verts"
+            min={3}
+            max={512}
+            value={opts.verts ?? 24}
+            onChange={(event) => onOpt({ verts: Math.min(512, Math.max(3, Number(event.target.value))) })}
+          />
+        </label>
+      ) : null}
       {tool === 'rect' ? (
         <div className="row">
           <span>形状</span>
@@ -61,6 +62,19 @@ function Options({
       ) : null}
       {tool === 'poly' ? (
         <Check label="点吸附" testId="paint-opt-snap" checked={opts.snap !== false} onChange={(next) => onOpt({ snap: next })} />
+      ) : null}
+      {closed ? (
+        <label className="row" title={refReady ? '落件时按图形轮廓从当前参考图抠出纹理；之后蒙皮 / 手绘会随网格一起变形' : '先在「参考图」坞选择一张参考图'}>
+          <span>提取纹理</span>
+          <input
+            type="checkbox"
+            data-testid="paint-opt-ref-texture"
+            checked={refReady && opts.fromRef === true}
+            disabled={!refReady}
+            aria-label="从参考图提取纹理"
+            onChange={(event) => onOpt({ fromRef: event.currentTarget.checked })}
+          />
+        </label>
       ) : null}
       <Slider label="圆角" showLabel testId="paint-opt-fillet" value={opts.fillet ?? 0} min={0} max={50} format={(v) => `${v}%`} onInput={(fillet) => onOpt({ fillet })} />
       <Slider label="插值点" showLabel testId="paint-opt-segs" value={opts.segs ?? 4} min={0} max={32} format={(v) => `${v} 点`} onInput={(segs) => onOpt({ segs })} />
@@ -96,6 +110,7 @@ export function CreateDock({
   onCancel = () => undefined,
   shapeAction,
   boneAction,
+  refReady = false,
 }: {
   readonly createTool: PaintCreateTool | null;
   readonly createOpts?: CreateOptions;
@@ -109,6 +124,8 @@ export function CreateDock({
   readonly onCancel?: () => void;
   readonly shapeAction?: { readonly enabled: boolean; readonly reason: string };
   readonly boneAction?: { readonly enabled: boolean; readonly reason: string };
+  /** 当前工程参考图已加载：决定「从参考图提取纹理」是否能勾。 */
+  readonly refReady?: boolean;
 }) {
   // 2026-12-17 定的口径（用户手测）：
   //   1) 点「创建」不预选类型，坞里先只有「类型」一格；
@@ -145,7 +162,7 @@ export function CreateDock({
         <p className="note">选一个类型：矩形 / 圆形拖框，线 / 多边形逐点。</p>
       ) : (
         <>
-          {onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} /> : null}
+          {onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} refReady={refReady} /> : null}
           <div className="btns">
             <button type="button" data-testid="paint-create-done" disabled={!canAct} onClick={onFinish}>
               完成

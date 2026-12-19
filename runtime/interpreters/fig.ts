@@ -15,6 +15,8 @@ import { isLayerEdit, layerEditOf, layerIdOf, layersOf, orderedPartsOf } from '.
 import { DEG, framesOf, pivotOf } from './fig-frames.ts';
 import { partRigidOf, skinFramesOf, skinMeshOf } from './fig-skin.ts';
 import { paintFramePart } from './fig-paint.ts';
+import { shapeMeshOf } from './fig-shape.ts';
+import { paintTexturedMesh } from './fig-texture.ts';
 import { paintedProto } from './fig-palette.ts';
 import { addChainOf, addRootOf, bindPartOf, deleteBoneOf, dragOriginOf, dragTipOf, reparentAllOf, reparentOf, setAttrsOf } from './fig-struct.ts';
 import { bindChainOf, unbindBonesOf } from './fig-bind.ts';
@@ -260,7 +262,8 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     edit.k === 'edgePointsDelete' ||
     edit.k === 'edgeFillet' ||
     edit.k === 'faceFillet' ||
-    edit.k === 'holeCut'
+    edit.k === 'holeCut' ||
+    edit.k === 'triangulate'
   ) {
     return { proto: editPartOf(proto, edit), bone: edit.part };
   }
@@ -307,12 +310,25 @@ export function drawFig(
       const paint = part.paint;
       raster.save();
       if (alpha !== 1) raster.alpha(alpha);
-      raster.mesh(mesh.points, mesh.faces, mesh.wires, {
-        fill: paint.fill ?? '#000000',
-        stroke: paint.stroke,
-        // 样式描边是渲染口径：传屏幕 CSS px，不乘 unit、不跟世界/相机缩放走。
-        lineWidthPx: paint.lineWidth ?? 1,
-      });
+      const composited = paint.texture !== undefined || (paint.strokes?.length ?? 0) > 0;
+      if (!composited) {
+        raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+          fill: paint.fill ?? '#000000',
+          stroke: paint.stroke,
+          // 样式描边是渲染口径：传屏幕 CSS px，不乘 unit、不跟世界/相机缩放走。
+          lineWidthPx: paint.lineWidth ?? 1,
+        });
+      } else {
+        // 填色垫底 → 静息位图 + 蒙皮手绘按三角网变形盖上去 → 样式描边 / 线框压最上面。
+        const rest = shapeMeshOf(part);
+        raster.mesh(mesh.points, mesh.faces, [], { fill: paint.fill ?? '#000000' });
+        if (rest !== null) paintTexturedMesh(raster, part, rest.points, mesh.points, rest.faces, { includeStrokes: true }, rest.tris ?? mesh.tris);
+        raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+          fill: 'transparent',
+          stroke: paint.stroke,
+          lineWidthPx: paint.lineWidth ?? 1,
+        });
+      }
       raster.restore();
       continue;
     }

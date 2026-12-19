@@ -10,6 +10,7 @@ import { testPartCenterOf, testPartPointsOf } from './paint-test-part.ts';
 import { withBox, withPoints } from './paint-canvas-geom.ts';
 import { movedProto } from './paint-canvas-move.ts';
 import { drawPaintScene } from './paint-canvas-scene.ts';
+import type { TextureResolver } from '../../components/canvas/raster2d.ts';
 import type { usePaintCreate } from './paint-canvas-create.ts';
 import type { usePaintMarquee } from '../hooks/usePaintMarquee.ts';
 import type { usePaintMoveDrag } from '../hooks/usePaintMoveDrag.ts';
@@ -18,6 +19,7 @@ import type { usePaintScales } from '../hooks/usePaintScales.ts';
 import type { usePaintRig } from '../hooks/usePaintRig.ts';
 import type { CanvasIo, DragRefs } from './canvas-pointer-ctx.ts';
 import type { PaintCanvasProps } from './paint-canvas-props.ts';
+import { defaultPaintLayerIdOf, paintLayerIdOf } from '../../../runtime/interpreters/layer-kinds.ts';
 
 export interface PointerViews {
   readonly create: ReturnType<typeof usePaintCreate>;
@@ -34,11 +36,13 @@ export interface PointerViews {
   readonly overrideRef: DragRefs['overrideRef'];
   readonly resizeRef: DragRefs['resizeRef'];
   readonly pointPreviewRef: DragRefs['pointPreviewRef'];
+  readonly posePreviewRef: DragRefs['posePreviewRef'];
+  readonly refDragRef: DragRefs['refDragRef'];
 }
 
 export type PaintSceneIo = Pick<
   PaintCanvasProps,
-  | 'proto' | 'width' | 'height' | 'scaleRef' | 'bone' | 'selBones' | 'part' | 'parts' | 'showBones'
+  | 'proto' | 'width' | 'height' | 'scaleRef' | 'sharedViewRef' | 'bone' | 'selBones' | 'part' | 'parts' | 'showBones'
   | 'objectMode' | 'boneEdit' | 'weight' | 'tree' | 'poseMode' | 'pose' | 'edit' | 'editSub' | 'point'
   | 'point2' | 'points' | 'edges' | 'faces' | 'createTool' | 'pendingId' | 'showGrid' | 'showAxes' | 'superPick' | 'refView'
   | 'previewPart' | 'addMode' | 'bindPickMode' | 'fieldOn' | 'fieldR' | 'solid' | 'showOthers' | 'layer' | 'eraseActive' | 'eraserWidth'
@@ -46,17 +50,20 @@ export type PaintSceneIo = Pick<
   readonly version: number;
   readonly io: CanvasIo;
   readonly pointer: PointerViews;
+  /** 静息纹理位图解析器与加载版本（图片加载完后触发重绘）。 */
+  readonly textureOf?: TextureResolver;
+  readonly textureVersion?: number;
 };
 
 export function usePaintScene(v: PaintSceneIo): void {
-  const { proto, width, height, scaleRef, bone, selBones = [], part, parts = [], showBones,
+  const { proto, width, height, scaleRef, sharedViewRef, bone, selBones = [], part, parts = [], showBones,
     objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {},
     edit = false, editSub = 'point', point = null, point2 = null, points = [], edges = null, faces = [],
     createTool, pendingId = null, showGrid = true, showAxes = true, superPick = false, refView = null, previewPart = null,
     addMode = null, bindPickMode = null, fieldOn = false, fieldR = 14, solid = false, showOthers = true, layer = null,
-    eraseActive = false, eraserWidth, version, io, pointer } = v;
+    eraseActive = false, eraserWidth, version, io, pointer, textureOf, textureVersion = 0 } = v;
   const { canvasRef: ref, viewRef, fitRef, sticksRef, partsRef, repaint } = io;
-  const { create, rig, rotate, scales, dragMove, marquee, superHotRef, bindHotRef, weightAtRef, overrideRef, resizeRef, pointPreviewRef } = pointer;
+  const { create, rig, rotate, scales, dragMove, marquee, superHotRef, bindHotRef, weightAtRef, overrideRef, resizeRef, pointPreviewRef, posePreviewRef, refDragRef } = pointer;
   /** 上一次算 fit 的依据（素材 id + 画布 CSS 尺寸）；换了才重算，见下面那段注释。 */
   const fitKeyRef = useRef<string | null>(null);
 
@@ -77,6 +84,8 @@ export function usePaintScene(v: PaintSceneIo): void {
     const resize = resizeRef.current;
     const moveDrag = dragMove.moveRef.current;
     const pointPreview = pointPreviewRef.current;
+    // 姿态拖动每帧只走本地替身：props.pose 由节流的同步 / 抬手提交更新，画布不必陪着整页重渲。
+    const livePose = posePreviewRef.current ?? pose;
     const angled = over === null ? proto : over.proto !== undefined ? over.proto : withAng(proto, over.bone, over.ang ?? 0);
     const shaped = resize === null ? angled : withBox(angled, resize.part, resize.box);
     const dragged = moveDrag === null || !moveDrag.changed ? shaped : movedProto(shaped, moveDrag);
@@ -85,7 +94,7 @@ export function usePaintScene(v: PaintSceneIo): void {
     const view = rig.previewRef.current ?? scales.previewRef.current ?? rotate.previewRef.current ?? shapedView;
     // 「其他图层」关掉后只画当前层：绘制与命中都从过滤后的 parts 出（其它层既看不见也点不到）。
     const visibleView = !showOthers && layer !== null
-      ? { ...view, parts: view.parts.filter((item) => (item.layer ?? view.layers[0]?.id) === layer) }
+      ? { ...view, parts: view.parts.filter((item) => (item.layer ?? defaultPaintLayerIdOf(view)) === paintLayerIdOf(view, layer)) }
       : view;
     // 视角：draw 里 scale/cx/cy 是显式状态，只在「打开素材 / 点适配 / 进编辑」时改，
     // **从不跟着内容包围盒自动重算**。这里原来每帧 `fitOf(measureFig(view))`，
@@ -96,7 +105,7 @@ export function usePaintScene(v: PaintSceneIo): void {
     if (fitRef.current === null || fitKeyRef.current !== fitKey) {
       // 适配范围照 draw 的 `spaceBounds()`：对象 all / 编辑点线面 active / 编辑骨 tree / 骨架 bound。
       const scope = { edit, boneEdit, objectMode, bone, selBones, part };
-      fitRef.current = fitOf(fitBoxOf(visibleView, pose, scope), w, h);
+      fitRef.current = fitOf(fitBoxOf(visibleView, livePose, scope), w, h);
       fitKeyRef.current = fitKey;
     }
     const fit = fitRef.current;
@@ -105,10 +114,11 @@ export function usePaintScene(v: PaintSceneIo): void {
     exposePointsReader(testPartPointsOf(visibleView));
     exposeCreatePoints(null); // 本帧没画待定件顶点就清掉，别留上一帧的旧值
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
+    if (sharedViewRef !== undefined) sharedViewRef.current = { cam, width: w, height: h };
     exposeView(cam);
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
-      ctx, view: visibleView, pose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
+      ctx, view: visibleView, pose: livePose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
       edit, editSub, createTool, pendingId, part, parts, point, point2, points, edges, faces, bone, selBones,
       boneEdit, poseMode, weight, tree, restPoint: weightAtRef.current,
       superPick, bindPickMode, fieldOn, fieldR, solid,
@@ -118,6 +128,8 @@ export function usePaintScene(v: PaintSceneIo): void {
       superHot: superHotRef.current, bindHot: bindHotRef.current, marquee: marquee.marqueeRef.current,
       previewPart,
       refView,
+      refDrag: refDragRef.current,
+      textureOf,
       onCreatePoints: (pts) => exposeCreatePoints(pts),
       onEditView: (view) => exposeEditView(view),
       onFieldView: (view) => exposeFieldView(view),
@@ -126,5 +138,5 @@ export function usePaintScene(v: PaintSceneIo): void {
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
     exposeBones(drawn.sticks); // 只给实测脚本：骨段世界坐标（骨探测按它映射到画布像素）
-  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, points, edges, faces, version, addMode, showGrid, showAxes, createTool, pendingId, pose, boneEdit, weight, tree, superPick, bindPickMode, fieldOn, fieldR, solid, showOthers, layer, scaleRef, refView, eraseActive, eraserWidth, repaint]);
+  }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, points, edges, faces, version, addMode, showGrid, showAxes, createTool, pendingId, pose, boneEdit, weight, tree, superPick, bindPickMode, fieldOn, fieldR, solid, showOthers, layer, scaleRef, refView, eraseActive, eraserWidth, repaint, textureOf, textureVersion]);
 }

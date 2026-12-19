@@ -210,8 +210,9 @@ function partActions(current: string | null, bones: ActionBones) {
     onRadius: (part: string, radius: number): void => {
       if (current !== null) void bones.edit(current, { k: 'radius', part, radius });
     },
-    onStyle: (part: string, style: { fill?: string | null; stroke?: string | null; lineWidth?: number | null; tension?: number | null }): void => {
-      if (current !== null) void bones.edit(current, { k: 'style', part, ...style });
+    onStyle: (part: string, style: { fill?: string | null; stroke?: string | null; lineWidth?: number | null; tension?: number | null; texture?: ShapePaint['texture'] | null }): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      return bones.edit(current, { k: 'style', part, ...style });
     },
     onRename: (part: string, name: string | null): void => {
       if (current !== null) void bones.edit(current, { k: 'rename', part, name });
@@ -271,6 +272,25 @@ function partActions(current: string | null, bones: ActionBones) {
     ...deleteActions(current, bones),
     /** 边圆角（M1-05）/ 面圆角（M1-06）与「应用」：见 `filletActions`。 */
     ...filletActions(current, bones),
+    /** 三角化：密度拖动同一会话只占一步撤销，应用 / 取消结束会话。 */
+    ...triActions(current, bones),
+  };
+}
+
+/** 三角化动作：从 `from` 基准重算（改密度不叠点），实时会话签名按部件。 */
+function triActions(current: string | null, bones: ActionBones) {
+  return {
+    onTriangulateLive: (part: string, density: number, from?: ShapePaint): Promise<boolean> => {
+      if (current === null) return Promise.resolve(false);
+      const change: BoneEdit = { k: 'triangulate', part, density, ...(from === undefined ? {} : { from }) };
+      return (bones.editLive ?? bones.edit)(current, change, `tri:${part}`);
+    },
+    onTriangulateEnd: (): void => {
+      bones.endLive?.();
+    },
+    onTriangulateCancel: (): void => {
+      bones.cancelLive?.();
+    },
   };
 }
 

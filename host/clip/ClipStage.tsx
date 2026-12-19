@@ -37,6 +37,8 @@ import {
 } from '../app/core-edit.ts';
 import { poseAfterLocalDrag, solvePoseTo } from '../../runtime/pose.ts';
 import { CanvasHost } from '../components/canvas/CanvasHost.tsx';
+import type { WriterTarget } from '../store/dispatch.ts';
+import { useProtoTextures } from './hooks/useProtoTextures.ts';
 import {
   cameraHasKeyAt,
   cameraPendingAt,
@@ -74,6 +76,7 @@ export interface StageFocus {
 export interface ClipStageProps {
   readonly project: Project;
   readonly prototypes: readonly Prototype[];
+  readonly target: WriterTarget | null;
   readonly clip: ClipCore;
   readonly t: number;
   readonly selectedId: string | null;
@@ -397,6 +400,7 @@ const drawMaterialPlaceholder = (
 export function ClipStage({
   project,
   prototypes,
+  target,
   clip,
   t,
   selectedId,
@@ -440,6 +444,7 @@ export function ClipStage({
   }, []);
 
   const byKind = useMemo(() => new Map(prototypes.map((proto) => [proto.kind, proto] as const)), [prototypes]);
+  const textures = useProtoTextures(prototypes, target);
   const instanceById = useMemo(() => new Map(clip.instances.map((instance) => [instance.id, instance] as const)), [clip]);
   const states = useMemo(() => {
     const evaluated = evaluateClipCore(clip, t);
@@ -1371,7 +1376,13 @@ export function ClipStage({
       onContextMenu={(event) => event.preventDefault()}
     >
       {size.w > 0 && size.h > 0 ? (
-        <CanvasHost width={size.w} height={size.h} paint={paint} paintToken={tickRef.current} />
+        <CanvasHost
+          width={size.w}
+          height={size.h}
+          paint={paint}
+          paintToken={tickRef.current}
+          resolveTexture={textures.resolve}
+        />
       ) : null}
       <div className="clip-stage-badge">
         <span>

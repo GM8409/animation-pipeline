@@ -5,6 +5,7 @@
 import type { Raster } from '../../contract/types.ts';
 import type { Part } from '../../contract/schema/fig.ts';
 import { shapeMeshOf } from './fig-shape.ts';
+import { paintTexturedMesh } from './fig-texture.ts';
 import { layoutText } from './text-layout.ts';
 
 const isWide = (ch: string): boolean => {
@@ -120,11 +121,22 @@ export function paintFramePart(part: Part, raster: Raster, label: string | undef
       if (paint.path === undefined) {
         const mesh = shapeMeshOf(part);
         if (mesh !== null) {
-          raster.mesh(mesh.points, mesh.faces, mesh.wires, {
-            fill: paint.fill ?? '#000000',
-            stroke: paint.stroke,
-            lineWidthPx: paint.lineWidth ?? 1,
-          });
+          if (paint.texture === undefined) {
+            raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+              fill: paint.fill ?? '#000000',
+              stroke: paint.stroke,
+              lineWidthPx: paint.lineWidth ?? 1,
+            });
+          } else {
+            // 位图纹理先压在填色上，再补样式描边 / 线框；手绘笔迹仍在下面单独按矢量画。
+            raster.mesh(mesh.points, mesh.faces, mesh.wires, { fill: paint.fill ?? '#000000' });
+            paintTexturedMesh(raster, part, mesh.points, mesh.points, mesh.faces, { includeStrokes: false }, mesh.tris);
+            raster.mesh(mesh.points, mesh.faces, mesh.wires, {
+              fill: 'transparent',
+              stroke: paint.stroke,
+              lineWidthPx: paint.lineWidth ?? 1,
+            });
+          }
         }
       } else {
         raster.path(paint.path, { fill: paint.fill, stroke: paint.stroke, lineWidthPx: paint.lineWidth ?? 1 });

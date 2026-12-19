@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { partBindsOf } from '../../../runtime/bones.ts';
 import { layersOf, partsOfLayer } from '../../../runtime/interpreters/layers.ts';
+import { defaultPaintLayerIdOf, isRefLayer, paintLayersOf } from '../../../runtime/interpreters/layer-kinds.ts';
 import { paintLayerActions } from '../ops/paint-policy.ts';
 import { findProto } from '../../lookup.ts';
 import { LayerRow } from './LayerRow.tsx';
@@ -33,10 +34,17 @@ export function PaintLayers(props: PaintLayersProps) {
   const skelShown = skeletonRowShown(bones.length, query);
   const rootBone = skeletonRootOf(bones);
   const shownCount = shown.length + (skelShown ? 1 : 0);
-  const active = props.layer ?? layers[0]?.id ?? null;
+  const chosen = props.layer !== null && layers.some((item) => item.id === props.layer) ? props.layer : null;
+  const active = chosen ?? defaultPaintLayerIdOf(proto ?? { layers: [] });
   const activeIndex = layers.findIndex((layer) => layer.id === active);
   const activeLayer = layers.find((item) => item.id === active) ?? null;
-  const layerActions = paintLayerActions({ hasProject: proto !== null, layerCount: layers.length, hasActiveLayer: active !== null });
+  const layerActions = paintLayerActions({
+    hasProject: proto !== null,
+    layerCount: layers.length,
+    paintLayerCount: proto === null ? 0 : paintLayersOf(proto).length,
+    activeIsRef: isRefLayer(activeLayer),
+    hasActiveLayer: active !== null,
+  });
   const pullReason = pullReasonOf(mode, layers, activeLayer);
   return (
     <>
