@@ -388,3 +388,17 @@
   - 浏览器实测：对象态列表 4 行中文短词 + 色块正确；切图层 rail 后左栏 4 行一致；逐个点选矩形 / 多边形 / 手绘 / 文字，右侧面板分别出现形状字段、点状态「4 点 · 2 面 · 0 线」、手绘说明、纯公共壳；console error 0。
 - **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍是形状内部守卫，不读注册表；`fig-part-rotate` / `fig-stroke-*` 错误文案里的 `paint.type`；`fig.ts` 的 media 加载拦截；`contract/schema/fig.ts` 保持只允许 `contract/` 与 `runtime/interpreters/` 读取。
 - **后续小清理（2026-12-20）**：`host/paint/ops/paint-pending.ts`、`host/paint/hooks/usePaintPull.ts`、`host/paint/hooks/usePaintIk.ts` 的 `FigProto` 类型导入从引擎私有 `contract/schema/fig.ts` 改走 `contract/fig-types.ts` 只读类型窗口，host 读引擎私有区清零；`check-layers` 16→13（剩 12 条 `host/clip/*.tsx` 白名单与 1 条 `writer/proto-code.mjs` 旧账），两套 `tsc --noEmit` 通过。
+
+## 10. 碎片文件整合试点（2026-12-21）
+
+- **背景**：paint 文件级超线已清零，但 204 个 TS/TSX 文件中位数只有 75 行，大量 10–40 行的壳/参数打包文件；函数债仍在。本轮不继续拆文件，先做小范围合并试点。
+- **合并 7 个小文件，不新建文件**：
+  - `hooks/usePaintWeightFor.ts` → 删除纯参数打包层，`use-paint-edit-tools.ts` 直接调用 `usePaintWeight(options)`；`usePaintState` 对应改传 `PaintWeightOptions` 对象。
+  - `hooks/usePaintUndo.ts` → 并入 `hooks/usePaintHistory.ts`（撤销/重做同域）。
+  - `hooks/usePaintPreview.ts`、`hooks/paint-display.ts` → 收进 `hooks/usePaintState.ts`（页面会话归属）；`PaintPreviewHandle` 类型移到 `ops/paint-live-edit.ts`，去掉 ops 反向引用 hooks 类型的依赖。
+  - `docks/weight-dock-model.ts` → 并入 `docks/PaintWeightDock.tsx`（唯一消费者）。
+  - `docks/dock-close.ts` → 并入 `PaintShell.tsx`（仅 PaintShell 使用）。
+  - `canvas/PaintStageCanvas.tsx` → 并回 `canvas/PaintStage.tsx`（仅 PaintStage 使用）。
+- **效果**：paint TS/TSX **204 → 197**，中位数 75 → 78 行，最大文件仍为 `usePaintWeight.ts` 371 行；`usePaintState.ts` 298 行、`PaintShell.tsx` 248 行、`PaintStage.tsx` 81 行，均未超 400；`debt.json` 冻结债不变（文件 11 / 导出 12 / 函数 39）。
+- **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为烟测 3 文件 9 条通过（首轮 `test_create_rect` 出现“part 已更、docks 尚未展开”的竞态断言失败，单跑与整套串行复跑均通过）。
+- **下一步**：观察本次合并后的导航手感；若可接受，再决定扩到 hooks/docks 其余小件，或转去处理 18 条 paint 函数债（先 `usePaintState` / `EditPointDock` / `PaintArea`）。
