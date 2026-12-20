@@ -26,7 +26,7 @@
         "runtime/interpreters/fig-shape.ts": 407,
         "runtime/interpreters/fig.ts": 405,
         "host/app/core-edit.ts": 687,
-        "host/clip/ClipInspector.tsx": 1136,
+        "host/clip/ClipInspector.tsx": 1029,
         "host/clip/ClipPanel.tsx": 506,
         "host/clip/ClipShell.tsx": 1391,
         "host/clip/ClipStage.tsx": 1125,
