@@ -1,304 +1,172 @@
 #!/usr/bin/env node
 // B0c · 尺寸门禁（arch-6 ②）：单文件 400 行 / 单函数 80 行 / 单文件导出 8 个
 //
-// 实现口径（按 R18 的教训）：先"掩码"（把字符串、模板、注释的内容涂成空格，保留换行），
-// 再按括号配对算函数体。行首正则会把函数体内的嵌套函数当顶层——那种错会让门禁报假绿。
-//
-// 导出只数**值**导出：`export type` / `export interface` 不算（J4：一个文件只导出一个类型不是债）。
-// `index.ts` 这种"只有 export ... from、没有逻辑"的 barrel 豁免条数，判据写死在本文件里。
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// 扫描（掩码 / 函数体区间 / 导出口径）在 size-scan.mjs；本文件管"阈值判定 + 债表额度 + 自检"。
+// 债表 debt.json 里按三类各记一份「冻结账」：只许降不许涨，修回线内必须同步下调名单。
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  CONFIG,
+  countExports,
+  functionBlocks,
+  isBarrel,
+  mask,
+  overlongFunctions,
+  sizeSnapshot,
+  walk,
+} from './size-scan.mjs';
 
+export { overlongFunctions, sizeSnapshot } from './size-scan.mjs';
+
+const LIMITS = CONFIG.limits;
+const DIRS = CONFIG.dirs;
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const LIMITS = { fileLines: 400, functionLines: 80, exports: 8 };
-const DIRS = ['contract', 'runtime', 'writer', 'host', 'tools'];
-const EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
-const SKIP = new Set(['node_modules', 'dist', '.git', 'tests', 'projects']);
 
-function walk(dir, out = []) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const entry of entries) {
-    const abs = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP.has(entry.name)) walk(abs, out);
-      continue;
-    }
-    if (EXTENSIONS.has(path.extname(entry.name))) out.push(abs);
-  }
-  return out;
+/** 债表查一项：不在名单（或无债表）返回 none；名单内没记数返回 uncapped；记了数返回 capped。 */
+function quotaState(map, key) {
+  if (map === null || map === undefined || !map.has(key)) return { status: 'none' };
+  const cap = map instanceof Map ? map.get(key) : null;
+  return cap === null || cap === undefined ? { status: 'uncapped' } : { status: 'capped', cap };
 }
 
-/** 把字符串 / 模板 / 注释的内容涂成空格，保留换行与引号本身：括号计数只看代码。 */
-export function mask(src) {
-  let out = '';
-  let state = 'code';
-  const pushSpace = (c) => (c === '\n' ? '\n' : ' ');
-  for (let i = 0; i < src.length; i += 1) {
-    const c = src[i];
-    const n = src[i + 1];
-    if (state === 'code') {
-      if (c === '/' && n === '/') {
-        state = 'line';
-        out += '  ';
-        i += 1;
-        continue;
-      }
-      if (c === '/' && n === '*') {
-        state = 'block';
-        out += '  ';
-        i += 1;
-        continue;
-      }
-      if (c === '"') state = 'double';
-      if (c === "'") state = 'single';
-      if (c === '`') state = 'template';
-      out += c;
-      continue;
-    }
-    if (state === 'line') {
-      if (c === '\n') state = 'code';
-      out += pushSpace(c);
-      continue;
-    }
-    if (state === 'block') {
-      if (c === '*' && n === '/') {
-        state = 'code';
-        out += '  ';
-        i += 1;
-        continue;
-      }
-      out += pushSpace(c);
-      continue;
-    }
-    if (c === '\\') {
-      out += '  ';
-      i += 1;
-      continue;
-    }
-    if ((state === 'single' && c === "'") || (state === 'double' && c === '"') || (state === 'template' && c === '`')) {
-      state = 'code';
-      out += c;
-      continue;
-    }
-    out += pushSpace(c);
-  }
-  return out;
+/** 老口径（Set / Map）只当 fn-over-80 名单；新口径是 { files, exports, functions } 三张账。 */
+function normalizeQuota(quota) {
+  if (quota === null) return null;
+  if (quota instanceof Set || quota instanceof Map) return { files: null, exports: null, functions: quota };
+  return quota;
 }
 
-const lineAt = (src, index) => src.slice(0, index).split('\n').length;
+function fileViolationOf(rel, lines, quota, seen, violations) {
+  if (lines <= LIMITS.fileLines) return;
+  seen.add(rel);
+  const q = quotaState(quota, rel);
+  if (q.status === 'uncapped') return;
+  if (q.status === 'capped' && lines <= q.cap) return;
+  if (q.status === 'capped') {
+    violations.push({
+      file: rel,
+      line: LIMITS.fileLines,
+      message: `文件从账上 ${q.cap} 行涨到 ${lines} 行（冻结档只许降不许涨）`,
+      fix: '把多出的行按职责搬到别的件里（或拆文件）；真要在 debt.json 里抬账，得写清为什么',
+    });
+    return;
+  }
+  violations.push({
+    file: rel,
+    line: LIMITS.fileLines,
+    message: `文件 ${lines} 行，超硬线 ${LIMITS.fileLines} 行 ${lines - LIMITS.fileLines} 行`,
+    fix: '按职责拆成两个文件：一个管"从哪读"，一个管"怎么产出"；拆完把两个都喂给测试，别拆出只有一行转调的空壳',
+  });
+}
 
-function bracePairs(masked) {
-  const stack = [];
-  const pairs = new Map();
-  for (let i = 0; i < masked.length; i += 1) {
-    if (masked[i] === '{') stack.push(i);
-    if (masked[i] === '}') {
-      const open = stack.pop();
-      if (open !== undefined) pairs.set(open, i);
+function exportViolationOf(rel, masked, quota, seen, violations) {
+  if (isBarrel(rel, masked)) return;
+  const exports = countExports(masked);
+  if (exports <= LIMITS.exports) return;
+  seen.add(rel);
+  const q = quotaState(quota, rel);
+  if (q.status === 'uncapped') return;
+  if (q.status === 'capped' && exports <= q.cap) return;
+  if (q.status === 'capped') {
+    violations.push({
+      file: rel,
+      line: 1,
+      message: `导出从账上 ${q.cap} 个涨到 ${exports} 个（冻结档只许降不许涨）`,
+      fix: '把只被本文件用的导出收成内部函数，或把新导出挂到更合适的模块；真要抬账就在 debt.json 写清为什么',
+    });
+    return;
+  }
+  violations.push({
+    file: rel,
+    line: 1,
+    message: `导出 ${exports} 个，超硬线 ${LIMITS.exports} 个`,
+    fix: '把只被本文件用的导出收成内部函数；确实要对外，按"数据面 / 操作面"拆成两个模块，别用一个文件当杂物间',
+  });
+}
+
+function fnViolationOf(rel, block, quota, seen, violations) {
+  const length = block.endLine - block.line + 1;
+  if (length <= LIMITS.functionLines) return;
+  const key = `${rel}::${block.name}`;
+  seen.add(key);
+  const q = quotaState(quota, key);
+  if (q.status === 'uncapped') return;
+  if (q.status === 'capped' && length <= q.cap) return;
+  if (q.status === 'capped') {
+    violations.push({
+      file: rel,
+      line: block.line,
+      message: `函数 ${block.name} 从账上 ${q.cap} 行涨到 ${length} 行（冻结档只许降不许涨）`,
+      fix: `要么把这 ${length - q.cap} 行搬到别的件里，要么在 debt.json 的 fn-over-80.sizes 里显式抬账（抬一次就要写清为什么）`,
+    });
+    return;
+  }
+  violations.push({
+    file: rel,
+    line: block.line,
+    message: `函数 ${block.name} 共 ${length} 行，超硬线 ${LIMITS.functionLines} 行`,
+    fix: '拆成"取数"与"落结果"两段：中间用显式变量交接，外层只剩调用；拆不动说明它同时在管两件事',
+  });
+}
+
+/** 名单里已经修回线内的条目要报"该下调"（降了不调 = 门禁变摆设）。 */
+function staleViolations(quotas, seen, violations) {
+  const add = (file, message, fix) => violations.push({ file, line: 1, message, fix });
+  if (quotas?.functions != null) {
+    for (const key of quotas.functions.keys()) {
+      if (seen.functions.has(key)) continue;
+      const [file, name] = key.split('::');
+      add(
+        file,
+        `「${name}」已不再超 80 行，但 debt.json 的 fn-over-80 名单里还有它`,
+        '把 debt.json 的 fn-over-80 名单删掉这一条、count 减 1——额度只能靠"H 下调"来兑现，不然门禁就成了摆设',
+      );
     }
   }
-  return pairs;
-}
-
-const FUNCTION_START =
-  /\bfunction\b\s*\*?\s*[A-Za-z_$][\w$]*\s*(?:<[^>()]*>)?\s*\(|\bfunction\b\s*\*?\s*\(|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g;
-
-/** 返回类型里还能继续写下去的字符：`{a} | {b}`、`Array<{a}>`、`({a}) => void` 之类。 */
-const TYPE_CONTINUES = new Set(['|', '&', ',', '[', '(', '.', '<', ':']);
-
-/**
- * 找**函数体**的左花括号。
- *
- * 旧的写法是 `masked.indexOf('{', match.index)`，会跳进参数解构或返回类型对象里：
- * `function figEdit(proto, edit): { proto: FigProto; bone: string } {` 的第一个 `{` 是返回类型，
- * 配对的 `}` 就在同一行，于是这个函数被算成 1 行——**假绿**（2026-12-14 拆 PaintCanvas 时才发现）。
- *
- * 现在按语法走：箭头函数在 `=>` 之后找；具名函数先配对参数括号，再跳过返回类型（可以是对象、
- * 泛型、联合），落在真正跟"语句块"位置的那个 `{`。返回 -1 表示"没找到带花括号的函数体"
- * （纯表达式体的箭头函数、只有声明没有实现的 overload），不参与行数统计。
- */
-function bodyOpenOf(masked, pairs, match) {
-  const skipSpace = (from) => {
-    let i = from;
-    while (i < masked.length && /\s/.test(masked[i])) i += 1;
-    return i;
-  };
-
-  if (match[0].trimEnd().endsWith('=>')) {
-    const at = skipSpace(match.index + match[0].length);
-    return masked[at] === '{' ? at : -1;
-  }
-
-  const paren = masked.indexOf('(', match.index);
-  if (paren === -1) return -1;
-  let depth = 0;
-  let close = -1;
-  for (let i = paren; i < masked.length; i += 1) {
-    if (masked[i] === '(') depth += 1;
-    else if (masked[i] === ')') {
-      depth -= 1;
-      if (depth === 0) {
-        close = i;
-        break;
-      }
+  if (quotas?.files != null) {
+    for (const rel of quotas.files.keys()) {
+      if (seen.files.has(rel)) continue;
+      add(rel, `「${rel}」已不再超 400 行，但 debt.json 的 file-over-400 名单里还有它`, '把 debt.json 的 file-over-400 名单删掉这一条、count 减 1——额度只能靠下调来兑现');
     }
   }
-  if (close === -1) return -1;
-
-  let at = skipSpace(close + 1);
-  for (let guard = 0; guard < 16; guard += 1) {
-    const candidate = masked.indexOf('{', at);
-    if (candidate === -1) return -1;
-    const end = pairs.get(candidate);
-    if (end === undefined) return -1;
-    const next = skipSpace(end + 1);
-    // 候选 `{...}` 后面跟 `{`：前者是返回类型，后者才是体（`): { a: string } {`）。
-    if (masked[next] === '{') return next;
-    // 后面跟 `|` / `&` / `<` 等：它还是类型的一部分，继续往后找。
-    if (TYPE_CONTINUES.has(masked[next])) {
-      at = next;
-      continue;
+  if (quotas?.exports != null) {
+    for (const rel of quotas.exports.keys()) {
+      if (seen.exports.has(rel)) continue;
+      add(rel, `「${rel}」的导出已降到 8 个以内，但 debt.json 的 exports-over-8 名单里还有它`, '把 debt.json 的 exports-over-8 名单删掉这一条、count 减 1——额度只能靠下调来兑现');
     }
-    return candidate;
   }
-  return -1;
-}
-
-function functionBlocks(masked) {
-  const pairs = bracePairs(masked);
-  const blocks = [];
-  for (const match of masked.matchAll(FUNCTION_START)) {
-    const bodyOpen = bodyOpenOf(masked, pairs, match);
-    if (bodyOpen === -1) continue;
-    const close = pairs.get(bodyOpen);
-    if (close === undefined) continue;
-    const name = (match[0].match(/[A-Za-z_$][\w$]*(?=\s*\()/) ?? ['(匿名)'])[0];
-    blocks.push({ start: match.index, line: lineAt(masked, match.index), endLine: lineAt(masked, close), name });
-  }
-  return blocks;
-}
-
-export function countExports(masked) {
-  let count = 0;
-  for (const match of masked.matchAll(/export\s+(type\s+)?\{([^}]*)\}/g)) {
-    if (match[1]) continue;
-    const names = match[2]
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && !s.startsWith('type '));
-    count += names.length;
-  }
-  const declarations = masked.match(/export\s+(?:async\s+)?(?:function|class|const|let|var|enum|default)\b/g);
-  count += declarations === null ? 0 : declarations.length;
-  return count;
-}
-
-/** barrel：文件名是 index.*，且只有 `export ... from` 转发，没有自己的声明。 */
-function isBarrel(file, masked) {
-  if (!/^index\.(ts|tsx|mjs|js)$/.test(path.basename(file))) return false;
-  return !/export\s+(?:async\s+)?(?:function|class|const|let|var|enum|default)\b/.test(masked);
 }
 
 /**
  * @param {string} [rootDir]
- * @param {Set<string> | Map<string, number | null> | null} [quota]
- *   债表认账的名单；null = 硬线，一个都不许超。
- *   - `Set`：老口径，只认名单、不管涨（已废弃，留着兼容测试）；
- *   - `Map`：新口径，`key → 账上行数`（null = 没记数，老条目）。涨过账上数就红——
- *     "冻结"必须是"不许再涨"，不然它就成了"免检"（`initProject` 89→93 就是这么过去的）。
+ * @param {Set<string> | Map<string, number | null> | null | { files?: Map | null, exports?: Map | null, functions?: Map | null }} [quota]
+ *   `null` = 硬线，一个都不许超。
+ *   - `Set` / `Map`（老口径，留兼容）：只当 `fn-over-80` 名单用（key = `file::name`）；
+ *   - `{ files, exports, functions }`：三类超线各有自己的债表——文件行数（key = 相对路径）、
+ *     导出个数（key = 相对路径）、函数行数（key = `file::name`）；每项的 Map 都是 `key → 账上数`。
+ *     涨过账上数就红——"冻结"必须是"不许再涨"，不然它就成了"免检"。
  */
 export function checkSize(rootDir = ROOT, quota = null) {
+  const quotas = normalizeQuota(quota);
   const violations = [];
-  const seen = new Set();
+  const seen = { files: new Set(), exports: new Set(), functions: new Set() };
   for (const dir of DIRS) {
     for (const file of walk(path.join(rootDir, dir))) {
       const rel = path.relative(rootDir, file).split(path.sep).join('/');
       const src = readFileSync(file, 'utf8');
       const masked = mask(src);
       const lines = src.split('\n').length - (src.endsWith('\n') ? 1 : 0);
-
-      if (lines > LIMITS.fileLines) {
-        violations.push({
-          file: rel,
-          line: LIMITS.fileLines,
-          message: `文件 ${lines} 行，超硬线 ${LIMITS.fileLines} 行 ${lines - LIMITS.fileLines} 行`,
-          fix: '按职责拆成两个文件：一个管"从哪读"，一个管"怎么产出"；拆完把两个都喂给测试，别拆出只有一行转调的空壳',
-        });
-      }
-
-      if (!isBarrel(rel, masked)) {
-        const exports = countExports(masked);
-        if (exports > LIMITS.exports) {
-          violations.push({
-            file: rel,
-            line: 1,
-            message: `导出 ${exports} 个，超硬线 ${LIMITS.exports} 个`,
-            fix: '把只被本文件用的导出收成内部函数；确实要对外，按"数据面 / 操作面"拆成两个模块，别用一个文件当杂物间',
-          });
-        }
-      }
-
+      fileViolationOf(rel, lines, quotas?.files ?? null, seen.files, violations);
+      exportViolationOf(rel, masked, quotas?.exports ?? null, seen.exports, violations);
       for (const block of functionBlocks(masked)) {
-        const length = block.endLine - block.line + 1;
-        if (length <= LIMITS.functionLines) continue;
-        const key = `${rel}::${block.name}`;
-        seen.add(key);
-        if (quota !== null && quota.has(key)) {
-          const cap = quota instanceof Map ? quota.get(key) : null;
-          if (cap === null || cap === undefined || length <= cap) continue;
-          violations.push({
-            file: rel,
-            line: block.line,
-            message: `函数 ${block.name} 从账上 ${cap} 行涨到 ${length} 行（冻结档只许降不许涨）`,
-            fix: '要么把这 ${length - cap} 行搬到别的件里，要么在 debt.json 的 fn-over-80.sizes 里显式抬账（抬一次就要写清为什么）',
-          });
-          continue;
-        }
-        violations.push({
-          file: rel,
-          line: block.line,
-          message: `函数 ${block.name} 共 ${length} 行，超硬线 ${LIMITS.functionLines} 行`,
-          fix: '拆成"取数"与"落结果"两段：中间用显式变量交接，外层只剩调用；拆不动说明它同时在管两件事',
-        });
+        fnViolationOf(rel, block, quotas?.functions ?? null, seen.functions, violations);
       }
     }
   }
-  if (quota !== null) {
-    for (const key of quota.keys()) {
-      if (seen.has(key)) continue;
-      const [file, name] = key.split('::');
-      violations.push({
-        file,
-        line: 1,
-        message: `「${name}」已不再超 80 行，但 debt.json 的 fn-over-80 名单里还有它`,
-        fix: '把 debt.json 的 fn-over-80 名单删掉这一条、count 减 1——额度只能靠"H 下调"来兑现，不然门禁就成了摆设',
-      });
-    }
-  }
+  staleViolations(quotas, seen, violations);
   return violations;
-}
-
-/** 超 80 行的函数清单（`file::name`），给 debt.json 落数用。 */
-export function overlongFunctions(rootDir = ROOT) {
-  const out = [];
-  for (const dir of DIRS) {
-    for (const file of walk(path.join(rootDir, dir))) {
-      const rel = path.relative(rootDir, file).split(path.sep).join('/');
-      const masked = mask(readFileSync(file, 'utf8'));
-      for (const block of functionBlocks(masked)) {
-        const length = block.endLine - block.line + 1;
-        if (length > LIMITS.functionLines) out.push({ key: `${rel}::${block.name}`, length });
-      }
-    }
-  }
-  return out;
 }
 
 /**
@@ -361,10 +229,14 @@ if (isMain) {
   if (process.argv.includes('--self-test')) {
     selfTest();
   } else if (process.argv.includes('--list-fn')) {
-    for (const item of overlongFunctions()) console.log(`${item.length}\t${item.key}`);
+    for (const item of overlongFunctions(ROOT)) console.log(`${item.length}\t${item.key}`);
   } else {
-    const quota = quotaOf(ROOT, 'fn-over-80');
-    const violations = checkSize(ROOT, quota);
+    const quotas = {
+      files: quotaOf(ROOT, 'file-over-400'),
+      exports: quotaOf(ROOT, 'exports-over-8'),
+      functions: quotaOf(ROOT, 'fn-over-80'),
+    };
+    const violations = checkSize(ROOT, quotas);
     for (const v of violations) {
       console.error(`${v.file}:${v.line}  ${v.message}`);
       console.error(`  修法：${v.fix}`);
@@ -372,10 +244,13 @@ if (isMain) {
     if (violations.length > 0) {
       console.error(`[check-size] ${violations.length} 条超线`);
       process.exitCode = 1;
-    } else if (quota === null) {
+    } else if (quotas.files === null && quotas.exports === null && quotas.functions === null) {
       console.log('[check-size] ok：文件 ≤400 行 / 函数 ≤80 行 / 导出 ≤8 个');
     } else {
-      console.log(`[check-size] ok：文件 ≤400 行 / 导出 ≤8 个；函数 ≤80 行（顶格 ${quota.size} 个，债表 fn-over-80 已认账）`);
+      const countOf = (map) => (map === null ? 0 : map.size);
+      console.log(
+        `[check-size] ok：硬线 文件 ≤400 / 函数 ≤80 / 导出 ≤8；debt.json 已认账冻结（文件 ${countOf(quotas.files)} / 导出 ${countOf(quotas.exports)} / 函数 ${countOf(quotas.functions)}，只许降不许涨）`,
+      );
     }
   }
 }

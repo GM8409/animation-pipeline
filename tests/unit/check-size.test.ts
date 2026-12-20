@@ -64,3 +64,32 @@ describe('check-size 函数判据', () => {
     expect(checkSize(root)).toEqual([]);
   });
 });
+
+describe('check-size 三类超线的 debt.json 冻结账', () => {
+  it('文件行数：账上多少就按多少冻结，涨一行红、不涨放行', () => {
+    const root = fixture({ 'h.ts': `${'// pad\n'.repeat(401)}export const a = 1;\n` });
+    expect(checkSize(root, { files: new Map([['contract/h.ts', 402]]) })).toEqual([]);
+    const found = checkSize(root, { files: new Map([['contract/h.ts', 401]]) });
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain('文件从账上 401 行涨到 402 行');
+  });
+
+  it('导出个数：账上多少就按多少冻结，涨一个就红', () => {
+    const decl = Array.from({ length: 9 }, (_, i) => `export const v${i} = ${i};`).join('\n');
+    const root = fixture({ 'm.ts': `${decl}\n` });
+    expect(checkSize(root, { exports: new Map([['contract/m.ts', 9]]) })).toEqual([]);
+    const found = checkSize(root, { exports: new Map([['contract/m.ts', 8]]) });
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain('导出从账上 8 个涨到 9 个');
+  });
+
+  it('旧名单里已修回线内的文件 / 导出，报"该下调"', () => {
+    const root = fixture({ 's.ts': 'export const ok = 1;\n' });
+    const found = checkSize(root, {
+      files: new Map([['contract/s.ts', 420]]),
+      exports: new Map([['contract/s.ts', 12]]),
+    });
+    expect(found.map((v) => v.message).join('\n')).toContain('file-over-400 名单里还有它');
+    expect(found.map((v) => v.message).join('\n')).toContain('exports-over-8 名单里还有它');
+  });
+});
