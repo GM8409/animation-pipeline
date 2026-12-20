@@ -1,7 +1,7 @@
 // 关键帧采样的公共内核（实例轨道与镜头轨道共用，一份事实一处定义）。
 //
 // 口径：keys 按 t 升序且非空；t 在首帧之前 / 末帧之后夹到端点值；
-// 落在一段 [from.t, to.t) 内时：hold 保持前值，其余按 from.ease 缓动后插值。
+// 落在一段 [from.t, to.t) 内时按 from.ease 缓动后插值（hold 由 eased 映射为 0，即保持前值）。
 import type { CoreEase } from '../contract/schema/clip-core.ts';
 import { clamp01, eased, lerp } from './time.ts';
 
@@ -25,9 +25,8 @@ export function sampleKeyed<K extends SampleKey, V>(
     const from = keys[i] as K;
     const to = keys[i + 1] as K;
     if (t < from.t || t >= to.t) continue;
-    if (from.ease === 'hold') return valueOf(from);
     const p = clamp01((t - from.t) / (to.t - from.t));
-    return mix(valueOf(from), valueOf(to), eased(from.ease === 'inOut' ? 'inOut' : 'linear', p));
+    return mix(valueOf(from), valueOf(to), eased(from.ease, p));
   }
   return valueOf(last);
 }
