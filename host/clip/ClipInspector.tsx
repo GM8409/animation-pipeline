@@ -16,9 +16,9 @@ import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransfor
 import { instanceKindOf, instanceLabelOf } from '../../contract/schema/instance-kind.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material } from '../../contract/types.ts';
-import { coreEasesAt, coreKeyChannels, coreKeyTimes } from '../../contract/core-motion.ts';
 import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
 import { cardFillOpacity } from '../../runtime/core-card.ts';
+import { cardColorHexOf, ikStatusOf, inspectorKeyDetailOf, poseModeLabelOf } from './clip-inspector-state.ts';
 import {
   CoreEditError,
   MIN_DUR,
@@ -196,26 +196,13 @@ export function ClipInspector({
   const evaluatedBase: CoreTransform = state?.base ?? instance.placement;
   const hasKey = hasKeyframeAt(instance, localT);
   const boneValue = (boneId: string): number => pendingHere?.bones[boneId] ?? state?.pose[boneId] ?? 0;
-  const keys = coreKeyTimes(instance);
+  // 选中的这一帧必须真的存在（拖动 / 删除 / 重读之后旧时刻可能已经不在）。
+  const { keys, keySel, keyAt, keyIsLast, keyChannels, keyEaseValue } = inspectorKeyDetailOf(instance, selectedKey);
   const staticPose = keys.length === 0 && pendingHere === null;
   const materialIssue = materialIssueOf(instance, prototype);
   const bones = prototype !== undefined && prototype.engine === 'fig' ? prototype.bones : [];
   const ikConfigured = prototype !== undefined && prototype.engine === 'fig' ? prototype.ik : undefined;
-  const ikStatus =
-    ikConfigured !== undefined
-      ? ikConfigured.enabled === false
-        ? `IK 链：${ikConfigured.chain.join(' → ')}（原型里已关）`
-        : autoIk
-          ? `IK 链：${ikConfigured.chain.join(' → ')}`
-          : `IK 链：${ikConfigured.chain.join(' → ')}（自动 IK 已关）`
-      : autoIk
-        ? '自动成链：拖骨链末端整链解算'
-        : 'FK：拖骨只转单骨';
-
-  // 选中的这一帧必须真的存在（拖动 / 删除 / 重读之后旧时刻可能已经不在）。
-  const keySel =
-    selectedKey !== null && keys.some((key) => Math.abs(key - selectedKey) <= 1e-6) ? selectedKey : null;
-  const keyAt = (key: number): boolean => keySel !== null && Math.abs(key - keySel) <= 1e-6;
+  const ikStatus = ikStatusOf(ikConfigured, autoIk);
 
   const noticeAt = (where: NoticeWhere) =>
     notice?.where === where ? (
@@ -390,25 +377,13 @@ export function ClipInspector({
     onSelectKey(key);
   };
 
-  const lastKey = keys.length > 0 ? keys[keys.length - 1] : undefined;
-  const keyIsLast = keySel !== null && lastKey !== undefined && Math.abs(keySel - lastKey) <= 1e-6;
-  const keyChannels = keySel === null ? [] : coreKeyChannels(instance, keySel);
-  const keyEases = keySel === null ? [] : coreEasesAt(instance, keySel);
-  const keyEaseValue = keyEases.length === 1 ? keyEases[0]! : 'mixed';
-  const modeLabel = autoKey
-    ? hasKey
-      ? '正在改这一帧（自动落帧）'
-      : '自动落帧（改数值即写帧）'
-    : staticPose
-      ? '自由变换（无关键帧）'
-      : hasKey
-        ? '正在改这一帧'
-        : '预览，未落帧';
+  const modeLabel = poseModeLabelOf(autoKey, staticPose, hasKey);
   const text = instance.text;
   const subtitle = text !== undefined && text.subtitle === true;
   const card = instance.card;
   const cardOpacity = card === undefined ? 1 : cardFillOpacity(card);
-  const cardFillHex = card !== undefined && /^#[0-9a-f]{6}$/i.test(card.fill) ? card.fill : '#24364c';
+  const cardColorHex = cardColorHexOf(card);
+  const cardFillHex = cardColorHex.fill;
   const patchText = (patch: Partial<CoreText>): boolean =>
     run('text', () => patchCoreText(clip, instance.id, patch), `改文字框 ${Object.keys(patch).join('/')}`);
   const previewText = (patch: Partial<CoreText>): void => {
@@ -720,7 +695,7 @@ export function ClipInspector({
             <span className="ci-label">边色</span>
             <input
               type="color"
-              value={/^#[0-9a-f]{6}$/i.test(card.borderColor) ? card.borderColor : '#5c84a9'}
+              value={cardColorHex.border}
               title="卡片描边颜色"
               data-testid="ci-card-border-color"
               onChange={(event) => patchCard({ borderColor: event.target.value })}
