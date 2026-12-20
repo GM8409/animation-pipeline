@@ -3,7 +3,7 @@
 // draw 的创建是事务：`已在画布上生成「矩形 2」`、选项实时作用于它、`完成` 提交、
 // `取消` 删除。这里不把待定实例写进 `proto.json`，避免取消在撤销栈里留一条空记录。
 import type { Box } from '../../../contract/types.ts';
-import type { FigProto } from '../../../contract/schema/fig.ts';
+import type { FigProto } from '../../../contract/fig-types.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { partFromDrag, partFromPoints } from './paint-create.ts';
 import { normalizedLayersOf } from '../../../runtime/interpreters/layers.ts';

@@ -386,4 +386,5 @@
   - 类型检查（`tsconfig.json` + `tsconfig.host.json`）exit 0；全量 vitest **114 文件 / 940 测试通过**；门禁 `check-size.mjs` 73 条超线（较历史基线 74 少 1，PartBox 拆分后自身不再超 80 行，`PartPanels.tsx` 无违规）、`check-layers.mjs` 无新增越界；
   - 行为测试 5 套件 18/18 通过（一次并发与全量 vitest / 浏览器校验同跑时出现 2 条超时 / 断言失败，隔离与单独整套复跑均通过，判定为并发资源抖动而非回归）；
   - 浏览器实测：对象态列表 4 行中文短词 + 色块正确；切图层 rail 后左栏 4 行一致；逐个点选矩形 / 多边形 / 手绘 / 文字，右侧面板分别出现形状字段、点状态「4 点 · 2 面 · 0 线」、手绘说明、纯公共壳；console error 0。
-- **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍是形状内部守卫，不读注册表；`fig-part-rotate` / `fig-stroke-*` 错误文案里的 `paint.type`；`fig.ts` 的 media 加载拦截；`contract/schema/fig.ts` 保持只允许 `contract/` 与 `runtime/interpreters/` 读取（`paint-pending.ts` 历史越层 import 未新增）。
+- **仍未动**：`fig-shape / fig-mesh / fig-texture` 内部仍是形状内部守卫，不读注册表；`fig-part-rotate` / `fig-stroke-*` 错误文案里的 `paint.type`；`fig.ts` 的 media 加载拦截；`contract/schema/fig.ts` 保持只允许 `contract/` 与 `runtime/interpreters/` 读取。
+- **后续小清理（2026-12-20）**：`host/paint/ops/paint-pending.ts`、`host/paint/hooks/usePaintPull.ts`、`host/paint/hooks/usePaintIk.ts` 的 `FigProto` 类型导入从引擎私有 `contract/schema/fig.ts` 改走 `contract/fig-types.ts` 只读类型窗口，host 读引擎私有区清零；`check-layers` 16→13（剩 12 条 `host/clip/*.tsx` 白名单与 1 条 `writer/proto-code.mjs` 旧账），两套 `tsc --noEmit` 通过。

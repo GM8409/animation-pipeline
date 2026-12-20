@@ -1,5 +1,5 @@
 // 姿态的 IK 链（draw `project.skeleton.ik`）：随素材原型落盘（`proto.ik`），不是仅会话态。
-import type { FigProto } from '../../../contract/schema/fig.ts';
+import type { FigProto } from '../../../contract/fig-types.ts';
 import type { BoneNode } from '../../../runtime/bones.ts';
 import { ikChainFrom } from '../ops/paint-pose.ts';
 

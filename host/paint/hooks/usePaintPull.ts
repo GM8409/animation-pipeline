@@ -3,7 +3,7 @@
 // 为什么要单开一个 hook：`usePaintState` 已压在 80 行硬线附近，这四件事（拾取目标层 / 开关 /
 // 拾取回调 / 一句失败原因）自成一组，搬出来读起来也更直。
 import { useEffect, useState } from 'react';
-import type { FigProto } from '../../../contract/schema/fig.ts';
+import type { FigProto } from '../../../contract/fig-types.ts';
 import { defaultPaintLayerIdOf, isRefLayer } from '../../../runtime/interpreters/layer-kinds.ts';
 
 /** 拾取态：`pull` 非空 = 正等着在画布上点一件搬进这一层。 */
