@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "note": "尺寸门禁存量超线冻结账本：只许降不许涨；修好后从 list 删除并下调 count；新增项必须先还旧账，不许直接记新债。",
   "items": [
     {
@@ -145,7 +145,7 @@
         "host/paint/hooks/usePaintBrush.ts::usePaintBrush": 94,
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites": 110,
         "host/paint/hooks/usePaintLab.ts::usePaintLab": 136,
-        "host/paint/hooks/usePaintState.ts::usePaintState": 225,
+        "host/paint/hooks/usePaintState.ts::usePaintState": 162,
         "host/paint/ops/paint-live-edit.ts::objectLiveEditOf": 102,
         "host/paint/PaintShell.tsx::PaintArea": 170
       }

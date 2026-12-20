@@ -4,7 +4,6 @@ import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintRefHandle } from './usePaintRef.ts';
 import { extractRefTexture } from '../ops/paint-ref-texture.ts';
 import type { CanvasViewSnapshot } from '../ops/paint-ref-texture.ts';
-import { remapTextureRect } from '../../../runtime/interpreters/fig-texture.ts';
 import type { ShapeTextureOf } from '../../../runtime/interpreters/fig-texture.ts';
 import { partAbilitiesOf, partTextureOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { FilletSessions } from '../docks/fillet-session.ts';
@@ -26,7 +25,7 @@ import type { Box } from '../../../contract/types.ts';
 import { focusLayerOf } from '../canvas/paint-layer-focus.ts';
 import { usePaintPose } from './usePaintPose.ts';
 import { usePaintSelection } from './usePaintSelection.ts';
-import { usePaintCreateSession } from './usePaintCreateSession.ts';
+import { usePaintCreateFlow } from './usePaintCreateSession.ts';
 import { usePaintBoneChain } from './usePaintBoneChain.ts';
 import { usePaintIk } from './usePaintIk.ts';
 import { usePaintBind } from './usePaintBind.ts';
@@ -40,8 +39,6 @@ import { useDockWidth, usePaintSideWidth, usePaintTree } from './use-paint-layou
 import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintShow } from '../docks/ViewDock.tsx';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
-import type { CreateSource } from '../ops/paint-pending.ts';
-import type { NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
 
 // 绘画台的「显示 / 视图」与会话适配：只活在这一页，不进 proto。
 const DEFAULT_SHOW: PaintShow = { grid: true, axes: true, others: true, solid: false, cameraMask: true };
@@ -102,17 +99,11 @@ export function usePaintState() {
   /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
   const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
   const [superPick, setSuperPick] = useState(false);
-  /** 创建拖框太小被丢弃的临时状态栏提示（工具保留，换工具即清）。 */
-  const [createNote, setCreateNote] = useState<string | undefined>(undefined);
   const clearEditSelection = (): void => {
     setPoint(null); setPoint2(null); setEdges([]); setFaces([]); setAddMode(null);
   };
-  const [createTool, setCreateTool] = useState<PaintCreateTool | null>(null);
   const sharedViewRef = useRef<CanvasViewSnapshot | null>(null);
   const refsRef = useRef<PaintRefHandle | null>(null);
-  const textureJobRef = useRef<{ readonly id: string; readonly promise: Promise<void> } | null>(null);
-  /** 「创建」开着（工具条那颗点亮）：还没挑类型时 createTool 是 null —— 坞里只摆「可创建类别」。 */
-  const [createOpen, setCreateOpen] = useState(false);
   const [fieldOn, setFieldOn] = useState(false);
   const [fieldR, setFieldR] = useState(14);
   /** M3-01 视角锚定：换 key 就让画布 fit 到这个盒（层包围盒）。 */
@@ -126,73 +117,16 @@ export function usePaintState() {
   const sceneBase = paintScene(state, kind, null);
   const { part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, syncParts, syncBones } = usePaintSelection(sceneBase.found, clearEditSelection, (id) => layerOfPart(sceneBase, id), setLayer);
   const baseScene = paintScene(state, kind, bone);
-  const createSession = usePaintCreateSession(baseScene, bones, part, setPart, layer);
-  useEffect(() => { setLayer(null); }, [kind]);
-  useEffect(() => { setCreateNote(undefined); }, [createTool]);
   const boneChain = usePaintBoneChain(bones, baseScene, setBone);
-  const { createOpts, setCreateOpt, pending, pendingScene, beginPending: rawBeginPending, commitPending: rawCommitPending, cancelPending: rawCancelPending, updatePending, movePendingBox, rotatePendingPart, scalePendingPart } = createSession;
-  /** 创建落件：若创建坞勾了「从参考图提取纹理」，异步抠图上传后补到待定件上（不提前写盘）。 */
-  const beginPending = (shape: NewShapePart, boneId: string | null, source: CreateSource): string | null => {
-    const id = rawBeginPending(shape, boneId, source);
-    if (id === null) return null;
-    const closed = source.tool === 'rect' || source.tool === 'circle' || source.tool === 'poly';
-    if (!closed || createOpts[source.tool]?.fromRef !== true) return id;
-    const boxAt = shape.box;
-    const handle = refsRef.current;
-    const job = (handle === null || handle.textureSource === null
-      ? Promise.resolve({ texture: null, error: '还没有参考图：先在「参考图」坞添加一张图片' } as const)
-      : extractRefTexture(handle.textureSource, sharedViewRef.current, boxAt)).then((result) => {
-      if (result.texture === null) {
-        if (result.error !== null) setCreateNote(`参考图纹理提取失败：${result.error}`);
-        return;
-      }
-      const texture = result.texture;
-      updatePending(id, (cur) => {
-        if (cur.id !== id) return cur;
-        const rect = remapTextureRect(texture, boxAt, cur.part.box)?.rect ?? texture.rect;
-        return { ...cur, part: { ...cur.part, texture: { src: texture.src, rect } } };
-      });
-    }).catch((error: unknown) => {
-      setCreateNote(`参考图纹理提取失败：${error instanceof Error ? error.message : String(error)}`);
-    });
-    textureJobRef.current = { id, promise: job };
-    return id;
-  };
-  const commitPending = async (): Promise<boolean> => {
-    const job = textureJobRef.current;
-    if (job !== null) await job.promise;
-    textureJobRef.current = null;
-    return rawCommitPending();
-  };
-  const cancelPending = (): void => {
-    textureJobRef.current = null;
-    rawCancelPending();
-  };
-  /** 工具条「创建」：点亮时不预选任何类型（坞里只摆「可创建类别」）；再点关掉并丢掉待定件。 */
-  const toggleCreate = (): void => {
-    if (createOpen) { setCreateOpen(false); setCreateTool(null); cancelPending(); boneChain.cancel(); }
-    else { setCreateOpen(true); setCreateTool(null); }
-  };
-  /** 坞里点类型：选中该类别并保证「创建」开着；传 null = 取消选中，回到只摆类型那一步。 */
-  const chooseCreateTool = (tool: PaintCreateTool | null): void => {
-    setCreateTool(tool);
-    if (tool !== null) setCreateOpen(true);
-  };
-  /** 退出创建（Esc / 切模式 / 点「选择」/ 关掉创建坞）：类别与待定件一起收。 */
-  const exitCreate = (): void => {
-    setCreateOpen(false); setCreateTool(null); cancelPending();
-  };
-  /** 「完成」：待定件写盘成功才退创建（服务端没收下就留在原地，还能再点）。
-   *  这里不能顺手调 cancelPending：它闭包里还是提交前的 part，会把刚落盘并选中的那件取消选中。 */
-  const finishCreate = (): Promise<boolean> => commitPending().then((ok) => {
-    if (ok) { setCreateOpen(false); setCreateTool(null); }
-    return ok;
+  const createFlow = usePaintCreateFlow({
+    baseScene, bones, part, pickPart: setPart, layer, refsRef, viewRef: sharedViewRef, cancelBoneChain: boneChain.cancel,
   });
-  /** 外部（模式迁移 / Esc）说「退创建」时统一走 exitCreate，别让 createOpen 和 createTool 打架。 */
-  const applyCreateTool = (tool: PaintCreateTool | null): void => {
-    if (tool === null) exitCreate();
-    else chooseCreateTool(tool);
-  };
+  const {
+    createOpts, setCreateOpt, pending, pendingScene, beginPending, commitPending, cancelPending, updatePending,
+    movePendingBox, rotatePendingPart, scalePendingPart, createNote, setCreateNote, createTool, createOpen,
+    toggleCreate, chooseCreateTool, exitCreate, finishCreate, applyCreateTool,
+  } = createFlow;
+  useEffect(() => { setLayer(null); }, [kind]);
   /** 骨架显隐（draw 的 `sk.visible`，本页会话态不写盘）：图层列表顶上「骨架」行的眼睛按钮切换；
       换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了。 */
   const [bonesVisible, setBonesVisible] = useState(true);
