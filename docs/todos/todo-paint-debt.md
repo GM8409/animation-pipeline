@@ -436,3 +436,19 @@
 - **验证**：`npm run check` 通过（149 文件 / 1206 tests，18.08s；`check-size` / `check-layers` / `check-migrate` 均通过）；paint 行为测试 9 文件 **28 passed**（94.08s，覆盖创建流程、纹理提取、写盘、骨绑定/骨关系、新原型、逐点创建、参考层、PAINTLAB）；测试改写的 `docs/shots/2026-12-17-create-new-proto-rect.png` 已还原。
 - **停手**：`PaintArea` 只负责页面装配，`PaintState` 契约、DOM/testid 与样式未动；未顺手改工具条互斥语义（如 `onCreate` 关闭绑定/引力场）以免夹带行为变化。
 - **下一步**：继续按既排序处理 `EditPointDock`（paint 最大函数债、叶子坞分支）；是否动手等确认。
+
+## 14. `EditPointDock` 按子流程收口（2026-12-21）
+
+- **目标**：拆 `EditPointDock.tsx::EditPointDock`（178 行），按状态所有权把线子流程（圆角 / 细分）与面子流程（三角化）从主壳里分出来，而不是继续搬派生变量或新建文件。
+- **改动（无新增生产文件）**：
+  - `EditPointDock.tsx`：`EditPointDock` 只负责块解析、空态守卫、`triDensity` 跨部件保留、点 / 线 / 面三支分发，**178 → 47 行**；文件 204 → 315 行（仍 ≤400），值导出数不变。
+  - 同文件内新增私有组件（均 ≤80 行）：`PointDock`（27）、`EdgeDock`（63）、`EdgeSubPane`（51）、`FaceDock`（68）、`EditMainBody`（22）。
+    - `EdgeDock` 自己持有 `pane / pickedEdges / entryShape` 和进入 / 应用 / 取消；换部件或切子态通过 `key={scope}` 重挂复位，不再需要集中 `useEffect`。
+    - `FaceDock` 自己持有 `facePane / triEntry`，三角化进入、密度变化、应用 / 取消收在面子流程；`triDensity` 仍由 `EditPointDock` 持有以保持“换部件 / 切子态后保留密度”的原行为。
+    - `EditMainBody` 统一点 / 线 / 面主视图的已选计数、摘要、动作区、帮助区骨架，DOM 顺序与 testid 不变。
+  - **死 props 清理**：`EditPointDockProps` 去掉未使用的 `field / texture / onSubdivide`（40 → 37 个字段），`EditDocks` 删除对应转发；并顺带清掉父链上已无消费者的 `partTexture`（`paint-docks-model.ts` / `paint-right-props.tsx`）与 `onSubdivide`（`paint-docks-model.ts` / `paint-edge-actions.ts`）。
+  - `debt.json`：移除 `host/paint/docks/EditPointDock.tsx::EditPointDock`（178），函数债 count **38 → 37**；文件债 11 / 导出债 12 不变。
+- **新增测试**：`tests/host/edit-point-dock.test.tsx` 6 条组件行为测试（happy-dom），覆盖点主视图与加点模式、细分边进入 / 取消、换部件复位、圆角实时幅度与取消、三角化进入 / 调密度 / 应用及密度跨子态保留、换部件时密度保留。**先在重构前旧代码上跑过 6/6 作为基线，重构后 6/6 通过。**
+- **验证**：`npm run check` 通过（**150 文件 / 1212 tests**，26.44s；`check-layers` / `check-size` / `check-migrate` 均通过，`check-size` 报 文件 11 / 导出 12 / 函数 37）；paint 行为测试 9 文件 **28 passed**（130.22s，覆盖创建流程、纹理提取、写盘、骨绑定/骨关系、新原型、逐点创建、参考层、PAINTLAB）；测试改写的 `docs/shots/2026-12-17-create-new-proto-rect.png` 已还原。
+- **停手**：不改 `PaintState` 契约、不改 DOM/testid/文案/样式，不顺手改子面板行为；`EdgeSubPane` 仍接受整个 `EditPointDockProps` 以减少倒手，但不改变对外契约。
+- **下一步**：按 paint 函数债剩余清单再选下一项。
