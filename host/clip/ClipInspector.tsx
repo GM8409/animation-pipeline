@@ -13,6 +13,7 @@
 // 报错就近显示：哪一区改坏了（被 core-edit 拒绝）就在那一区下面出原因，不藏到面板最底下。
 import { useEffect, useRef, useState } from 'react';
 import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform } from '../../contract/schema/clip-core.ts';
+import { instanceKindOf, instanceLabelOf } from '../../contract/schema/instance-kind.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material } from '../../contract/types.ts';
 import { coreEasesAt, coreKeyChannels, coreKeyTimes } from '../../contract/core-motion.ts';
@@ -47,7 +48,6 @@ import { roundT } from './clip-ops.ts';
 import { inspectCodeMaterial } from './clip-material.ts';
 import { NumField } from './NumField.tsx';
 import { ProcFields } from './ProcFields.tsx';
-
 export interface ClipInspectorProps {
   readonly clip: ClipCore;
   readonly instance: ClipInstance | null;
@@ -536,7 +536,7 @@ export function ClipInspector({
           {instance.id}
         </span>
         <span className="clip-side-kind">
-          {text !== undefined ? '文字框' : card !== undefined ? '卡片' : instance.proto}
+          {instanceKindOf(instance) === 'text' ? '文字框' : instanceLabelOf(instance)}
         </span>
         {onCollapse === undefined ? null : (
           <button type="button" className="clip-fold-btn clip-side-fold" title="收起右栏" onClick={onCollapse}>

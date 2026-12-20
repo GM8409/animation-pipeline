@@ -1,6 +1,7 @@
 // CLIPLAB 的只读快照（不碰 DOM、不写盘）：全部从当前 ClipCore / Project / Prototypes 现算。
 // 坐标 / 时间口径与契约一致：placement 世界像素、实例关键帧局部秒、镜头帧 clip 绝对秒。
 import type { ClipCore, ClipInstance } from '../../../contract/schema/clip-core.ts';
+import { intrinsicDataOf } from '../../../contract/schema/instance-kind.ts';
 import type { Project } from '../../../contract/schema/project.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../../contract/core-motion.ts';
@@ -106,11 +107,12 @@ function boxOfInstance(
   proto: Prototype | undefined,
   project: Project,
 ): WorldBox | null {
-  if (instance.card !== undefined) return worldBoxOf(cardBoxOf(instance.card), stateBase, { x: 0, y: 0 });
-  if (instance.text !== undefined) {
-    const box = layoutCoreText(instance.text).box;
+  const intrinsic = intrinsicDataOf(instance);
+  if (intrinsic?.kind === 'card') return worldBoxOf(cardBoxOf(intrinsic.data), stateBase, { x: 0, y: 0 });
+  if (intrinsic?.kind === 'text') {
+    const box = layoutCoreText(intrinsic.data).box;
     // 字幕是输出画幅屏幕层：worldBox 直接报输出画幅里的安全区矩形（不吃 placement / 镜头）。
-    if (isSubtitleText(instance.text)) return subtitleRectInOutput(box.w, box.h, project.output.w, project.output.h);
+    if (isSubtitleText(intrinsic.data)) return subtitleRectInOutput(box.w, box.h, project.output.w, project.output.h);
     return worldBoxOf(box, stateBase, { x: 0, y: 0 });
   }
   if (proto === undefined || proto.engine !== 'fig') return null;

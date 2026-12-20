@@ -2,6 +2,7 @@
 //
 // 输入是一个实例数据 + 该帧姿态；顺序与 z 序由调用方决定（数组顺序 = 从后往前画）。
 import type { ClipInstance, CoreCard, CoreText, CoreTransform } from '../../contract/schema/clip-core.ts';
+import { intrinsicDataOf } from '../../contract/schema/instance-kind.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material, Raster } from '../../contract/types.ts';
 import { world } from '../../contract/types.ts';
@@ -224,12 +225,13 @@ export interface ClipLayerDrawContext {
 export function drawClipLayer(raster: Raster, layer: ClipLayer, ctx: ClipLayerDrawContext): void {
   const { instance, state } = layer;
   const { view, fx, fy } = ctx;
-  if (instance.card !== undefined) {
-    drawCard(raster, instance.card, state, view, fx, fy);
+  const intrinsic = intrinsicDataOf(instance);
+  if (intrinsic?.kind === 'card') {
+    drawCard(raster, intrinsic.data, state, view, fx, fy);
     return;
   }
-  if (instance.text !== undefined) {
-    drawTextBox(raster, instance.text, state, view, fx, fy);
+  if (intrinsic?.kind === 'text') {
+    drawTextBox(raster, intrinsic.data, state, view, fx, fy);
     return;
   }
   const proto = ctx.prototypes.get(state.proto);

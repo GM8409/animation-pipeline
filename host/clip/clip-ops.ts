@@ -3,6 +3,7 @@
 // 一条纪律：**实例 = 存在块 + 关键帧轨道**，没有独立的"动作块"列表。往片段里加素材 = 加一个
 // 存在块（默认 2s、居中落在画幅里），关键帧从 0 开始自己长。
 import type { ClipCore, ClipInstance, CoreCard, CoreText } from '../../contract/schema/clip-core.ts';
+import { instanceKindOf } from '../../contract/schema/instance-kind.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { measureFig } from '../../runtime/interpreters/fig.ts';
@@ -74,7 +75,7 @@ export interface MaterialIssue {
  * 固有文字框 / 卡片不依赖原型文件，始终返回 null。
  */
 export function materialIssueOf(instance: ClipInstance, proto: Prototype | undefined): MaterialIssue | null {
-  if (instance.text !== undefined || instance.card !== undefined) return null;
+  if (instanceKindOf(instance) !== 'proto') return null;
   if (proto === undefined) {
     return {
       kind: 'missing',

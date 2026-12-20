@@ -16,6 +16,7 @@ import type {
   CoreTransform,
 } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
+import { intrinsicDataOf } from '../../contract/schema/instance-kind.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material, Raster } from '../../contract/types.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
@@ -61,8 +62,7 @@ import {
 import type { Pose, ScreenPoint, View, WorldBox } from './clip-scale.ts';
 import { applyTransformDrag, handlesOf, pickTransformHandle } from './clip-transform.ts';
 import type { TransformKind } from './clip-transform.ts';
-import { hasKeyframeAt, pendingAt } from './clip-pose.ts';
-import type { PendingPose } from './clip-pose.ts';
+import { hasKeyframeAt, pendingAt, type PendingPose } from './clip-pose.ts';
 
 /** 外部请求一次「适配」：frame = 适配画幅；instance = 适配某个实例的包围盒。`tick` 每次请求 +1。 */
 export interface StageFocus {
@@ -367,8 +367,8 @@ export function ClipStage({
 
   /** 实例自身局部包围盒 + 旋转中心（文字框 / 卡片中心 = 0；普通原型 = 静息包围盒中心；素材丢失 / 空素材用占位框兜底）。 */
   const geometryOf = (instance: ClipInstance): LocalGeometry | null => {
-    if (instance.card !== undefined) return { box: cardBoxOf(instance.card), center: { x: 0, y: 0 } };
-    if (instance.text !== undefined) return { box: layoutOfText(instance.text).box, center: { x: 0, y: 0 } };
+    const intrinsic = intrinsicDataOf(instance);
+    if (intrinsic !== null) return { box: intrinsic.kind === 'card' ? cardBoxOf(intrinsic.data) : layoutOfText(intrinsic.data).box, center: { x: 0, y: 0 } };
     const proto = byKind.get(instance.proto);
     if (proto === undefined) return placeholderGeometry();
     if (proto.engine === 'code') {

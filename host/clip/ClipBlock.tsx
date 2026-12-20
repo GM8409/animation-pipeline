@@ -7,6 +7,7 @@
 //   - 渐入 -->| / 渐出 |--> / 动作段 o---o / 关键帧 ♦ 均保留嵌入块内。
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ClipInstance } from '../../contract/schema/clip-core.ts';
+import { instanceLabelOf } from '../../contract/schema/instance-kind.ts';
 import { coreActionSegments, coreKeyTimes } from '../../contract/core-motion.ts';
 import { blockOf } from './clip-scale.ts';
 
@@ -100,7 +101,7 @@ export function ClipBlock({ instance, pps, selected, selectedKey, dragging, offs
   const height = Math.max(intrinsicHeight, fillHeight);
   /** 被同轨更高块撑高时，多出来的高度平分到内容上下，保持视觉居中。 */
   const extraTop = (height - intrinsicHeight) / 2;
-  const kindLabel = instance.text !== undefined ? '文字' : instance.card !== undefined ? '卡片' : instance.proto;
+  const kindLabel = instanceLabelOf(instance);
   const stackTop = lanes.length === 0 ? 0 : TITLE_H;
 
   return (

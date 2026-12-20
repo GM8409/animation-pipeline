@@ -1,6 +1,7 @@
 // 剪辑区镜头的界面侧纯逻辑：把 runtime/camera 的求值与 core-edit 的编辑串起来，
 // 并给画布 / 面板提供统一的「固定视角」「聚焦到块」「未落镜头帧」口径。
 import type { ClipCore, ClipInstance } from '../../contract/schema/clip-core.ts';
+import { intrinsicDataOf } from '../../contract/schema/instance-kind.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
@@ -135,10 +136,11 @@ export function cameraPoseForInstance(
     throw new CoreEditError(`实例 "${instanceId}" 在 ${t.toFixed(2)}s 不在场，镜头没法聚焦它`);
   }
   let box: WorldBox;
-  if (instance.card !== undefined) {
-    box = worldBoxOf(cardBoxOf(instance.card), state.base, { x: 0, y: 0 });
-  } else if (instance.text !== undefined) {
-    box = worldBoxOf(layoutCoreText(instance.text).box, state.base, { x: 0, y: 0 });
+  const intrinsic = intrinsicDataOf(instance);
+  if (intrinsic?.kind === 'card') {
+    box = worldBoxOf(cardBoxOf(intrinsic.data), state.base, { x: 0, y: 0 });
+  } else if (intrinsic?.kind === 'text') {
+    box = worldBoxOf(layoutCoreText(intrinsic.data).box, state.base, { x: 0, y: 0 });
   } else {
     const proto = prototypes.find((item) => item.kind === instance.proto);
     if (proto === undefined || proto.engine !== 'fig') {
