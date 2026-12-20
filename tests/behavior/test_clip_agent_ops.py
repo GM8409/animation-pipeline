@@ -535,3 +535,54 @@ def test_beat_map_cliplab_writes_project_json(clip_app, writer):
     )
     assert proj["beats"]["bpm"] == 90.1235
     assert errors == []
+
+
+def test_clip_search_shared_between_ui_and_cliplab(clip_app, writer):
+    """片段搜索：左栏搜索框与 CLIPLAB.searchClips 共用核心，按字符命中片段名/实例/文本并可定位打开。"""
+    page, errors = clip_app
+    page.wait_for_function(
+        "() => { const s = window.CLIPLAB.state(); return s.clipIndex && s.clipIndex.loaded === 2 && s.clipIndex.total === 2; }",
+        timeout=10000,
+    )
+    assert state(page)["clipIndex"] == {"loaded": 2, "total": 2}
+
+    # 夹具里现场写文字：intro 写 Falcon，intro-2 写 Beta
+    add_text(page, 0.0, text={"content": "检索关键词 Falcon"})
+    open_clip(page, INTRO2_FILE)
+    add_text(page, 0.0, text={"content": "另一段 Beta 文案"})
+
+    # agent 搜索：大小写不敏感、trim、文本命中带回 instanceId 与片段定位信息
+    hits = call(page, "searchClips", "  fAlCoN  ")
+    assert len(hits) == 1 and hits[0]["file"] == INTRO_FILE and hits[0]["clipId"] == "intro", hits
+    assert hits[0]["matches"] == [{"kind": "text", "value": "检索关键词 Falcon", "instanceId": "text"}], hits
+    beta_hits = call(page, "searchClips", "beta")
+    assert [h["file"] for h in beta_hits] == [INTRO2_FILE], beta_hits
+    assert call(page, "searchClips", "zzz-not-found") == []
+    assert len(call(page, "searchClips", "")) == 2
+
+    # 从命中结果直接 openClip 锁定片段
+    assert open_clip(page, hits[0]["file"])["id"] == "intro"
+    assert state(page)["file"] == INTRO_FILE
+
+    # UI 搜索框走同一核心：命中行高亮文本摘要，点击结果打开对应片段并清空搜索
+    search = page.locator('[data-testid="clip-search"]')
+    search.fill("Falcon")
+    page.wait_for_function(
+        "() => document.querySelectorAll('[data-testid=\"clip-clip-list\"] button').length === 1"
+    )
+    row = page.locator('[data-testid="clip-clip-list"] button').first
+    assert await_attr(row, "data-clip-file") == INTRO_FILE
+    row_text = row.inner_text()
+    assert "文本" in row_text and "Falcon" in row_text, row_text
+    assert row.locator("mark").count() >= 1
+    assert "匹配 1 / 2 段" in page.locator('[data-testid="clip-search-stat"]').inner_text()
+    row.click()
+    page.wait_for_function("() => window.CLIPLAB.state().clipId === 'intro' && !window.CLIPLAB.state().loading")
+    page.locator('[data-testid="clip-search-clear"]').click()
+    assert search.input_value() == ""
+    assert page.locator('[data-testid="clip-list-toggle"]').count() == 0  # 只有 2 段，不需要折叠
+    assert errors == []
+
+
+def await_attr(locator, name: str) -> str:
+    return locator.get_attribute(name) or ""

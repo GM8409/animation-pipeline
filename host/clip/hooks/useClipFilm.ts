@@ -8,6 +8,8 @@ import { readClipDoc } from '../clip-doc.ts';
 export interface ClipFilmState {
   /** 全部片段都到齐时按 project.clips 顺序返回；加载中或读失败返回 null。 */
   readonly clips: readonly ClipCore[] | null;
+  /** 已读到的各片段文档缓存（key = project.clips[].file）：加载中 / 个别缺失时也保留已读部分，供左栏搜索与预览共用。 */
+  readonly docs: Readonly<Record<string, ClipCore>>;
   readonly error: string | null;
 }
 
@@ -73,5 +75,5 @@ export function useClipFilm(
     return out;
   }, [project.clips, docs]);
 
-  return { clips, error };
+  return { clips, docs, error };
 }

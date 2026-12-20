@@ -62,6 +62,7 @@ import type { ClipLab, ClipLabMutation, ClipLabState } from '../clip-lab.ts';
 import { clearClipLab, exposeClipLab } from '../clip-lab.ts';
 import { addLabCard, addLabInstance, addLabText, moveLabBlock } from '../lab/clip-lab-edit.ts';
 import { frameSnapshot, instancesSnapshot, materialsSnapshot, timelineSnapshot } from '../lab/clip-lab-snapshot.ts';
+import { searchClips } from '../clip-search.ts';
 
 const EPS = 1e-6;
 const EASES: readonly CoreEase[] = ['linear', 'inOut', 'hold'];
@@ -100,6 +101,10 @@ export interface ClipLabContext {
   /** 当前 clip 在成片里的序号与全局起点秒数：自动补拍换算全局拍点用。 */
   readonly clipIndex: number;
   readonly clipStart: number;
+  /** 全片 clip 文档缓存：searchClips（与左栏搜索同一核心）使用。 */
+  readonly clipDocs: Readonly<Record<string, ClipCore>>;
+  /** 搜索索引就绪度：loaded / total，供 state().clipIndex 报告给 agent。 */
+  readonly clipIndexState: { readonly loaded: number; readonly total: number };
   readonly axis: 'main' | 'clip';
   readonly loading: boolean;
   readonly status: string;
@@ -322,6 +327,7 @@ export function useClipLab(ctx: ClipLabContext): void {
             ? null
             : { t: c.cameraPending.t, cx: c.cameraPending.cx, cy: c.cameraPending.cy, zoom: c.cameraPending.zoom },
         clips: c.project.clips.map((entry) => ({ clip: entry.clip, file: entry.file })),
+        clipIndex: { loaded: c.clipIndexState.loaded, total: c.clipIndexState.total },
         project: {
           id: c.project.id,
           title: c.project.title,
@@ -358,6 +364,7 @@ export function useClipLab(ctx: ClipLabContext): void {
       if (clip === null) return { ok: false, error: '当前没有打开片段' };
       return frameSnapshot(clip, projectRef.current, c.prototypes, rawT ?? c.t);
     },
+    searchClips: (query) => searchClips(query, projectRef.current.clips, liveRef.current.clipDocs),
 
     // ── 会话 / 选中 ────────────────────────────────────────────────────────
     seek: (t) => {

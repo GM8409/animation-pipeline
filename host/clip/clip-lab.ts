@@ -14,6 +14,7 @@ import type { BeatMap, Project } from '../../contract/schema/project.ts';
 import type { CameraPose, CameraView } from '../../runtime/camera.ts';
 import type { WorldBox } from './clip-scale.ts';
 import type { MaterialIssue } from './clip-ops.ts';
+import type { ClipSearchResult } from './clip-search.ts';
 
 const env = (import.meta as unknown as { env?: { DEV?: boolean } }).env;
 
@@ -59,6 +60,8 @@ export interface ClipLabState {
   readonly pending: { readonly instanceId: string; readonly localT: number } | null;
   readonly cameraPending: { readonly t: number; readonly cx: number; readonly cy: number; readonly zoom: number } | null;
   readonly clips: readonly { readonly clip: string; readonly file: string }[];
+  /** 全片 clip 文档搜索索引的就绪度：loaded === total 时实例名 / 文本检索才完整；片段名始终可搜。 */
+  readonly clipIndex: { readonly loaded: number; readonly total: number };
   readonly project: {
     readonly id: string;
     readonly title: string;
@@ -197,6 +200,12 @@ export interface ClipLab {
   timeline(): ClipLabTimeline;
   /** 求 clip 时刻 t（缺省当前播放头；超界夹在 [0,duration]）在场实例与机位。 */
   frame(t?: number): ClipLabFrame;
+  /**
+   * 按字符检索全片片段（与左栏搜索框共用 clip-search 核心）：大小写不敏感子串匹配
+   * 片段名 / 片段 id / 实例 id / 原型名 / 实例文字内容；按命中来源排序，返回 file 供 openClip 快速锁定。
+   * 同步读取当前索引；需要完整实例 / 文本结果时先等 state().clipIndex.loaded === total。
+   */
+  searchClips(query: string): readonly ClipSearchResult[];
 
   // ── 会话 / 选中 ────────────────────────────────────────────────────────
   seek(t: number): ClipLabMutation;

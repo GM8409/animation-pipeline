@@ -54,6 +54,7 @@ import type { ClipMeta } from './ClipMainAxis.tsx';
 import { ClipInspector } from './ClipInspector.tsx';
 import { CameraInspector } from './CameraInspector.tsx';
 import { ClipPanel } from './ClipPanel.tsx';
+import { ClipClipList } from './ClipClipList.tsx';
 
 export interface ClipShellProps {
   readonly project: Project;
@@ -250,6 +251,19 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const shownProject = projectPreview ?? project;
   const film = useClipFilm(target, project, file, clip);
   const filmClips = film.clips;
+  /** 全片 clip 文档缓存（当前编辑段用会话里的最新版本覆盖）：左栏搜索与 CLIPLAB 共用。 */
+  const clipDocs = useMemo<Readonly<Record<string, ClipCore>>>(() => {
+    if (file === null || clip === null) return film.docs;
+    if (film.docs[file] === clip) return film.docs;
+    return { ...film.docs, [file]: clip };
+  }, [film.docs, file, clip]);
+  const clipIndex = useMemo(() => {
+    let loaded = 0;
+    for (const entry of project.clips) {
+      if (clipDocs[entry.file] !== undefined) loaded += 1;
+    }
+    return { loaded, total: project.clips.length };
+  }, [project.clips, clipDocs]);
   const filmTotal = useMemo(() => (filmClips === null ? 0 : buildFilmTimeline(filmClips).total), [filmClips]);
   const filmTotalRef = useRef(0);
   filmTotalRef.current = filmTotal;
@@ -1357,6 +1371,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     file,
     clipIndex: currentClipIndex,
     clipStart: currentClipStart,
+    clipDocs,
+    clipIndexState: clipIndex,
     axis,
     loading: session.loading,
     status: session.status,
@@ -1408,7 +1424,9 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
         {leftOpen ? (
           <>
             <div className="clip-left-head">
-              <span>片段</span>
+              <span>
+                片段 <span className="clip-left-count">{project.clips.length}</span>
+              </span>
               <span className="clip-left-head-actions">
                 <button type="button" className="clip-mini-btn" disabled={busy || target === null} onClick={() => void createClip()}>
                   ＋ 新建
@@ -1418,23 +1436,12 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 </button>
               </span>
             </div>
-            {project.clips.length === 0 ? (
-              <p className="clip-left-empty">这个工程还没有剪辑片段，点「新建」开一段。</p>
-            ) : (
-              <ul className="clip-clip-list">
-                {project.clips.map((entry) => (
-                  <li key={entry.file}>
-                    <button
-                      type="button"
-                      className={entry.file === file && axis === 'clip' ? 'on' : ''}
-                      onClick={() => enterClip(entry.file)}
-                    >
-                      {entry.clip}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ClipClipList
+              entries={project.clips}
+              docs={clipDocs}
+              activeFile={axis === 'clip' ? file : null}
+              onOpen={enterClip}
+            />
 
             <div className="clip-left-head">
               <span>实例</span>
