@@ -20,7 +20,7 @@ import { intrinsicDataOf } from '../../contract/schema/instance-kind.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material, Raster } from '../../contract/types.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
-import { cameraActive, cameraAt, cameraHasKeys, clampCameraZoom } from '../../runtime/camera.ts';
+import { cameraActive, cameraAt, cameraHasKeys } from '../../runtime/camera.ts';
 import type { CameraPose, CameraView } from '../../runtime/camera.ts';
 import { cardBoxOf } from '../../runtime/core-card.ts';
 import { evaluateClipCore, evaluateCoreInstance } from '../../runtime/core-eval.ts';
@@ -62,6 +62,15 @@ import {
 import type { Pose, ScreenPoint, View, WorldBox } from './clip-scale.ts';
 import { applyTransformDrag, handlesOf, pickTransformHandle } from './clip-transform.ts';
 import type { TransformKind } from './clip-transform.ts';
+import {
+  cameraPanPose,
+  cameraZoomPose,
+  cardResizeOf,
+  dragPassed,
+  hitCameraFrameOf,
+  viewPanOf,
+  wheelZoomFactor,
+} from './clip-stage-math.ts';
 import { hasKeyframeAt, pendingAt, type PendingPose } from './clip-pose.ts';
 
 /** 外部请求一次「适配」：frame = 适配画幅；instance = 适配某个实例的包围盒。`tick` 每次请求 +1。 */
@@ -226,17 +235,6 @@ interface CameraGesture {
 type Gesture = ViewGesture | PoseGesture | BoneGesture | CardResizeGesture | CameraGesture;
 
 const POSE_NOTE: Record<TransformKind, string> = { move: '移动', scale: '缩放', rotate: '旋转' };
-const MIN_CARD_DIM = 4;
-
-const round1 = (value: number): number => Math.round(value * 10) / 10;
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-
-const turnVec = (x: number, y: number, rot: number): ScreenPoint => {
-  const rad = (rot * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return { x: x * cos - y * sin, y: x * sin + y * cos };
-};
 
 const dashes = (
   raster: Raster,
@@ -438,23 +436,24 @@ export function ClipStage({
     const rect = element.getBoundingClientRect();
     const sx = event.clientX - rect.left;
     const sy = event.clientY - rect.top;
-    const factor = Math.exp(-event.deltaY * 0.0015);
+    const factor = wheelZoomFactor(event.deltaY);
     if (!cameraFixed || fixedData === null) {
       setViewState((current) => zoomAt(current ?? frameRef.current, sx, sy, factor));
       return;
     }
     const pose = cameraPoseForDisplay(clip, project, t, cameraPending).pose;
-    const nextZoom = clampCameraZoom(pose.zoom * factor);
     // 固定取景框中心 = 屏幕中心；保持指针下的世界点不动来换算新机位中心。
-    const centerX = fixedData.frame.x + fixedData.frame.w / 2;
-    const centerY = fixedData.frame.y + fixedData.frame.h / 2;
-    const worldUnderPointer = toWorld({ x: sx, y: sy }, viewRef.current);
-    const newScale = (fixedData.frame.w * nextZoom) / project.output.w;
-    const cx = worldUnderPointer.x - (sx - centerX) / newScale;
-    const cy = worldUnderPointer.y - (sy - centerY) / newScale;
+    const next = cameraZoomPose({
+      pose,
+      factor,
+      point: { x: sx, y: sy },
+      frame: fixedData.frame,
+      view: viewRef.current,
+      outW: project.output.w,
+    });
     onInteract();
     onSelectCamera();
-    commitCameraPose({ cx, cy, zoom: nextZoom }, '调整镜头缩放');
+    commitCameraPose(next, '调整镜头缩放');
   };
 
   useEffect(() => {
@@ -547,17 +546,15 @@ export function ClipStage({
   };
 
   /** 指针是否落在镜头取景框上（选中镜头时框内也能拖；没选中时只有边框 8px 热区）。 */
-  const hitCameraFrame = (point: ScreenPoint): boolean => {
-    if (cameraFixed) return false;
-    if (!cameraActive(clip, project) && !cameraSelected && cameraPending === null) return false;
-    const r = cameraScreenRect(cameraWorld, viewRef.current);
-    const pad = 8;
-    const inOuter = point.x >= r.x - pad && point.x <= r.x + r.w + pad && point.y >= r.y - pad && point.y <= r.y + r.h + pad;
-    if (!inOuter) return false;
-    const inInner = point.x >= r.x + pad && point.x <= r.x + r.w - pad && point.y >= r.y + pad && point.y <= r.y + r.h - pad;
-    if (inInner) return cameraSelected;
-    return true;
-  };
+  const hitCameraFrame = (point: ScreenPoint): boolean =>
+    hitCameraFrameOf({
+      cameraFixed,
+      visible: cameraActive(clip, project),
+      selected: cameraSelected,
+      hasPending: cameraPending !== null,
+      rect: cameraScreenRect(cameraWorld, viewRef.current),
+      point,
+    });
 
   const beginCamera = (
     event: ReactPointerEvent<HTMLDivElement>,
@@ -836,7 +833,7 @@ export function ClipStage({
     const now = pointOf(event);
     if (gesture.kind === 'bone') {
       if (!gesture.moved) {
-        if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
+        if (!dragPassed(gesture.startX, gesture.startY, now.x, now.y, 2)) return;
         gesture.moved = true;
       }
       try {
@@ -882,7 +879,7 @@ export function ClipStage({
     }
     if (gesture.kind === 'pose') {
       if (!gesture.moved) {
-        if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
+        if (!dragPassed(gesture.startX, gesture.startY, now.x, now.y, 2)) return;
         gesture.moved = true;
       }
       const to = toWorld(now, gesture.view0);
@@ -923,44 +920,25 @@ export function ClipStage({
     }
     if (gesture.kind === 'card-resize') {
       if (!gesture.moved) {
-        if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
+        if (!dragPassed(gesture.startX, gesture.startY, now.x, now.y, 2)) return;
         gesture.moved = true;
       }
       const localNow = unprojectPoint(now, gesture.basePose, { x: 0, y: 0 }, gesture.view0);
-      const signs: readonly (readonly [number, number])[] = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ];
-      const [sx, sy] = signs[gesture.corner] ?? [1, 1];
+      const size = cardResizeOf({
+        staticPlacement: gesture.staticPlacement,
+        corner: gesture.corner,
+        localNow,
+        fromLocal: gesture.fromLocal,
+        startCard: gesture.startCard,
+        basePose: gesture.basePose,
+      });
       try {
         let next: ClipCore;
         if (gesture.staticPlacement) {
-          const w0 = gesture.startCard.width;
-          const h0 = gesture.startCard.height;
-          const ox = -sx * (w0 / 2);
-          const oy = -sy * (h0 / 2);
-          const width = Math.max(MIN_CARD_DIM, round1((localNow.x - ox) * sx));
-          const height = Math.max(MIN_CARD_DIM, round1((localNow.y - oy) * sy));
-          const edgeX = ox + sx * width;
-          const edgeY = oy + sy * height;
-          const centerLocalX = (ox + edgeX) / 2;
-          const centerLocalY = (oy + edgeY) / 2;
-          const delta = turnVec(
-            centerLocalX * gesture.basePose.scale,
-            centerLocalY * gesture.basePose.scale,
-            gesture.basePose.rot,
-          );
-          const sized = patchCoreCard(gesture.baseClip, gesture.instanceId, { width, height });
-          next = patchCorePlacement(sized, gesture.instanceId, {
-            x: round2(gesture.basePose.x + delta.x),
-            y: round2(gesture.basePose.y + delta.y),
-          });
+          const sized = patchCoreCard(gesture.baseClip, gesture.instanceId, { width: size.width, height: size.height });
+          next = patchCorePlacement(sized, gesture.instanceId, { x: size.x, y: size.y });
         } else {
-          const width = Math.max(MIN_CARD_DIM, round1(gesture.startCard.width + sx * (localNow.x - gesture.fromLocal.x)));
-          const height = Math.max(MIN_CARD_DIM, round1(gesture.startCard.height + sy * (localNow.y - gesture.fromLocal.y)));
-          next = patchCoreCard(gesture.baseClip, gesture.instanceId, { width, height });
+          next = patchCoreCard(gesture.baseClip, gesture.instanceId, { width: size.width, height: size.height });
         }
         gesture.last = next;
         onPreview(next);
@@ -971,17 +949,16 @@ export function ClipStage({
     }
     if (gesture.kind === 'camera') {
       if (!gesture.moved) {
-        if (Math.hypot(now.x - gesture.startX, now.y - gesture.startY) < 2) return;
+        if (!dragPassed(gesture.startX, gesture.startY, now.x, now.y, 2)) return;
         gesture.moved = true;
         setPanning(true);
       }
-      const dir = gesture.mode === 'pan-fixed' ? -1 : 1;
-      const dx = (now.x - gesture.startX) / gesture.view0.scale;
-      const dy = (now.y - gesture.startY) / gesture.view0.scale;
-      const pose = clampCameraPose({
-        cx: gesture.startPose.cx + dir * dx,
-        cy: gesture.startPose.cy + dir * dy,
-        zoom: gesture.startPose.zoom,
+      const pose = cameraPanPose({
+        mode: gesture.mode,
+        startPose: gesture.startPose,
+        dx: now.x - gesture.startX,
+        dy: now.y - gesture.startY,
+        viewScale: gesture.view0.scale,
       });
       try {
         if (!gesture.hasKeys && !gesture.autoKey) {
@@ -1008,12 +985,12 @@ export function ClipStage({
     const dx = now.x - gesture.startX;
     const dy = now.y - gesture.startY;
     if (!gesture.moved) {
-      if (Math.hypot(dx, dy) < 3) return;
+      if (!dragPassed(gesture.startX, gesture.startY, now.x, now.y, 3)) return;
       gesture.moved = true;
       if (gesture.fromSpace) onSpacePan();
       setPanning(true);
     }
-    setViewState({ scale: gesture.view0.scale, ox: gesture.view0.ox + dx, oy: gesture.view0.oy + dy });
+    setViewState(viewPanOf(gesture.view0, dx, dy));
   };
 
   const endGesture = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean): void => {
