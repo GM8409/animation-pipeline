@@ -11,6 +11,7 @@
 // 直接 `logMsg('没有可撤销的步骤')`），否则一次 Ctrl+Z 会把整轮草稿撤成上一次落盘的版本。
 // 重做只在编辑 / 骨架态有（文档栈没有 redo，`.bak` 只有一级）。
 import { useState } from 'react';
+import { useUndo } from '../../app/hooks/useUndo.ts';
 import type { PaintMode } from './paint-keys.ts';
 import type { PaintDraftHandle } from './usePaintDraft.ts';
 
@@ -66,4 +67,23 @@ export function usePaintHistory(mode: PaintMode, draft: PaintDraftHandle, pose: 
   const canUndo = mode === 'edit' ? draft.canUndo : mode === 'skeleton' ? pose.canUndo : !doc.busy;
   const canRedo = mode === 'edit' ? draft.canRedo : mode === 'skeleton' ? pose.canRedo : false;
   return { undo, redo, canUndo, canRedo, status };
+}
+
+// 文档层撤销：先丢内存草稿，再撤上一份落盘文档（后端 `.bak`，一级），回来清掉可能失效的选中。
+//
+// 撤销本身仍由 `host/app/hooks/useUndo.ts` 做；这里只补绘画台的一步——草稿不落盘，
+// 不能让它挡在撤销前面；撤完骨 / 部件 / 点索引都可能变，统一回对象态重选。
+interface Cancellable {
+  readonly cancel: () => void;
+}
+
+export function usePaintUndo(draft: Cancellable, onReset: () => void) {
+  const undo = useUndo();
+  const run = (): void => {
+    draft.cancel();
+    void undo.undo().then((ok) => {
+      if (ok) onReset();
+    });
+  };
+  return { run, status: undo.status, busy: undo.busy };
 }

@@ -1,5 +1,6 @@
 // 绘画台台面的状态与写盘手柄（从 `PaintShell.tsx` 按职责拆出）。
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintRefHandle } from './usePaintRef.ts';
 import { extractRefTexture } from '../ops/paint-ref-texture.ts';
 import type { CanvasViewSnapshot } from '../ops/paint-ref-texture.ts';
@@ -15,17 +16,15 @@ import { useProtoCreate } from './useProtoCreate.ts';
 import { usePaintDraft } from './usePaintDraft.ts';
 import { usePaintProject } from './usePaintProject.ts';
 import { usePaintPull } from './usePaintPull.ts';
-import { usePaintPreview } from './usePaintPreview.ts';
 import { usePaintNudge } from './usePaintNudge.ts';
 import { usePaintRef } from './usePaintRef.ts';
 import { usePaintLog } from './usePaintLog.ts';
 import { objectLiveEditOf, shownSceneOf } from '../ops/paint-live-edit.ts';
-import { usePaintUndo } from './usePaintUndo.ts';
-import { usePaintHistory } from './usePaintHistory.ts';
+import type { PaintPreviewHandle } from '../ops/paint-live-edit.ts';
+import { usePaintHistory, usePaintUndo } from './usePaintHistory.ts';
 import type { Box } from '../../../contract/types.ts';
 import { focusLayerOf } from '../canvas/paint-layer-focus.ts';
 import { usePaintPose } from './usePaintPose.ts';
-import { usePaintDisplay } from './paint-display.ts';
 import { usePaintSelection } from './usePaintSelection.ts';
 import { usePaintCreateSession } from './usePaintCreateSession.ts';
 import { usePaintBoneChain } from './usePaintBoneChain.ts';
@@ -39,9 +38,37 @@ import { withPendingActions } from '../ops/paint-pending.ts';
 import { layerOfPart, paintScene } from '../canvas/paint-scene.ts';
 import { useDockWidth, usePaintSideWidth, usePaintTree } from './use-paint-layout.ts';
 import type { PaintView } from '../PaintChrome.tsx';
+import type { PaintShow } from '../docks/ViewDock.tsx';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
 import type { NewShapePart, PaintCreateTool } from '../ops/paint-create.ts';
+
+// 绘画台的「显示 / 视图」与会话适配：只活在这一页，不进 proto。
+const DEFAULT_SHOW: PaintShow = { grid: true, axes: true, others: true, solid: false, cameraMask: true };
+
+function usePaintDisplay() {
+  const [show, setShow] = useState<PaintShow>(DEFAULT_SHOW);
+  const [fitKey, setFitKey] = useState(0);
+  return {
+    show,
+    setShow,
+    fitKey,
+    fit: (): void => setFitKey((value) => value + 1),
+  };
+}
+
+// 对象态的"实时预览层"（M3-07 引出）：拖动滑块时只改这份本地副本，松手才写一次盘。
+//
+// 为什么需要它：对象态"完成即写盘"，没有编辑态那样的草稿。若每次 input 都 POST，
+// 一次拖动会写出几十个版本、撤销只能回到上一帧（`.bak` 只有一级），也违背
+// `todo-draw-completion §6`「拖动期间只改浮层，松手落盘；不每帧 POST」。
+// 这里只存"当前素材 + 预览后的整份 proto"，显示层拿它替身；不做撤销、不碰磁盘。
+function usePaintPreview(): PaintPreviewHandle {
+  const [held, setHeld] = useState<{ readonly kind: string; readonly proto: Prototype } | null>(null);
+  const show = useCallback((kind: string, proto: Prototype): void => setHeld({ kind, proto }), []);
+  const clear = useCallback((): void => setHeld(null), []);
+  return { kind: held?.kind ?? null, proto: held?.proto ?? null, show, clear };
+}
 
 /**
  * 台面的取数：状态（选哪份素材、哪个视图、选中的骨/部件、对象还是骨架、要不要路径面板）、
@@ -252,7 +279,7 @@ export function usePaintState() {
   const { weight, split, brush } = usePaintEditTools(makeEditToolsPack({
     mode, setMode, setBone, setCreateTool: applyCreateTool, cancelPending, setAddMode, setEditSub,
     selParts, selBones, actions, clearSelection, history, nudge,
-    weight: [scene.found?.proto ?? null, scene.current, bone, mode, editSub, policy.actions.weight, actionBones.edit],
+    weight: { proto: scene.found?.proto ?? null, kind: scene.current, bone, mode, editSub, action: policy.actions.weight, edit: actionBones.edit },
     facePick: [mode === 'object'],
     brush: [{ found: scene.found, mode, part, layer, viewScaleRef: nudge.scaleRef, commit: actions.onBrushCommit, commitErase: actions.onEraseStrokes, commitEraseAll: actions.onEraseStrokesAll, commitCutAll: actions.onCutStrokesAll, setPart }],
     deleteSel: { mode, part, point, point2, points: selPoints, edges, faces, editSub },

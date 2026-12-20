@@ -6,7 +6,18 @@
 // 布局：方式 → 模式控件（笔刷大小/半径 + 2×2 按钮）→ 说明文案。
 import { DockFrame } from '../../components/dock/DockFrame.tsx';
 import { WeightBrushFields, WeightRangeFields } from './WeightFields.tsx';
-import type { PaintWeightDockProps } from './weight-dock-model.ts';
+import type { BoneEdit, BoneNode } from '../../../runtime/bones.ts';
+import type { PaintWeightHandle } from '../hooks/usePaintWeight.ts';
+
+// 归点坞的入参：只被本组件使用，跟壳放一起。
+type PaintWeightDockProps = {
+  readonly weight: PaintWeightHandle;
+  readonly node: BoneNode | null;
+  readonly path: string;
+  readonly onBone: (path: string, change: { readonly k: 'wtR'; readonly bone: string; readonly wtR: number }) => void;
+  readonly onBoneLive?: (path: string, change: BoneEdit, session: string) => void;
+  readonly onBoneLiveEnd?: () => void;
+};
 
 export function PaintWeightDock({ weight, node, path, onBone, onBoneLive, onBoneLiveEnd }: PaintWeightDockProps) {
   const summary = weight.view;

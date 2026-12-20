@@ -2,7 +2,8 @@
 // 快捷键 / 删除键 / 归点笔刷会话 / 拆面拾取 / 手绘橡皮会话，各自是已有 hook，这里只打包调用。
 import { usePaintKeys } from './paint-keys.ts';
 import { useEditDelete } from './usePaintEditDelete.ts';
-import { usePaintWeightFor } from './usePaintWeightFor.ts';
+import { usePaintWeight } from './usePaintWeight.ts';
+import type { PaintWeightOptions } from './usePaintWeight.ts';
 import { usePaintFacePick } from './usePaintFacePick.ts';
 import { usePaintBrushSession } from './paint-brush-session.ts';
 import { paintActions } from '../ops/paint-mutations.ts';
@@ -10,7 +11,7 @@ import type { PaintAddMode, PaintEditSub } from '../canvas/paint-points.ts';
 import type { PaintCreateTool } from '../ops/paint-create.ts';
 
 export interface PaintEditTools {
-  readonly weight: ReturnType<typeof usePaintWeightFor>;
+  readonly weight: ReturnType<typeof usePaintWeight>;
   readonly split: ReturnType<typeof usePaintFacePick>;
   readonly brush: ReturnType<typeof usePaintBrushSession>;
 }
@@ -33,7 +34,7 @@ export interface EditToolsDeps {
   readonly clearSelection: () => void;
   readonly history: { readonly undo: () => void; readonly redo: () => void };
   readonly nudge: { readonly step: number; readonly nudge: (dx: number, dy: number) => void };
-  readonly weight: Parameters<typeof usePaintWeightFor>;
+  readonly weight: PaintWeightOptions;
   readonly facePick: Parameters<typeof usePaintFacePick>;
   readonly brush: Parameters<typeof usePaintBrushSession>;
   readonly deleteSel: Parameters<typeof useEditDelete>[0];
@@ -72,13 +73,13 @@ export function usePaintEditTools(pack: {
   readonly deleteSel: Parameters<typeof useEditDelete>[0];
   readonly deleteActions: ReturnType<typeof paintActions>;
   readonly deleteClear: Parameters<typeof useEditDelete>[2];
-  readonly weight: Parameters<typeof usePaintWeightFor>;
+  readonly weight: PaintWeightOptions;
   readonly facePick: Parameters<typeof usePaintFacePick>;
   readonly brush: Parameters<typeof usePaintBrushSession>;
 }): PaintEditTools {
   usePaintKeys(...pack.keys);
   useEditDelete(pack.deleteSel, pack.deleteActions, pack.deleteClear);
-  const weight = usePaintWeightFor(...pack.weight);
+  const weight = usePaintWeight(pack.weight);
   const split = usePaintFacePick(...pack.facePick);
   const brush = usePaintBrushSession(...pack.brush);
   return { weight, split, brush };

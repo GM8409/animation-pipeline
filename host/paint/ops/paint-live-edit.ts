@@ -10,11 +10,18 @@ import { boneTreeOf, editBoneOf } from '../../../runtime/bones.ts';
 import { layerEditOf } from '../../../runtime/interpreters/layers.ts';
 import { partAbilitiesOf } from '../../../runtime/interpreters/part-kind.ts';
 import type { LayerEdit } from '../../../runtime/interpreters/layers.ts';
-import type { PaintPreviewHandle } from '../hooks/usePaintPreview.ts';
 
 export interface SceneLike {
   readonly current: string | null;
   readonly found: { readonly proto: Prototype; readonly path: string } | null;
+}
+
+export interface PaintPreviewHandle {
+  /** 预览的是哪份素材（kind）；没有预览时 `null`。 */
+  readonly kind: string | null;
+  readonly proto: Prototype | null;
+  readonly show: (kind: string, proto: Prototype) => void;
+  readonly clear: () => void;
 }
 
 /** 当前该显示哪份场景：编辑草稿 > 对象态预览 > 已提交。 */

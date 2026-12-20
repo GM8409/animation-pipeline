@@ -3,15 +3,24 @@
 // 三句话都拦在这一层：code 素材不画（没有部件与骨）；没有 fig 素材不放空画布的白；
 // fig 素材才建 `PaintCanvas`（它的 `key` 是 kind——换素材 = 重建，不沿用上一份的视图）。
 //
-// P2 再拆：props 类型 → `paint-stage-model.ts`，画布本体 → `PaintStageCanvas`，
-// 右键面板 → `StageOpsMenu`，面板位置与开关 → `useStageOps`。这里只剩"拦三种情况 + 摆位置"。
-import { PaintStageCanvas } from './PaintStageCanvas.tsx';
+// P2 再拆：props 类型 → `paint-stage-model.ts`，右键面板 → `StageOpsMenu`，面板位置与开关 → `useStageOps`。
+// 画布本体留在本文件（`PaintStageCanvas`），这里只剩"拦三种情况 + 摆位置"。
+import { PaintCanvas } from './PaintCanvas.tsx';
+import { canvasViewOf } from './paint-stage-canvas-props.ts';
 import { StageOpsMenu } from './StageOpsMenu.tsx';
 import { useStageOps } from './useStageOps.ts';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import type { PaintStageProps } from './paint-stage-model.ts';
 
 export type { PaintStageProps };
+
+// 画布本体：挡非 fig 素材、给画布一把按素材换代的 key、把舞台状态交给 `canvasViewOf` 摊成画布字段。
+function PaintStageCanvas(props: PaintStageProps) {
+  const { found } = props;
+  // code 素材由 `PaintStage` 挡在前面，这里再收窄一次是给类型看：画布只认 fig。
+  if (found === null || found.proto.engine !== 'fig') return null;
+  return <PaintCanvas key={found.proto.kind} proto={found.proto} {...canvasViewOf(props)} />;
+}
 
 export function PaintStage(props: PaintStageProps) {
   const { found, width, height, parts = [], superPick = false } = props;
