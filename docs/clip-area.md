@@ -195,8 +195,8 @@ ClipCore = {
 | `host/clip/clip-shortcuts.ts`、`useClipShortcuts.ts` | 全局快捷键判定纯函数与监听绑定 |
 | `host/clip/ClipMainAxis.tsx`、`GlobalTimeline.tsx`、`BeatLane`（`host/components/clip/BeatLane.tsx`） | 主轴双视图、时间轨、拍点叠加 |
 | `host/clip/ClipTimeline.tsx`、`ClipBlock.tsx`、`clip-drag.ts`、`clip-lanes.ts` | 片段内轴、存在块/关键帧/镜头帧拖拽与吸附 |
-| `host/clip/ClipStage.tsx`、`clip-draw.ts`、`clip-transform.ts`、`clip-bones.ts`、`clip-scale.ts` | 画布选点/变换/骨姿态/镜头绘制 |
-| `host/clip/ClipPanel.tsx`、`ClipInspector.tsx`、`CameraInspector.tsx` | 右栏片段/实例/文字/卡片/镜头/节拍/输出面板 |
+| `host/clip/ClipStage.tsx`、`clip-stage-math.ts`、`clip-stage-hit.ts`、`clip-stage-end.ts`、`clip-stage-paint.ts` | 画布壳 + 手势纯数学/镜头与卡片换算、点选命中、松手/取消决策、单帧绘制；另有 `clip-draw.ts`、`clip-transform.ts`、`clip-bones.ts`、`clip-scale.ts` |
+| `host/clip/ClipPanel.tsx`、`ClipInspector.tsx`、`CameraInspector.tsx`、`InspectorFields.tsx`、`clip-inspector-state.ts` | 右栏片段/实例/文字/卡片/镜头/节拍/输出面板；独立字段组件与面板派生逻辑单独成文件 |
 | `host/clip/ClipClipList.tsx`、`clip-search.ts` | 左栏折叠 + 搜索、UI 与 CLIPLAB 共用搜索核心 |
 | `host/clip/clip-spans.ts` | 主轴总览与全局时间轨共用的片段累计起点 / 总时长纯函数 |
 | `host/store/storage.ts` | `localStorage` 读写守卫（隐私模式 / JSON / 默认值）统一助手 |
@@ -223,11 +223,11 @@ ClipCore = {
 ```powershell
 npm run check          # tsc + check-layers + check-size + check-migrate + vitest，全绿
 npm run check:types
-npx vitest run         # 142 文件 / 1166 条（2026-12-20）
+npx vitest run         # 148 文件 / 1211 条（2026-12-20）
 E:\miniconda3\python.exe -m pytest tests/behavior/test_clip_agent_ops.py -q
 E:\miniconda3\python.exe -m pytest tests/behavior -q
 ```
 
 - 单测覆盖：`tests/schema/clip-core.test.ts`、`tests/unit/core-eval.test.ts`、`tests/unit/core-motion.test.ts`、`tests/host/core-edit.test.ts`、`tests/host/clip-drag.test.ts`、`tests/host/clip-spans.test.ts`、`tests/unit/beat.test.ts`、`tests/unit/film-export.test.ts`、`tests/host/ppt-controller-*.test.ts`、`tests/host/clip-search.test.ts`、`tests/projectops/export-html.test.ts` 等。
 - 行为测试需要本机 writer / Vite / Playwright 环境；临时工程与写盘验证不污染正式工程。
-- 门禁现状（2026-12-20）：`npm run check` 全绿。`check-layers` 已覆盖 `host/clip`（0 违规），`check-migrate` 已挂入 `check`；`check-size` 用根目录 `debt.json` 冻结 82 条存量超线（只许降不许涨，新增超线直接红），修好后从账本删除并下调 `count`。存量拆分属于后续重构项，不要当功能回归。
+- 门禁现状（2026-12-20）：`npm run check` 全绿。`check-layers` 已覆盖 `host/clip`（0 违规），`check-migrate` 已挂入 `check`；`check-size` 用根目录 `debt.json` 冻结 81 条存量超线（只许降不许涨，新增超线直接红），修好后从账本删除并下调 `count`。存量拆分属于后续重构项，不要当功能回归。
