@@ -120,7 +120,7 @@ ClipCore = {
 - 实例列表：显示每实例存在时间范围，点击选中、行尾 `→` 跳到起点；选中实例后画布叠加选中框/手柄（支持拖拽移动、拖角缩放、旋转柄旋转）；带骨实例显示骨架，可点骨、拖骨调 FK/IK 姿态；有骨绑定实例在未选中时隐藏骨架。
 - 固有素材：点「文字框」创建 `text` 实例（宽度限宽换行、高度自动包裹），点「卡片」创建 `card` 实例；两者都不是原型，不进「其他素材」。
 - 其他素材：列出工程登记的原型（`engine: 'fig' | 'code'`），空素材显示「空」并拦截加入（`EmptyMaterialError` / `materialIssue`）。点击加入新实例后自动居中并选中；超出片尾时自动延后 clip 时长。
-- 程序化素材：`prototypes/<kind>/code.js` 按契约导出 `spec / inspect / measure / draw`，`draw(raster, box, spec, ctx)` 的 `ctx.time` 由播放/导出时间驱动；`draw` 内禁止 `Math.random`、DOM、网络等（writer `POST /proto/code` 与 `CLIPLAB.registerMaterial` 会校验并在浏览器 blob import 验证导出形状）。例子见 `projects/proc-cube/prototypes/cube3d/code.js`。
+- 程序化素材：`prototypes/<kind>/code.js` 按契约导出 `spec / inspect / measure / draw`，`draw(raster, box, spec, ctx)` 的 `ctx.time` 由播放/导出时间驱动；`draw` 内禁止 `Math.random`、DOM、网络等。源码断言与导出形状校验统一在 `contract/code-source.ts`（writer `POST /proto/code` 与前端 `CLIPLAB.registerMaterial` 共用同一校验），前端再用 blob import 验证导出形状。例子见 `projects/proc-cube/prototypes/cube3d/code.js`。
 
 ### 4.3 画布与镜头
 
@@ -181,7 +181,8 @@ ClipCore = {
 | `contract/schema/clip-core.ts` | `ClipCore` / `ClipInstance` / 存在 / 关键帧 / 文字 / 卡片 / 镜头 schema 与边界校验 |
 | `contract/schema/project.ts` | `Project` / `BeatMap` / 拍点 `loop` 字段 |
 | `contract/core-motion.ts` | 关键帧时间并集、通道与 ease 读取等只读换算 |
-| `runtime/core-eval.ts` | 实例与片段纯函数求值（存在 gate、插值、渐入渐出、姿态合成） |
+| `runtime/core-eval.ts` | 实例与片段纯函数求值（存在 gate、插值、渐入渐出、姿态合成）；关键帧采样共用 `runtime/sample.ts::sampleKeyed`（与镜头 `runtime/camera.ts` 同一套采样内核） |
+| `runtime/color.ts`、`contract/code-source.ts` | 颜色解析/插值公共内核；程序化素材源码断言与导出形状校验 |
 | `runtime/core-card.ts`、`runtime/text-box.ts`、`runtime/math-tex.ts`、`runtime/subtitle.ts` | 固有卡片/文字/LaTeX/字幕几何与排版 |
 | `runtime/camera.ts`、`runtime/bones.ts`、`runtime/pose.ts`、`runtime/weights.ts` | 镜头、骨链、IK、权重 |
 | `runtime/film.ts`、`runtime/film-transition.ts`、`runtime/film-ppt.ts`、`runtime/film-types.ts` | 成片拼接、转场/morph/reveal、PPT 页计划 |
@@ -221,4 +222,4 @@ E:\miniconda3\python.exe -m pytest tests/behavior -q
 
 - 单测覆盖：`tests/schema/clip-core.test.ts`、`tests/unit/core-eval.test.ts`、`tests/unit/core-motion.test.ts`、`tests/host/core-edit.test.ts`、`tests/host/clip-drag.test.ts`、`tests/unit/beat.test.ts`、`tests/unit/film-export.test.ts`、`tests/host/ppt-controller-*.test.ts`、`tests/host/clip-search.test.ts`、`tests/projectops/export-html.test.ts` 等。
 - 行为测试需要本机 writer / Vite / Playwright 环境；临时工程与写盘验证不污染正式工程。
-- 本仓库的 `npm run check` 里 `tools/check-layers.mjs` / `tools/check-size.mjs` 仍含历史占位/额度门禁，日常以 `check:types` + `npx vitest run` 为准（除非先处理这两项门禁）。
+- `npm run check` 已包含 `check-layers`（已对齐单 app 并覆盖 `host/clip`，2026-12-20 起 0 违规）与 `check-migrate`（ok）；目前仍会被 `tools/check-size.mjs` 的尺寸/导出数量门禁拦住（83 → 82 处存量超线，多为既有大文件与多导出模块）。日常先跑 `npm run check:types` + `npx vitest run`；`check-size` 的存量拆分属于后续重构项，不要把它当功能回归。
