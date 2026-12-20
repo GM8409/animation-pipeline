@@ -72,6 +72,13 @@ import {
   wheelZoomFactor,
 } from './clip-stage-math.ts';
 import { hitStageAt } from './clip-stage-hit.ts';
+import {
+  boneEndDecisionOf,
+  cameraEndDecisionOf,
+  cardResizeEndDecisionOf,
+  poseEndDecisionOf,
+} from './clip-stage-end.ts';
+import type { StageEndDecision } from './clip-stage-end.ts';
 import { hasKeyframeAt, pendingAt, type PendingPose } from './clip-pose.ts';
 
 /** 外部请求一次「适配」：frame = 适配画幅；instance = 适配某个实例的包围盒。`tick` 每次请求 +1。 */
@@ -234,8 +241,6 @@ interface CameraGesture {
 }
 
 type Gesture = ViewGesture | PoseGesture | BoneGesture | CardResizeGesture | CameraGesture;
-
-const POSE_NOTE: Record<TransformKind, string> = { move: '移动', scale: '缩放', rotate: '旋转' };
 
 const dashes = (
   raster: Raster,
@@ -979,6 +984,15 @@ export function ClipStage({
     setViewState(viewPanOf(gesture.view0, dx, dy));
   };
 
+  const applyEndDecision = (decision: StageEndDecision): void => {
+    if (decision.revertClip !== undefined) onPreview(decision.revertClip);
+    if (decision.revertScenePending !== undefined) onPending(decision.revertScenePending);
+    if (decision.revertCameraPending !== undefined) onCameraPending(decision.revertCameraPending);
+    if (decision.commit !== undefined) onCommit(decision.commit.clip, decision.commit.note);
+    if (decision.selectKeyT !== undefined) onSelectKey(decision.selectKeyT);
+    if (decision.selectCameraKeyT !== undefined) onSelectCameraKey(decision.selectCameraKeyT);
+  };
+
   const endGesture = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean): void => {
     const gesture = gestureRef.current;
     if (gesture === null || gesture.pointerId !== event.pointerId) return;
@@ -991,81 +1005,22 @@ export function ClipStage({
     }
     if (gesture.kind === 'bone') {
       setCursor('');
-      if (cancelled) {
-        if (gesture.last !== null) onPreview(gesture.baseClip);
-        else if (gesture.touchedPending) onPending(gesture.priorPending);
-        return;
-      }
-      if (!gesture.moved) {
-        if (gesture.touchedPending) onPending(gesture.priorPending);
-        return;
-      }
-      const what =
-        gesture.mode === 'ik'
-          ? `IK ${gesture.chain.join(' → ')}`
-          : `转骨 ${gesture.instanceId} ${gesture.boneId}`;
-      if (gesture.staticPose && gesture.last !== null) {
-        onCommit(gesture.last, gesture.mode === 'ik' ? `IK ${gesture.instanceId} ${gesture.chain.join(' → ')}` : what);
-      } else if ((gesture.hasKey || gesture.autoKey) && gesture.last !== null) {
-        onCommit(gesture.last, gesture.hasKey ? `在 ${gesture.localT}s ${what}` : `在 ${gesture.localT}s ${what}（自动落帧）`);
-        onSelectKey(gesture.localT);
-      }
+      applyEndDecision(boneEndDecisionOf(gesture, cancelled));
       return;
     }
     if (gesture.kind === 'pose') {
       setCursor('');
-      if (cancelled) {
-        if (gesture.last !== null) onPreview(gesture.baseClip);
-        return;
-      }
-      if (gesture.staticPlacement) {
-        if (gesture.last !== null) onCommit(gesture.last, `${POSE_NOTE[gesture.mode]} ${gesture.instanceId}（改基础姿态）`);
-      } else if ((gesture.hasKey || gesture.autoKey) && gesture.last !== null) {
-        onCommit(
-          gesture.last,
-          gesture.hasKey
-            ? `在 ${gesture.localT}s ${POSE_NOTE[gesture.mode]} ${gesture.instanceId}`
-            : `在 ${gesture.localT}s ${POSE_NOTE[gesture.mode]} ${gesture.instanceId}（自动落帧）`,
-        );
-        onSelectKey(gesture.localT);
-      }
+      applyEndDecision(poseEndDecisionOf(gesture, cancelled));
       return;
     }
     if (gesture.kind === 'card-resize') {
       setCursor('');
-      if (cancelled) {
-        if (gesture.last !== null) onPreview(gesture.baseClip);
-        return;
-      }
-      if (gesture.moved && gesture.last !== null) {
-        const card = gesture.last.instances.find((item) => item.id === gesture.instanceId)?.card;
-        const sizeNote = card === undefined ? '' : ` → ${Math.round(card.width)}×${Math.round(card.height)}`;
-        onCommit(gesture.last, `拉伸卡片 ${gesture.instanceId}${sizeNote}`);
-      }
+      applyEndDecision(cardResizeEndDecisionOf(gesture, cancelled));
       return;
     }
     if (gesture.kind === 'camera') {
       setCursor('');
-      if (cancelled) {
-        if (gesture.last !== null) onPreview(gesture.baseClip);
-        if (gesture.touchedPending) onCameraPending(gesture.priorPending);
-        return;
-      }
-      if (!gesture.moved) {
-        if (gesture.touchedPending) onCameraPending(gesture.priorPending);
-        return;
-      }
-      if (!gesture.hasKeys && !gesture.autoKey) {
-        if (gesture.last !== null) onCommit(gesture.last, '移动镜头（静态机位）');
-      } else if ((gesture.hasKeyAtT || gesture.autoKey) && gesture.last !== null) {
-        onCommit(
-          gesture.last,
-          gesture.hasKeyAtT
-            ? `在 ${gesture.t.toFixed(2)}s 移动镜头`
-            : `在 ${gesture.t.toFixed(2)}s 移动镜头（自动落帧）`,
-        );
-        onSelectCameraKey(gesture.t);
-      }
+      applyEndDecision(cameraEndDecisionOf(gesture, cancelled));
       return;
     }
     if (!cancelled && gesture.kind === 'pick' && !gesture.moved) onSelect(null);
