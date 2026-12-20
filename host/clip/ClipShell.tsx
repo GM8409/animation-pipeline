@@ -36,6 +36,7 @@ import { beatLoopRanges, beatTimesOf, loopBeatTimesOf } from '../../runtime/beat
 import { clipBeatTimelineOf, clipStartOf } from './clip-playback.ts';
 import { rightPanelOf } from './clip-selection.ts';
 import { useClipTransport } from './useClipTransport.ts';
+import { useClipShortcuts } from './useClipShortcuts.ts';
 import { useDeleteSelection } from './useClipSelection.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
@@ -67,21 +68,6 @@ export interface ClipShellProps {
   /** 重读整份 /scene（程序化素材注册成功后刷新 prototypes）。 */
   readonly onReloadScene?: () => Promise<void>;
 }
-
-/** 正在往文本/数字控件里输入时，Delete/Backspace 归输入框自己；复选框这类非文本控件不拦。 */
-const isTextEntryTarget = (target: EventTarget | null): boolean => {
-  const element = target as HTMLElement | null;
-  if (element === null) return false;
-  if (element.isContentEditable) return true;
-  const tag = element.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (tag !== 'INPUT') return false;
-  const type = (element as HTMLInputElement).type;
-  return type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'range';
-};
-
-const isDeleteKey = (event: KeyboardEvent): boolean =>
-  event.key === 'Delete' || event.key === 'Backspace' || event.code === 'Delete' || event.code === 'Backspace';
 
 const SIDE_PREFS_KEY = 'anim.clip.sidebars.v1';
 const LEFT_MIN = 140;
@@ -197,9 +183,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   } | null>(null);
   const [focus, setFocus] = useState<StageFocus | null>(null);
   const focusTickRef = useRef(0);
-  const [spaceHeld, setSpaceHeld] = useState(false);
-  const spaceDownRef = useRef(false);
-  const spacePannedRef = useRef(false);
   /** 主轴用的各段时长 / 入口转场缓存（按文件路径）。 */
   const [meta, setMeta] = useState<Record<string, ClipMeta>>({});
   /** 片段与工程（拍点 / 画幅 / fps）共用的撤销栈；撤销回执只在本机工具栏显示。 */
@@ -537,7 +520,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
   // 全局快捷键：空格（按住=抓手，未拖松手=播放/暂停）、Ctrl+Space 逐拍播放、Ctrl+Z、F、Ctrl+0、Delete/Backspace 删选中（拍点/关键帧/镜头帧/实例）。焦点在按钮上也生效，只有输入框里让路。
   const undoActionRef = useRef<() => void>(() => {});
-  const liveRef = useRef({
+  const { spaceHeld, markSpacePanned } = useClipShortcuts({
     selectedId,
     undo: () => { void undoActionRef.current(); },
     stepPlay: () => { stepActionRef.current(); },
@@ -545,77 +528,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     togglePlay,
     deleteSelection,
   });
-  liveRef.current = {
-    selectedId,
-    undo: () => { void undoActionRef.current(); },
-    stepPlay: () => { stepActionRef.current(); },
-    requestFocus,
-    togglePlay,
-    deleteSelection,
-  };
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const mod = event.ctrlKey || event.metaKey;
-      if (!mod && !event.altKey && !isTextEntryTarget(event.target) && isDeleteKey(event)) {
-        event.preventDefault();
-        // 按住 Delete 的自动重复不连删第二层（删完关键帧后别顺手把实例也删了）。
-        if (event.repeat) return;
-        liveRef.current.deleteSelection();
-        return;
-      }
-      if (isTextEntryTarget(event.target)) return;
-      if (mod && event.code === 'Space') {
-        event.preventDefault();
-        if (event.repeat) return;
-        liveRef.current.stepPlay();
-        return;
-      }
-      if (event.code === 'Space') {
-        event.preventDefault();
-        if (event.repeat) return;
-        spaceDownRef.current = true;
-        spacePannedRef.current = false;
-        setSpaceHeld(true);
-        return;
-      }
-      if (mod && event.key.toLowerCase() === 'z') {
-        event.preventDefault();
-        liveRef.current.undo();
-        return;
-      }
-      if (mod && event.key === '0') {
-        event.preventDefault();
-        liveRef.current.requestFocus('frame');
-        return;
-      }
-      if (!mod && !event.altKey && (event.key === 'f' || event.key === 'F')) {
-        event.preventDefault();
-        const id = liveRef.current.selectedId;
-        if (id === null) liveRef.current.requestFocus('frame');
-        else liveRef.current.requestFocus('instance', id);
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent): void => {
-      if (event.code !== 'Space') return;
-      if (!spaceDownRef.current) return;
-      spaceDownRef.current = false;
-      setSpaceHeld(false);
-      if (isTextEntryTarget(event.target)) return;
-      if (!spacePannedRef.current) liveRef.current.togglePlay();
-    };
-    const onBlur = (): void => {
-      spaceDownRef.current = false;
-      setSpaceHeld(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
-    };
-  }, []);
 
   const selected = useMemo(
     () => shownClip?.instances.find((instance) => instance.id === selectedId) ?? null,
@@ -1296,9 +1208,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                 selectedId={selectedId}
                 onSelect={(id) => selectInstance(id)}
                 spaceHeld={spaceHeld}
-                onSpacePan={() => {
-                  spacePannedRef.current = true;
-                }}
+                onSpacePan={markSpacePanned}
                 focus={focus}
                 onPreview={session.preview}
                 onCommit={commitClip}
