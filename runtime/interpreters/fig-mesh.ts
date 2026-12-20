@@ -4,6 +4,8 @@
 // 这一层只读点集 / 面表，不依赖 tension 平滑，也不依赖三角网旁路字段：
 // 三角化应用后 faces 本身就是一组真三角面，内部边 = 至少两个面共享的边，
 // 只被一个面使用的边才是整个形状的外边框 / 洞边；渲染期平滑只应该作用在这些边界环上。
+import { pointInPoly, polyOfRing, ringArea } from './fig-poly.ts';
+
 export type MeshPt = readonly [number, number];
 export type MeshFaceLike = {
   readonly loop: readonly number[];
@@ -106,46 +108,21 @@ export function boundaryLoopsOf(faces: readonly MeshFaceLike[]): number[][] {
   return loops;
 }
 
-function pointInRing(point: MeshPt, ring: readonly number[], points: readonly MeshPt[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const pi = points[ring[i]!];
-    const pj = points[ring[j]!];
-    if (pi === undefined || pj === undefined) continue;
-    if ((pi[1] > point[1]) !== (pj[1] > point[1])) {
-      const x = ((pj[0] - pi[0]) * (point[1] - pi[1])) / (pj[1] - pi[1]) + pi[0];
-      if (point[0] < x) inside = !inside;
-    }
-  }
-  return inside;
-}
-
-function ringArea(ring: readonly number[], points: readonly MeshPt[]): number {
-  let sum = 0;
-  for (let i = 0; i < ring.length; i += 1) {
-    const a = points[ring[i]!];
-    const b = points[ring[(i + 1) % ring.length]!];
-    if (a === undefined || b === undefined) continue;
-    sum += a[0] * b[1] - b[0] * a[1];
-  }
-  return sum / 2;
-}
-
 /**
  * 把边界环分成「外环 + 它的洞」：按包含关系找父环；深度偶数 = 外环，
  * 深度奇数 = 洞（挂到最近的偶数深度祖先）。最终交给 triangulateFaces 时
  * 仍会按面积/方向重新规范化，不依赖追踪方向。
  */
 export function ringGroupsOf(loops: readonly (readonly number[])[], points: readonly MeshPt[]): RingGroup[] {
-  const areas = loops.map((ring) => Math.abs(ringArea(ring, points)));
+  const polys = loops.map((ring) => polyOfRing(ring, points));
+  const areas = polys.map((poly) => ringArea(poly));
   const parent = loops.map(() => -1);
   for (let i = 0; i < loops.length; i += 1) {
-    const ring = loops[i]!;
-    const probe = points[ring[0] ?? -1];
+    const probe = polys[i]?.[0];
     if (probe === undefined) continue;
     for (let j = 0; j < loops.length; j += 1) {
       if (i === j || areas[j]! <= areas[i]!) continue;
-      if (!pointInRing(probe, loops[j]!, points)) continue;
+      if (!pointInPoly(probe, polys[j]!)) continue;
       if (parent[i] === -1 || areas[j]! < areas[parent[i]!]!) parent[i] = j;
     }
   }

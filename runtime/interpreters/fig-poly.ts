@@ -54,6 +54,16 @@ export function chainRings(edges: readonly (readonly [number, number])[]): numbe
   return rings;
 }
 
+/** 按索引环从点表取成多边形（缺索引的坏点跳过）：给 fig-mesh 这类「points + 索引环」数据用。 */
+export function polyOfRing(ring: readonly number[], points: readonly Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const index of ring) {
+    const point = points[index];
+    if (point !== undefined) out.push(point);
+  }
+  return out;
+}
+
 /** 环面积绝对值（shoelace）。 */
 export function ringArea(poly: readonly Pt[]): number {
   let sum = 0;
