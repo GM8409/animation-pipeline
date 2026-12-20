@@ -145,7 +145,7 @@
         "host/paint/hooks/usePaintBrush.ts::usePaintBrush": 94,
         "host/paint/hooks/usePaintDraft.ts::useDraftWrites": 110,
         "host/paint/hooks/usePaintLab.ts::usePaintLab": 136,
-        "host/paint/hooks/usePaintState.ts::usePaintState": 162,
+        "host/paint/hooks/usePaintState.ts::usePaintState": 144,
         "host/paint/ops/paint-live-edit.ts::objectLiveEditOf": 102,
         "host/paint/PaintShell.tsx::PaintArea": 170
       }

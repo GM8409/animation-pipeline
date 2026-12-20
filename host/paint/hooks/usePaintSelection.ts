@@ -1,14 +1,34 @@
-// 对象 / 骨架的选择集（draw 的 `objsel` 退化版）：`part` / `bone` 是 active，另存整组。
+// 对象 / 骨架的选择集（draw 的 `objsel` 退化版）：`part` / `bone` 是 active，另存整组；
+// 编辑子态的散装选择（点 / 边 / 面 / 加面模式）也归这里，选实例时由本 hook 统一清掉。
 //
 // 规则与 draw 一致：Shift 加选、再 Shift 同一项减选；单选换掉整组；空白不按 Shift 清空。
 // 删部件 / 删骨 / 换素材后把失效 id 剔掉（draw 的 `reconcileSelection`）。
 import { useEffect, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { expandGroupIdsOf } from '../../../runtime/interpreters/layer-groups.ts';
+import type { PaintAddMode } from '../canvas/paint-points.ts';
 
 type Found = { readonly proto: Prototype } | null;
 
-export interface PaintSelection {
+/** 编辑子态的点 / 边 / 面散装选择与对象态拆面拾取模式。 */
+export interface PaintEditSelection {
+  readonly selPoints: readonly number[];
+  readonly point: number | null;
+  readonly point2: number | null;
+  readonly edges: readonly (readonly [number, number])[];
+  readonly faces: readonly number[];
+  readonly addMode: PaintAddMode | null;
+  readonly setPoint: (index: number | null) => void;
+  readonly setPoint2: (index: number | null) => void;
+  readonly pickPoints: (indices: readonly number[], additive: boolean) => void;
+  readonly setEdges: Dispatch<SetStateAction<readonly (readonly [number, number])[]>>;
+  readonly setFaces: Dispatch<SetStateAction<readonly number[]>>;
+  readonly setAddMode: Dispatch<SetStateAction<PaintAddMode | null>>;
+  readonly clearEditSelection: () => void;
+}
+
+export interface PaintSelection extends PaintEditSelection {
   readonly part: string | null;
   readonly bone: string | null;
   readonly selParts: readonly string[];
@@ -152,13 +172,42 @@ function useSelectionSet() {
   return { part, bone, selParts, selBones, setPart, pickParts, toggleParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones };
 }
 
+/** 编辑子态散装选择：点列表（前两个点兼容 point / point2）、边、面、加面拾取模式。 */
+function useEditSelection(): PaintEditSelection {
+  const [selPoints, setSelPoints] = useState<readonly number[]>([]);
+  // point / point2 仍对外保持原来的"第一个 / 第二个点"口径（连接两点 / 方向键 / 单测钩子），
+  // 但底层改成列表：框选一次能选任意多个点，前两个自动占位给旧接口。
+  const point = selPoints[0] ?? null;
+  const point2 = selPoints[1] ?? null;
+  const setPoint = (index: number | null): void => { setSelPoints(index === null ? [] : [index]); };
+  const setPoint2 = (index: number | null): void => {
+    setSelPoints((prev) => {
+      if (index === null) return prev.slice(0, 1);
+      return prev.includes(index) ? prev.filter((item) => item !== index) : [...prev, index];
+    });
+  };
+  const pickPoints = (indices: readonly number[], additive: boolean): void => {
+    const uniq = [...new Set(indices)];
+    setSelPoints((prev) => (additive ? [...new Set([...prev, ...uniq])] : uniq));
+  };
+  const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
+  const [faces, setFaces] = useState<readonly number[]>([]);
+  /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
+  const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
+  const clearEditSelection = (): void => {
+    setPoint(null); setPoint2(null); setEdges([]); setFaces([]); setAddMode(null);
+  };
+  return { selPoints, point, point2, setPoint, setPoint2, pickPoints, edges, setEdges, faces, setFaces, addMode, setAddMode, clearEditSelection };
+}
+
 export function usePaintSelection(
   found: Found,
-  clearEditSelection: () => void,
   layerOf: (id: string | null) => string | null,
   setLayer: (layer: string | null) => void,
 ): PaintSelection {
   const { part, bone, selParts, selBones, setPart, pickParts, toggleParts, setBone, removePart, removeBone, clearSelection, pruneParts, pruneBones } = useSelectionSet();
+  const editSelection = useEditSelection();
+  const { clearEditSelection } = editSelection;
 
   /** 组合成员：点任一成员就整组参与选择（draw 的 `group` 展开）。 */
   const expand = (ids: readonly string[]): readonly string[] =>
@@ -211,5 +260,5 @@ export function usePaintSelection(
     if (keepBones.length !== selBones.length) pruneBones(keepBones);
   }, [found, selParts, selBones]);
 
-  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection, syncParts, syncBones };
+  return { part, bone, selParts, selBones, setPart: selectPart, pickParts: selectParts, pickPartsRaw: pickParts, setBone, removePart, removeBone, clearSelection, syncParts, syncBones, ...editSelection };
 }

@@ -38,7 +38,6 @@ import { layerOfPart, paintScene } from '../canvas/paint-scene.ts';
 import { useDockWidth, usePaintSideWidth, usePaintTree } from './use-paint-layout.ts';
 import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintShow } from '../docks/ViewDock.tsx';
-import type { PaintAddMode } from '../canvas/paint-points.ts';
 
 // 绘画台的「显示 / 视图」与会话适配：只活在这一页，不进 proto。
 const DEFAULT_SHOW: PaintShow = { grid: true, axes: true, others: true, solid: false, cameraMask: true };
@@ -78,32 +77,10 @@ export function usePaintState() {
   const { open, setOpen, toggle: toggleTree } = usePaintTree();
   const sideW = usePaintSideWidth();
   const dockW = useDockWidth();
-  const [selPoints, setSelPoints] = useState<readonly number[]>([]);
-  // point / point2 仍对外保持原来的"第一个 / 第二个点"口径（连接两点 / 方向键 / 单测钩子），
-  // 但底层改成列表：框选一次能选任意多个点，前两个自动占位给旧接口。
-  const point = selPoints[0] ?? null;
-  const point2 = selPoints[1] ?? null;
-  const setPoint = (index: number | null): void => { setSelPoints(index === null ? [] : [index]); };
-  const setPoint2 = (index: number | null): void => {
-    setSelPoints((prev) => {
-      if (index === null) return prev.slice(0, 1);
-      return prev.includes(index) ? prev.filter((item) => item !== index) : [...prev, index];
-    });
-  };
-  const pickPoints = (indices: readonly number[], additive: boolean): void => {
-    const uniq = [...new Set(indices)];
-    setSelPoints((prev) => (additive ? [...new Set([...prev, ...uniq])] : uniq));
-  };
-  const [edges, setEdges] = useState<readonly (readonly [number, number])[]>([]);
-  const [faces, setFaces] = useState<readonly number[]>([]);
-  /** 对象态拆面拾取（M1-09 · E11）：在等用户点哪一块实例上的哪个面。 */
-  const [addMode, setAddMode] = useState<PaintAddMode | null>(null);
-  const [superPick, setSuperPick] = useState(false);
-  const clearEditSelection = (): void => {
-    setPoint(null); setPoint2(null); setEdges([]); setFaces([]); setAddMode(null);
-  };
   const sharedViewRef = useRef<CanvasViewSnapshot | null>(null);
   const refsRef = useRef<PaintRefHandle | null>(null);
+  /** 超级选择（实例压暗成底图，穿透取最底层）：对象态拾取模式，不写盘。 */
+  const [superPick, setSuperPick] = useState(false);
   const [fieldOn, setFieldOn] = useState(false);
   const [fieldR, setFieldR] = useState(14);
   /** M3-01 视角锚定：换 key 就让画布 fit 到这个盒（层包围盒）。 */
@@ -115,7 +92,11 @@ export function usePaintState() {
   const bones = useBoneEdit();
   const protoCreate = useProtoCreate();
   const sceneBase = paintScene(state, kind, null);
-  const { part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, syncParts, syncBones } = usePaintSelection(sceneBase.found, clearEditSelection, (id) => layerOfPart(sceneBase, id), setLayer);
+  const {
+    part, bone, selParts, selBones, setPart, setBone, pickParts, pickPartsRaw, removePart, removeBone,
+    clearSelection, syncParts, syncBones, selPoints, point, point2, setPoint, setPoint2, pickPoints,
+    edges, setEdges, faces, setFaces, addMode, setAddMode, clearEditSelection,
+  } = usePaintSelection(sceneBase.found, (id) => layerOfPart(sceneBase, id), setLayer);
   const baseScene = paintScene(state, kind, bone);
   const boneChain = usePaintBoneChain(bones, baseScene, setBone);
   const createFlow = usePaintCreateFlow({
