@@ -71,6 +71,7 @@ import {
   viewPanOf,
   wheelZoomFactor,
 } from './clip-stage-math.ts';
+import { hitStageAt } from './clip-stage-hit.ts';
 import { hasKeyframeAt, pendingAt, type PendingPose } from './clip-pose.ts';
 
 /** 外部请求一次「适配」：frame = 适配画幅；instance = 适配某个实例的包围盒。`tick` 每次请求 +1。 */
@@ -473,32 +474,17 @@ export function ClipStage({
   };
 
   /** 点中哪个在场实例（字幕 HUD 永远在最上层，先测；其余从最前层往回找）；没中点返回 null。 */
-  const hitAt = (point: ScreenPoint): string | null => {
-    const outputView = outputViewOf(viewRef.current);
-    for (let i = states.length - 1; i >= 0; i -= 1) {
-      const state = states[i];
-      if (state === undefined) continue;
-      const instance = instanceById.get(state.id);
-      if (instance === undefined || !isSubtitleText(instance.text)) continue;
-      const rect = subtitleScreenRectOf(instance.text!, outputView, outW, outH);
-      if (point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h) {
-        return state.id;
-      }
-    }
-    for (let i = states.length - 1; i >= 0; i -= 1) {
-      const state = states[i];
-      if (state === undefined) continue;
-      const instance = instanceById.get(state.id);
-      if (instance === undefined || isSubtitleInstance(instance)) continue;
-      const geo = geometryOf(instance);
-      if (geo === null) continue;
-      const local = unprojectPoint(point, state.base, geo.center, viewRef.current);
-      if (local.x >= geo.box.x && local.x <= geo.box.x + geo.box.w && local.y >= geo.box.y && local.y <= geo.box.y + geo.box.h) {
-        return state.id;
-      }
-    }
-    return null;
-  };
+  const hitAt = (point: ScreenPoint): string | null =>
+    hitStageAt({
+      point,
+      states,
+      instanceById,
+      view: viewRef.current,
+      outputView: outputViewOf(viewRef.current),
+      outW,
+      outH,
+      geometryOf,
+    });
 
   const focusInstance = (id: string): void => {
     const instance = clip.instances.find((item) => item.id === id);
