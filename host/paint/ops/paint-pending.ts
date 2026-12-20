@@ -76,6 +76,8 @@ function partOfPending(pending: PendingCreate): Part {
 export function withPendingPart(proto: Prototype, pending: PendingCreate | null): Prototype {
   if (pending === null || proto.engine !== 'fig') return proto;
   const base = normalizedLayersOf(proto);
+  // 提交在途：写盘已回填原型、pending 还没清掉时同一 id 已在 parts 里，不能再叠一份（否则列表 key 重复、画两遍）
+  if (base.parts.some((item) => item.id === pending.id)) return proto;
   const layerId = paintLayerIdOf(proto, pending.layer) ?? base.layers[0]!.id;
   return { ...proto, layers: base.layers, parts: [...base.parts, { ...partOfPending(pending), layer: layerId }] };
 }

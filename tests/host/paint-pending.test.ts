@@ -35,6 +35,14 @@ describe('创建事务的待定实例', () => {
     expect(merged.parts[1]?.id).toBe('part1');
   });
 
+  it('提交在途时同 id 已在原型里，不再叠第二份', () => {
+    const part = partFromDrag('rect', [10, 10], [50, 40])!;
+    const pending = { id: 'body', material: 'card', bone: null, part, source: { tool: 'rect' as const, a: [10, 10] as const, b: [50, 40] as const } };
+    const merged = withPendingPart(proto, pending);
+    if (merged.engine !== 'fig') throw new Error('合出来应该还是 fig');
+    expect(merged.parts.map((item) => item.id)).toEqual(['body']);
+  });
+
   it('选项改了只重算待定件，名字与 source 不变', () => {
     const part = partFromDrag('rect', [0, 0], [100, 80])!;
     const pending = { id: 'part1', material: 'card', bone: null, part, source: { tool: 'rect' as const, a: [0, 0] as const, b: [100, 80] as const } };

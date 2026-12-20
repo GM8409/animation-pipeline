@@ -11,6 +11,7 @@
 import json
 
 from conftest import disk_part, parts, state, view
+from paint_scene import create_instance, new_proto
 
 
 def _box_close(a, b, tol=0.5):
@@ -143,6 +144,72 @@ def test_edit_fit_only_on_fresh_entry(app):
     page.evaluate("() => window.PAINTLAB.mode('object')")
     page.wait_for_timeout(300)
     assert view(page) == moved, "再出编辑：还是对象态视角"
+    assert not errors, errors[:3]
+
+
+def test_edit_eye_hide_show_roundtrip(app, writer):
+    """编辑态图层树读草稿：隐藏后图标变 off，再点能显示回来；草稿取消不落盘，完成才落盘。"""
+    page, errors = app
+    kind = new_proto(page)
+    a = create_instance(page, "rect", [[-220, -40], [-120, 40]])
+    b = create_instance(page, "rect", [[20, -30], [80, 30]])
+    # 侧栏默认在素材清单；点进当前素材的图层树再操作眼睛
+    page.locator(f'[data-testid="asset-{kind}"]').click()
+    page.wait_for_selector('[data-testid="paint-parts"]')
+    page.evaluate("(id) => window.PAINTLAB.select(id)", b)
+    page.wait_for_function("(id) => window.PAINTLAB.state().part === id", arg=b)
+    page.evaluate("() => window.PAINTLAB.mode('edit')")
+    page.wait_for_function("() => window.PAINTLAB.state().mode === 'edit'")
+    page.wait_for_timeout(150)
+
+    canvas = page.locator('[data-testid="paint-canvas"]')
+    eye = page.locator(f'[data-testid="paint-part-eye-{b}"]')
+    page.wait_for_timeout(250)
+    before = canvas.screenshot()
+    assert page.locator(f'[data-testid="paint-part-{b}"]').get_attribute("data-visible") == "1"
+
+    # 第一次点：隐藏进草稿；侧栏图标必须跟着草稿变成 off，画布随之变化
+    eye.click()
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="0"]')
+    page.wait_for_timeout(250)
+    assert "off" in (eye.get_attribute("class") or ""), "隐藏后眼睛应变成 off"
+    hidden = canvas.screenshot()
+    assert hidden != before, "隐藏后画布应变化"
+    done = page.locator('[data-testid="paint-done"]')
+    cancel = page.locator('[data-testid="paint-cancel"]')
+    assert not done.is_disabled() and not cancel.is_disabled(), "显隐属于编辑草稿，完成 / 取消应可用"
+
+    # 第二次点：必须能重新显示（此前读已提交旧值，会一直重复发隐藏）
+    eye.click()
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="1"]')
+    page.wait_for_timeout(250)
+    assert "off" not in (eye.get_attribute("class") or "")
+    shown = canvas.screenshot()
+    assert shown != hidden, "再点一次应恢复显示，画面不再是隐藏态"
+
+    # 隐藏后取消：草稿丢弃，磁盘上的 visible 不变
+    eye.click()
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="0"]')
+    cancel.click()
+    page.wait_for_function("() => window.PAINTLAB.state().mode === 'object'")
+    assert (disk_part(writer, b, kind) or {}).get("visible") is not False, "取消应丢弃显隐草稿"
+
+    # 隐藏后完成：写盘；对象态再点眼睛可以恢复显示
+    page.evaluate("(id) => window.PAINTLAB.select(id)", a)
+    page.wait_for_function("(id) => window.PAINTLAB.state().part === id", arg=a)
+    page.evaluate("() => window.PAINTLAB.mode('edit')")
+    page.wait_for_function("() => window.PAINTLAB.state().mode === 'edit'")
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="1"]')
+    eye.click()
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="0"]')
+    done.click()
+    page.wait_for_function("() => window.PAINTLAB.state().mode === 'object'")
+    page.wait_for_timeout(150)
+    assert disk_part(writer, b, kind).get("visible") is False, "完成应提交显隐"
+    eye.click()
+    page.wait_for_selector(f'[data-testid="paint-part-{b}"][data-visible="1"]')
+    page.wait_for_timeout(200)
+    assert disk_part(writer, b, kind).get("visible") is not False, "对象态眼睛仍能把隐藏的实例显示回来"
     assert not errors, errors[:3]
 
 

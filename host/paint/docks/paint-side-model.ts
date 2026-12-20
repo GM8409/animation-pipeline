@@ -3,8 +3,25 @@
 // 侧栏的字段本来就是"图层管理器那一组 + 素材 / 工程视图自己的几项"，
 // 所以 `PaintSideProps` 直接复用 `PaintLayersProps`，两边不会各写一份同名字段。
 import type { SceneState } from '../../scene-store.ts';
+import type { Prototype } from '../../../contract/schema/prototype.ts';
 import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintLayersProps } from './layers-model.ts';
+
+/**
+ * 侧栏看到的场景：编辑草稿 / 预览优先，与画布同一份。
+ * 编辑态的显隐改的是草稿；若侧栏仍读已提交版本，眼睛会一直按旧值发同一个编辑（隐藏后再也发不出显示）。
+ */
+export function sideStateOf(
+  state: SceneState,
+  shown: { readonly current: string | null; readonly found: { readonly proto: Prototype } | null },
+): SceneState {
+  const proto = shown.found?.proto;
+  if (state.scene === null || proto === undefined || shown.current === null) return state;
+  const index = state.scene.prototypes.findIndex((item) => item.kind === shown.current);
+  if (index < 0 || state.scene.prototypes[index] === proto) return state;
+  const prototypes = state.scene.prototypes.map((item, at) => (at === index ? proto : item));
+  return { ...state, scene: { ...state.scene, prototypes } };
+}
 
 export type PaintSideProps = PaintLayersProps & {
   readonly view: PaintView;
