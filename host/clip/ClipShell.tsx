@@ -10,7 +10,7 @@ import type { ClipCore } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
-import { CoreEditError, removeCoreCameraKey, removeCorePoseKey } from '../app/core-edit.ts';
+import { CoreEditError } from '../app/core-edit.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { readStorage, writeStorage } from '../store/storage.ts';
 import { exportFilmHtml } from '../store/fsClient.ts';
@@ -27,7 +27,6 @@ import {
   materialIssueOf,
   messageOf,
   newClipEntry,
-  removeInstance,
   roundT,
 } from './clip-ops.ts';
 import { localTimeOf, pinPoseKey } from './clip-pose.ts';
@@ -35,7 +34,9 @@ import type { PendingPose } from './clip-pose.ts';
 import { alignCameraKeyToBeat, alignPoseKeyToBeat } from './clip-beat.ts';
 import { beatLoopRanges, beatTimesOf, loopBeatTimesOf } from '../../runtime/beat.ts';
 import { clipBeatTimelineOf, clipStartOf } from './clip-playback.ts';
+import { rightPanelOf } from './clip-selection.ts';
 import { useClipTransport } from './useClipTransport.ts';
+import { useDeleteSelection } from './useClipSelection.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
 import { useClip } from './useClip.ts';
@@ -522,54 +523,17 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   /** 删选中拍点需要 saveProject（定义在后面），借 ref 传一下，避免 useCallback 依赖先于 const 初始化。 */
   const deleteBeatActionRef = useRef<(at: number) => void>(() => {});
   // Delete / Backspace：选中的拍点 > 选中的镜头帧 > 选中的关键帧 > 选中的实例块；删帧后保留实例选择，再按一次才删实例。
-  const deleteSelection = useCallback((): void => {
-    if (selectedBeatAt !== null) {
-      deleteBeatActionRef.current(selectedBeatAt);
-      return;
-    }
-    const current = clipRef.current;
-    if (current === null) return;
-    if (cameraSelected && selectedCameraKey !== null) {
-      if (!cameraKeyTimes(current).some((key) => Math.abs(key - selectedCameraKey) <= 1e-6)) {
-        setSelectedCameraKey(null);
-        return;
-      }
-      try {
-        const next = removeCoreCameraKey(current, selectedCameraKey);
-        session.commit(next, `删镜头帧 ${selectedCameraKey.toFixed(2)}s`);
-        setSelectedCameraKey(null);
-        setCameraPending(null);
-        setProblem(null);
-      } catch (error) {
-        setProblem(`删镜头帧失败：${messageOf(error)}`);
-      }
-      return;
-    }
-    if (selectedId === null) return;
-    const instance = current.instances.find((item) => item.id === selectedId);
-    if (instance === undefined) return;
-    if (selectedKey !== null) {
-      if (!coreKeyTimes(instance).some((key) => Math.abs(key - selectedKey) <= 1e-6)) {
-        setSelectedKey(null);
-        return;
-      }
-      try {
-        const next = removeCorePoseKey(current, selectedId, selectedKey);
-        session.commit(next, `删关键帧 ${selectedKey}s`);
-        setSelectedKey(null);
-        setPending(null);
-        setProblem(null);
-      } catch (error) {
-        setProblem(`删关键帧失败：${messageOf(error)}`);
-      }
-      return;
-    }
-    session.commit(removeInstance(current, selectedId), `删实例 ${selectedId}`);
-    setSelectedId(null);
-    setSelectedKey(null);
-    setPending(null);
-    setProblem(null);
-  }, [cameraSelected, selectedCameraKey, selectedId, selectedKey, selectedBeatAt, session]);
+  const deleteSelection = useDeleteSelection({
+    clipRef,
+    selectedBeatAt,
+    cameraSelected,
+    selectedCameraKey,
+    selectedId,
+    selectedKey,
+    session,
+    deleteBeatActionRef,
+    ui: { setSelectedCameraKey, setCameraPending, setSelectedKey, setSelectedId, setPending, setProblem },
+  });
 
   // 全局快捷键：空格（按住=抓手，未拖松手=播放/暂停）、Ctrl+Space 逐拍播放、Ctrl+Z、F、Ctrl+0、Delete/Backspace 删选中（拍点/关键帧/镜头帧/实例）。焦点在按钮上也生效，只有输入框里让路。
   const undoActionRef = useRef<() => void>(() => {});
@@ -988,6 +952,12 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       : clipBeatTimes.length === 0
         ? '逐拍播放（Ctrl+Space）：本段没有拍点'
         : '逐拍播放（Ctrl+Space）：从播放头播到下一拍点并暂停；播放中再按一次直接跳到下一拍继续播';
+  const rightPanel = rightPanelOf({
+    rightOpen,
+    hasClip: shownClip !== null,
+    cameraSelected,
+    hasSelected: selected !== null,
+  });
 
   // 实测控制面（dev only）：`window.CLIPLAB`。每次渲染重挂，闭包都拿当前会话与最新最写盘链。
   useClipLab({
@@ -1435,7 +1405,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
         className={rightOpen ? 'clip-right' : 'clip-right collapsed'}
         style={rightOpen ? { width: rightW } : undefined}
       >
-        {!rightOpen ? null : shownClip === null || (!cameraSelected && selected === null) ? (
+        {rightPanel === 'closed' ? null : rightPanel === 'panel' || shownClip === null ? (
           <ClipPanel
             clip={shownClip}
             project={shownProject}
@@ -1453,7 +1423,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
             clipIndex={currentClipIndex}
             clipStart={currentClipStart}
           />
-        ) : cameraSelected ? (
+        ) : rightPanel === 'camera' ? (
           <CameraInspector
             clip={shownClip}
             project={shownProject}
