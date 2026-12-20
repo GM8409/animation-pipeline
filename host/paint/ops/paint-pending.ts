@@ -40,7 +40,7 @@ export function nextPartIdOf(takenIds: readonly string[]): string {
 }
 
 /** 按前缀编号（draw `nextName`）：已有两块「矩形」时，下一块叫「矩形 3」。 */
-export function nextNameOf(parts: readonly { readonly name?: string }[], prefix: string): string {
+function nextNameOf(parts: readonly { readonly name?: string }[], prefix: string): string {
   let n = 1;
   for (const part of parts) {
     if (part.name !== undefined && part.name.indexOf(prefix) === 0) n += 1;
@@ -49,7 +49,7 @@ export function nextNameOf(parts: readonly { readonly name?: string }[], prefix:
 }
 
 /** 待定实例当成普通 Part 交给画布 / 侧栏；`id` 由创建时分配。 */
-export function partOfPending(pending: PendingCreate): Part {
+function partOfPending(pending: PendingCreate): Part {
   const { part } = pending;
   return {
     id: pending.id,

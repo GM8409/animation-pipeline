@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype.ts';
 import { partFromDrag } from '../../host/paint/ops/paint-create.ts';
-import { nextNameOf, nextPartIdOf, partOfPending, rebuildPending, withPendingPart } from '../../host/paint/ops/paint-pending.ts';
+import { nameNewPart, nextPartIdOf, rebuildPending, withPendingPart } from '../../host/paint/ops/paint-pending.ts';
 
 const proto = PrototypeSchema.parse({
   kind: 'card',
@@ -17,7 +17,11 @@ describe('创建事务的待定实例', () => {
   it('id / 名字按已有前缀补，不抢已删 id', () => {
     expect(nextPartIdOf(['part2'])).toBe('part1');
     expect(nextPartIdOf(['part1', 'part3'])).toBe('part2');
-    expect(nextNameOf([{ name: '矩形 1' }, { name: '矩形 3' }], '矩形')).toBe('矩形 3');
+    const named = nameNewPart(
+      { box: { x: 0, y: 0, w: 10, h: 10 }, name: '矩形' },
+      [{ name: '矩形 1' }, { name: '矩形 3' }],
+    );
+    expect(named.name).toBe('矩形 3');
   });
 
   it('合进原型时不动原数组；待定件按 shape 画法给出点 / 面', () => {
@@ -28,7 +32,7 @@ describe('创建事务的待定实例', () => {
     expect(proto.parts).toHaveLength(1);
     expect(merged.parts).toHaveLength(2);
     expect(merged.parts[1]?.paint).toMatchObject({ type: 'shape', fill: '#e8e8ef', stroke: '#1c2431' });
-    expect(partOfPending(pending).id).toBe('part1');
+    expect(merged.parts[1]?.id).toBe('part1');
   });
 
   it('选项改了只重算待定件，名字与 source 不变', () => {

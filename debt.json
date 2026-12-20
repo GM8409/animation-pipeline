@@ -34,7 +34,7 @@
     },
     {
       "id": "exports-over-8",
-      "count": 14,
+      "count": 13,
       "list": [
         "contract/schema/clip-core.ts",
         "runtime/beat.ts",
@@ -48,8 +48,7 @@
         "host/clip/clip-scale.ts",
         "host/clip/ClipBlock.tsx",
         "host/paint/canvas/paint-ref.ts",
-        "host/paint/canvas/paint-test-hook.ts",
-        "host/paint/ops/paint-pending.ts"
+        "host/paint/canvas/paint-test-hook.ts"
       ],
       "sizes": {
         "contract/schema/clip-core.ts": 15,
@@ -64,8 +63,7 @@
         "host/clip/clip-scale.ts": 16,
         "host/clip/ClipBlock.tsx": 10,
         "host/paint/canvas/paint-ref.ts": 12,
-        "host/paint/canvas/paint-test-hook.ts": 9,
-        "host/paint/ops/paint-pending.ts": 10
+        "host/paint/canvas/paint-test-hook.ts": 9
       }
     },
     {
