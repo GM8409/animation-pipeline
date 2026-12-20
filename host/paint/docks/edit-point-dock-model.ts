@@ -25,7 +25,6 @@ export type FilletRun = (
 export type PaintField = { readonly on: boolean; readonly r: number; readonly toggle: () => void; readonly setR: (next: number) => void };
 
 export type EditPointDockProps = {
-  readonly field?: PaintField | null;
   readonly found: { readonly proto: Prototype; readonly path: string };
   readonly part: string | null;
   readonly point: number | null;
@@ -42,8 +41,6 @@ export type EditPointDockProps = {
   readonly onDeletePoints?: (indices: readonly number[]) => void;
   /** 选中边围成闭合环 → 从面上减掉（挖洞 / 切缺口）。 */
   readonly onHoleCut?: () => void;
-  /** 边细分（M1-01）：给 from 表示先还原这份基准快照，再按新段数重刷。 */
-  readonly onSubdivide?: PaintSubdivide;
   /** 细分实时会话：点「细分边」按默认段数立刻分，改段数从 `from` 基准重算。 */
   readonly onSubdivideLive?: PaintSubdivide;
   /** 「应用」：结束细分实时会话（结果保留）。 */
@@ -81,7 +78,6 @@ export type EditPointDockProps = {
   /** 拆出选中面（draw「拆出选中面」）：面连同点复制成新部件，源部件消融这几面。 */
   readonly onSplitFace?: () => void;
   /** 面能力 · 参考图纹理：当前件已有静息纹理；refReady 决定提取入口是否可点。 */
-  readonly texture?: Shape['texture'] | null;
   readonly refReady?: boolean;
   readonly onExtractTexture?: () => void;
   readonly onClearTexture?: () => void;

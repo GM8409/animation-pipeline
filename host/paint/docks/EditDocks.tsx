@@ -31,7 +31,6 @@ export function EditDocks(props: PaintDocksProps) {
           onConnect={props.onConnect}
           onDeletePoints={props.onDeletePoints === undefined || part === null ? undefined : (indices) => props.onDeletePoints?.(part, indices)}
           onHoleCut={props.onHoleCut}
-          onSubdivide={props.onSubdivide}
           onSubdivideLive={props.onSubdivideLive}
           onSubdivideEnd={props.onSubdivideEnd}
           onSubdivideCancel={props.onSubdivideCancel}
@@ -50,14 +49,12 @@ export function EditDocks(props: PaintDocksProps) {
           onMeltFace={props.onMeltFace}
           onDissolveFace={props.onDissolveFace}
           onSplitFace={props.onSplitFace}
-          texture={props.partTexture}
           refReady={props.refReady}
           onExtractTexture={part === null ? undefined : () => props.onExtractTexture?.(part)}
           onClearTexture={part === null ? undefined : () => props.onClearTexture?.(part)}
           onTriangulateLive={props.onTriangulateLive}
           onTriangulateEnd={props.onTriangulateEnd}
           onTriangulateCancel={props.onTriangulateCancel}
-          field={props.field}
         />
       ) : null}
       {part !== null && brush !== undefined && brushEdit ? (

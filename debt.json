@@ -66,7 +66,7 @@
     },
     {
       "id": "fn-over-80",
-      "count": 38,
+      "count": 37,
       "list": [
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation",
         "runtime/interpreters/layers.ts::layerEditOf",
@@ -93,8 +93,7 @@
         "host/paint/canvas/paint-canvas-scene.ts::drawPaintScene",
         "host/paint/docks/CreateDock.tsx::BrushPanel",
         "host/paint/docks/DockMenu.tsx::DockMenu",
-        "host/paint/docks/EditPointDock.tsx::EditPointDock",
-        "host/paint/docks/FilletControls.tsx::FilletControls",
+                "host/paint/docks/FilletControls.tsx::FilletControls",
         "host/paint/docks/LayerRow.tsx::LayerRow",
         "host/paint/docks/ObjectDocks.tsx::ObjectDocks",
         "host/paint/docks/paint-edge-actions.ts::edgeDockActions",
@@ -133,8 +132,7 @@
         "host/paint/canvas/paint-canvas-scene.ts::drawPaintScene": 95,
         "host/paint/docks/CreateDock.tsx::BrushPanel": 133,
         "host/paint/docks/DockMenu.tsx::DockMenu": 109,
-        "host/paint/docks/EditPointDock.tsx::EditPointDock": 178,
-        "host/paint/docks/FilletControls.tsx::FilletControls": 115,
+                "host/paint/docks/FilletControls.tsx::FilletControls": 115,
         "host/paint/docks/LayerRow.tsx::LayerRow": 115,
         "host/paint/docks/ObjectDocks.tsx::ObjectDocks": 104,
         "host/paint/docks/paint-edge-actions.ts::edgeDockActions": 124,
