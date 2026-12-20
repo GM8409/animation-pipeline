@@ -149,20 +149,15 @@ function baseOf(restPoints: readonly Point[], image: CanvasImageSource | null, s
   return entry;
 }
 
-/** 把静息纹理（位图 + 有序手绘）按三角形从静息点映射到变形后的点：clip 三角形 + 仿射 drawImage。 */
-export function paintTexturedMesh(
+/** 按变形后的屏幕像素定贴图分辨率，返回静息纹理底图与映射缩放。 */
+function prepareTextureBase(
   ctx: CanvasRenderingContext2D,
-  cssScale: number,
-  resolveTexture: TextureResolver,
   restPoints: readonly Point[],
   destPoints: readonly Point[],
-  triangles: readonly (readonly [number, number, number])[],
   spec: TexturePaintSpec,
-): void {
-  const image = spec.src === undefined ? null : resolveTexture(spec.src);
-  const strokes = spec.strokes ?? [];
-  if (image === null && strokes.length === 0) return;
-  const b = spec.bounds;
+  image: CanvasImageSource | null,
+  b: TexturePaintSpec['bounds'],
+): { readonly base: NonNullable<ReturnType<typeof baseOf>>; readonly tw: number; readonly th: number; readonly sx: number; readonly sy: number; readonly pixelScale: number } | null {
   const bw = Math.max(b.w, 1e-9);
   const bh = Math.max(b.h, 1e-9);
   const m = ctx.getTransform();
@@ -179,10 +174,28 @@ export function paintTexturedMesh(
   const capK = Math.max(1, Math.min(2048 / bw, 2048 / bh, Math.sqrt(2_500_000 / (bw * bh))));
   const needK = Math.max(1, Math.min(capK, want));
   const base = baseOf(restPoints, image, spec, needK, capK);
-  if (base === null) return;
+  if (base === null) return null;
   const { tw, th } = base;
-  const sx = tw / bw;
-  const sy = th / bh;
+  return { base, tw, th, sx: tw / bw, sy: th / bh, pixelScale };
+}
+
+/** 把静息纹理（位图 + 有序手绘）按三角形从静息点映射到变形后的点：clip 三角形 + 仿射 drawImage。 */
+export function paintTexturedMesh(
+  ctx: CanvasRenderingContext2D,
+  cssScale: number,
+  resolveTexture: TextureResolver,
+  restPoints: readonly Point[],
+  destPoints: readonly Point[],
+  triangles: readonly (readonly [number, number, number])[],
+  spec: TexturePaintSpec,
+): void {
+  const image = spec.src === undefined ? null : resolveTexture(spec.src);
+  const strokes = spec.strokes ?? [];
+  if (image === null && strokes.length === 0) return;
+  const b = spec.bounds;
+  const prepared = prepareTextureBase(ctx, restPoints, destPoints, spec, image, b);
+  if (prepared === null) return;
+  const { base, tw, th, sx, sy, pixelScale } = prepared;
 
   // 相邻三角形 clip 各自抗锯齿会露发丝缝：向外多盖 ~0.8 CSS px，后画的压住先画的。
   const pad = (0.8 * cssScale) / pixelScale;

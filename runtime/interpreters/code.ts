@@ -184,6 +184,48 @@ function assertPlainData(value: unknown, where: string, seen: Set<object> = new 
  * 三条都不许留到渲染期：一个坏 `actions` 会让整份工程的账本变脏，
  * 而报错点会飘到"某一帧画到一半"。
  */
+/** 校验能力表 `actions`：每项只许 name · writes · params，名字不重名、不占用通用动词。 */
+function assertCodeActions(raw: unknown, where: string): void {
+  if (!Array.isArray(raw)) {
+    throw new Error(`${where} 的 actions 必须是数组（能力表）`);
+  }
+  const names = new Set<string>();
+  raw.forEach((action: unknown, index: number) => {
+    const at = `${where} 的 actions[${index}]`;
+    if (typeof action !== 'object' || action === null || Array.isArray(action)) {
+      throw new Error(`${at} 必须是 { name, writes, params? }`);
+    }
+    const entry = action as Record<string, unknown>;
+    const extraKeys = Object.keys(entry).filter((key) => !ACTION_KEYS.has(key));
+    if (extraKeys.length > 0) {
+      throw new Error(`${at} 多出 ${extraKeys.join(' / ')}：能力表一项只许 name · writes · params`);
+    }
+    if (typeof entry.name !== 'string' || entry.name.trim() === '') {
+      throw new Error(`${at} 缺 name：能力表按名字分派`);
+    }
+    if ((GENERAL_VERBS as readonly string[]).includes(entry.name)) {
+      throw new Error(
+        `${at} 叫 "${entry.name}"：这个名字属于通用动词（arch-1.7 D7），由账本分派。` +
+          '素材再声明一次，就变成两条路写同一个属性组',
+      );
+    }
+    if (names.has(entry.name)) throw new Error(`${at} 与前面的能力重名："${entry.name}"`);
+    names.add(entry.name);
+
+    if (!Array.isArray(entry.writes) || entry.writes.length === 0) {
+      throw new Error(`${at} 的 writes 必须是非空数组：能力表就是"我能改哪几组"的声明`);
+    }
+    for (const group of entry.writes as unknown[]) {
+      if (!(ATTR_GROUPS as readonly unknown[]).includes(group)) {
+        throw new Error(
+          `${at} 的 writes 里有 ${String(group)}：属性组只有 ${ATTR_GROUPS.join(' / ')}（arch-1.7 D7）`,
+        );
+      }
+    }
+    if (entry.params !== undefined) assertPlainData(entry.params, `${at} 的 params`);
+  });
+}
+
 export function assertCodeExport(module: unknown, kind: string): CodeExport {
   const where = `原型 "${kind}" 的 code.js`;
 
@@ -218,46 +260,7 @@ export function assertCodeExport(module: unknown, kind: string): CodeExport {
     }
   }
 
-  if (exported.actions !== undefined) {
-    if (!Array.isArray(exported.actions)) {
-      throw new Error(`${where} 的 actions 必须是数组（能力表）`);
-    }
-    const names = new Set<string>();
-    exported.actions.forEach((action: unknown, index: number) => {
-      const at = `${where} 的 actions[${index}]`;
-      if (typeof action !== 'object' || action === null || Array.isArray(action)) {
-        throw new Error(`${at} 必须是 { name, writes, params? }`);
-      }
-      const entry = action as Record<string, unknown>;
-      const extraKeys = Object.keys(entry).filter((key) => !ACTION_KEYS.has(key));
-      if (extraKeys.length > 0) {
-        throw new Error(`${at} 多出 ${extraKeys.join(' / ')}：能力表一项只许 name · writes · params`);
-      }
-      if (typeof entry.name !== 'string' || entry.name.trim() === '') {
-        throw new Error(`${at} 缺 name：能力表按名字分派`);
-      }
-      if ((GENERAL_VERBS as readonly string[]).includes(entry.name)) {
-        throw new Error(
-          `${at} 叫 "${entry.name}"：这个名字属于通用动词（arch-1.7 D7），由账本分派。` +
-            '素材再声明一次，就变成两条路写同一个属性组',
-        );
-      }
-      if (names.has(entry.name)) throw new Error(`${at} 与前面的能力重名："${entry.name}"`);
-      names.add(entry.name);
-
-      if (!Array.isArray(entry.writes) || entry.writes.length === 0) {
-        throw new Error(`${at} 的 writes 必须是非空数组：能力表就是"我能改哪几组"的声明`);
-      }
-      for (const group of entry.writes as unknown[]) {
-        if (!(ATTR_GROUPS as readonly unknown[]).includes(group)) {
-          throw new Error(
-            `${at} 的 writes 里有 ${String(group)}：属性组只有 ${ATTR_GROUPS.join(' / ')}（arch-1.7 D7）`,
-          );
-        }
-      }
-      if (entry.params !== undefined) assertPlainData(entry.params, `${at} 的 params`);
-    });
-  }
+  if (exported.actions !== undefined) assertCodeActions(exported.actions, where);
 
   if (exported.inspect !== undefined) {
     const defaults =

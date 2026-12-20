@@ -4,12 +4,11 @@
   "items": [
     {
       "id": "file-over-400",
-      "count": 12,
+      "count": 11,
       "list": [
         "contract/schema/fig.ts",
         "runtime/interpreters/fig-part.ts",
         "runtime/interpreters/fig-shape.ts",
-        "runtime/interpreters/fig.ts",
         "host/app/core-edit.ts",
         "host/clip/ClipInspector.tsx",
         "host/clip/ClipPanel.tsx",
@@ -23,7 +22,6 @@
         "contract/schema/fig.ts": 415,
         "runtime/interpreters/fig-part.ts": 413,
         "runtime/interpreters/fig-shape.ts": 407,
-        "runtime/interpreters/fig.ts": 405,
         "host/app/core-edit.ts": 687,
         "host/clip/ClipInspector.tsx": 1004,
         "host/clip/ClipPanel.tsx": 506,
@@ -72,11 +70,9 @@
     },
     {
       "id": "fn-over-80",
-      "count": 42,
+      "count": 39,
       "list": [
-        "runtime/interpreters/code.ts::assertCodeExport",
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation",
-        "runtime/interpreters/fig.ts::drawFig",
         "runtime/interpreters/layers.ts::layerEditOf",
         "writer/projectops.mjs::initProject",
         "host/clip/CameraInspector.tsx::CameraInspector",
@@ -95,7 +91,6 @@
         "host/clip/useClip.ts::useClip",
         "host/components/canvas/raster2d.ts::contextRaster",
         "host/components/canvas/raster2d.ts::paintMesh",
-        "host/components/canvas/texture-mesh.ts::paintTexturedMesh",
         "host/components/clip/BeatLane.tsx::BeatLane",
         "host/components/ui/LiveNumberField.tsx::LiveNumberField",
         "host/paint/canvas/paint-canvas-create.ts::usePaintCreate",
@@ -118,9 +113,7 @@
         "host/paint/PaintShell.tsx::PaintArea"
       ],
       "sizes": {
-        "runtime/interpreters/code.ts::assertCodeExport": 85,
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation": 117,
-        "runtime/interpreters/fig.ts::drawFig": 81,
         "runtime/interpreters/layers.ts::layerEditOf": 106,
         "writer/projectops.mjs::initProject": 87,
         "host/clip/CameraInspector.tsx::CameraInspector": 314,
@@ -139,7 +132,6 @@
         "host/clip/useClip.ts::useClip": 182,
         "host/components/canvas/raster2d.ts::contextRaster": 101,
         "host/components/canvas/raster2d.ts::paintMesh": 94,
-        "host/components/canvas/texture-mesh.ts::paintTexturedMesh": 89,
         "host/components/clip/BeatLane.tsx::BeatLane": 219,
         "host/components/ui/LiveNumberField.tsx::LiveNumberField": 167,
         "host/paint/canvas/paint-canvas-create.ts::usePaintCreate": 92,
