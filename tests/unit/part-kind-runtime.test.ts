@@ -1,15 +1,44 @@
 // 运行时 part-kind 注册表：画法穷尽、按实例细化能力位（含 shape 的 path / 无点集差异）。
 import { describe, expect, it } from 'vitest';
 import type { Part } from '../../contract/schema/fig.ts';
+import { PART_KIND_META, type PartKind } from '../../contract/schema/part-kinds.ts';
 import { PART_KINDS, partAbilitiesOf, partKindOf, partPointsOf, partTextureOf } from '../../runtime/interpreters/part-kind.ts';
 
 const part = (paint: Part['paint']): Part =>
   ({ id: 'p', box: { x: 0, y: 0, w: 10, h: 10 }, paint }) as Part;
 
+const fullSamples: Record<PartKind, Part['paint']> = {
+  shape: { type: 'shape', points: [[0, 0], [10, 0], [10, 10]] },
+  paint: { type: 'paint', strokes: [] },
+  text: { type: 'text', text: 'hi', fontSize: 12 },
+  media: { type: 'media', src: 'a.png' },
+};
+
 describe('part-kind 运行时注册表', () => {
   it('四种画法都有登记项，缺项会编译报错', () => {
     expect(Object.keys(PART_KINDS).sort()).toEqual(['media', 'paint', 'shape', 'text']);
     expect(partKindOf({ type: 'text', text: 'hi', fontSize: 12 })).toBe(PART_KINDS.text);
+  });
+
+  it('PART_KINDS / RuntimeAbilities 与契约 PART_KIND_META 同源派生：键集与每个能力位逐一对齐', () => {
+    const kinds = Object.keys(PART_KIND_META).sort();
+    expect(Object.keys(PART_KINDS).sort()).toEqual(kinds);
+    const metaAbilityKeys = Object.keys(PART_KIND_META.shape).filter((key) => key !== 'label').sort();
+    for (const kind of kinds as PartKind[]) {
+      expect(Object.keys(PART_KIND_META[kind]).filter((key) => key !== 'label').sort()).toEqual(metaAbilityKeys);
+      const caps = partAbilitiesOf(part(fullSamples[kind]));
+      expect(Object.keys(caps).sort()).toEqual(metaAbilityKeys);
+      const { label: _label, ...global } = PART_KIND_META[kind];
+      expect(caps).toEqual(global);
+    }
+  });
+
+  it('shape 实例差异只在底表之上覆写 path / 无点集相关位', () => {
+    const { label: _label, ...base } = PART_KIND_META.shape;
+    expect(partAbilitiesOf(part({ type: 'shape', fill: '#fff' }))).toEqual({ ...base, geometry: false, weights: false });
+    expect(partAbilitiesOf(part({ type: 'shape', path: 'M0 0 L1 1' }))).toEqual({
+      ...base, geometry: false, mesh: false, weights: false, texture: false, rebox: false, rotate: false, scale: false,
+    });
   });
 
   it('shape 有显式点集：几何 / 权重 / 纹理 / 变换 / 样式全开', () => {

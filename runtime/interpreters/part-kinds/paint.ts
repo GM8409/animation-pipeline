@@ -7,21 +7,8 @@ import type { PartKindDef, PartOf, PaintOf, RuntimeAbilities } from './types.ts'
 type PaintPart = PartOf<'paint'>;
 type StrokePaint = PaintOf<'paint'>;
 
-function abilities(_part: PaintPart): RuntimeAbilities {
-  return {
-    geometry: false,
-    mesh: false,
-    brushEdit: true,
-    strokes: true,
-    strokeOnly: true,
-    weights: false,
-    texture: false,
-    rebox: true,
-    rotate: true,
-    scale: false,
-    style: false,
-    palette: true,
-  };
+function abilities(_part: PaintPart, base: RuntimeAbilities): RuntimeAbilities {
+  return base;
 }
 
 function rebox(paint: StrokePaint, oldBox: Parameters<PartKindDef<'paint'>['rebox']>[1], box: Parameters<PartKindDef<'paint'>['rebox']>[2]): StrokePaint {

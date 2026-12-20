@@ -14,22 +14,13 @@ function isPath(part: ShapePart): boolean {
   return part.paint.path !== undefined;
 }
 
-function abilities(part: ShapePart): RuntimeAbilities {
-  const path = isPath(part);
-  return {
-    geometry: !path && part.paint.points !== undefined,
-    mesh: !path,
-    brushEdit: true,
-    strokes: true,
-    strokeOnly: false,
-    weights: !path && part.paint.points !== undefined,
-    texture: !path,
-    rebox: !path,
-    rotate: !path,
-    scale: !path,
-    style: true,
-    palette: true,
-  };
+function abilities(part: ShapePart, base: RuntimeAbilities): RuntimeAbilities {
+  if (isPath(part)) {
+    // path 没有可编辑点集 / 盒面：几何、网格、权重、纹理与几何变换都关闭，只保留笔迹 / 样式 / 色板。
+    return { ...base, geometry: false, mesh: false, weights: false, texture: false, rebox: false, rotate: false, scale: false };
+  }
+  const editable = part.paint.points !== undefined;
+  return { ...base, geometry: editable, weights: editable };
 }
 
 function draw(part: ShapePart, raster: Parameters<PartKindDef<'shape'>['draw']>[1], label: string | undefined): void {

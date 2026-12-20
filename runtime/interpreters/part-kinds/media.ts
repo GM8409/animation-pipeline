@@ -4,21 +4,8 @@ import { round6 } from '../../round.ts';
 
 type MediaPart = PartOf<'media'>;
 
-function abilities(_part: MediaPart): RuntimeAbilities {
-  return {
-    geometry: false,
-    mesh: false,
-    brushEdit: false,
-    strokes: false,
-    strokeOnly: false,
-    weights: false,
-    texture: false,
-    rebox: true,
-    rotate: false,
-    scale: false,
-    style: false,
-    palette: false,
-  };
+function abilities(_part: MediaPart, base: RuntimeAbilities): RuntimeAbilities {
+  return base;
 }
 
 export const mediaKind: PartKindDef<'media'> = {

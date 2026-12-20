@@ -1,5 +1,6 @@
 // 宿主 UI 注册表：展示取数（色块 / 类型短词 / 面板归属）按画法穷尽，新增类型漏登记会编译报错。
 import { describe, expect, it } from 'vitest';
+import { PART_KIND_META } from '../../contract/schema/part-kinds.ts';
 import { PART_UI, partSummaryOf, partSwatchOf, partUiOf } from '../../host/paint/ops/part-view.ts';
 
 describe('part-view', () => {
@@ -10,6 +11,13 @@ describe('part-view', () => {
     expect(partUiOf({ type: 'text', text: 'hi', fontSize: 12 })).toMatchObject({ label: '文字', panel: 'none' });
     expect(partUiOf({ type: 'media', src: 'a.png' })).toMatchObject({ label: '图片', panel: 'none' });
     expect(partUiOf({ type: 'paint', strokes: [] }).note).toContain('手绘实例是一组笔迹');
+  });
+
+  it('PART_UI 与契约 PART_KIND_META 键集 / 标签同源对齐', () => {
+    expect(Object.keys(PART_UI).sort()).toEqual(Object.keys(PART_KIND_META).sort());
+    for (const kind of Object.keys(PART_KIND_META) as (keyof typeof PART_KIND_META)[]) {
+      expect(PART_UI[kind].label).toBe(PART_KIND_META[kind].label);
+    }
   });
 
   it('色块按画法取自己的颜色，缺省用默认蓝', () => {

@@ -50,21 +50,8 @@ function draw(part: TextPart, raster: Parameters<PartKindDef<'text'>['draw']>[1]
   }
 }
 
-function abilities(_part: TextPart): RuntimeAbilities {
-  return {
-    geometry: false,
-    mesh: false,
-    brushEdit: false,
-    strokes: false,
-    strokeOnly: false,
-    weights: false,
-    texture: false,
-    rebox: true,
-    rotate: false,
-    scale: false,
-    style: false,
-    palette: true,
-  };
+function abilities(_part: TextPart, base: RuntimeAbilities): RuntimeAbilities {
+  return base;
 }
 
 export const textKind: PartKindDef<'text'> = {

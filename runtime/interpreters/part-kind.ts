@@ -3,6 +3,7 @@
 // 映射对象按 `Paint['type']` 写全，新增画法漏登记会直接编译报错；各处只通过 `partKindOf(paint)`
 // 取对应处理项，不再手写 `paint.type === 'shape'` 的 if/switch。
 import type { Paint, Part } from '../../contract/schema/fig.ts';
+import { partAbilitiesBaseOf } from '../../contract/schema/part-kinds.ts';
 import type { PartKindDef, RuntimeAbilities } from './part-kinds/types.ts';
 import type { ShapeTextureOf } from './fig-texture.ts';
 import { shapeKind } from './part-kinds/shape.ts';
@@ -24,9 +25,9 @@ export function partKindOf(paint: Paint): AnyKindDef {
   return PART_KINDS[paint.type] as unknown as AnyKindDef;
 }
 
-/** 按实例细化能力（在类型级 PART_KIND_META 之上再看 path / points 等）。 */
+/** 按实例细化能力：类型级底表来自 contract PART_KIND_META，各画法只覆写 path / points 等实例差异。 */
 export function partAbilitiesOf(part: Part): RuntimeAbilities {
-  return partKindOf(part.paint).abilities(part);
+  return partKindOf(part.paint).abilities(part, partAbilitiesBaseOf(part.paint));
 }
 
 /** 显式点集（部件坐标）；紧凑矩形 / path / 非几何画法返回 undefined。 */

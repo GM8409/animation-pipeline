@@ -1,6 +1,7 @@
 // 运行时 part-kind 注册表的处理项契约：每种 Paint['type'] 必须登记自己的绘制 / 色板 / 笔迹 / 变换 / 样式处理。
 // 表本身在 `part-kind.ts`，按 `Paint['type']` 映射写全强制穷尽。
 import type { Box, Raster } from '../../../contract/types.ts';
+import type { PartAbilities } from '../../../contract/schema/part-kinds.ts';
 import type { Paint, Part } from '../../../contract/schema/fig.ts';
 import type { ShapeTextureOf } from '../fig-texture.ts';
 import type { Stroke } from '../fig-stroke-ops.ts';
@@ -8,27 +9,8 @@ import type { Stroke } from '../fig-stroke-ops.ts';
 export type PaintOf<T extends Paint['type']> = Extract<Paint, { readonly type: T }>;
 export type PartOf<T extends Paint['type']> = Part & { readonly paint: PaintOf<T> };
 
-/** 运行时细化后的部件能力：同一种画法里 path / 无点集等差异在这里落到具体实例。 */
-export interface RuntimeAbilities {
-  /** 点 / 线 / 面几何编辑（path 没有可编辑点集）。 */
-  readonly geometry: boolean;
-  /** 可展开成几何网格并参与蒙皮 / 布尔 / 合并（含紧凑矩形，path 与其余画法不算）。 */
-  readonly mesh: boolean;
-  readonly brushEdit: boolean;
-  readonly strokes: boolean;
-  /** 手绘实例：没有几何盒面，内容只有笔迹，擦空后整块删除。 */
-  readonly strokeOnly: boolean;
-  /** 可绑逐点权重（需要显式点集）。 */
-  readonly weights: boolean;
-  readonly texture: boolean;
-  /** 可改盒（path 不行；其余可改盒 / 平移）。 */
-  readonly rebox: boolean;
-  readonly rotate: boolean;
-  readonly scale: boolean;
-  /** 填色 / 描边 / 线宽 / 平滑 / 纹理样式编辑。 */
-  readonly style: boolean;
-  readonly palette: boolean;
-}
+/** 运行时细化后的部件能力：字段与 contract `PART_KIND_META` 同一套位；同一种画法里 path / 无点集等差异在这里落到具体实例。 */
+export type RuntimeAbilities = PartAbilities;
 
 /** 实例样式编辑的字段（`fig-part-style.ts` 的 validate 与写回分开）。 */
 export interface PartStyleEdit {
@@ -56,8 +38,8 @@ export interface TransformResult<P extends Paint> {
 }
 
 export interface PartKindDef<T extends Paint['type']> {
-  /** 按实例细化能力（type 级别之上再看 path / points 等）。 */
-  readonly abilities: (part: PartOf<T>) => RuntimeAbilities;
+  /** 按实例细化能力：类型级底表 `base` 来自 contract `PART_KIND_META`，这里只覆写实例差异位。 */
+  readonly abilities: (part: PartOf<T>, base: RuntimeAbilities) => RuntimeAbilities;
   /** 画布落笔分支。 */
   readonly draw: (part: PartOf<T>, raster: Raster, label: string | undefined) => void;
   /** 色板：扫 token / 换成色值。 */
