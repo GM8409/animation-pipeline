@@ -98,6 +98,43 @@ export interface BrushDock {
   readonly clear: () => void;
 }
 
+function CreateFooter({
+  createTool,
+  hasPending,
+  bonePending,
+  pendingName,
+  onFinish,
+  onCancel,
+}: {
+  readonly createTool: PaintCreateTool;
+  readonly hasPending: boolean;
+  readonly bonePending: boolean;
+  readonly pendingName: string | null;
+  readonly onFinish: () => void;
+  readonly onCancel: () => void;
+}) {
+  const canAct = hasPending || bonePending;
+  return (
+    <>
+      <div className="btns">
+        <button type="button" data-testid="paint-create-done" disabled={!canAct} onClick={onFinish}>
+          完成
+        </button>
+        <button type="button" data-testid="paint-create-cancel" disabled={!canAct} onClick={onCancel}>
+          取消
+        </button>
+      </div>
+      <p className="note">
+        {bonePending
+          ? '正在创建骨链：继续点击增加折点；点「完成」整链落盘，点「取消」放弃。'
+          : hasPending
+            ? `已生成「${pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。`
+            : NOTES[createTool]}
+      </p>
+    </>
+  );
+}
+
 export function CreateDock({
   createTool,
   createOpts = {},
@@ -131,7 +168,6 @@ export function CreateDock({
   //   1) 点「创建」不预选类型，坞里先只有「类型」一格；
   //   2) 选中类别 → 级联选项 + 完成 / 取消一起出来，但还没创建实例，两颗按钮是灰的；
   //   3) 画布上落了待定件 → 完成 / 取消可点，级联选项仍能改（改一下实时重建待定件）。
-  const canAct = hasPending || bonePending;
   return (
     <DockFrame id="create" title="创建几何">
       {/* draw `#dock-create` 原文：类型是一组 `.seg` 分段按钮（不是一个一个按钮），
@@ -163,21 +199,14 @@ export function CreateDock({
       ) : (
         <>
           {onOpt !== undefined ? <Options tool={createTool} opts={createOpts} onOpt={onOpt} refReady={refReady} /> : null}
-          <div className="btns">
-            <button type="button" data-testid="paint-create-done" disabled={!canAct} onClick={onFinish}>
-              完成
-            </button>
-            <button type="button" data-testid="paint-create-cancel" disabled={!canAct} onClick={onCancel}>
-              取消
-            </button>
-          </div>
-          <p className="note">
-            {bonePending
-              ? '正在创建骨链：继续点击增加折点；点「完成」整链落盘，点「取消」放弃。'
-              : hasPending
-                ? `已生成「${pendingName ?? '新实例'}」，这里的选项会实时作用于它；点「取消」删除这个实例。`
-                : NOTES[createTool]}
-          </p>
+          <CreateFooter
+            createTool={createTool}
+            hasPending={hasPending}
+            bonePending={bonePending}
+            pendingName={pendingName}
+            onFinish={onFinish}
+            onCancel={onCancel}
+          />
         </>
       )}
     </DockFrame>

@@ -21,6 +21,65 @@ export interface RigWeightSectionProps {
   readonly onBoneLiveEnd?: () => void;
 }
 
+function WeightRangeFields({
+  weight,
+  wtR,
+  hasBound,
+  previewRadius,
+  onBoneLiveEnd,
+}: {
+  readonly weight: PaintWeightHandle;
+  readonly wtR: number;
+  readonly hasBound: boolean;
+  readonly previewRadius: (next: number) => void;
+  readonly onBoneLiveEnd?: () => void;
+}) {
+  return (
+    <>
+      <label className="row">
+        <span>影响半径</span>
+        <RadiusInput
+          value={wtR}
+          disabled={!hasBound}
+          testId="rig-weight-wtr"
+          title="当前骨的范围归点半径；输入时实时刷新缓冲区，0 表示不参与范围归点"
+          onLive={previewRadius}
+          onEnd={onBoneLiveEnd}
+        />
+      </label>
+      <label className="row">
+        <span>显示缓冲区</span>
+        <input
+          type="checkbox"
+          data-testid="rig-weight-buffer"
+          checked={weight.showBuffer}
+          onChange={(event) => weight.setShowBuffer(event.currentTarget.checked)}
+        />
+      </label>
+      <div className="btns">
+        <button
+          type="button"
+          data-testid="rig-weight-apply"
+          disabled={!hasBound || wtR <= 0}
+          title="按当前骨的影响半径，把它绑定实例的点权重写进权重表；半径外摘掉这根骨"
+          onClick={weight.applyRange}
+        >
+          应用
+        </button>
+        <button
+          type="button"
+          data-testid="rig-weight-reset"
+          disabled={!hasBound || !weight.canReset}
+          title="整个骨架回到全刚体：清掉所有实例的逐点归点，所有骨影响半径归 0"
+          onClick={weight.resetWeights}
+        >
+          重置权重
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function RigWeightSection({ weight, bone, path, wtR, hasBound, onBone, onBoneLive, onBoneLiveEnd }: RigWeightSectionProps) {
   const isRange = weight.method === 'range';
   const previewRadius = (next: number): void => {
@@ -56,48 +115,13 @@ export function RigWeightSection({ weight, bone, path, wtR, hasBound, onBone, on
         </div>
       </div>
       {isRange ? (
-        <>
-          <label className="row">
-            <span>影响半径</span>
-            <RadiusInput
-              value={wtR}
-              disabled={!hasBound}
-              testId="rig-weight-wtr"
-              title="当前骨的范围归点半径；输入时实时刷新缓冲区，0 表示不参与范围归点"
-              onLive={previewRadius}
-              onEnd={onBoneLiveEnd}
-            />
-          </label>
-          <label className="row">
-            <span>显示缓冲区</span>
-            <input
-              type="checkbox"
-              data-testid="rig-weight-buffer"
-              checked={weight.showBuffer}
-              onChange={(event) => weight.setShowBuffer(event.currentTarget.checked)}
-            />
-          </label>
-          <div className="btns">
-            <button
-              type="button"
-              data-testid="rig-weight-apply"
-              disabled={!hasBound || wtR <= 0}
-              title="按当前骨的影响半径，把它绑定实例的点权重写进权重表；半径外摘掉这根骨"
-              onClick={weight.applyRange}
-            >
-              应用
-            </button>
-            <button
-              type="button"
-              data-testid="rig-weight-reset"
-              disabled={!hasBound || !weight.canReset}
-              title="整个骨架回到全刚体：清掉所有实例的逐点归点，所有骨影响半径归 0"
-              onClick={weight.resetWeights}
-            >
-              重置权重
-            </button>
-          </div>
-        </>
+        <WeightRangeFields
+          weight={weight}
+          wtR={wtR}
+          hasBound={hasBound}
+          previewRadius={previewRadius}
+          onBoneLiveEnd={onBoneLiveEnd}
+        />
       ) : (
         <p className="note" data-testid="rig-weight-brush-note">
           手动：在「归点」坞里选添加 / 移除影响与笔刷大小，然后到画布上刷点。

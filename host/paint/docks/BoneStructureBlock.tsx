@@ -37,6 +37,54 @@ export interface BoneStructureBlockProps {
   readonly onBoneLiveEnd?: () => void;
 }
 
+function BoundPartsBlock({
+  boundParts,
+  otherParts,
+  bone,
+  path,
+  onBindPart,
+  onUnbindBone,
+}: {
+  readonly boundParts: readonly PartRow[];
+  readonly otherParts: readonly PartRow[];
+  readonly bone: string;
+  readonly path: string | null;
+  readonly onBindPart: (path: string, part: string, bone: string | null) => void;
+  readonly onUnbindBone?: (path: string, part: string, bone: string) => void;
+}) {
+  return (
+    <div data-testid="part-binds">
+      <DockSection title="已绑定" count={boundParts.length} defaultOpen testId="rig-bound-sect">
+        {boundParts.length === 0 ? (
+          <p className="note">这根骨还没有绑定实例；展开下面「其他实例」可追加绑定。</p>
+        ) : (
+          <PartBinds
+            testId="rig-bound-list"
+            parts={boundParts}
+            bone={bone}
+            path={path}
+            onBindPart={onBindPart}
+            onUnbindBone={onUnbindBone}
+          />
+        )}
+      </DockSection>
+      {otherParts.length === 0 ? null : (
+        <DockSection title="其他实例" count={otherParts.length} defaultOpen={false} testId="rig-other-sect">
+          <PartBinds
+            testId="rig-other-list"
+            parts={otherParts}
+            bone={bone}
+            path={path}
+            onBindPart={onBindPart}
+            onUnbindBone={onUnbindBone}
+            showBones
+          />
+        </DockSection>
+      )}
+    </div>
+  );
+}
+
 export function BoneStructureBlock({
   bone,
   path,
@@ -93,35 +141,14 @@ export function BoneStructureBlock({
         />
       ) : null}
       {parts === undefined || onBindPart === undefined ? null : (
-        <div data-testid="part-binds">
-          <DockSection title="已绑定" count={boundParts.length} defaultOpen testId="rig-bound-sect">
-            {boundParts.length === 0 ? (
-              <p className="note">这根骨还没有绑定实例；展开下面「其他实例」可追加绑定。</p>
-            ) : (
-              <PartBinds
-                testId="rig-bound-list"
-                parts={boundParts}
-                bone={bone}
-                path={path}
-                onBindPart={onBindPart}
-                onUnbindBone={onUnbindBone}
-              />
-            )}
-          </DockSection>
-          {otherParts.length === 0 ? null : (
-            <DockSection title="其他实例" count={otherParts.length} defaultOpen={false} testId="rig-other-sect">
-              <PartBinds
-                testId="rig-other-list"
-                parts={otherParts}
-                bone={bone}
-                path={path}
-                onBindPart={onBindPart}
-                onUnbindBone={onUnbindBone}
-                showBones
-              />
-            </DockSection>
-          )}
-        </div>
+        <BoundPartsBlock
+          boundParts={boundParts}
+          otherParts={otherParts}
+          bone={bone}
+          path={path}
+          onBindPart={onBindPart}
+          onUnbindBone={onUnbindBone}
+        />
       )}
     </>
   );

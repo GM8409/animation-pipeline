@@ -142,6 +142,27 @@ function useWeightView(proto: Prototype | null, bone: string | null): {
   return { view, workingRef, setWorking, sel, setSel, hover, setHover, clear };
 }
 
+/** 按当前骨影响半径应用权重（范围归点）：写盘与提示。 */
+function useWeightRangeAction(
+  bone: string | null,
+  proto: Prototype | null,
+  kind: string | null,
+  edit: (target: string, change: BoneEdit) => Promise<boolean>,
+  setMessage: (message: string | null) => void,
+): () => void {
+  return useCallback((): void => {
+    if (bone === null || proto === null || kind === null) return;
+    const patches = rangeWeightPatchesOf(proto, bone);
+    if (patches.length === 0) {
+      setMessage('半径内没有可改的权重：单骨点已经是 1，或点都不在半径内');
+      return;
+    }
+    void edit(kind, { k: 'weightsAll', edits: patches }).then((ok) => {
+      setMessage(ok ? `已按范围写入 ${patches.length} 个部件` : '范围权重没有写进草稿');
+    });
+  }, [bone, edit, kind, proto, setMessage]);
+}
+
 function useWeightActions(options: {
   readonly proto: Prototype | null;
   readonly bone: string | null;
@@ -214,17 +235,7 @@ function useWeightActions(options: {
     });
   }, [clear, edit, kind, setMessage, workingRef]);
 
-  const applyRange = useCallback((): void => {
-    if (bone === null || proto === null || kind === null) return;
-    const patches = rangeWeightPatchesOf(proto, bone);
-    if (patches.length === 0) {
-      setMessage('半径内没有可改的权重：单骨点已经是 1，或点都不在半径内');
-      return;
-    }
-    void edit(kind, { k: 'weightsAll', edits: patches }).then((ok) => {
-      setMessage(ok ? `已按范围写入 ${patches.length} 个部件` : '范围权重没有写进草稿');
-    });
-  }, [bone, edit, kind, proto, setMessage]);
+  const applyRange = useWeightRangeAction(bone, proto, kind, edit, setMessage);
 
   return { press, drag, release, applyRange };
 }
