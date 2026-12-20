@@ -35,8 +35,9 @@ import { localTimeOf, pinPoseKey } from './clip-pose.ts';
 import type { PendingPose } from './clip-pose.ts';
 import { alignCameraKeyToBeat, alignPoseKeyToBeat } from './clip-beat.ts';
 import { patchProjectRemoveBeat } from './beat-ops.ts';
-import { beatLoopRanges, beatLoopStep, beatTimesInClip, beatTimesOf, loopBeatTimesOf, nextBeatTarget } from '../../runtime/beat.ts';
-import type { BeatLoopRange } from '../../runtime/beat.ts';
+import { beatLoopRanges, beatTimesOf, loopBeatTimesOf } from '../../runtime/beat.ts';
+import { clipBeatTimelineOf, clipStartOf } from './clip-playback.ts';
+import { useClipTransport } from './useClipTransport.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
 import { useClip } from './useClip.ts';
@@ -172,16 +173,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const [selectedBeatAt, setSelectedBeatAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const playingRef = useRef(playing);
-  playingRef.current = playing;
-  const tRef = useRef(t);
-  tRef.current = t;
-  const axisRef = useRef(axis);
-  axisRef.current = axis;
-  const filmTRef = useRef(filmT);
-  filmTRef.current = filmT;
-  const filmPlayingRef = useRef(filmPlaying);
-  filmPlayingRef.current = filmPlaying;
   const [initialSide] = useState(readSidePrefs);
   const [leftOpen, setLeftOpen] = useState(initialSide.leftOpen);
   const [rightOpen, setRightOpen] = useState(initialSide.rightOpen);
@@ -249,8 +240,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     return { loaded, total: project.clips.length };
   }, [project.clips, clipDocs]);
   const filmTotal = useMemo(() => (filmClips === null ? 0 : buildFilmTimeline(filmClips).total), [filmClips]);
-  const filmTotalRef = useRef(0);
-  filmTotalRef.current = filmTotal;
   const filmFrame = useMemo(
     () => (filmClips === null ? null : filmFrameAt(filmClips, filmT, project)),
     [filmClips, filmT, project],
@@ -486,128 +475,51 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     });
   }, [clip, file, session.file]);
 
-  const rafRef = useRef(0);
-  /** 逐拍播放的目标时刻（当前轴）；普通播放 / 暂停 / 手动操作时清空。 */
-  const clipStopAtRef = useRef<number | null>(null);
-  const filmStopAtRef = useRef<number | null>(null);
-  /** 普通播放的循环区间（渲染时更新；逐拍目标非空时绕过，方便逐拍跳出循环）。 */
-  const clipLoopRangesRef = useRef<readonly BeatLoopRange[]>([]);
-  const filmLoopRangesRef = useRef<readonly BeatLoopRange[]>([]);
-  useEffect(() => {
-    if (!playing || clip === null) return;
-    let last = performance.now();
-    let current = tRef.current;
-    const tick = (now: number): void => {
-      const dt = (now - last) / 1000;
-      last = now;
-      // 播放期间被手动定位（外部 setT）时跟上新位置，不要下一帧跳回旧值。
-      if (Math.abs(tRef.current - current) > 1e-9) current = tRef.current;
-      const stopAt = clipStopAtRef.current;
-      if (stopAt !== null && current + dt >= stopAt - 1e-6) {
-        clipStopAtRef.current = null;
-        tRef.current = stopAt;
-        setT(stopAt);
-        setPlaying(false);
-        return;
-      }
-      const rawNext = current + dt;
-      // 逐拍播放（stopAt 非空）忽略循环区间，能正常跳出；普通播放按循环拍点区间回绕。
-      const stepped = stopAt !== null ? rawNext : beatLoopStep(clipLoopRangesRef.current, current, rawNext);
-      const next = Math.min(stepped, duration);
-      current = next;
-      tRef.current = next;
-      if (next >= duration) {
-        tRef.current = duration;
-        setT(duration);
-        setPlaying(false);
-        return;
-      }
-      setT(next);
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [playing, clip, duration]);
+  /** 该文件在成片时间轴上的起点秒数（全片未加载时先返回 0）。 */
+  const startOfClip = useCallback(
+    (nextFile: string | null): number => clipStartOf(filmClips, project.clips, nextFile),
+    [filmClips, project.clips],
+  );
 
-  const filmRafRef = useRef(0);
-  useEffect(() => {
-    if (!filmPlaying || filmTotal <= 0) return;
-    let last = performance.now();
-    let current = filmTRef.current;
-    const tick = (now: number): void => {
-      const dt = (now - last) / 1000;
-      last = now;
-      if (Math.abs(filmTRef.current - current) > 1e-9) current = filmTRef.current;
-      const stopAt = filmStopAtRef.current;
-      if (stopAt !== null && current + dt >= stopAt - 1e-6) {
-        filmStopAtRef.current = null;
-        filmTRef.current = stopAt;
-        setFilmT(stopAt);
-        setFilmPlaying(false);
-        return;
-      }
-      const rawNext = current + dt;
-      const stepped = stopAt !== null ? rawNext : beatLoopStep(filmLoopRangesRef.current, current, rawNext);
-      const next = Math.min(stepped, filmTotal);
-      current = next;
-      filmTRef.current = next;
-      if (next >= filmTotal) {
-        filmTRef.current = filmTotal;
-        setFilmT(filmTotal);
-        setFilmPlaying(false);
-        return;
-      }
-      setFilmT(next);
-      filmRafRef.current = requestAnimationFrame(tick);
-    };
-    filmRafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(filmRafRef.current);
-  }, [filmPlaying, filmTotal]);
-  useEffect(() => {
-    setFilmT((value) => Math.min(Math.max(value, 0), filmTotal));
-  }, [filmTotal]);
+  /** 当前片段范围内的拍点 / 循环拍点 / 循环区间（clip 局部绝对秒）。 */
+  const clipTimeline = useMemo(
+    () =>
+      clipBeatTimelineOf({
+        file,
+        duration: clip?.duration ?? (file === null ? 0 : meta[file]?.duration ?? 0),
+        clipStart: file === null ? 0 : startOfClip(file),
+        filmBeats,
+        filmLoopStarts,
+      }),
+    [file, clip?.duration, meta, filmBeats, filmLoopStarts, startOfClip],
+  );
+  const clipBeatTimes = clipTimeline.beatTimes;
+  const clipLoopStarts = clipTimeline.loopStarts;
+  const clipLoopRanges = clipTimeline.loopRanges;
 
-  const stopClipPlay = useCallback((): void => {
-    clipStopAtRef.current = null;
-    setPlaying(false);
-  }, []);
-  const stopFilmPlay = useCallback((): void => {
-    filmStopAtRef.current = null;
-    setFilmPlaying(false);
-  }, []);
-  /** 手动定位播放头时取消在途逐拍目标并停下，避免下一帧又跳回旧拍点 / 继续被循环区间困住。 */
-  const seekClip = useCallback((next: number): void => {
-    clipStopAtRef.current = null;
-    setPlaying(false);
-    setT(next);
-  }, []);
+  const { stopClipPlay, stopFilmPlay, clearClipStep, seekClip, seekFilm, togglePlay, stepPlay } = useClipTransport({
+    axis,
+    clip,
+    filmTotal,
+    t,
+    setT,
+    playing,
+    setPlaying,
+    filmT,
+    setFilmT,
+    filmPlaying,
+    setFilmPlaying,
+    clipBeatTimes,
+    filmBeats,
+    clipLoopRanges,
+    filmLoopRanges,
+  });
 
-  const togglePlay = useCallback((): void => {
-    if (axisRef.current === 'main') {
-      if (filmPlayingRef.current) {
-        stopFilmPlay();
-        return;
-      }
-      const total = filmTotalRef.current;
-      if (!(total > 0)) return;
-      if (filmTRef.current >= total - 1e-6) {
-        filmTRef.current = 0;
-        setFilmT(0);
-      }
-      filmStopAtRef.current = null;
-      setFilmPlaying(true);
-      return;
-    }
-    const current = clipRef.current;
-    if (current === null) return;
-    if (playingRef.current) {
-      stopClipPlay();
-      return;
-    }
-    if (tRef.current >= current.duration) setT(0);
-    clipStopAtRef.current = null;
-    setPlaying(true);
-  }, [stopClipPlay, stopFilmPlay]);
+  /** 逐拍动作给全局快捷键 effect 用的稳定入口。 */
+  const stepActionRef = useRef<() => void>(() => {});
+  stepActionRef.current = () => {
+    stepPlay();
+  };
 
   /** 删选中拍点需要 saveProject（定义在后面），借 ref 传一下，避免 useCallback 依赖先于 const 初始化。 */
   const deleteBeatActionRef = useRef<(at: number) => void>(() => {});
@@ -663,7 +575,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
   // 全局快捷键：空格（按住=抓手，未拖松手=播放/暂停）、Ctrl+Space 逐拍播放、Ctrl+Z、F、Ctrl+0、Delete/Backspace 删选中（拍点/关键帧/镜头帧/实例）。焦点在按钮上也生效，只有输入框里让路。
   const undoActionRef = useRef<() => void>(() => {});
-  const stepActionRef = useRef<() => void>(() => {});
   const liveRef = useRef({
     selectedId,
     undo: () => { void undoActionRef.current(); },
@@ -828,129 +739,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     if (!beats.some((beat) => Math.abs(beat.at - selectedBeatAt) <= 1e-4)) setSelectedBeatAt(null);
   }, [project.beats, selectedBeatAt]);
 
-  /** 该文件在成片时间轴上的起点秒数（全片未加载时先返回 0）。 */
-  const startOfClip = useCallback(
-    (nextFile: string | null): number => {
-      if (filmClips === null || nextFile === null) return 0;
-      let start = 0;
-      for (let index = 0; index < project.clips.length; index += 1) {
-        const entry = project.clips[index];
-        if (entry === undefined) continue;
-        if (entry.file === nextFile) return start;
-        start += filmClips[index]?.duration ?? 0;
-      }
-      return 0;
-    },
-    [filmClips, project.clips],
-  );
-
-  /** 当前片段范围内的项目拍点（clip 局部绝对秒）：给时间轴刻度、吸附和对齐用。 */
-  const clipBeatTimes = useMemo(() => {
-    if (file === null) return [];
-    const dur = clip?.duration ?? meta[file]?.duration ?? 0;
-    return beatTimesInClip(filmBeats, startOfClip(file), dur);
-  }, [file, clip?.duration, meta, filmBeats, startOfClip]);
-
-  /** 当前片段范围内的循环拍点（clip 局部绝对秒；片段末尾属于下一段，不重复算进本段）。 */
-  const clipLoopStarts = useMemo(() => {
-    if (file === null) return [];
-    const dur = clip?.duration ?? meta[file]?.duration ?? 0;
-    if (!(dur > 0)) return [];
-    return beatTimesInClip(filmLoopStarts, startOfClip(file), dur).filter((beat) => beat < dur - 1e-4);
-  }, [file, clip?.duration, meta, filmLoopStarts, startOfClip]);
-
-  /** 片段内轴普通播放的循环区间（循环拍点 → 本段下一拍 / 片尾）。 */
-  const clipLoopRanges = useMemo(() => {
-    if (file === null) return [];
-    const dur = clip?.duration ?? meta[file]?.duration ?? 0;
-    return beatLoopRanges(dur, clipBeatTimes, clipLoopStarts);
-  }, [file, clip?.duration, meta, clipBeatTimes, clipLoopStarts]);
-
-  filmLoopRangesRef.current = filmLoopRanges;
-  clipLoopRangesRef.current = clipLoopRanges;
-
-  /**
-   * 逐拍播放（按钮 / Ctrl+Space）：从当前播放头以 1× 播到下一个拍点并暂停。
-   * 逐拍播放途中再次触发 = 跳拍：直接跳到当前目标拍点，并立刻开始播向再下一拍。
-   * 后面没有拍点就播到片段 / 全片末尾；已在末尾则与普通播放一致从 0 重来。
-   */
-  const stepPlay = useCallback((): void => {
-    if (axisRef.current === 'main') {
-      const total = filmTotalRef.current;
-      if (!(total > 0) || filmBeats.length === 0) return;
-      const steppingTarget = filmStopAtRef.current;
-      if (steppingTarget !== null) {
-        // 跳拍：正在逐拍途中再按 → 直接落到当前目标拍点，继续播向下一拍。
-        if (steppingTarget >= total - 1e-6) {
-          filmTRef.current = 0;
-          setFilmT(0);
-          const target = nextBeatTarget(0, filmBeats, total);
-          if (target === null) return;
-          filmStopAtRef.current = target;
-          return;
-        }
-        filmTRef.current = steppingTarget;
-        setFilmT(steppingTarget);
-        const target = nextBeatTarget(steppingTarget, filmBeats, total);
-        if (target === null) {
-          filmStopAtRef.current = null;
-          setFilmPlaying(false);
-          return;
-        }
-        filmStopAtRef.current = target;
-        return;
-      }
-      let base = filmTRef.current;
-      if (base >= total - 1e-6) {
-        base = 0;
-        filmTRef.current = 0;
-        setFilmT(0);
-      }
-      const target = nextBeatTarget(base, filmBeats, total);
-      if (target === null) return;
-      filmStopAtRef.current = target;
-      if (!filmPlayingRef.current) setFilmPlaying(true);
-      return;
-    }
-    const current = clipRef.current;
-    if (current === null || current.duration <= 0 || clipBeatTimes.length === 0) return;
-    const steppingTarget = clipStopAtRef.current;
-    if (steppingTarget !== null) {
-      // 跳拍：正在逐拍途中再按 → 直接落到当前目标拍点，继续播向下一拍。
-      if (steppingTarget >= current.duration - 1e-6) {
-        tRef.current = 0;
-        setT(0);
-        const target = nextBeatTarget(0, clipBeatTimes, current.duration);
-        if (target === null) return;
-        clipStopAtRef.current = target;
-        return;
-      }
-      tRef.current = steppingTarget;
-      setT(steppingTarget);
-      const target = nextBeatTarget(steppingTarget, clipBeatTimes, current.duration);
-      if (target === null) {
-        clipStopAtRef.current = null;
-        setPlaying(false);
-        return;
-      }
-      clipStopAtRef.current = target;
-      return;
-    }
-    let base = tRef.current;
-    if (base >= current.duration - 1e-6) {
-      base = 0;
-      tRef.current = 0;
-      setT(0);
-    }
-    const target = nextBeatTarget(base, clipBeatTimes, current.duration);
-    if (target === null) return;
-    clipStopAtRef.current = target;
-    if (!playingRef.current) setPlaying(true);
-  }, [clipBeatTimes, filmBeats]);
-  stepActionRef.current = () => {
-    stepPlay();
-  };
-
   /** 节拍面板「在播放头加拍点」/ 显示用的全片全局时刻。 */
   const currentFilmT = axis === 'main' ? filmT : startOfClip(file) + t;
 
@@ -985,10 +773,9 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       if (nextFile !== file) {
         setFile(nextFile);
         setT(0);
-        clipStopAtRef.current = null;
+        clearClipStep();
       }
-      filmStopAtRef.current = null;
-      setFilmPlaying(false);
+      stopFilmPlay();
       setSelectedId(null);
       setSelectedKey(null);
       setCameraSelected(false);
@@ -998,7 +785,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       setAxis('clip');
       requestFocus('frame');
     },
-    [file, requestFocus],
+    [file, requestFocus, clearClipStep, stopFilmPlay],
   );
 
   /** 在主轴里点一段 / 点 ⋈：切到这一段看属性，并把成片预览定位到该段起点，但不离开主轴。 */
@@ -1007,9 +794,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       if (nextFile === file) return;
       setFile(nextFile);
       setT(0);
-      clipStopAtRef.current = null;
-      filmStopAtRef.current = null;
-      setFilmPlaying(false);
+      clearClipStep();
+      stopFilmPlay();
       setFilmT(startOfClip(nextFile));
       setSelectedId(null);
       setSelectedKey(null);
@@ -1017,22 +803,21 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
       setSelectedCameraKey(null);
       setCameraPending(null);
     },
-    [file, startOfClip],
+    [file, startOfClip, clearClipStep, stopFilmPlay],
   );
 
   const backToMain = useCallback((): void => {
     setAxis('main');
-    clipStopAtRef.current = null;
-    filmStopAtRef.current = null;
+    clearClipStep();
+    stopFilmPlay();
     setPlaying(false);
-    setFilmPlaying(false);
     setFilmT(startOfClip(file));
     setSelectedId(null);
     setSelectedKey(null);
     setCameraSelected(false);
     setSelectedCameraKey(null);
     setCameraPending(null);
-  }, [file, startOfClip]);
+  }, [file, startOfClip, clearClipStep, stopFilmPlay]);
 
   const createClip = useCallback(async (): Promise<{ ok: true; file: string } | { ok: false; error: string }> => {
     if (target === null) return { ok: false, error: '没有连上 writer：先打开一个工程' };
@@ -1713,11 +1498,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
                     onEnter={enterClip}
                     selectedBeatAt={selectedBeatAt}
                     onSelectBeat={selectBeat}
-                    onSeekFilm={(nextFilmT) => {
-                      filmStopAtRef.current = null;
-                      setFilmPlaying(false);
-                      setFilmT(nextFilmT);
-                    }}
+                    onSeekFilm={seekFilm}
                     onPreviewProject={previewProject}
                     onCommitProject={saveProject}
                     timelineViewRef={mainTimelineViewRef}
