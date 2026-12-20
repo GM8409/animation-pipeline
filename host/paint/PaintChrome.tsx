@@ -8,7 +8,7 @@
 // 这个文件只剩"按态挑坞 + 摆公共块（参考图 / 日志 / 视图）"。
 export type PaintView = 'assets' | 'layers';
 
-export { PaintLayoutChrome, PaintPicker, PaintRail, PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
+export { PaintStatusBar, PaintToolbar } from './docks/PaintRailBar.tsx';
 
 export { PaintStage } from './canvas/PaintStage.tsx';
 
@@ -17,31 +17,14 @@ import { EditDocks } from './docks/EditDocks.tsx';
 import { SkeletonPanels } from './docks/SkeletonPanels.tsx';
 import { FieldDock } from './docks/FieldDock.tsx';
 import { ViewDock } from './docks/ViewDock.tsx';
-import { EmptyState } from '../components/ui/EmptyState.tsx';
 import { DockGateContext } from './docks/dock-gate.ts';
 import type { DockGate } from './docks/dock-gate.ts';
 import type { PaintDocksProps } from './docks/paint-docks-model.ts';
 
 export function PaintDocks(props: PaintDocksProps) {
   const { found, skeleton, edit = false, layout } = props;
-  if (found === null) {
-    return (
-      <aside className="docks" data-testid="paint-dock" data-mode="none">
-        <EmptyState
-          icon="image"
-          title="先选一份素材"
-          text="这个工程还没有素材：新建一份空白原型，再在对象态往里加部件。"
-          action={
-            <div className="btns">
-              <button type="button" data-testid="paint-empty-new" onClick={props.onNewProto}>
-                新建素材
-              </button>
-            </div>
-          }
-        />
-      </aside>
-    );
-  }
+  // 无素材时主空态只留在画布中央一份（PaintStage）；右坞不再重复渲染同一个空态。
+  if (found === null) return null;
   const show =
     props.show ?? { grid: true, axes: true, others: true, solid: false, cameraMask: true };
   // 闸门 = 显隐注册表 + 关坞联动：坞头 × 关掉后，「视图」菜单的勾自然会跟上（同一份 layout）。

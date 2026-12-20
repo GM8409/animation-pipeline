@@ -7,6 +7,7 @@ import { coreKeyTimes } from '../../../contract/core-motion.ts';
 import { evaluateClipCore } from '../../../runtime/core-eval.ts';
 import { cameraActive, cameraAt, cameraBasePose, cameraHasKeys, cameraPoseAt } from '../../../runtime/camera.ts';
 import { layoutCoreText } from '../../../runtime/text-box.ts';
+import { isSubtitleText, subtitleRectInOutput } from '../../../runtime/subtitle.ts';
 import { cardBoxOf } from '../../../runtime/core-card.ts';
 import { measureFig } from '../../../runtime/interpreters/fig.ts';
 import type { ClipLabFrame, ClipLabFrameInstance, ClipLabInstanceSnapshot, ClipLabMaterial, ClipLabTimeline } from '../clip-lab.ts';
@@ -101,9 +102,19 @@ export function timelineSnapshot(
   };
 }
 
-function boxOfInstance(instance: ClipInstance, stateBase: ClipLabFrameInstance['base'], proto: Prototype | undefined): WorldBox | null {
+function boxOfInstance(
+  instance: ClipInstance,
+  stateBase: ClipLabFrameInstance['base'],
+  proto: Prototype | undefined,
+  project: Project,
+): WorldBox | null {
   if (instance.card !== undefined) return worldBoxOf(cardBoxOf(instance.card), stateBase, { x: 0, y: 0 });
-  if (instance.text !== undefined) return worldBoxOf(layoutCoreText(instance.text).box, stateBase, { x: 0, y: 0 });
+  if (instance.text !== undefined) {
+    const box = layoutCoreText(instance.text).box;
+    // 字幕是输出画幅屏幕层：worldBox 直接报输出画幅里的安全区矩形（不吃 placement / 镜头）。
+    if (isSubtitleText(instance.text)) return subtitleRectInOutput(box.w, box.h, project.output.w, project.output.h);
+    return worldBoxOf(box, stateBase, { x: 0, y: 0 });
+  }
   if (proto === undefined || proto.engine !== 'fig') return null;
   return worldBoxOf(measureFig(proto, {}), stateBase, centerOf(proto));
 }
@@ -130,7 +141,7 @@ export function frameSnapshot(
       base: state.base,
       pose: state.pose,
       alpha: state.alpha,
-      worldBox: boxOfInstance(instance, state.base, proto),
+      worldBox: boxOfInstance(instance, state.base, proto, project),
       materialIssue: materialIssueOf(instance, proto),
     });
   }

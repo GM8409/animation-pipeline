@@ -14,8 +14,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform } from '../../contract/schema/clip-core.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
+import type { Material } from '../../contract/types.ts';
 import { coreEasesAt, coreKeyChannels, coreKeyTimes } from '../../contract/core-motion.ts';
 import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
+import { cardFillOpacity } from '../../runtime/core-card.ts';
 import {
   CoreEditError,
   MIN_DUR,
@@ -24,6 +26,7 @@ import {
   patchCoreFade,
   patchCorePlacement,
   patchCorePose,
+  patchCoreSpec,
   patchCoreText,
   removeCorePoseKey,
   setCoreKeyEase,
@@ -41,7 +44,9 @@ import {
 import type { PendingPose } from './clip-pose.ts';
 import { clamp } from './clip-scale.ts';
 import { roundT } from './clip-ops.ts';
+import { inspectCodeMaterial } from './clip-material.ts';
 import { NumField } from './NumField.tsx';
+import { ProcFields } from './ProcFields.tsx';
 
 export interface ClipInspectorProps {
   readonly clip: ClipCore;
@@ -68,13 +73,17 @@ export interface ClipInspectorProps {
   /** 当前选中的骨（与画布琥珀高亮联动）；点右栏骨行也能选中。 */
   readonly selectedBone?: string | null;
   readonly onSelectBone?: (bone: string | null) => void;
+  /** 程序化素材加载好的运行时 Material（engine:'code'）；普通 fig 素材不传。 */
+  readonly material?: Material | null;
+  /** 程序化素材加载失败的原因（code.js 源码门禁 / 导出校验 / 取文件失败）。 */
+  readonly materialError?: string | null;
   /** 收起右栏（按钮放在面板顶部）。 */
   readonly onCollapse?: () => void;
   /** 显式动作：在播放头给镜头打一帧聚焦到这个块。 */
   readonly onFocusCamera?: () => void;
 }
 
-type NoticeWhere = 'existence' | 'text' | 'card' | 'pose' | 'keys';
+type NoticeWhere = 'existence' | 'text' | 'card' | 'spec' | 'pose' | 'keys';
 interface Notice {
   readonly where: NoticeWhere;
   readonly text: string;
@@ -91,7 +100,15 @@ function Help({ text }: { readonly text: string }) {
 }
 
 /** 文字框内容：本地草稿，失焦 / Ctrl+Enter 提交；Esc 放弃草稿。 */
-function TextContentField({ value, onCommit }: { readonly value: string; readonly onCommit: (next: string) => void }) {
+function TextContentField({
+  value,
+  onCommit,
+  formula = false,
+}: {
+  readonly value: string;
+  readonly onCommit: (next: string) => void;
+  readonly formula?: boolean;
+}) {
   const [draft, setDraft] = useState(value);
   const cancelRef = useRef(false);
   useEffect(() => {
@@ -103,7 +120,7 @@ function TextContentField({ value, onCommit }: { readonly value: string; readonl
       data-testid="ci-text-content"
       rows={3}
       value={draft}
-      placeholder="输入文字…"
+      placeholder={formula ? '输入 LaTeX 公式，如 f(n)=g(n)+h(n)' : '输入文字…'}
       title="失焦或 Ctrl+Enter 提交；Esc 放弃修改"
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => {
@@ -125,6 +142,71 @@ function TextContentField({ value, onCommit }: { readonly value: string; readonl
   );
 }
 
+/** 卡片「透明度」滑块：0% = 实心填充，100% = 只留边线；拖动实时预览，松手 / 失焦落盘一次。 */
+function CardOpacityField({
+  opacity,
+  onPreview,
+  onCommit,
+}: {
+  readonly opacity: number;
+  readonly onPreview: (opacity: number) => void;
+  readonly onCommit: (opacity: number) => boolean;
+}) {
+  const propPct = Math.round((1 - clamp(opacity, 0, 1)) * 100);
+  const [draft, setDraft] = useState<number | null>(null);
+  const active = useRef(false);
+  const draftRef = useRef<number | null>(null);
+  const shown = draft ?? propPct;
+  useEffect(() => {
+    if (active.current) return;
+    draftRef.current = null;
+    setDraft(null);
+  }, [propPct]);
+  const change = (raw: string): void => {
+    const pct = Number(raw);
+    if (!Number.isFinite(pct)) return;
+    active.current = true;
+    draftRef.current = pct;
+    setDraft(pct);
+    onPreview(1 - pct / 100);
+  };
+  const settle = (): void => {
+    if (!active.current) return;
+    active.current = false;
+    const pct = draftRef.current;
+    draftRef.current = null;
+    setDraft(null);
+    if (pct !== null) onCommit(1 - pct / 100);
+  };
+  return (
+    <div className="ci-opacity ci-grid-span" title="填充透明度：0% 实心填充，100% 只留边线（可配虚线做重点框选）">
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={shown}
+        aria-label="填充透明度"
+        data-testid="ci-card-opacity"
+        onPointerDown={() => {
+          active.current = true;
+        }}
+        onKeyDown={() => {
+          active.current = true;
+        }}
+        onChange={(event) => change(event.currentTarget.value)}
+        onPointerUp={settle}
+        onPointerCancel={settle}
+        onKeyUp={settle}
+        onBlur={settle}
+      />
+      <span className="ci-opacity-val" data-testid="ci-card-opacity-val">
+        {shown}%
+      </span>
+    </div>
+  );
+}
+
 export function ClipInspector({
   clip,
   instance,
@@ -143,6 +225,8 @@ export function ClipInspector({
   onToggleAutoIk,
   selectedBone = null,
   onSelectBone,
+  material = null,
+  materialError = null,
   onCollapse,
   onFocusCamera,
 }: ClipInspectorProps) {
@@ -428,7 +512,10 @@ export function ClipInspector({
         ? '正在改这一帧'
         : '预览，未落帧';
   const text = instance.text;
+  const subtitle = text !== undefined && text.subtitle === true;
   const card = instance.card;
+  const cardOpacity = card === undefined ? 1 : cardFillOpacity(card);
+  const cardFillHex = card !== undefined && /^#[0-9a-f]{6}$/i.test(card.fill) ? card.fill : '#24364c';
   const patchText = (patch: Partial<CoreText>): boolean =>
     run('text', () => patchCoreText(clip, instance.id, patch), `改文字框 ${Object.keys(patch).join('/')}`);
   const previewText = (patch: Partial<CoreText>): void => {
@@ -439,6 +526,8 @@ export function ClipInspector({
   const previewCard = (patch: Partial<CoreCard>): void => {
     previewNext(() => patchCoreCard(clip, instance.id, patch));
   };
+  const procMaterial = prototype !== undefined && prototype.engine === 'code' ? material : null;
+  const procGroups = procMaterial === null ? [] : inspectCodeMaterial(procMaterial, instance);
 
   return (
     <aside className="clip-side" data-testid="clip-inspector">
@@ -544,10 +633,28 @@ export function ClipInspector({
         <section className="ci-sec" data-testid="ci-text">
           <div className="ci-sec-title">
             文字
-            <Help text="宽度限制换行；高度只是下限，文字多了会自动把框撑高，永远包住全部文字、不裁剪。字号是排版量，不会因为框变大变小而改变。框高留给以后加背景 / 框线。" />
+            <Help text="宽度限制换行；高度只是下限，文字多了会自动把框撑高，永远包住全部文字、不裁剪。字号是排版量，不会因为框变大变小而改变。框高留给以后加背景 / 框线。字幕：勾选后作为字幕固定在输出画幅底部安全区（水平居中、底边距 7% 画幅高），不跟镜头平移/缩放，忽略位置/旋转/缩放/关键帧；视频导出保留，PPT 导出（画面/缩略图/拍点）自动剔除。" />
           </div>
-          <TextContentField value={text.content} onCommit={(content) => patchText({ content })} />
+          <TextContentField value={text.content} formula={text.formula === true} onCommit={(content) => patchText({ content })} />
           <div className="ci-grid">
+            <span className="ci-label">字体</span>
+            <select
+              value={text.fontFamily ?? 'sans'}
+              data-testid="ci-text-font"
+              title="文字框字体预设；公式变量的数学字体不受它影响"
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'sans' || value === 'serif' || value === 'kai' || value === 'mono' || value === 'latin') {
+                  patchText({ fontFamily: value });
+                }
+              }}
+            >
+              <option value="sans">无衬线（黑体）</option>
+              <option value="serif">衬线（宋体）</option>
+              <option value="kai">楷体</option>
+              <option value="mono">等宽</option>
+              <option value="latin">英文衬线</option>
+            </select>
             <span className="ci-label">字号</span>
             <NumField
               value={text.fontSize}
@@ -559,6 +666,26 @@ export function ClipInspector({
               onBaseline={captureBaseline}
               onCommit={(fontSize) => patchText({ fontSize })}
             />
+            <span className="ci-label">公式</span>
+            <label className="ci-check" title="把内容当作 LaTeX 子集公式排版：支持分数、上下标、根号、求和/min/max 极限与常用希腊字母/运算符">
+              <input
+                type="checkbox"
+                data-testid="ci-text-formula"
+                checked={text.formula === true}
+                onChange={(event) => patchText({ formula: event.target.checked })}
+              />
+              LaTeX 公式
+            </label>
+            <span className="ci-label">字幕</span>
+            <label className="ci-check" title="固定在输出画幅底部，不跟镜头移动；视频保留，PPT 剔除（详见「文字」旁的 ? 帮助）">
+              <input
+                type="checkbox"
+                data-testid="ci-text-subtitle"
+                checked={subtitle}
+                onChange={(event) => patchText({ subtitle: event.target.checked })}
+              />
+              字幕
+            </label>
             <span className="ci-label">颜色</span>
             <input
               type="color"
@@ -641,7 +768,7 @@ export function ClipInspector({
         <section className="ci-sec" data-testid="ci-card">
           <div className="ci-sec-title">
             卡片
-            <Help text="剪辑区固有卡片载体：宽高独立（xy 自由拉伸，画布四角也能拖）、圆角、填充色与描边；平移 / 旋转 / 等比缩放仍走姿态。方便给讲解视频快速做背景卡片。" />
+            <Help text="剪辑区固有卡片载体：宽高独立（xy 自由拉伸，画布四角也能拖）、圆角、填充色与描边；填充透明度连续可调（0% 实心，100% 只留边线），配虚线边线可当重点标识框，跨段同 id 移动就能把重点从一处转到另一处。平移 / 旋转 / 等比缩放仍走姿态。" />
           </div>
           <div className="ci-grid">
             <span className="ci-label">宽</span>
@@ -692,22 +819,74 @@ export function ClipInspector({
             <span className="ci-label">填充</span>
             <input
               type="color"
-              value={card.fill}
-              title="卡片填充色"
+              value={cardFillHex}
+              title="卡片填充色（透明度用下一行滑块调）"
+              data-testid="ci-card-fill"
               onChange={(event) => patchCard({ fill: event.target.value })}
             />
             <span className="ci-label">边色</span>
             <input
               type="color"
-              value={card.borderColor}
+              value={/^#[0-9a-f]{6}$/i.test(card.borderColor) ? card.borderColor : '#5c84a9'}
               title="卡片描边颜色"
+              data-testid="ci-card-border-color"
               onChange={(event) => patchCard({ borderColor: event.target.value })}
             />
+            <span className="ci-label">透明度</span>
+            <CardOpacityField
+              opacity={cardOpacity}
+              onPreview={(next) => previewCard({ fillOpacity: next })}
+              onCommit={(next) => patchCard({ fillOpacity: next })}
+            />
+            <span className="ci-label">边线</span>
+            <select
+              className="ci-grid-span"
+              value={card.borderStyle ?? 'solid'}
+              title="卡片描边线型：实线 / 虚线；虚线配透明填充可做重点标识框"
+              data-testid="ci-card-border-style"
+              onChange={(event) =>
+                patchCard({ borderStyle: event.target.value === 'dashed' ? 'dashed' : 'solid' })
+              }
+            >
+              <option value="solid">实线</option>
+              <option value="dashed">虚线</option>
+            </select>
           </div>
           {noticeAt('card')}
         </section>
       )}
 
+      {prototype !== undefined && prototype.engine === 'code' ? (
+        <section className="ci-sec" data-testid="ci-proc">
+          <div className="ci-sec-title">
+            素材参数
+            <Help text="程序化素材自己声明的参数（来自 code.js 的 spec 默认值与 inspect 字段描述）；平台只按字段描述生成控件，不知道素材内部画了什么。改数字立即预览画布，停手 0.1s / 失焦 / 回车才落盘；Esc 撤销未落盘输入。" />
+            <span className="ci-sec-sub">{prototype.kind}</span>
+          </div>
+          {procMaterial === null ? (
+            <p className="ci-note ci-warn" role={materialError === null ? undefined : 'alert'}>
+              {materialError === null ? '程序化素材加载中…' : `程序化素材加载失败：${materialError}`}
+            </p>
+          ) : procGroups.length === 0 ? (
+            <p className="ci-note">这个程序化素材没有声明可调参数。</p>
+          ) : (
+            <ProcFields
+              groups={procGroups}
+              spec={instance.spec}
+              onPreview={(key, value) => previewNext(() => patchCoreSpec(clip, instance.id, { [key]: value }))}
+              onCommit={(key, value) =>
+                run('spec', () => patchCoreSpec(clip, instance.id, { [key]: value }), `改 ${instance.id} 参数 ${key}=${String(value)}`)
+              }
+              onCancel={cancelTransient}
+              onBaseline={captureBaseline}
+            />
+          )}
+          {noticeAt('spec')}
+        </section>
+      ) : null}
+
+      {subtitle ? null : (
+      <>
       <section className="ci-sec" data-testid="ci-pose">
         <div className="ci-sec-title">
           姿态
@@ -939,6 +1118,8 @@ export function ClipInspector({
           </div>
         </details>
       ) : null}
+      </>
+      )}
 
       <div className="ci-foot">
         <button

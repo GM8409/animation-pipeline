@@ -176,11 +176,13 @@ function run(command, args) {
 }
 
 /**
- * 导出：mode='film' 调 tools/compile.mjs；mode='project' 是把整份工程拷到别处（"另存"）。
- * 产物**不保证**存在：compile.mjs 在 B5c 之前是占位，所以这里只认"产出物真的在"，
- * 不认退出码——一个空的 .mjs 也能 exit 0，那正是 R22 的假绿。
+ * 导出：
+ *  - mode='project'：把整份工程拷到别处（另存）。
+ *  - mode='html-video'：把成片编译成单个 HTML，连续时间轴视频播放器壳（输出到 `out` 目录，缺省 `root/dist`）。
+ *  - mode='html-ppt'：同一份成片编译成单个 HTML，只读 PPT 播放器壳（左缩略图竖条 + 右舞台 + 自动拍点）。
+ * 产物写盘后才返回；编译期校验在 tools/export-html.mjs 里完成。
  * @param {string} rootDir 工程根
- * @param {{ mode?: 'film' | 'project', out?: string }} [options]
+ * @param {{ mode?: 'html-video' | 'html-ppt' | 'project' | 'film', out?: string }} [options]
  * @param {{ fsRoot?: string }} [ctx]
  */
 export async function exportFilm(rootDir, options = {}, ctx = {}) {
@@ -204,7 +206,32 @@ export async function exportFilm(rootDir, options = {}, ctx = {}) {
     return { ok: true, mode, out };
   }
 
+  if (mode === 'html-video' || mode === 'html-ppt') {
+    const player = mode === 'html-ppt' ? 'ppt' : 'video';
+    const { compileFilmHtml } = await import('../tools/export-html.mjs');
+    let compiled;
+    try {
+      compiled = await compileFilmHtml(root, { player });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ProjectOpError('成片编译失败', [{ path: '(export)', message }], 400);
+    }
+    const outFile = path.join(out, compiled.fileName);
+    await mkdir(out, { recursive: true });
+    await writeFile(outFile, compiled.html, 'utf8');
+    return {
+      ok: true,
+      mode,
+      player,
+      out: outFile,
+      file: compiled.fileName,
+      rel: path.relative(root, outFile).split(path.sep).join('/'),
+      bytes: compiled.bytes,
+      assets: compiled.assetCount,
+    };
+  }
+
   throw new ProjectOpError(`不认识的导出模式：${mode}`, [
-    { path: '(export)', message: "洗牌后只保留 mode: 'project'（另存整份工程）；成片编译待新剪辑模型接入" },
+    { path: '(export)', message: "支持 mode: 'project'（另存整份工程）、'html-video' / 'html-ppt'（成片编译单 HTML）" },
   ]);
 }

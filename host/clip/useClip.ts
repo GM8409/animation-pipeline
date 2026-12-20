@@ -20,6 +20,8 @@ export interface ClipWriteResult {
 }
 
 export interface ClipSession {
+  /** 当前 `clip` 实际属于哪个文件；换片段首帧里 `clip` 还是旧段时为旧文件，调用方据此避开错配。 */
+  readonly file: string | null;
   readonly clip: ClipCore | null;
   readonly status: string;
   readonly error: string | null;
@@ -45,8 +47,13 @@ const messageOf = (error: unknown): string => {
 
 type CommitWaiter = (result: ClipWriteResult) => void;
 
-export function useClip(target: WriterTarget | null, file: string | null): ClipSession {
+export function useClip(
+  target: WriterTarget | null,
+  file: string | null,
+  onWritten?: (file: string) => void,
+): ClipSession {
   const [clip, setClip] = useState<ClipCore | null>(null);
+  const [loadedFile, setLoadedFile] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -60,8 +67,10 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
   const flushingRef = useRef(false);
   const targetRef = useRef<WriterTarget | null>(target);
   const fileRef = useRef<string | null>(file);
+  const onWrittenRef = useRef(onWritten);
   targetRef.current = target;
   fileRef.current = file;
+  onWrittenRef.current = onWritten;
 
   const apply = useCallback((next: ClipCore | null) => {
     clipRef.current = next;
@@ -83,6 +92,7 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
     hashRef.current = '';
     if (base === '' || root === '' || file === null) {
       apply(null);
+      setLoadedFile(null);
       setStatus('');
       setError(null);
       return;
@@ -91,6 +101,7 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
     let alive = true;
     // 换片段 / 重读：先把旧片段的画面清掉，免得新片段还在读时界面挂着上一段、编辑落到错文件上。
     apply(null);
+    setLoadedFile(null);
     setStatus('');
     setLoading(true);
     setError(null);
@@ -99,11 +110,13 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
         if (!alive) return;
         hashRef.current = loaded.hash;
         apply(loaded.clip);
+        setLoadedFile(file);
         setStatus(`已读 ${file}`);
       })
       .catch((problem: unknown) => {
         if (!alive) return;
         apply(null);
+        setLoadedFile(null);
         setError(messageOf(problem));
         setStatus('');
       })
@@ -141,6 +154,7 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
           if (pendingRef.current === null) apply(written.clip);
           setStatus(`已写入 ${name}（${written.ms} ms）`);
           setError(null);
+          onWrittenRef.current?.(name);
           settleWaiters(waiters, { ok: true, ms: written.ms, clip: written.clip });
         } catch (problem) {
           const message = messageOf(problem);
@@ -213,5 +227,5 @@ export function useClip(target: WriterTarget | null, file: string | null): ClipS
 
   const current = useCallback((): ClipCore | null => clipRef.current, []);
 
-  return { clip, status, error, loading, preview, commit, undo, current, reload };
+  return { file: loadedFile, clip, status, error, loading, preview, commit, undo, current, reload };
 }

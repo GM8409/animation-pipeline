@@ -22,6 +22,8 @@ export interface CoreInstanceState {
   readonly pose: Readonly<Record<string, number>>;
   /** 渐入/渐出后的透明度（0..1）。 */
   readonly alpha: number;
+  /** 相对存在起点的局部秒数（已夹紧到 [0, dur]）；程序化素材内部动画读它。 */
+  readonly localT: number;
 }
 
 /** 角度差走最短弧，归一到 (-180, 180]；恰好相差 ±180° 时保留原本的旋转方向。 */
@@ -133,6 +135,7 @@ export function evaluateCoreInstance(instance: ClipInstance, clipT: number): Cor
     base: baseOf(instance, localT),
     pose: poseOf(instance, localT),
     alpha,
+    localT,
   };
 }
 

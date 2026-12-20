@@ -24,8 +24,8 @@ export function PaintStage(props: PaintStageProps) {
       <main className="stage" data-testid="paint-stage">
         <EmptyState
           icon="image"
-          title="还没有 fig 素材"
-          text="新建一份空白原型（0 骨 0 部件），再在对象态往里加部件。"
+          title="还没有素材"
+          text="新建一份空白原型（0 骨 0 部件），再在对象态里加部件。"
           action={
             <div className="btns">
               <button type="button" data-testid="paint-stage-new" onClick={props.onNewProto}>

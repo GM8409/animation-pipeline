@@ -167,6 +167,12 @@ export const CoreTextSchema = z
     vertical: z.enum(['top', 'middle', 'bottom']),
     width: z.number().finite().positive('文字框宽度必须大于 0').max(20000),
     minHeight: z.number().finite().nonnegative('文字框高度不能为负').max(20000),
+    /** 字体预设（缺省 sans）；映射到 runtime/text-box.ts 的字体栈。 */
+    fontFamily: z.enum(['sans', 'serif', 'kai', 'mono', 'latin']).optional(),
+    /** true = content 按 LaTeX 子集公式排版（分数/上下标/根号/常用符号）；缺省 false 普通文字。 */
+    formula: z.boolean().optional(),
+    /** true = 字幕：固定在输出画幅底部安全区（屏幕 HUD，不吃镜头/placement/motion）；视频保留、PPT 剔除。 */
+    subtitle: z.boolean().optional(),
   })
   .strict();
 export type CoreText = z.infer<typeof CoreTextSchema>;
@@ -175,6 +181,9 @@ export type CoreText = z.infer<typeof CoreTextSchema>;
  * 剪辑区固有卡片（不是 prototype / 绘画台素材）：讲解视频里随手用的矩形载体。
  *   - width / height 是卡片在实例局部坐标里的真实宽高（独立拉伸，不强制等比）；
  *   - radius 圆角（渲染时夹到 min(w,h)/2）；fill 填充色；borderWidth + borderColor 是描边；
+ *   - fillOpacity 填充不透明度 0..1（缺省 1）：连续透明度，0 = 只留边线；可配虚线边线做重点标识框；
+ *   - fillTransparent 是旧版布尔字段（缺省 false），仅用于兼容旧工程；存在 fillOpacity 时以 fillOpacity 为准；
+ *   - borderStyle 缺省 solid；dashed = 虚线边线（虚线节距由渲染层按描边宽换算）；
  *   - 平移 / 旋转 / 等比缩放仍走实例 placement / motion，卡片只描述自身几何与外观。
  */
 export const CoreCardSchema = z
@@ -183,11 +192,21 @@ export const CoreCardSchema = z
     height: z.number().finite().positive('卡片高度必须大于 0').max(20000),
     radius: z.number().finite().nonnegative('圆角不能为负').max(10000),
     fill: z.string().min(1, '填充色不能为空'),
+    /** 填充不透明度 0..1；缺省 1 = 实心，0 = 只留边线，中间值做半透明/连续淡出淡入。 */
+    fillOpacity: z.number().finite().min(0, '填充不透明度需在 0..1').max(1, '填充不透明度需在 0..1').optional(),
+    /** @deprecated 旧版布尔透明开关；新写入用 fillOpacity，仅保留读取旧工程兼容。 */
+    fillTransparent: z.boolean().optional(),
     borderWidth: z.number().finite().nonnegative('描边宽度不能为负').max(2000),
     borderColor: z.string().min(1, '描边颜色不能为空'),
+    /** 缺省 solid = 实线描边；dashed = 虚线描边。 */
+    borderStyle: z.enum(['solid', 'dashed']).optional(),
   })
   .strict();
 export type CoreCard = z.infer<typeof CoreCardSchema>;
+
+/** 程序化素材（engine:'code'）的实例级参数：键由素材声明的 spec 决定，值是纯数据；缺省键回落到素材默认值。 */
+export const CoreSpecSchema = z.record(z.string(), z.unknown());
+export type CoreSpec = z.infer<typeof CoreSpecSchema>;
 
 /** 一个实例：身份 + 出生基础布局（placement）+ 静态骨姿态（pose）+ 存在区间 + 关键帧轨道。没有独立的“动作块”列表。 */
 export const ClipInstanceSchema = z
@@ -199,6 +218,8 @@ export const ClipInstanceSchema = z
     text: CoreTextSchema.optional(),
     /** 固有卡片数据（仅原生卡片实例有；与 proto、text 互斥）。 */
     card: CoreCardSchema.optional(),
+    /** 程序化素材实例参数（engine:'code' 用；普通 fig 实例不写）。 */
+    spec: CoreSpecSchema.optional(),
     existence: CoreExistenceSchema,
     placement: CoreTransformSchema,
     /** 没有关键帧时自由摆的骨角度；缺省 = 所有骨 0°。有骨轨道时以轨道为准。 */
@@ -244,13 +265,16 @@ export type ClipInstance = z.infer<typeof ClipInstanceSchema>;
 
 /**
  * 入口转场：从上一段切进本段时怎么过。挂在**后一段**（跟 clip 文件走、自包含）；
- * 主轴在两块之间的接缝槽里画标记。`crossfade` = 交叉叠化，`dip` = 压暗过场。
+ * 主轴在两块之间的接缝槽里画标记。`crossfade` = 交叉叠化，`dip` = 压暗过场，
+ * `morph` = PPT 平滑转场（按 id + 同类型匹配两段实例，基础变换与固有属性平滑插值），
+ * `reveal` = 圆形揭示 / 主题切换（旧段画面留在下面，新段背景与实例从右上角扩张的圆里揭开，
+ * 圆内同 id 同类型实例继续复用 morph 插值）。
  *
- * 目前只有数据与主轴标记，跨段渲染（同时取两段叠化）留到渲染层以后接。
+ * 转场占用本段开头 `dur` 秒：0s 取上一段末帧，`dur` 秒处落到本段该时刻真帧。
  */
 export const CoreTransitionSchema = z
   .object({
-    kind: z.enum(['crossfade', 'dip']),
+    kind: z.enum(['crossfade', 'dip', 'morph', 'reveal']),
     dur: DurationSchema,
   })
   .strict();
@@ -302,7 +326,7 @@ export const CoreCameraSchema = z
 export type CoreCamera = z.infer<typeof CoreCameraSchema>;
 
 /**
- * 剪辑片段核心：id + 时长 + 入口转场 + 出口缝 + 实例列表 + 可选镜头轨道。
+ * 剪辑片段核心：id + 时长 + 可选片段背景 + 入口转场 + 出口缝 + 实例列表 + 可选镜头轨道。
  *
  * 实例只属于本段（没有 entry/carry）；需要跨段延续时由更高一层决定怎么合并，
  * 不在核心模型里放第二份“实例是否还在”的账。
@@ -314,6 +338,8 @@ export const ClipCoreSchema = z
   .object({
     id: IdSchema,
     duration: DurationSchema,
+    /** 片段画布背景色覆盖（CSS 颜色）；缺省回落到 project.background。 */
+    background: z.string().min(1, '片段背景色不能为空').optional(),
     transitionIn: CoreTransitionSchema.optional(),
     exit: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('cut') }).strict(),

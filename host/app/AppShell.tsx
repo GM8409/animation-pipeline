@@ -1,17 +1,20 @@
-// 应用外壳：**一个 app 两个区域**（绘画台 / 剪辑）。
+// 应用外壳：**一个 app 两个区域**（绘画 / 剪辑）。
 //
-// 这不是两套页面：同一个入口、同一个 `sceneStore`、同一个工程目录。顶栏只负责切区域；
-// 两边的读盘都走同一个 writer（`/scene` 给工程 + 素材，`/doc` 给剪辑文档）。
+// 顶部是标题栏：anim 品牌 + 工程胶囊（下拉 dock，浮层不推挤布局）+ 区域切换 + 当前工程路径。
+// 工程 dock 里点打开 / 新建 / 另存 → 弹全局工程 modal（文件资源管理器式左右分区）。
+// 同一个 `sceneStore`、同一个工程目录；两边的读盘都走同一个 writer。
 import { useState } from 'react';
 import type { Project } from '../../contract/schema/project.ts';
+import { loadScene } from '../store/dispatch.ts';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../scene-store.ts';
 import { targetOf } from '../open-project.ts';
 import { useSceneLoad } from './hooks/useSceneLoad.ts';
+import { AppBar, type Area } from './AppBar.tsx';
+import { ProjectModal } from './ProjectModal.tsx';
+import type { Mode } from './modal/modes.ts';
 import { PaintArea, PaintEarly } from '../paint/PaintShell.tsx';
 import { ClipShell } from '../clip/ClipShell.tsx';
-
-type Area = 'paint' | 'clip';
 
 const AREA_KEY = 'anim.area';
 
@@ -28,6 +31,8 @@ export function AppShell() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   useSceneLoad(state.root);
   const [area, setArea] = useState<Area>(readArea);
+  // 首屏没有工程时直接弹打开 modal；用户关掉后仍可从标题栏「工程」再开。
+  const [modal, setModal] = useState<Mode | null>(() => (state.root === null ? 'open' : null));
 
   const pick = (next: Area): void => {
     setArea(next);
@@ -51,22 +56,24 @@ export function AppShell() {
     });
   };
 
+  // 程序化素材注册 / 素材文件变动后：重读整份 /scene（会重算 prototypes 与 hashes），不整页刷新。
+  const reloadScene = async (): Promise<void> => {
+    const root = state.root;
+    if (root === null) return;
+    const target = targetOf(root);
+    if (target === null) return;
+    const loaded = await loadScene(target);
+    sceneStore.set({ scene: loaded.scene, root, loading: false, error: null, hashes: loaded.hashes });
+  };
+
+  const openFromModal = (root: string): void => {
+    setModal(null);
+    sceneStore.set((prev) => ({ ...prev, root }));
+  };
+
   return (
     <div className="anim-app">
-      <header className="anim-bar">
-        <span className="anim-brand">anim</span>
-        <nav className="anim-tabs" aria-label="区域">
-          <button type="button" className={area === 'paint' ? 'on' : ''} onClick={() => pick('paint')}>
-            绘画台
-          </button>
-          <button type="button" className={area === 'clip' ? 'on' : ''} onClick={() => pick('clip')}>
-            剪辑
-          </button>
-        </nav>
-        <span className="anim-root" title={state.root ?? ''}>
-          {state.root ?? '未打开工程'}
-        </span>
-      </header>
+      <AppBar root={state.root} area={area} onPick={pick} onModal={setModal} />
       <div className="anim-body">
         {!ready ? (
           <PaintEarly />
@@ -80,9 +87,19 @@ export function AppShell() {
             target={targetOf(state.root)}
             hashes={state.hashes}
             onProjectChange={setProject}
+            onReloadScene={reloadScene}
           />
         )}
       </div>
+      {modal === null ? null : (
+        <ProjectModal
+          key={`${modal}-${state.root ?? 'none'}`}
+          root={state.root}
+          initialMode={modal}
+          onOpen={openFromModal}
+          onClose={() => setModal(null)}
+        />
+      )}
     </div>
   );
 }

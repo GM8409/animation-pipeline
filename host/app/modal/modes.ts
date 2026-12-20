@@ -4,7 +4,7 @@
 export type Mode = 'open' | 'new' | 'saveAs';
 
 export const MODES: readonly { readonly id: Mode; readonly label: string; readonly hint: string }[] = [
-  { id: 'open', label: '打开', hint: '点一个带 ▣ 的目录' },
+  { id: 'open', label: '打开', hint: '点带「工程」标记的文件夹直接打开' },
   { id: 'new', label: '新建', hint: '进空目录，起个片名' },
   { id: 'saveAs', label: '另存', hint: '拷整份工程到空目录' },
 ];

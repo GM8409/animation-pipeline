@@ -6,8 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TREE_KEY = 'anim.paint.tree';
-const RAIL_KEY = 'anim.paint.railMini';
 const DOCK_W_KEY = 'anim.paint.dockW';
+const SIDE_W_KEY = 'anim.paint.sideW';
+/** 绘画唯一左侧栏宽度：默认 292（与 draw 副栏一致）；拖到 240 就停、不触发收起，最宽 640。 */
+const SIDE_W_DEFAULT = 292;
+const SIDE_W_MIN = 240;
+const SIDE_W_MAX = 640;
 /** 检查器宽度：稿子里 300 默认、最多拖到 360；下限给到 260（再窄 Field label 那列就挤没了）。 */
 export const DOCK_W_MIN = 260;
 export const DOCK_W_MAX = 360;
@@ -33,7 +37,7 @@ function writeKey(key: string, value: string): void {
 export interface PaintTreeState {
   readonly open: boolean;
   readonly setOpen: (next: boolean) => void;
-  /** Ctrl+B 与竖条收起按钮同一条。 */
+  /** Ctrl+B 与底栏「收起」同一条。 */
   readonly toggle: () => void;
 }
 
@@ -59,27 +63,6 @@ export function usePaintTree(): PaintTreeState {
     return () => removeEventListener('keydown', onKey);
   }, [toggle]);
   return { open, setOpen, toggle };
-}
-
-export interface PaintRailState {
-  /** 主侧栏缩成 52px 图标条（draw 的 `.leftdock.rail-mini`）。 */
-  readonly mini: boolean;
-  readonly toggleMini: () => void;
-}
-
-/**
- * 主侧栏（竖条）开合：draw `setRailMini` 的同一条——52px 图标条 ↔ 172px 带字条，刷新后记得。
- * 副侧栏的开合是另一个状态（`usePaintTree` 的 open → `.leftdock.panel-closed`），
- * 两个侧栏各自能收，这是用户 2026-12-17 明确要的：
- * "draw里面两个侧栏都能收起，你这个收起不了"。
- */
-export function usePaintRail(): PaintRailState {
-  const [mini, setMini] = useState<boolean>(() => readKey(RAIL_KEY) === '1');
-  const toggleMini = useCallback(() => setMini((prev) => !prev), []);
-  useEffect(() => {
-    writeKey(RAIL_KEY, mini ? '1' : '0');
-  }, [mini]);
-  return { mini, toggleMini };
 }
 
 export interface PaintDockWidth {
@@ -118,6 +101,46 @@ export function useDockWidth(): PaintDockWidth {
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
+  }, []);
+  return { width, dragging, onGripDown };
+}
+
+const clampSide = (value: number): number => Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, Math.round(value)));
+
+/**
+ * 绘画左侧栏宽度：拖右缘把手往右变宽、往左变窄；夹在 240–640，到最小宽度就停（不靠拖边收起）。
+ * 拖动过程只改本地 state，松手才写 localStorage 一次；宽度最后用闭包里的 current 落盘，不赌 React 重渲染时序。
+ */
+export function usePaintSideWidth() {
+  const [width, setWidth] = useState<number>(() => {
+    const raw = readKey(SIDE_W_KEY);
+    const parsed = raw === null ? Number.NaN : Number(raw);
+    return Number.isFinite(parsed) ? clampSide(parsed) : SIDE_W_DEFAULT;
+  });
+  const [dragging, setDragging] = useState(false);
+  const latest = useRef(width);
+  latest.current = width;
+  const onGripDown = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startW = latest.current;
+    let current = startW;
+    setDragging(true);
+    const move = (next: PointerEvent): void => {
+      current = clampSide(startW + (next.clientX - startX));
+      setWidth(current);
+    };
+    const up = (): void => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      setDragging(false);
+      writeKey(SIDE_W_KEY, String(current));
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
   }, []);
   return { width, dragging, onGripDown };
 }

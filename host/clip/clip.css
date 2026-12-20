@@ -690,6 +690,38 @@
   color: #ffe6bf;
   box-shadow: 0 0 0 1px rgba(224, 176, 122, 0.35);
 }
+.clip-tl-beat-status {
+  flex: none;
+  color: #b98c63;
+  font-family: var(--font-num);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.clip-tl-beat-status.on {
+  color: #f3b27c;
+}
+.clip-tl-beat-align {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid #6b4a2f;
+  border-radius: 4px;
+  background: #33261b;
+  color: #f2c49a;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.clip-tl-beat-align:hover:not(:disabled) {
+  background: #42301f;
+  color: #ffe2c4;
+}
+.clip-tl-beat-align:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
 .clip-tl-zoom {
   flex: none;
   display: flex;
@@ -754,8 +786,81 @@
   line-height: 22px;
   pointer-events: none;
 }
+/* 项目拍点：标尺下沿橙色菱形刻度（可点定位）+ 贯穿轨道的虚线参考线（在块与轨道之下） */
+.clip-tl-beat-mark {
+  position: absolute;
+  bottom: -1px;
+  width: 12px;
+  height: 10px;
+  margin-left: -6px;
+  cursor: pointer;
+  z-index: 5;
+}
+.clip-tl-beat-mark::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 2px;
+  height: 8px;
+  background: #e8a36d;
+}
+.clip-tl-beat-mark::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #f6b47e;
+  box-shadow: 0 0 4px rgba(246, 180, 126, 0.5);
+}
+.clip-tl-beat-mark:hover::after {
+  background: #ffe0bd;
+}
+/* 循环拍点：更亮的金橙菱形 + 外环，明显区别于普通拍点（循环区间在标尺底部高亮）。 */
+.clip-tl-beat-mark.is-loop::before {
+  background: #f59e0b;
+  box-shadow: 0 0 5px rgba(245, 158, 11, 0.7);
+}
+.clip-tl-beat-mark.is-loop::after {
+  background: #fbbf24;
+  box-shadow: 0 0 0 1.5px #7c2d12, 0 0 0 3px rgba(251, 191, 36, 0.35), 0 0 6px rgba(245, 158, 11, 0.85);
+}
+.clip-tl-beat-mark.is-loop:hover::after {
+  background: #fef3c7;
+}
+.clip-tl-loop-range {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.8), rgba(251, 191, 36, 0.35));
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.35);
+  pointer-events: none;
+  z-index: 4;
+}
+.clip-tl-beat-guides {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24px;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.clip-tl-beat-guides span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: repeating-linear-gradient(180deg, rgba(232, 163, 109, 0.34) 0 4px, transparent 4px 9px);
+}
 .clip-tl-rows {
   position: relative;
+  z-index: 1;
   padding-top: 4px;
   padding-bottom: 2px;
   min-height: 120px;
@@ -1061,75 +1166,358 @@
 }
 
 /* 主轴（全片片段序列） ------------------------------------------------------ */
+/* 主轴横向可滚：少了按容器撑满，多了保持最小块宽横向滚动；块加高后时间轴被拖矮时允许纵向滚动兜底。 */
+.clip-axis-scroll {
+  flex: 0 0 auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  padding-bottom: 8px;
+  scrollbar-color: #5b6c82 #12151b;
+}
 .clip-axis-strip {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  padding: 16px 10px 8px;
-  min-height: 86px;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 10px 12px;
+}
+.clip-axis-blocks {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+}
+/* 主轴视图切换：时间轨（线性全局轨）/ 总览（clip PPT 式大块） */
+.clip-axis-view-switch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 18px;
+  padding: 1px;
+  box-sizing: border-box;
+  border: 1px solid #303a47;
+  border-radius: 4px;
+  background: #141a22;
+}
+.clip-axis-view-switch button {
+  height: 14px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #8795a7;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.clip-axis-view-switch button:hover {
+  color: #d8e4f2;
+}
+.clip-axis-view-switch button[data-on='1'] {
+  background: #2b4058;
+  color: #e6f1fd;
+  box-shadow: inset 0 0 0 1px rgba(125, 180, 230, 0.35);
+}
+.clip-axis-beat-chip {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c79a72;
+  font-family: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.clip-axis-beat-chip:hover {
+  color: #f2c49a;
+}
+/* 主轴节拍轨：整部片一条，位于 clip 块上方；x 坐标按各块实际横向布局映射（短块有最小宽度） */
+.clip-axis-beats {
+  position: relative;
+  height: 20px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.clip-axis-beat-empty {
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  color: #5f6977;
+  font-size: 10px;
+  pointer-events: none;
+}
+/* 循环区间高亮带：叠在刻度行 / 节拍轨底部，不抢点击。 */
+.clip-axis-loop-range {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.72), rgba(251, 191, 36, 0.3));
+  border-top: 1px solid rgba(253, 230, 138, 0.8);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.3);
+  pointer-events: none;
+  z-index: 1;
+}
+.clip-axis-beat {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 20px;
+  margin-left: -7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ew-resize;
+  z-index: 2;
+}
+.clip-axis-beat::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: 1px;
+  height: 8px;
+  background: rgba(224, 160, 111, 0.55);
+  pointer-events: none;
+}
+.clip-axis-beat-dot {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #e0a06f;
+  box-shadow: 0 0 0 1px rgba(20, 24, 30, 0.75);
+  transition: background 100ms linear, box-shadow 100ms linear;
+}
+.clip-axis-beat:hover .clip-axis-beat-dot {
+  background: #ffd0a4;
+}
+.clip-axis-beat[data-selected='1'] {
+  z-index: 4;
+}
+.clip-axis-beat[data-loop='1'] {
+  z-index: 3;
+}
+.clip-axis-beat[data-loop='1'] .clip-axis-beat-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px #7c2d12, 0 0 6px rgba(245, 158, 11, 0.8);
+}
+.clip-axis-beat[data-loop='1']:hover .clip-axis-beat-dot {
+  background: #fef3c7;
+}
+.clip-axis-beat[data-loop='1'][data-selected='1'] .clip-axis-beat-dot {
+  background: #fef3c7;
+  box-shadow: 0 0 0 1.5px #f59e0b, 0 0 0 3px rgba(180, 83, 9, 0.85);
+}
+.clip-axis-beat-loop-badge {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: #b45309;
+  color: #fff7ed;
+  font-family: var(--font-num);
+  font-size: 9px;
+  line-height: 11px;
+  text-align: center;
+  box-shadow: 0 0 0 1px rgba(20, 24, 30, 0.9);
+  pointer-events: none;
+}
+.clip-axis-beat[data-selected='1'] .clip-axis-beat-dot {
+  background: #ffe6c8;
+  box-shadow: 0 0 0 1.5px #f0a868, 0 0 0 3px rgba(20, 24, 30, 0.88);
+}
+.clip-axis-beat-hint {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(20, 24, 30, 0.88);
+  color: #f0b58a;
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.clip-beat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+.clip-beat-actions .clip-btn {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
 }
 .clip-axis-item {
   display: flex;
   align-items: stretch;
   flex: none;
 }
+/* 主轴块放大到 128px：上下 24px 深色文字条 + 中间 80px 首帧缩略图（尺寸与 ClipAxisThumb 常量一致）。
+   短块最小宽 228px = 128 高的 16:9，总览卡片和 PPT 页缩略图同比例。 */
 .clip-axis-block {
   position: relative;
-  height: 54px;
-  min-width: 64px;
+  height: 128px;
+  min-width: 228px;
   box-sizing: border-box;
-  padding: 6px 8px;
-  border-radius: 5px;
-  background: rgba(74, 122, 168, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(125, 180, 230, 0.45);
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0d1219;
+  box-shadow: inset 0 0 0 1px rgba(125, 180, 230, 0.36), 0 1px 4px rgba(0, 0, 0, 0.32);
   cursor: pointer;
   user-select: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  transition: box-shadow 120ms linear;
 }
 .clip-axis-block:hover {
-  background: rgba(74, 122, 168, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(170, 220, 255, 0.74), 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+/* 左侧压着方形转场按钮（28px 居中交叠约 13px）：只把上下文字条左内边距加深，缩略图保持整块填充。 */
+.clip-axis-block[data-inset-left='1'] .clip-axis-bar {
+  padding-left: 17px;
 }
 .clip-axis-block[data-current='1'] {
-  background: rgba(74, 122, 168, 0.28);
-  box-shadow: inset 0 0 0 1px rgba(150, 215, 255, 0.95), 0 0 0 1px rgba(150, 215, 255, 0.45);
+  box-shadow: inset 0 0 0 2px rgba(166, 225, 255, 0.98), 0 0 0 1px rgba(150, 215, 255, 0.42);
+}
+.clip-axis-block[data-active='1']:not([data-current='1']) {
+  box-shadow: inset 0 0 0 1px rgba(143, 208, 255, 0.86), 0 0 0 1px rgba(143, 208, 255, 0.24);
+}
+/* 中间首帧缩略图：铺满整块，上下被文字条盖住；块底色/两侧留白由该段背景色填满。 */
+.clip-axis-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24px;
+  height: 80px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.clip-axis-thumb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* 上下窄文字条：近黑底 + 浅色文字，像缩略图上下加的信箱条。 */
+.clip-axis-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  background: rgba(11, 15, 22, 0.95);
+  pointer-events: none;
+}
+.clip-axis-bar-top {
+  top: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.clip-axis-bar-bottom {
+  bottom: 0;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+/* 已播进度底色：左侧偏深蓝、靠光线处偏亮青，叠在缩略图上区分已播 / 未播。 */
+.clip-axis-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(36, 104, 168, 0.5) 0%, rgba(92, 181, 238, 0.28) 100%);
+  border-right: 1px solid rgba(147, 224, 255, 0.5);
+}
+/* 进度边界上的移动光线：亮条 + 左侧拖尾，播放中常亮，播完后压暗停在右缘。 */
+.clip-axis-light {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(235, 250, 255, 0.92), rgba(125, 215, 255, 0.72));
+  box-shadow: 0 0 6px rgba(140, 225, 255, 0.9), 0 0 14px rgba(90, 175, 255, 0.55);
+  opacity: 0.45;
+}
+.clip-axis-light.on {
+  opacity: 1;
+}
+.clip-axis-light.on::before {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  background: linear-gradient(90deg, transparent, rgba(137, 222, 255, 0.3));
+  pointer-events: none;
 }
 .clip-axis-name {
-  max-width: calc(100% - 40px);
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
-  color: #e3edf8;
-  font-size: 12px;
+  color: #e8f1fb;
+  font-size: 11.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .clip-axis-dur {
-  color: #9fb1c6;
+  color: #c3d5e8;
   font-family: var(--font-num);
-  font-size: 10px;
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.clip-axis-block[data-active='1'] .clip-axis-dur {
+  color: #f4faff;
 }
 .clip-axis-enter {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  height: 18px;
-  padding: 0 6px;
+  flex: none;
+  pointer-events: auto;
+  height: 17px;
+  padding: 0 5px;
   border: 1px solid #3b6693;
   border-radius: 4px;
   background: #22374d;
   color: #dcebfb;
   font: inherit;
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1;
   cursor: pointer;
 }
 .clip-axis-enter:hover {
   background: #2c4966;
   color: #fff;
 }
+/* 接缝只占 2px；转场按钮绝对定位压在缝中央，28px 方块向左右各交叠相邻 clip 一部分。 */
 .clip-axis-seam {
   position: relative;
   flex: none;
-  width: 12px;
+  width: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1137,41 +1525,299 @@
   border: 0;
   padding: 0;
   background: transparent;
+  z-index: 3;
 }
 .clip-axis-cut {
   width: 1px;
   height: 26px;
   background: #4b5666;
 }
-button.clip-axis-seam-trans {
+.clip-axis-seam-trans {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid rgba(150, 215, 255, 0.86);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2c4560 0%, #1c2c3f 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  color: #d7edff;
+  font: inherit;
   cursor: pointer;
+  z-index: 4;
+  transition: background 120ms linear, border-color 120ms linear;
+}
+.clip-axis-seam-trans:hover {
+  background: linear-gradient(180deg, #385877 0%, #263e57 100%);
+  border-color: #c4e7ff;
 }
 .clip-axis-trans {
+  display: block;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: #d7edff;
+  font-size: 12px;
+  line-height: 1;
+}
+.clip-axis-trans-dur {
+  font-family: var(--font-num);
+  font-size: 9px;
+  line-height: 1;
+  color: #a9cdea;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 主轴 · 全局时间轨视图 ------------------------------------------------------- */
+.clip-gtl {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clip-gtl-bar {
+  height: 26px;
+  gap: 8px;
+}
+.clip-gtl-hint {
+  flex: 0 1 auto;
+  max-width: 46%;
+}
+.clip-gtl-add {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid #6b4a2f;
+  border-radius: 4px;
+  background: #33261b;
+  color: #f2c49a;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.clip-gtl-add:hover:not(:disabled) {
+  background: #42301f;
+  color: #ffe2c4;
+}
+.clip-gtl-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.clip-gtl-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+.clip-gtl-labels {
+  flex: none;
+  width: 40px;
+  padding-top: 6px;
+  box-sizing: border-box;
+  border-right: 1px solid #232832;
+  background: #101319;
+}
+.clip-gtl-lbl {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #26364a;
-  border: 1px solid rgba(150, 215, 255, 0.8);
-  color: #cfe8ff;
-  font-size: 11px;
-  line-height: 1;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #7f8b9a;
+  font-size: 10px;
+  letter-spacing: 0.04em;
 }
-.clip-axis-seam-trans:hover .clip-axis-trans {
-  background: #35506e;
+.clip-gtl-lbl-ruler {
+  background: #171a20;
+  color: #667282;
 }
-.clip-axis-trans-dur {
+.clip-gtl-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4755 #111318;
+}
+.clip-gtl-inner {
+  position: relative;
+}
+.clip-gtl-ruler {
+  position: relative;
+  border-bottom: 1px solid #262c35;
+  background: linear-gradient(180deg, #1a1d24, #171a20);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+/* 刻度行兼作拍点行：上半 20px 刻度文字与竖线，下半 14px 叠橙色拍点菱形（不再单独成「节拍」轨） */
+.clip-gtl-tick {
   position: absolute;
-  top: calc(50% + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  color: #9fc3e8;
+  top: 0;
+  height: 20px;
+  padding-left: 4px;
+  border-left: 1px solid #333c48;
+  color: #8390a0;
   font-family: var(--font-num);
-  font-size: 9px;
+  font-size: 9.5px;
+  line-height: 19px;
   white-space: nowrap;
   pointer-events: none;
+}
+.clip-gtl-beats-overlay {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  margin: 0;
+  border: 0;
+  cursor: default;
+  pointer-events: none;
+  z-index: 2;
+}
+.clip-gtl-beats-overlay .clip-axis-beat {
+  /* 按钮盒只包住橙色菱形本身（8×8 转 45° 后约 11.3px），不再占满整条 34px 刻度行。 */
+  top: 19px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.clip-gtl-beats-overlay .clip-axis-beat::after {
+  top: 11px;
+  height: 4px;
+}
+.clip-gtl-beats-overlay .clip-axis-beat-dot {
+  top: 3px;
+  left: 3px;
+  width: 8px;
+  height: 8px;
+}
+.clip-gtl-clip-row {
+  position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+}
+.clip-gtl-clip {
+  position: absolute;
+  top: 6px;
+  height: 32px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border: 1px solid rgba(148, 205, 235, 0.45);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #2b5268 0%, #1d3a4d 100%);
+  color: #d8eaf6;
+  cursor: pointer;
+  overflow: visible;
+  transition: filter 100ms linear, border-color 100ms linear;
+}
+.clip-gtl-clip:hover {
+  filter: brightness(1.12);
+  border-color: rgba(180, 225, 255, 0.8);
+}
+.clip-gtl-clip[data-active='1'] {
+  border-color: #a6e1ff;
+  box-shadow: 0 0 0 1px rgba(166, 225, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.clip-gtl-clip-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(90deg, rgba(40, 118, 185, 0.6), rgba(110, 200, 250, 0.36));
+  pointer-events: none;
+}
+.clip-gtl-clip-name {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.clip-gtl-clip-dur {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-left: auto;
+  color: #bfd6e9;
+  font-family: var(--font-num);
+  font-size: 9.5px;
+  pointer-events: none;
+}
+.clip-gtl-trans {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(150, 215, 255, 0.86);
+  border-radius: 4px;
+  background: #22374d;
+  color: #d7edff;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.clip-gtl-trans:hover {
+  background: #2c4966;
+  color: #fff;
+}
+.clip-gtl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #f4f6f9;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+  z-index: 6;
+}
+.clip-gtl-knob {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 9px;
+  height: 12px;
+  border-radius: 3px 3px 4px 4px;
+  background: #f6f8fa;
+}
+.clip-gtl-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6c7888;
+  font-size: 11px;
 }
 
 /* 右侧实例属性 ------------------------------------------------------------ */
@@ -1313,6 +1959,59 @@ details.ci-sec .ci-sec-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ci-grid-span {
+  grid-column: 2 / -1;
+}
+.ci-check {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: #9fb2c6;
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.clip-side .ci-check input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+  width: 11px;
+  height: 11px;
+  accent-color: #4f9fc8;
+  cursor: pointer;
+}
+.clip-side .ci-check:has(input:disabled),
+.clip-side .ci-check input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* 卡片透明度滑块：紧凑一行，数值贴右，不挤出最小宽度右栏 */
+.ci-opacity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+}
+.ci-opacity input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.ci-opacity-val {
+  flex: none;
+  width: 30px;
+  color: #9fb2c6;
+  font-family: var(--font-num);
+  font-size: 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .ci-unit {
   color: #64707f;
   font-size: 9.5px;
@@ -1336,6 +2035,69 @@ details.ci-sec .ci-sec-title {
 }
 .clip-side input[type='number']:disabled {
   opacity: 0.45;
+}
+.ci-proc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ci-proc-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.ci-proc-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ci-proc-control > input[type='number'],
+.ci-proc-control > input[type='text'],
+.ci-proc-control > select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid #2b323d;
+  border-radius: 4px;
+  background: #11141a;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 10.5px;
+}
+.ci-proc-control > input[type='text'] {
+  font-family: var(--font-num);
+}
+.ci-proc-control > select:focus,
+.ci-proc-control > input[type='text']:focus {
+  outline: none;
+  border-color: var(--focus-line);
+}
+.ci-proc-control > input[type='color'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 1px 2px;
+  border: 1px solid #2b323d;
+  border-radius: 4px;
+  background: #11141a;
+}
+.ci-proc-control > input[type='checkbox'] {
+  margin: 0;
+  accent-color: #4d86c8;
+}
+.ci-proc-row-wide {
+  align-items: start;
+}
+.ci-proc-readonly {
+  color: #b9c7d8;
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
 }
 .ci-bone {
   display: contents;
@@ -1568,6 +2330,10 @@ details.ci-sec .ci-sec-title {
   outline: none;
   border-color: var(--focus-line);
 }
+.clip-side input[type='color']:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
 /* 选中的关键帧详情：这一刻写了哪些通道 + 到下一帧的 ease ------------------------ */
 .ci-key-detail {
   display: flex;
@@ -1629,6 +2395,7 @@ details.ci-sec .ci-sec-title {
 /* 时间轴「镜头」轨：一条带镜头节点的摄影机路径（不再画整条色带） ---------------- */
 .clip-tl-cam-lane {
   position: relative;
+  z-index: 1;
   box-sizing: border-box;
   height: 26px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.045);
@@ -1781,4 +2548,99 @@ details.ci-sec .ci-sec-title {
 }
 .ci-btn-on:hover:not(:disabled) {
   background: #31577e;
+}
+
+/* 成片预览（主轴跨段播放）：只读画布，转场中角标高亮进度 -------------------- */
+.clip-film-stage {
+  background: #0b0e14;
+}
+.clip-stage-badge .film-trans {
+  color: #ffd58a;
+}
+
+/* 右栏工程输出：成片编译导出（视频播放器 / PPT 播放器单 HTML） ----------------- */
+.ci-export {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ci-export-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ci-export-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 60px;
+  padding: 7px 6px 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, #233149, var(--btn-face) 55%, #26344b);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+}
+.ci-export-btn svg {
+  color: #a9c9f0;
+}
+.ci-export-btn:hover:not(:disabled) {
+  border-color: #3d6798;
+  background: linear-gradient(180deg, #2b3e5d, var(--btn-face-hover) 55%, #2d3e59);
+  box-shadow: 0 0 0 1px rgba(106, 169, 255, 0.12);
+}
+.ci-export-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ci-export-btn:focus-visible {
+  outline: none;
+  border-color: #4a82bf;
+  box-shadow: 0 0 0 2px rgba(77, 134, 200, 0.28);
+}
+.ci-export-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ci-export-btn[data-busy='1'] svg {
+  color: #7fb6ff;
+}
+.ci-export-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+.ci-export-sub {
+  color: var(--fg-dim);
+  font-size: 9.5px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+}
+.ci-export-btn[data-busy='1'] .ci-export-sub {
+  color: #a9c9f0;
+}
+.ci-export-ok {
+  color: #a9c9b8;
+}
+.ci-export-ok strong {
+  color: #dff0e6;
+  font-weight: 600;
+}
+.ci-export-path {
+  display: block;
+  margin-top: 2px;
+  color: #7c8b9d;
+  font-family: var(--font-num);
+  font-size: 9px;
+  word-break: break-all;
+}
+.ci-export-error {
+  word-break: break-word;
 }

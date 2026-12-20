@@ -2,16 +2,15 @@
 // 素材 = 本工程里的一份原型（`proto.json`），每份素材自己一张骨；一工程多素材由**选择**解决。
 // 剪辑从工程拿素材、按 `pose:<骨>` 编排，是另一页（用户第 4 次讲的职责线）。
 import { useEffect, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import { useSnap } from '../store/useSnap.ts';
 import { sceneStore } from '../scene-store.ts';
 import { useSceneLoad } from '../app/hooks/useSceneLoad.ts';
 import { stagePropsOf } from './canvas/paint-stage-props.ts';
-import { ProjectModal } from '../app/ProjectModal.tsx';
-import { PaintDocks, PaintLayoutChrome, PaintPicker, PaintRail, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
+import { PaintDocks, PaintStage, PaintStatusBar, PaintToolbar } from './PaintChrome.tsx';
 import { PageOverlays } from '../components/ui/PageOverlays.tsx';
 import { docksPropsOf } from './docks/paint-right-props.tsx';
 import { PaintSideBlock } from './docks/PaintSideBlock.tsx';
-import { usePaintRail } from './hooks/use-paint-layout.ts';
 import { useDocksTop } from './hooks/useDocksTop.ts';
 import { useDockLayout } from './docks/dock-layout.ts';
 import type { PaintDockLayout } from './docks/dock-layout.ts';
@@ -33,16 +32,15 @@ export function PaintShell() {
 }
 
 /**
- * 没有工程 / 正在读 / 读失败。没有工程时给的是**同一个路径面板**（打开 / 新建），
- * 不是一句"URL 带 ?root="——draw 的 `railNew` 就是"新建工程 = 建一份素材"，
- * 这里如果只剩一个死说明，竖条上的"新建…/打开…"就没有落点。
+ * 没有工程 / 正在读 / 读失败。工程打开与新建统一走顶栏「工程」dock → 全局 modal；
+ * 这里只留一句占位提示（首屏没有工程时 AppShell 会直接弹 modal 盖在上面）。
  */
 export function PaintEarly() {
   const state = useSnap(sceneStore, (snapshot) => snapshot);
   if (state.root === null) {
     return (
       <div className="shell" data-testid="paint-shell" data-state="no-root">
-        <ProjectModal root={null} onOpen={(root) => sceneStore.set((prev) => ({ ...prev, root }))} />
+        <main className="anim-empty">还没有打开工程：点左上角「工程」打开或新建工程。</main>
       </div>
     );
   }
@@ -54,14 +52,13 @@ export function PaintEarly() {
 }
 
 /**
- * 台面本体：把 `usePaintState` 那一包交给竖条 / 工具条 / 画布 / 坞 / 侧栏 / 路径面板。
+ * 台面本体：把 `usePaintState` 那一包交给唯一左侧栏 / 工具条 / 画布 / 右侧坞。
  * 快捷键与按钮同源：Tab 对象↔编辑，Esc 逐级退，1 进编辑（draw 的 Tab / Esc / 1/2/3，见 draw-interact §10）。
  *
  * 导出给 `AppShell`：区域切换只换这一块，读盘（`/scene`）在壳里做一次。
  */
 export function PaintArea() {
   const paint = usePaintState();
-  const rail = usePaintRail();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   useDocksTop(wrapRef);
   const docks = useDockLayout();
@@ -85,7 +82,7 @@ export function PaintArea() {
     brushOn: paint.brush !== undefined && (paint.mode !== 'edit' || paint.part !== null) && (paint.brush.active || paint.brush.eraseActive),
     weightOn: paint.weight.active,
   });
-  const { view, setView, open, setOpen, bone, part, selParts, selBones, mode, setMode, skeleton, edit, editSub, setEditSub, fit, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
+  const { view, open, setOpen, bone, part, selParts, selBones, mode, setMode, skeleton, edit, editSub, setEditSub, fit, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
   const { current, total } = scene;
   // M3-10 日志：状态栏每出一条新话就记一条（失败句自动带 bad 标记，这里只递文案）。
   const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? paint.createNote ?? statusOf(paint)));
@@ -109,28 +106,38 @@ export function PaintArea() {
       data-area="paint"
       data-side={open ? view : 'closed'}
       data-tree={open ? 'on' : 'off'}
+      data-resizing={paint.sideW.dragging ? '1' : undefined}
     >
-      {/* 布局照搬 draw：.leftdock（rail + 左侧副栏）| main（画布 + 浮动工具条）| .docks（右侧坞列）。
-          不用 grid，宽度全交给 draw 的 CSS。
-          两块侧栏各自能收：主侧栏 `.rail-mini`（52px 图标条）、副侧栏 `.panel-closed`
-          （滑到 rail 底下、让出 292px 给画布）——这两个 class 都是 draw 的，样式一行没改。 */}
-      <div className={`leftdock${rail.mini ? ' rail-mini' : ''}${open ? '' : ' panel-closed'}`} data-rail={rail.mini ? 'mini' : 'full'}>
-        <PaintRail
-          open={open}
-          view={view}
-          mini={rail.mini}
-          onView={(next) => {
-            setView(next);
-            setOpen(true);
-          }}
-          onToggleRail={rail.toggleMini}
-          onNewProject={() => paint.setPicker('new')}
-          onOpenProject={() => paint.setPicker('open')}
-        />
-        <PaintLayoutChrome />
+      {/* 版面：唯一左侧栏（素材 → 图层）| main（画布 + 浮动工具条）| .docks（右侧坞列）。
+          取消旧左竖条：工程级动作收进顶栏「工程」dock，素材与图层合并成一栏钻取。
+          左栏右缘 6px 把手拖动改宽（夹在 240–640，到最小停住不收起），宽度沿用 --side-w 供收起位移复用。 */}
+      <div
+        className={open ? 'leftdock' : 'leftdock panel-closed'}
+        style={{ '--side-w': `${paint.sideW.width}px` } as CSSProperties}
+      >
         <PaintSideBlock paint={paint} />
+        {open ? (
+          <div
+            className="paint-side-resize"
+            data-testid="paint-side-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整侧栏宽度"
+            title="拖动调整侧栏宽度"
+            onPointerDown={paint.sideW.onGripDown}
+          />
+        ) : null}
       </div>
       <main id="cvBox" data-area="paint">
+        <button
+          type="button"
+          className="paint-side-reopen"
+          data-testid="paint-side-open"
+          title="展开侧栏（Ctrl+B）"
+          onClick={() => setOpen(true)}
+        >
+          侧栏 <span aria-hidden="true">›</span>
+        </button>
         <PaintToolbar
           dockMenu={
             <DockMenu
@@ -226,18 +233,7 @@ function PaintStageBlock({ paint }: { readonly paint: PaintState }) {
   return <PaintStage {...stagePropsOf(paint)} pullMode={paint.pull !== null} onPullPart={paint.pullPart} />;
 }
 
-/** 右侧三块（坞 / 侧栏 / 路径面板）。
- *
- * P2：坞的 40 多条 props → `docks/paint-right-props.tsx` 的 `docksPropsOf()`，
- * 侧栏 → `docks/PaintSideBlock.tsx`。这里只剩"挂三块"。 */
+/** 右侧坞列（工程 modal 已上移到 AppShell 全局层，不再挂在这里）。 */
 function PaintRight({ paint, docks }: { readonly paint: PaintState; readonly docks: PaintDockLayout }) {
-  const { picker, setPicker, openProject } = paint;
-  return (
-    <>
-      <PaintDocks {...docksPropsOf(paint, docks)} onCloseDock={(id) => offToolsOnClose(paint, id)} />
-      {picker === null ? null : (
-        <PaintPicker mode={picker} root={paint.state.root} onDone={openProject} onClose={() => setPicker(null)} />
-      )}
-    </>
-  );
+  return <PaintDocks {...docksPropsOf(paint, docks)} onCloseDock={(id) => offToolsOnClose(paint, id)} />;
 }

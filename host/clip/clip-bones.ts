@@ -6,7 +6,7 @@ import type { Raster } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { CoreTransform } from '../../contract/schema/clip-core.ts';
 import { boneSticksOf } from '../../runtime/bones.ts';
-import { ikChainToTail } from '../../runtime/pose.ts';
+import { ikChainToTail, poseAfterLocalDrag, solvePoseTo } from '../../runtime/pose.ts';
 import { centerOf } from './clip-ops.ts';
 import { projectPoint } from './clip-scale.ts';
 import type { ScreenPoint, View } from './clip-scale.ts';
@@ -110,6 +110,42 @@ export function ikChainForDrag(proto: Prototype, boneId: string, jointHit: boole
     return chain;
   }
   return ikChainToTail(proto, boneId);
+}
+
+/** 拖骨一步的输入：FK 沿用按下时的支点 / 起始角；IK 的 `pose` 必须是上一帧解算结果（绘画台同口径）。 */
+export interface BoneDragStepInput {
+  readonly proto: Prototype;
+  readonly pose: Readonly<Record<string, number>>;
+  readonly mode: 'fk' | 'ik';
+  readonly boneId: string;
+  readonly chain: readonly string[];
+  readonly fk: { readonly p0: number; readonly pivot: ScreenPoint; readonly from: ScreenPoint };
+  /** 指针当前的局部坐标（原型局部）。 */
+  readonly to: ScreenPoint;
+}
+
+export interface BoneDragStepResult {
+  /** 这一步之后的完整姿态（作为下一步 IK 的起点）。 */
+  readonly pose: Record<string, number>;
+  /** 只含这次改动的骨角度，用于落帧 / 静态姿态 / 预览。 */
+  readonly patch: Record<string, number>;
+}
+
+/**
+ * 拖骨一步的纯计算（剪辑区画布直拖用）：
+ * - IK：在**当前姿态**上做 CCD 增量迭代——与绘画台 `canvas-pointer-move` 完全一致；
+ *   不能每次从按下时的起始姿态重算，否则 CCD 重新收敛 / 跨 ±180 会让中段骨剧烈摆动、手感忽强忽弱。
+ * - FK：绕该骨起点，在按下时的骨角上累加指针角度差。
+ */
+export function boneDragStep(input: BoneDragStepInput): BoneDragStepResult {
+  if (input.mode === 'ik') {
+    const solved = solvePoseTo(input.proto, input.pose, input.chain, input.to);
+    const patch: Record<string, number> = {};
+    for (const bone of input.chain) patch[bone] = solved[bone] ?? 0;
+    return { pose: solved, patch };
+  }
+  const value = poseAfterLocalDrag(input.fk.p0, input.fk.pivot, input.fk.from, input.to);
+  return { pose: { ...input.pose, [input.boneId]: value }, patch: { [input.boneId]: value } };
 }
 
 /** 在已画好的实例上叠一层骨架：深色描边打底 + 绿骨 + 关节圆点 + 骨名小胶囊；选中骨用琥珀加粗。 */

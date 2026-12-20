@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PrototypeSchema } from '../../contract/schema/prototype';
-import { ikChainToTail, poseAfterLocalDrag, poseAngleAt } from '../../runtime/pose';
-import { hitSelectedBone, ikChainForDrag, screenSticksOf } from '../../host/clip/clip-bones';
+import { ikChainToTail, poseAfterLocalDrag, poseAngleAt, solvePoseTo } from '../../runtime/pose';
+import { boneSticksOf } from '../../runtime/bones';
+import { boneDragStep, hitSelectedBone, ikChainForDrag, screenSticksOf } from '../../host/clip/clip-bones';
 
 function chainProto(boneCount: number) {
   const bones = Array.from({ length: boneCount }, (_, i) => ({
@@ -74,5 +75,72 @@ describe('姿态算法（runtime/pose）与剪辑区骨命中', () => {
     // 起始世界角 0°、指针新方向 90°，增量 = 15 + 90 = 105°
     expect(next).toBeCloseTo(105, 4);
     expect(poseAngleAt(pivot, to)).toBeCloseTo(90, 4);
+  });
+
+  it('IK 拖拽以「上一帧姿态」为起点增量解算（与绘画台一致），避免每次从起始姿态重算导致中段骨跳变', () => {
+    const proto = chainProto(6);
+    const chain = ['root', 'b2', 'b3', 'b4', 'b5', 'b6'];
+    const tipOf = (pose: Readonly<Record<string, number>>) => {
+      const stick = boneSticksOf(proto, pose).find((item) => item.id === 'b6');
+      return { x: stick!.x2, y: stick!.y2 };
+    };
+    // 静息尾端 (360, 0)；沿半径 300 的圆弧从 0° 扫到 140°，20 步——链总长 360，目标全程可达
+    const targets = Array.from({ length: 20 }, (_, i) => {
+      const angle = ((i + 1) / 20) * (140 * Math.PI) / 180;
+      return { x: Math.cos(angle) * 300, y: Math.sin(angle) * 300 };
+    });
+    // 增量（剪辑区修复后的口径）：每步的起点 = 上一帧解算结果
+    let pose: Record<string, number> = {};
+    let fromStartPose: Record<string, number> = {};
+    let worstStep = 0;
+    let worstStepFromStart = 0;
+    let worstGapWithFromStart = 0;
+    for (const target of targets) {
+      const step = boneDragStep({
+        proto,
+        pose,
+        mode: 'ik',
+        boneId: 'b6',
+        chain,
+        fk: { p0: 0, pivot: { x: 0, y: 0 }, from: { x: 1, y: 0 } },
+        to: target,
+      });
+      // patch 只含链上骨，且值与新姿态一致
+      expect(Object.keys(step.patch).sort()).toEqual([...chain].sort());
+      for (const bone of chain) expect(step.patch[bone]).toBe(step.pose[bone]);
+      // 单步变化有界（旧 from-start 口径在同一路径上会出现 ±180 / 数百度的跳变）
+      for (const bone of chain) worstStep = Math.max(worstStep, Math.abs((step.pose[bone] ?? 0) - (pose[bone] ?? 0)));
+      // 对照：每次从起始空姿态重算（旧剪辑区口径）——会出现数百度的整圈跳变
+      const fromStart = solvePoseTo(proto, {}, chain, target);
+      for (const bone of chain) {
+        const raw = (fromStart[bone] ?? 0) - (step.pose[bone] ?? 0);
+        worstGapWithFromStart = Math.max(worstGapWithFromStart, Math.abs(((raw + 180) % 360) - 180));
+        worstStepFromStart = Math.max(worstStepFromStart, Math.abs((fromStart[bone] ?? 0) - (fromStartPose[bone] ?? 0)));
+      }
+      fromStartPose = fromStart;
+      pose = step.pose;
+      // 每一步末端都在目标附近
+      const tip = tipOf(pose);
+      expect(Math.hypot(tip.x - target.x, tip.y - target.y)).toBeLessThan(8);
+    }
+    expect(worstStep).toBeLessThan(worstStepFromStart);
+    expect(worstStep).toBeLessThan(150);
+    expect(worstStepFromStart).toBeGreaterThan(180);
+    expect(worstGapWithFromStart).toBeGreaterThan(5);
+  });
+
+  it('FK 一步只转被拖的那根骨，其余姿态保持不变', () => {
+    const proto = chainProto(3);
+    const step = boneDragStep({
+      proto,
+      pose: { b2: 7, b3: -3 },
+      mode: 'fk',
+      boneId: 'b2',
+      chain: [],
+      fk: { p0: 15, pivot: { x: 10, y: 20 }, from: { x: 110, y: 20 } },
+      to: { x: 10, y: 120 },
+    });
+    expect(step.patch).toEqual({ b2: 105 });
+    expect(step.pose).toEqual({ b2: 105, b3: -3 });
   });
 });

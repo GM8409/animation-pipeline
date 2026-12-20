@@ -6,6 +6,7 @@
 // 只走 URL / writer 的 `/fs`，**绝不碰浏览器的目录选择框**：远程 Linux 上
 // `showDirectoryPicker` 选的是客户端磁盘，路径在服务器上不存在（已知坑 5）。
 import type { WriterTarget } from './store/dispatch.ts';
+import { rememberRecentProject } from './recent-projects.ts';
 
 const ROOT_KEY = 'anim:project-root';
 const WRITER_KEY = 'anim:writer';
@@ -31,6 +32,7 @@ export function saveRoot(root: string): void {
   } catch {
     // 同上：记不住就算了，本次会话里 store 里那份仍然有效。
   }
+  rememberRecentProject(root);
 }
 
 export function clearRoot(): void {

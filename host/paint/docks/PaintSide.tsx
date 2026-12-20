@@ -1,10 +1,10 @@
-// 绘画台的左侧副栏：外框照 draw 的 `aside.side.left`（`.panel-body` 内滚动），
-// 视图只有两个：素材清单 / 图层管理器（素材内部的部件树）。
+// 绘画区的唯一侧栏：外框照 draw 的 `aside.side.left`（`.panel-body` 内滚动），
+// 两个层级：素材清单 → 点击某份素材进入它的图层（素材内部的部件树），顶部「‹ 素材」返回。
 //
-// 工程不在这里：整个 app 不列工程，新建 / 打开都在竖条上，工程只以文件夹形式出现。
+// 工程级动作（打开 / 新建 / 另存）统一在顶栏「工程」dock，不再占侧栏。
 //
 // 收起照 draw：底栏 `.panel-foot` 里一颗「收起 ‹」，收放由外层 `.leftdock.panel-closed` 决定
-// （滑到主侧栏底下 + 让出宽度），这一层不再自己 `hidden`。
+// （滑到左边 + 让出宽度）；收起后画布左上角有「侧栏 ›」重新展开，Ctrl+B 也仍可用。
 import { PaintLayers } from './PaintLayers.tsx';
 import { PaintAssets } from './PaintAssets.tsx';
 import { assetsOf, layersOf } from './paint-side-model.ts';
@@ -12,7 +12,7 @@ import type { PaintSideProps } from './paint-side-model.ts';
 
 /** 底栏那句话照 draw 的 `SIDE_NOTE`：说清这一栏的常用手法，不用长句。 */
 const SIDE_NOTE = {
-  assets: '双击名字改名；点一行选中，再在画布上调',
+  assets: '单击素材进入它的图层；双击改名',
   layers: '拖动排序；整层不透明度在下面',
 } as const;
 

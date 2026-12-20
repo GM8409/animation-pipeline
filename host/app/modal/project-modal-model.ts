@@ -11,6 +11,8 @@ export interface ProjectModalProps {
   readonly onOpen: (root: string) => void;
   /** 从竖条"新建…"进来时直接停在新建页；缺省是打开。 */
   readonly initialMode?: Mode;
+  /** 点右上角 X / 遮罩 / Esc 关闭；直接嵌入（无工程首屏）时可不传。 */
+  readonly onClose?: () => void;
 }
 
 /** 后端原话贴出来；非 Error 就 String()。 */

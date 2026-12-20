@@ -102,6 +102,16 @@ export function contextRaster(ctx: CanvasRenderingContext2D, cssScale = 1, resol
       }
       ctx.fill();
     },
+    clipCircle: (cx, cy, r) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(0, r), 0, Math.PI * 2);
+      ctx.clip();
+    },
+    clipRect: (x, y, w, h) => {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+    },
     path: (d, paint) => {
       const path = new Path2D(d);
       if (paint.fill !== undefined) {
@@ -114,9 +124,13 @@ export function contextRaster(ctx: CanvasRenderingContext2D, cssScale = 1, resol
           ? pxLineWidth(ctx, paint.lineWidthPx, cssScale)
           : (paint.lineWidth ?? 1);
         // 一笔一条 path 时转角靠 join 补、笔首笔尾靠 cap 圆；与 draw 的观感一致。
+        // 虚线边线（dash 给定且非空）用平口收尾，节距按当前坐标系单位走。
+        const dashed = paint.dash !== undefined && paint.dash.length > 0;
         ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
+        ctx.lineCap = dashed ? 'butt' : 'round';
+        if (dashed) ctx.setLineDash([...paint.dash!]);
         ctx.stroke(path);
+        if (dashed) ctx.setLineDash([]);
       }
     },
     mesh: (...args) => paintMesh(ctx, cssScale, ...args),

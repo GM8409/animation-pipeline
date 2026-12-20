@@ -61,6 +61,38 @@ describe('ClipCoreSchema · 最小核心形状', () => {
     expect(ClipCoreSchema.safeParse(clip({ instances: [instance({ actions: [] })] })).success).toBe(false);
   });
 
+  it('固有卡片：fillOpacity 连续不透明度与虚线边线可选；旧 fillTransparent 仍兼容；非法值拒绝', () => {
+    const card = (extra: Record<string, unknown> = {}) => ({
+      width: 300,
+      height: 180,
+      radius: 12,
+      fill: '#24364c',
+      borderWidth: 3,
+      borderColor: '#5c84a9',
+      ...extra,
+    });
+    const intrinsic = (cardData: Record<string, unknown>) =>
+      clip({
+        instances: [{ id: 'card', proto: '', card: cardData, existence: { at: 0, dur: 2 }, placement: { x: 10, y: 20, rot: 0, scale: 1 } }],
+      });
+    const old = ClipCoreSchema.parse(intrinsic(card()));
+    expect(old.instances[0]?.card?.fillOpacity).toBeUndefined();
+    expect(old.instances[0]?.card?.fillTransparent).toBeUndefined();
+    expect(old.instances[0]?.card?.borderStyle).toBeUndefined();
+    const half = ClipCoreSchema.parse(intrinsic(card({ fillOpacity: 0.4, borderStyle: 'dashed' })));
+    expect(half.instances[0]?.card?.fillOpacity).toBe(0.4);
+    expect(half.instances[0]?.card?.borderStyle).toBe('dashed');
+    const legacy = ClipCoreSchema.parse(intrinsic(card({ fillTransparent: true })));
+    expect(legacy.instances[0]?.card?.fillTransparent).toBe(true);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillOpacity: 0 }))).success).toBe(true);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillOpacity: 1 }))).success).toBe(true);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillOpacity: -0.1 }))).success).toBe(false);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillOpacity: 1.1 }))).success).toBe(false);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillOpacity: 'half' }))).success).toBe(false);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ borderStyle: 'dotted' }))).success).toBe(false);
+    expect(ClipCoreSchema.safeParse(intrinsic(card({ fillTransparent: 'yes' }))).success).toBe(false);
+  });
+
   it('拒绝关键帧越出存在时长', () => {
     const result = ClipCoreSchema.safeParse(
       clip({ instances: [instance({ motion: { base: { x: [{ t: 2.1, v: 0 }] } } })] }),
@@ -145,10 +177,18 @@ describe('ClipCoreSchema · 最小核心形状', () => {
     ).toBe(true);
   });
 
+  it('合法：片段背景色覆盖可选；空串拒绝', () => {
+    expect(ClipCoreSchema.parse(clip({ background: '#f4efe2' })).background).toBe('#f4efe2');
+    expect(ClipCoreSchema.safeParse(clip({ background: '' })).success).toBe(false);
+    expect(ClipCoreSchema.safeParse(clip({ background: 123 })).success).toBe(false);
+  });
+
   it('入口转场 transitionIn：合法 kind + dur ≤ 片段时长；越界 / 未知 kind / 负时长拒绝', () => {
     const ok = ClipCoreSchema.parse(clip({ transitionIn: { kind: 'crossfade', dur: 1.2 } }));
     expect(ok.transitionIn).toEqual({ kind: 'crossfade', dur: 1.2 });
     expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'dip', dur: 4 } })).success).toBe(true);
+    expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'morph', dur: 1.5 } })).success).toBe(true);
+    expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'reveal', dur: 1.5 } })).success).toBe(true);
     expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'dip', dur: 4.1 } })).success).toBe(false);
     expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'wipe', dur: 1 } })).success).toBe(false);
     expect(ClipCoreSchema.safeParse(clip({ transitionIn: { kind: 'dip', dur: 0 } })).success).toBe(false);

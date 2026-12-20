@@ -17,10 +17,12 @@ body,
 }
 
 .anim-bar {
+  position: relative;
+  z-index: 50;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   height: 32px;
   padding: 0 10px;
   border-bottom: 1px solid var(--line);
@@ -85,9 +87,159 @@ body,
   overflow: hidden;
 }
 
+/* ---------- 标题栏里的「工程」胶囊 + 下拉 dock ---------- */
+.project-menu {
+  position: relative;
+  flex: none;
+}
+
+.project-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px 0 7px;
+  border: 1px solid #2c3542;
+  border-radius: var(--r-pill);
+  background: #171d26;
+  color: #c4cfdb;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 120ms linear, border-color 120ms linear, color 120ms linear;
+}
+
+.project-pill:hover {
+  border-color: #3b4c60;
+  background: #1e2733;
+  color: #edf4fc;
+}
+
+.project-pill.on {
+  border-color: #3c5c7d;
+  background: #22354c;
+  color: #e9f3ff;
+}
+
+.project-pill > svg:first-child { color: #82b3e6; }
+
+.project-pill-chev {
+  margin-left: 1px;
+  color: #7c8a9b;
+  transition: transform 140ms ease;
+}
+
+.project-pill-chev.on { transform: rotate(180deg); }
+
+.project-dock {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: 268px;
+  padding: 8px;
+  border: 1px solid #303b4a;
+  border-radius: 10px;
+  background: #171d26;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: project-dock-in 120ms ease-out;
+}
+
+@keyframes project-dock-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.project-dock-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px 8px;
+  min-width: 0;
+}
+
+.project-dock-kicker {
+  color: #667383;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.project-dock-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e8eff8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-dock-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #64707f;
+  font-family: var(--font-num);
+  font-size: 10px;
+}
+
+.project-dock-sep {
+  height: 1px;
+  margin: 0 2px 5px;
+  background: #252e3a;
+}
+
+.project-dock-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #c6d1de;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-dock-item:hover:not(:disabled) {
+  border-color: #2f3f52;
+  background: #202c3b;
+  color: #f0f6fd;
+}
+
+.project-dock-item:disabled { opacity: 0.4; cursor: default; }
+
+.project-dock-ico { flex: none; color: #84b4e6; }
+
+.project-dock-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project-dock-copy b { font-size: 11.5px; font-weight: 500; }
+
+.project-dock-copy em {
+  color: #728091;
+  font-size: 10px;
+  font-style: normal;
+}
+
 /* 绘画台在自己那份 CSS 里按 100% 铺满；这里把高度交下去。 */
 .anim-body > .wrap,
 .anim-body > .shell,
 .anim-body > .clip-app {
   height: 100%;
+}
+
+.anim-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--fg-faint);
+  font-size: 12px;
 }

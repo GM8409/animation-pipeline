@@ -1,37 +1,48 @@
-// 上一级 + 当前路径面包屑：盘根时禁掉"上一级"（不给一个会被 400 拒掉的路径）。
-//
-// 皮肤：弹层两页共用，按钮同时要"带 btn 类"（剪辑页 controls.css）又"在 .btns 里"
-// （绘画台的 draw CSS）——见 `Actions.tsx` 顶部同一段说明。路径用 `.note` 显示，
-// 不再用 `<code class="muted grow ellipsis">`：那三个类只有剪辑页认。
+// 右侧顶部工具条：上一级 + 位置面包屑（根位置静态文字 + 当前路径）。
+// 当前路径仍挂在 `data-testid="cwd"` 上，textContent 保持纯路径（测试与调试都靠它）。
+import { ArrowUpIcon, ChevronIcon, FolderIcon, MonitorIcon } from './ExplorerIcons.tsx';
 import type { Listing } from '../../store/fsClient.ts';
 
 export function PathRow({
   listing,
   loading,
   onEnter,
+  section = 'default',
+  count,
 }: {
   readonly listing: Listing | null;
   readonly loading: boolean;
   readonly onEnter: (path: string) => void;
+  readonly section?: 'default' | 'computer';
+  readonly count?: number;
 }) {
+  const rootLabel = section === 'computer' ? '此电脑' : '默认工程';
   return (
-    <>
-      <div className="btns">
-        <button
-          type="button"
-          className="btn"
-          data-testid="up"
-          disabled={listing?.parent == null}
-          onClick={() => {
-            if (listing?.parent != null) onEnter(listing.parent);
-          }}
-        >
-          上一级
-        </button>
+    <div className="pm-toolbar">
+      <button
+        type="button"
+        className="pm-up"
+        data-testid="up"
+        disabled={listing?.parent == null}
+        title="上一级"
+        onClick={() => {
+          if (listing?.parent != null) onEnter(listing.parent);
+        }}
+      >
+        <ArrowUpIcon size={14} />
+        <span>上一级</span>
+      </button>
+      <div className="pm-crumbs" title={listing?.path ?? ''}>
+        <span className="pm-crumb-root">
+          {section === 'computer' ? <MonitorIcon size={14} /> : <FolderIcon size={14} />}
+          {rootLabel}
+        </span>
+        <ChevronIcon dir="right" size={12} />
+        <span className="pm-cwd" data-testid="cwd">
+          {loading ? '…' : (listing?.path ?? '（拿不到路径）')}
+        </span>
       </div>
-      <p className="note" data-testid="cwd" style={{ wordBreak: 'break-all' }}>
-        {loading ? '…' : (listing?.path ?? '（拿不到路径）')}
-      </p>
-    </>
+      {count === undefined ? null : <span className="pm-count">{count} 个文件夹</span>}
+    </div>
   );
 }

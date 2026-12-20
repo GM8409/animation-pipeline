@@ -48,13 +48,20 @@ export function PaintLayers(props: PaintLayersProps) {
   const pullReason = pullReasonOf(mode, layers, activeLayer);
   return (
     <>
-      {/* 图层面板先交代这份图层树属于哪份素材，再照 draw 的结构排：
+      {/* 图层面板先交代这份图层树属于哪份素材，并给「‹ 素材」返回素材清单：
           .layer-head（标题 + 筛选）+ .layer-list（树）+ .layer-tools（操作）。
           列表在 head 与 tools 之间独立滚动，层再多也不会把按钮挤出去。 */}
-      <div className="item layer-asset" data-testid="paint-layer-asset" title="当前素材（这份图层树属于它）">
-        <span className="dot" style={{ background: proto === null ? '#4c5665' : '#5b7fae' }} />
-        <span className="nm">{target ?? '未选素材'}</span>
-        <span className="tag">当前素材</span>
+      <div className="layer-top">
+        {props.onBack === undefined ? null : (
+          <button type="button" className="layer-back" data-testid="paint-layers-back" title="返回素材清单" onClick={props.onBack}>
+            <span aria-hidden="true">‹</span> 素材
+          </button>
+        )}
+        <div className="item layer-asset" data-testid="paint-layer-asset" title="当前素材（这份图层树属于它）">
+          <span className="dot" style={{ background: proto === null ? '#4c5665' : '#5b7fae' }} />
+          <span className="nm">{target ?? '未选素材'}</span>
+          <span className="tag">图层</span>
+        </div>
       </div>
       <div className="layer-head">
         <span>

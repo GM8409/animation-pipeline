@@ -7,12 +7,16 @@
 import { useEffect, useRef } from 'react';
 import type { ClipCore, ClipInstance, CoreEase, CoreTransform } from '../../../contract/schema/clip-core.ts';
 import { DEFAULT_FPS } from '../../../contract/schema/project.ts';
-import type { Project } from '../../../contract/schema/project.ts';
+import type { BeatMap, Project } from '../../../contract/schema/project.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
+import { ProtoKindSchema } from '../../../contract/schema/primitives.ts';
 import { coreKeyTimes } from '../../../contract/core-motion.ts';
 import { evaluateCoreInstance } from '../../../runtime/core-eval.ts';
 import { cameraBasePose, cameraPoseAt } from '../../../runtime/camera.ts';
 import type { CameraPose } from '../../../runtime/camera.ts';
+import { assertCodeExport, assertCodeSource } from '../../../runtime/interpreters/code.ts';
+import { postJson } from '../../store/dispatch.ts';
+import type { WriterTarget } from '../../store/dispatch.ts';
 import { ikChainToTail, solvePoseTo } from '../../../runtime/pose.ts';
 import {
   CoreEditError,
@@ -25,6 +29,7 @@ import {
   patchCoreFade,
   patchCorePlacement,
   patchCorePose,
+  patchCoreSpec,
   patchCoreText,
   removeCoreCameraKey,
   removeCorePoseKey,
@@ -40,6 +45,18 @@ import { pinPoseKey, pendingAt } from '../clip-pose.ts';
 import type { PendingPose } from '../clip-pose.ts';
 import { patchClipTransition } from '../clip-transition.ts';
 import { patchProjectFps, patchProjectOutput, removeInstance as removeClipInstance } from '../clip-ops.ts';
+import {
+  patchProjectAddBeat,
+  patchProjectAutoFillClipBeats,
+  patchProjectBeatMap,
+  patchProjectBpm,
+  patchProjectClearBeats,
+  patchProjectGenerateBeats,
+  patchProjectMoveBeat,
+  patchProjectRemoveBeat,
+  patchProjectSetBeatLoop,
+} from '../beat-ops.ts';
+import { DEFAULT_BEAT_BPM } from '../../../runtime/beat.ts';
 import type { ClipSession, ClipWriteResult } from '../useClip.ts';
 import type { ClipLab, ClipLabMutation, ClipLabState } from '../clip-lab.ts';
 import { clearClipLab, exposeClipLab } from '../clip-lab.ts';
@@ -76,8 +93,13 @@ const waitFor = (predicate: () => boolean, timeoutMs = 8000): Promise<boolean> =
 
 export interface ClipLabContext {
   readonly project: Project;
+  /** 成片总时长（秒）：按 BPM 生成拍点 / 加拍点校验范围用；未加载时为 0。 */
+  readonly filmTotal: number;
   readonly prototypes: readonly Prototype[];
   readonly file: string | null;
+  /** 当前 clip 在成片里的序号与全局起点秒数：自动补拍换算全局拍点用。 */
+  readonly clipIndex: number;
+  readonly clipStart: number;
   readonly axis: 'main' | 'clip';
   readonly loading: boolean;
   readonly status: string;
@@ -96,6 +118,8 @@ export interface ClipLabContext {
   readonly pending: PendingPose | null;
   readonly cameraPending: CameraPending | null;
   readonly session: ClipSession;
+  readonly target: WriterTarget | null;
+  readonly reloadScene?: () => Promise<void>;
   readonly setT: (t: number) => void;
   readonly setPlaying: (playing: boolean) => void;
   readonly setAxis: (axis: 'main' | 'clip') => void;
@@ -111,6 +135,8 @@ export interface ClipLabContext {
   readonly setClipPreview: (next: ClipCore | null) => void;
   readonly setProjectPreview: (next: Project | null) => void;
   readonly saveProject: (next: Project) => Promise<string>;
+  /** 统一撤销（片段 + 拍点等工程编辑，按最后写盘顺序）；CLIPLAB.undo 走这里而不是裸 session.undo。 */
+  readonly undo: () => Promise<{ ok: boolean; error?: string }>;
   readonly createClip: () => Promise<{ ok: true; file: string } | { ok: false; error: string }>;
   readonly enterClip: (file: string) => void;
   readonly setProblem: (message: string | null) => void;
@@ -214,6 +240,43 @@ export function useClipLab(ctx: ClipLabContext): void {
     return { result, next: result.ok ? next : null };
   };
 
+  const withProjectEdit = async (
+    make: (project: Project) => Project,
+    note: string,
+  ): Promise<ClipLabMutation> => {
+    const c = liveRef.current;
+    const base = projectRef.current;
+    let next: Project;
+    try {
+      next = make(base);
+    } catch (error) {
+      return fail(error);
+    }
+    if (next === base) return { ok: true, changed: false };
+    c.setProjectPreview(null);
+    try {
+      await c.saveProject(next);
+      projectRef.current = next;
+      void note;
+      return { ok: true, changed: true };
+    } catch (error) {
+      projectRef.current = liveRef.current.project;
+      return fail(error);
+    }
+  };
+
+  /** 在浏览器里试编译一份 code.js 并校验默认导出；不写盘，供 registerMaterial 快速失败。 */
+  async function validateMaterialModule(kind: string, source: string): Promise<void> {
+    assertCodeSource(source, kind);
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    try {
+      const mod = (await import(/* @vite-ignore */ url)) as { default?: unknown };
+      assertCodeExport(mod.default, `原型 "${kind}" 的 code.js`);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   const emptyTimeline = (t: number): ReturnType<ClipLab['timeline']> => ({
     clipId: '',
     duration: 0,
@@ -273,6 +336,10 @@ export function useClipLab(ctx: ClipLabContext): void {
       return clip === null ? null : clone(clip);
     },
     project: () => clone(projectRef.current),
+    beatMap: () => {
+      const map = projectRef.current.beats;
+      return map === undefined ? null : clone(map);
+    },
     materials: () => materialsSnapshot(liveRef.current.prototypes),
     instances: () => {
       const c = liveRef.current;
@@ -381,12 +448,11 @@ export function useClipLab(ctx: ClipLabContext): void {
     },
     undo: async () => {
       const c = liveRef.current;
-      if (c.session.current() === null) return { ok: false, error: '当前没有打开片段' };
       c.setClipPreview(null);
       c.setProjectPreview(null);
       c.setPending(null);
       c.setCameraPending(null);
-      const result = await c.session.undo();
+      const result = await c.undo();
       if (!result.ok) return { ok: false, error: result.error ?? '撤销失败' };
       c.setSelectedKey(null);
       c.setSelectedBoneId(null);
@@ -517,6 +583,36 @@ export function useClipLab(ctx: ClipLabContext): void {
     setCard: async (id, patch) => {
       const { result } = await withClipEdit((clip) => patchCoreCard(clip, id, patch), `工具：改 ${id} 卡片属性`);
       return result;
+    },
+    setSpec: async (id, patch) => {
+      const { result } = await withClipEdit(
+        (clip) => patchCoreSpec(clip, id, patch),
+        `工具：改 ${id} 程序化素材参数 ${Object.keys(patch).join('/')}`,
+      );
+      return result;
+    },
+    registerMaterial: async ({ kind, source }) => {
+      const c = liveRef.current;
+      const target = c.target;
+      if (target === null) return { ok: false, error: '当前没有 writer 目标，无法注册程序化素材' };
+      try {
+        if (typeof kind !== 'string' || kind.trim() === '') throw new CoreEditError('素材 kind 不能为空');
+        if (typeof source !== 'string' || source.trim() === '') throw new CoreEditError('code.js 源码不能为空');
+        const id = kind.trim();
+        if (!ProtoKindSchema.safeParse(id).success) {
+          throw new CoreEditError('素材名不合法：必须是非空的一层目录名（不能含 / 或 \\\\，不能首尾带空格）');
+        }
+        if (c.prototypes.some((proto) => proto.kind === id)) {
+          throw new CoreEditError(`素材 "${id}" 已经有了：同一个工程里素材名不能重复`);
+        }
+        await validateMaterialModule(id, source);
+        const written = await postJson(target, '/proto/code', { kind: id, source });
+        const file = typeof written.file === 'string' ? written.file : undefined;
+        await c.reloadScene?.();
+        return { ok: true, changed: true, kind: id, ...(file === undefined ? {} : { file }) };
+      } catch (error) {
+        return fail(error);
+      }
     },
     setExistence: async (id, patch) => {
       if (patch === null || typeof patch !== 'object' || (patch.at === undefined && patch.dur === undefined)) {
@@ -896,6 +992,37 @@ export function useClipLab(ctx: ClipLabContext): void {
         return fail(error);
       }
     },
+
+    // ── 项目级节拍 ──────────────────────────────────────────────────────────
+    setBeatMap: async (input: BeatMap) => withProjectEdit((project) => patchProjectBeatMap(project, input), '工具：写入拍点表'),
+    setBpm: async (bpm) => withProjectEdit((project) => patchProjectBpm(project, bpm), `工具：改 BPM ${bpm}`),
+    generateBeats: async (bpm) => {
+      const value = bpm ?? projectRef.current.beats?.bpm ?? DEFAULT_BEAT_BPM;
+      return withProjectEdit(
+        (project) => patchProjectGenerateBeats(project, value, liveRef.current.filmTotal),
+        `工具：按 ${value} BPM 生成拍点`,
+      );
+    },
+    addBeat: async (at) =>
+      withProjectEdit((project) => patchProjectAddBeat(project, at, liveRef.current.filmTotal), `工具：加拍点 ${at}s`),
+    moveBeat: async (from, to) =>
+      withProjectEdit((project) => patchProjectMoveBeat(project, from, to, liveRef.current.filmTotal), `工具：移动拍点 ${from}→${to}s`),
+    removeBeat: async (at) => withProjectEdit((project) => patchProjectRemoveBeat(project, at), `工具：删拍点 ${at}s`),
+    setBeatLoop: async (at, loop) =>
+      withProjectEdit(
+        (project) => patchProjectSetBeatLoop(project, at, loop),
+        loop ? `工具：${at.toFixed(3)}s 设为循环拍点` : `工具：取消 ${at.toFixed(3)}s 循环拍点`,
+      ),
+    autoFillClipBeats: async () => {
+      const clip = liveRef.current.session.current();
+      if (clip === null) return { ok: false, error: '当前没有打开片段' };
+      return withProjectEdit(
+        (project) =>
+          patchProjectAutoFillClipBeats(project, clip, liveRef.current.clipIndex, liveRef.current.clipStart),
+        `工具：自动补拍 ${clip.id}`,
+      );
+    },
+    clearBeats: async () => withProjectEdit((project) => patchProjectClearBeats(project), '工具：清空拍点'),
   };
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import {
   moveCorePoseKey,
   patchClipDuration,
   patchClipExit,
+  patchCoreCard,
   patchCoreExistence,
   patchCoreFade,
   patchCorePlacement,
@@ -48,6 +49,52 @@ const clipOf = (): ClipCore =>
   });
 
 const cardOf = (clip: ClipCore) => clip.instances[0]!;
+
+describe('patchCoreCard · 卡片透明填充与虚线边线', () => {
+  const cardClip = (): ClipCore =>
+    ClipCoreSchema.parse({
+      id: 'cards',
+      duration: 4,
+      exit: { kind: 'cut' },
+      instances: [
+        {
+          id: 'card',
+          proto: '',
+          card: { width: 320, height: 180, radius: 16, fill: '#24364c', borderWidth: 3, borderColor: '#5c84a9' },
+          existence: { at: 0, dur: 2 },
+          placement: { x: 960, y: 540, rot: 0, scale: 1 },
+        },
+      ],
+    });
+
+  it('可改 fillOpacity / borderStyle，保留原填充色与描边，产物能过 schema；旧 fillTransparent 规范化为 fillOpacity', () => {
+    const next = patchCoreCard(cardClip(), 'card', { fillOpacity: 0.4, borderStyle: 'dashed' });
+    expect(cardOf(next).card).toMatchObject({
+      fill: '#24364c',
+      fillOpacity: 0.4,
+      borderWidth: 3,
+      borderColor: '#5c84a9',
+      borderStyle: 'dashed',
+    });
+    expect(cardOf(next).card?.fillTransparent).toBeUndefined();
+    expect(ClipCoreSchema.safeParse(next).success).toBe(true);
+    const back = patchCoreCard(next, 'card', { fillOpacity: 1, borderStyle: 'solid' });
+    expect(cardOf(back).card?.fillOpacity).toBe(1);
+    expect(cardOf(back).card?.borderStyle).toBe('solid');
+    const legacy = patchCoreCard(cardClip(), 'card', { fillTransparent: true });
+    expect(cardOf(legacy).card?.fillOpacity).toBe(0);
+    expect(cardOf(legacy).card?.fillTransparent).toBeUndefined();
+    const rounded = patchCoreCard(cardClip(), 'card', { fillOpacity: 1 - 33 / 100 });
+    expect(cardOf(rounded).card?.fillOpacity).toBe(0.67);
+  });
+
+  it('拒绝非法边线类型、越界透明度与对非卡片实例调用', () => {
+    expect(() => patchCoreCard(cardClip(), 'card', { borderStyle: 'dotted' as never })).toThrow(CoreEditError);
+    expect(() => patchCoreCard(cardClip(), 'card', { fillOpacity: 1.5 })).toThrow(CoreEditError);
+    expect(() => patchCoreCard(cardClip(), 'card', { fillOpacity: -0.1 })).toThrow(CoreEditError);
+    expect(() => patchCoreCard(cardClip(), 'missing', { fillOpacity: 0 })).toThrow(CoreEditError);
+  });
+});
 
 describe('patchCorePlacement · 无关键帧时的静态基础姿态', () => {
   const staticClip = (): ClipCore =>

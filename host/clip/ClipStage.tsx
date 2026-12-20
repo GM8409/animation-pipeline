@@ -13,20 +13,18 @@ import type {
   ClipCore,
   ClipInstance,
   CoreCard,
-  CoreText,
   CoreTransform,
 } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
-import type { Raster } from '../../contract/types.ts';
-import { world } from '../../contract/types.ts';
+import type { Material, Raster } from '../../contract/types.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
 import { cameraActive, cameraAt, cameraHasKeys, clampCameraZoom } from '../../runtime/camera.ts';
 import type { CameraPose, CameraView } from '../../runtime/camera.ts';
-import { cardBoxOf, cardRadiusOf } from '../../runtime/core-card.ts';
+import { cardBoxOf } from '../../runtime/core-card.ts';
 import { evaluateClipCore, evaluateCoreInstance } from '../../runtime/core-eval.ts';
-import { drawFig, measureFig } from '../../runtime/interpreters/fig.ts';
-import { layoutCoreText, textFontOf } from '../../runtime/text-box.ts';
+import { isSubtitleInstance, isSubtitleText } from '../../runtime/subtitle.ts';
+import { measureFig } from '../../runtime/interpreters/fig.ts';
 import {
   patchCoreCard,
   patchCorePlacement,
@@ -35,10 +33,11 @@ import {
   writeCoreCameraKey,
   writeCorePoseKey,
 } from '../app/core-edit.ts';
-import { poseAfterLocalDrag, solvePoseTo } from '../../runtime/pose.ts';
 import { CanvasHost } from '../components/canvas/CanvasHost.tsx';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { useProtoTextures } from './hooks/useProtoTextures.ts';
+import { drawClipLayer, drawSubtitleBox, layoutOfText, PLACEHOLDER_H, PLACEHOLDER_W, subtitleScreenRectOf } from './clip-draw.ts';
+import { measureCodeMaterial } from './clip-material.ts';
 import {
   cameraHasKeyAt,
   cameraPendingAt,
@@ -49,10 +48,9 @@ import {
 } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
 import { centerOf, emptyMaterialReason, roundT } from './clip-ops.ts';
-import { drawSelectedBones, hitSelectedBone, ikChainForDrag } from './clip-bones.ts';
+import { boneDragStep, drawSelectedBones, hitSelectedBone, ikChainForDrag } from './clip-bones.ts';
 import type { SelectedBoneHit } from './clip-bones.ts';
 import {
-  drawOrigin,
   fitOf,
   fitToBox,
   toWorld,
@@ -77,6 +75,10 @@ export interface ClipStageProps {
   readonly project: Project;
   readonly prototypes: readonly Prototype[];
   readonly target: WriterTarget | null;
+  /** 已加载好的程序化素材运行时（engine:'code'；按 kind 索引）。 */
+  readonly materials?: ReadonlyMap<string, Material>;
+  /** 程序化素材加载失败原因（kind → message），画布用占位框兜底。 */
+  readonly materialErrors?: ReadonlyMap<string, string>;
   readonly clip: ClipCore;
   readonly t: number;
   readonly selectedId: string | null;
@@ -165,6 +167,8 @@ interface BoneGesture {
   readonly boneId: string;
   readonly chain: readonly string[];
   readonly startPose: Readonly<Record<string, number>>;
+  /** 拖动过程中的实时姿态（与绘画台一致：IK 从上一帧解算结果增量迭代，避免每次从按下姿态重算导致中段骨剧烈摆动）。 */
+  poseNow: Record<string, number>;
   /** FK 旋转支点（原型局部坐标 = 骨起点）与按下时的局部指针位置。 */
   readonly pivotLocal: ScreenPoint;
   readonly fromLocal: ScreenPoint;
@@ -256,151 +260,20 @@ const dashes = (
   }
 };
 
-/** 圆角矩形 SVG path（卡片填充 / 描边共用；半径夹到短边一半）。 */
-const roundRectPath = (x: number, y: number, w: number, h: number, radius: number): string => {
-  const r = Math.min(Math.max(radius, 0), w / 2, h / 2);
-  const x1 = x + w;
-  const y1 = y + h;
-  if (!(r > 0)) return `M${x} ${y} H${x1} V${y1} H${x} Z`;
-  return [
-    `M${x + r} ${y}`,
-    `H${x1 - r}`,
-    `A${r} ${r} 0 0 1 ${x1} ${y + r}`,
-    `V${y1 - r}`,
-    `A${r} ${r} 0 0 1 ${x1 - r} ${y1}`,
-    `H${x + r}`,
-    `A${r} ${r} 0 0 1 ${x} ${y1 - r}`,
-    `V${y + r}`,
-    `A${r} ${r} 0 0 1 ${x + r} ${y}`,
-    'Z',
-  ].join(' ');
-};
-
-/** 宿主 canvas 文字测量（命中 / 适配 / 手柄 / 画布绘制共用同一套宽度，保证排版与框高一致）。 */
-let measureCtx: CanvasRenderingContext2D | null | undefined;
-const measureWithCanvas = (line: string, font: string): number | null => {
-  if (measureCtx === undefined) {
-    measureCtx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-  }
-  if (measureCtx === null) return null;
-  measureCtx.font = font;
-  return measureCtx.measureText(line).width;
-};
-
-const layoutOfText = (text: CoreText): ReturnType<typeof layoutCoreText> => {
-  if (measureWithCanvas('', textFontOf(text)) === null) return layoutCoreText(text);
-  return layoutCoreText(text, (line, size) => measureWithCanvas(line, textFontOf(text, size)) ?? 0);
-};
-
-const drawTextBox = (
-  raster: Raster,
-  text: CoreText,
-  state: { readonly base: CoreTransform; readonly alpha: number },
-  view: View,
-  fx: number,
-  fy: number,
-): void => {
-  if (state.alpha <= 0) return;
-  const geo = layoutOfText(text);
-  raster.save();
-  raster.translate(fx + state.base.x * view.scale, fy + state.base.y * view.scale);
-  if (state.base.scale !== 1) raster.scale(state.base.scale * view.scale);
-  else if (view.scale !== 1) raster.scale(view.scale);
-  if (state.base.rot !== 0) raster.rotate((state.base.rot * Math.PI) / 180);
-  raster.alpha(state.alpha);
-  const { box, layout, font } = geo;
-  for (const line of layout.lines) {
-    const x =
-      text.align === 'left'
-        ? box.x + line.x
-        : text.align === 'right'
-          ? box.x + line.x + line.width
-          : box.x + line.x + line.width / 2;
-    raster.text(line.text, x, box.y + line.y + layout.lineHeight / 2, {
-      align: text.align,
-      font,
-      color: text.color,
-    });
-  }
-  raster.restore();
-};
-
-const drawCard = (
-  raster: Raster,
-  card: CoreCard,
-  state: { readonly base: CoreTransform; readonly alpha: number },
-  view: View,
-  fx: number,
-  fy: number,
-): void => {
-  if (state.alpha <= 0) return;
-  const box = cardBoxOf(card);
-  const r = cardRadiusOf(card);
-  raster.save();
-  raster.translate(fx + state.base.x * view.scale, fy + state.base.y * view.scale);
-  if (state.base.scale !== 1) raster.scale(state.base.scale * view.scale);
-  else if (view.scale !== 1) raster.scale(view.scale);
-  if (state.base.rot !== 0) raster.rotate((state.base.rot * Math.PI) / 180);
-  raster.alpha(state.alpha);
-  raster.path(roundRectPath(box.x, box.y, box.w, box.h, r), {
-    fill: card.fill,
-    ...(card.borderWidth > 0 ? { stroke: card.borderColor, lineWidth: card.borderWidth } : {}),
-  });
-  raster.restore();
-};
-
 interface LocalGeometry {
   readonly box: WorldBox;
   readonly center: ScreenPoint;
 }
 
-/** 素材丢失 / 空素材的占位框世界尺寸：没几何可量时用它兜底，保证画布上看得到、点得中、删得掉。 */
-const PLACEHOLDER_W = 360;
-const PLACEHOLDER_H = 220;
-
-/** 在实例位置画一个带原因的占位框（素材丢失 = 暗红，空素材 = 暗金）。 */
-const drawMaterialPlaceholder = (
-  raster: Raster,
-  state: { readonly base: CoreTransform; readonly alpha: number },
-  view: View,
-  fx: number,
-  fy: number,
-  label: string,
-  protoKind: string,
-  kind: 'missing' | 'empty',
-): void => {
-  if (state.alpha <= 0) return;
-  const fill = kind === 'missing' ? '#2a1c1c' : '#2a2418';
-  const stroke = kind === 'missing' ? '#c07a73' : '#b18b4b';
-  const main = kind === 'missing' ? '#f0b8b4' : '#f0d09a';
-  const sub = kind === 'missing' ? '#c7908b' : '#c4a875';
-  raster.save();
-  raster.translate(fx + state.base.x * view.scale, fy + state.base.y * view.scale);
-  raster.scale(state.base.scale * view.scale);
-  if (state.base.rot !== 0) raster.rotate((state.base.rot * Math.PI) / 180);
-  raster.alpha(state.alpha);
-  raster.path(roundRectPath(-PLACEHOLDER_W / 2, -PLACEHOLDER_H / 2, PLACEHOLDER_W, PLACEHOLDER_H, 18), {
-    fill,
-    stroke,
-    lineWidthPx: 1.5,
-  });
-  raster.text(label, 0, -14, {
-    align: 'center',
-    font: '700 28px ui-sans-serif, system-ui, sans-serif',
-    color: main,
-  });
-  raster.text(`原型：${protoKind}`, 0, 20, {
-    align: 'center',
-    font: '500 17px ui-sans-serif, system-ui, sans-serif',
-    color: sub,
-  });
-  raster.restore();
-};
+const EMPTY_MATERIALS: ReadonlyMap<string, Material> = new Map();
+const EMPTY_MATERIAL_ERRORS: ReadonlyMap<string, string> = new Map();
 
 export function ClipStage({
   project,
   prototypes,
   target,
+  materials = EMPTY_MATERIALS,
+  materialErrors = EMPTY_MATERIAL_ERRORS,
   clip,
   t,
   selectedId,
@@ -478,6 +351,14 @@ export function ClipStage({
   const frameRef = useRef(frameView);
   frameRef.current = frameView;
   const selected = states.find((state) => state.id === selectedId);
+  const outW = project.output.w;
+  const outH = project.output.h;
+
+  /** 输出画幅坐标 → 画布：普通视图直接用 view；镜头固定视图按固定镜头框映射（字幕贴镜头框底部）。 */
+  const outputViewOf = (v: View): View =>
+    fixedData !== null
+      ? { scale: fixedData.frame.w / outW, ox: fixedData.frame.x, oy: fixedData.frame.y }
+      : v;
 
   const placeholderGeometry = (): LocalGeometry => ({
     box: { x: -PLACEHOLDER_W / 2, y: -PLACEHOLDER_H / 2, w: PLACEHOLDER_W, h: PLACEHOLDER_H },
@@ -490,6 +371,13 @@ export function ClipStage({
     if (instance.text !== undefined) return { box: layoutOfText(instance.text).box, center: { x: 0, y: 0 } };
     const proto = byKind.get(instance.proto);
     if (proto === undefined) return placeholderGeometry();
+    if (proto.engine === 'code') {
+      const material = materials.get(proto.kind);
+      if (material === undefined) return placeholderGeometry();
+      const box = measureCodeMaterial(material, instance);
+      if (box === null) return placeholderGeometry();
+      return { box, center: { x: box.x + box.w / 2, y: box.y + box.h / 2 } };
+    }
     if (proto.engine !== 'fig') return null;
     if (emptyMaterialReason(proto) !== null) return placeholderGeometry();
     return { box: measureFig(proto, {}), center: centerOf(proto) };
@@ -519,7 +407,7 @@ export function ClipStage({
     const box = worldBoxOf(geo.box, base, geo.center);
     const pad = Math.min(56, Math.min(size.w, size.h) * 0.18);
     setViewState(fitToBox(box, size.w, size.h, pad));
-  }, [focus, size.w, size.h, clip, t, byKind]);
+  }, [focus, size.w, size.h, clip, t, byKind, materials]);
 
   /** 镜头机位落盘：没有镜头帧改静态机位；有镜头帧改这一刻的帧；勾了自动落帧则直接在当前时刻写帧。 */
   const commitCameraPose = (pose: CameraPose, note: string): void => {
@@ -585,13 +473,24 @@ export function ClipStage({
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
   };
 
-  /** 点中哪个在场实例（从最前层往回找）；没中点返回 null。 */
+  /** 点中哪个在场实例（字幕 HUD 永远在最上层，先测；其余从最前层往回找）；没中点返回 null。 */
   const hitAt = (point: ScreenPoint): string | null => {
+    const outputView = outputViewOf(viewRef.current);
     for (let i = states.length - 1; i >= 0; i -= 1) {
       const state = states[i];
       if (state === undefined) continue;
       const instance = instanceById.get(state.id);
-      if (instance === undefined) continue;
+      if (instance === undefined || !isSubtitleText(instance.text)) continue;
+      const rect = subtitleScreenRectOf(instance.text!, outputView, outW, outH);
+      if (point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h) {
+        return state.id;
+      }
+    }
+    for (let i = states.length - 1; i >= 0; i -= 1) {
+      const state = states[i];
+      if (state === undefined) continue;
+      const instance = instanceById.get(state.id);
+      if (instance === undefined || isSubtitleInstance(instance)) continue;
       const geo = geometryOf(instance);
       if (geo === null) continue;
       const local = unprojectPoint(point, state.base, geo.center, viewRef.current);
@@ -606,6 +505,11 @@ export function ClipStage({
     const instance = clip.instances.find((item) => item.id === id);
     if (instance === undefined) return;
     if (!(size.w > 0) || !(size.h > 0)) return;
+    // 字幕固定在输出画幅底部，不按世界包围盒聚焦；回到整幅适配即可。
+    if (isSubtitleInstance(instance)) {
+      setViewState(null);
+      return;
+    }
     const state = evaluateCoreInstance(instance, t);
     const base = state?.base ?? instance.placement;
     const geo = geometryOf(instance);
@@ -615,11 +519,11 @@ export function ClipStage({
     setViewState(fitToBox(box, size.w, size.h, pad));
   };
 
-  /** 当前选中的实例在画布上的手柄几何；选中的不在场 / 不是可画素材返回 null。 */
+  /** 当前选中的实例在画布上的手柄几何；选中的不在场 / 不是可画素材 / 是字幕（屏幕固定不可拖）返回 null。 */
   const selectedHandleGeometry = () => {
     if (selected === undefined || selectedId === null) return null;
     const instance = instanceById.get(selected.id);
-    if (instance === undefined) return null;
+    if (instance === undefined || isSubtitleInstance(instance)) return null;
     const geo = geometryOf(instance);
     if (geo === null) return null;
     return handlesOf(geo.box, selected.base, geo.center, viewRef.current);
@@ -771,6 +675,7 @@ export function ClipStage({
       boneId: hit.bone,
       chain,
       startPose,
+      poseNow: { ...startPose },
       pivotLocal,
       fromLocal,
       p0: startPose[hit.bone] ?? 0,
@@ -869,7 +774,9 @@ export function ClipStage({
     }
     const hit = hitAt(start);
     if (hit !== null) {
-      if (event.button === 0 && hit === selectedId && selected !== undefined) {
+      const hitInstance = instanceById.get(hit);
+      const hitIsSubtitle = hitInstance !== undefined && isSubtitleInstance(hitInstance);
+      if (event.button === 0 && hit === selectedId && selected !== undefined && !hitIsSubtitle) {
         if (beginPose(event, start, 'move')) return;
       }
       onSelect(hit);
@@ -915,7 +822,7 @@ export function ClipStage({
       else if (handle !== null) {
         if (handle.kind === 'rotate') next = 'grab';
         else next = handle.corner === 0 || handle.corner === 2 ? 'nwse-resize' : 'nesw-resize';
-      } else if (selectedId !== null && hitAt(p) === selectedId) {
+      } else if (selectedId !== null && hitAt(p) === selectedId && instanceById.get(selectedId)?.text?.subtitle !== true) {
         next = 'move';
       } else if (cameraFixed) {
         next = 'grab';
@@ -934,16 +841,18 @@ export function ClipStage({
       }
       try {
         const localNow = unprojectPoint(now, gesture.baseTransform, gesture.center, gesture.view0);
-        let bonesPatch: Record<string, number>;
-        if (gesture.mode === 'ik') {
-          const solved = solvePoseTo(gesture.proto, gesture.startPose, gesture.chain, localNow);
-          bonesPatch = {};
-          for (const bone of gesture.chain) bonesPatch[bone] = solved[bone] ?? 0;
-        } else {
-          bonesPatch = {
-            [gesture.boneId]: poseAfterLocalDrag(gesture.p0, gesture.pivotLocal, gesture.fromLocal, localNow),
-          };
-        }
+        // IK 以上一帧姿态 poseNow 为起点增量解算（与绘画台同口径），FK 绕骨起点转单骨。
+        const step = boneDragStep({
+          proto: gesture.proto,
+          pose: gesture.poseNow,
+          mode: gesture.mode,
+          boneId: gesture.boneId,
+          chain: gesture.chain,
+          fk: { p0: gesture.p0, pivot: gesture.pivotLocal, from: gesture.fromLocal },
+          to: localNow,
+        });
+        gesture.poseNow = step.pose;
+        const bonesPatch = step.patch;
         if (gesture.autoKey) {
           const next = writeCorePoseKey(gesture.baseClip, gesture.instanceId, gesture.localT, { bones: bonesPatch });
           gesture.last = next;
@@ -1233,39 +1142,12 @@ export function ClipStage({
         ? fixedData.frame
         : { x: fx, y: fy, w: outW * view.scale, h: outH * view.scale };
     raster.rect(0, 0, W, H, '#0b0e14');
-    raster.rect(screenFrame.x, screenFrame.y, screenFrame.w, screenFrame.h, project.background ?? '#151920');
-    // 顺序 = instances 数组顺序（0 最后层，先画；越靠后越前）。
+    raster.rect(screenFrame.x, screenFrame.y, screenFrame.w, screenFrame.h, clip.background ?? project.background ?? '#151920');
+    // 顺序 = instances 数组顺序（0 最后层，先画；越靠后越前）；绘制与成片预览共用 clip-draw。
+    const layerCtx = { prototypes: byKind, materials, materialErrors, view, fx, fy };
     for (const state of states) {
       const instance = instanceById.get(state.id);
-      if (instance?.card !== undefined) {
-        drawCard(raster, instance.card, state, view, fx, fy);
-        continue;
-      }
-      if (instance?.text !== undefined) {
-        drawTextBox(raster, instance.text, state, view, fx, fy);
-        continue;
-      }
-      const proto = byKind.get(state.proto);
-      if (proto === undefined) {
-        drawMaterialPlaceholder(raster, state, view, fx, fy, '素材丢失', state.proto, 'missing');
-        continue;
-      }
-      if (proto.engine !== 'fig') continue;
-      if (emptyMaterialReason(proto) !== null) {
-        drawMaterialPlaceholder(raster, state, view, fx, fy, '空素材', proto.kind, 'empty');
-        continue;
-      }
-      const origin = drawOrigin(state.base, centerOf(proto));
-      drawFig(
-        proto,
-        state.pose,
-        raster,
-        world(fx + origin.x * view.scale, fy + origin.y * view.scale),
-        undefined,
-        { alphaOf: () => state.alpha },
-        state.base.scale * view.scale,
-        state.base.rot,
-      );
+      if (instance !== undefined && !isSubtitleInstance(instance)) drawClipLayer(raster, { instance, state }, layerCtx);
     }
     // 取景框外压暗（4 条），再描取景框边：普通视图 = 输出画幅，固定视图 = 镜头框。
     const dim = fixedData !== null ? 'rgba(6,9,14,0.72)' : 'rgba(9,12,17,0.62)';
@@ -1278,6 +1160,15 @@ export function ClipStage({
       `M${fr.x.toFixed(2)} ${fr.y.toFixed(2)} L${(fr.x + fr.w).toFixed(2)} ${fr.y.toFixed(2)} L${(fr.x + fr.w).toFixed(2)} ${(fr.y + fr.h).toFixed(2)} L${fr.x.toFixed(2)} ${(fr.y + fr.h).toFixed(2)} Z`,
       { stroke: fixedData !== null ? 'rgba(232,242,255,0.92)' : 'rgba(96,116,140,0.85)', lineWidth: fixedData !== null ? 1.4 : 1 },
     );
+
+    // 字幕 HUD：画在舞台层与取景框压暗之上，固定在输出画幅（固定镜头视图 = 镜头框）底部安全区。
+    const outputView = outputViewOf(view);
+    for (const state of states) {
+      const instance = instanceById.get(state.id);
+      if (instance !== undefined && instance.text !== undefined && isSubtitleText(instance.text)) {
+        drawSubtitleBox(raster, instance.text, state, outputView, outW, outH);
+      }
+    }
 
     // 普通视图：镜头已经离开默认完整画幅（或选中了镜头）时，在画幅上叠一圈白色虚线取景框。
     const showCameraFrame =
@@ -1313,6 +1204,17 @@ export function ClipStage({
       const instance = instanceById.get(selected.id);
       if (instance !== undefined) {
         const proto = byKind.get(instance.proto);
+        if (instance.text !== undefined && isSubtitleText(instance.text)) {
+          // 字幕是屏幕固定层：只描虚线外框（不可拖动 / 缩放 / 旋转，时间与样式在右栏改）。
+          const r = subtitleScreenRectOf(instance.text, outputView, outW, outH);
+          const pts: ScreenPoint[] = [
+            { x: r.x, y: r.y },
+            { x: r.x + r.w, y: r.y },
+            { x: r.x + r.w, y: r.y + r.h },
+            { x: r.x, y: r.y + r.h },
+          ];
+          for (let i = 0; i < 4; i += 1) dashes(raster, pts[i] as ScreenPoint, pts[(i + 1) % 4] as ScreenPoint, 6, 4);
+        } else {
         const geo = geometryOf(instance);
         if (geo !== null) {
           // 卡片四角是自由拉伸（仍用同款方点）；文字 / 原型角点 = 等比缩放。
@@ -1348,6 +1250,7 @@ export function ClipStage({
               ? selectedBone
               : null;
           drawSelectedBones(raster, proto, selected, view, boneSel);
+        }
         }
       }
     }

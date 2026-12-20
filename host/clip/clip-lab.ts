@@ -10,7 +10,7 @@
 //   - 写操作每次 = 一次提交 = 一步撤销（writer .bak）；失败不写半截状态；
 //   - 读到的数据是契约原值（x/y 是画幅世界像素、关键帧 t 是局部秒、镜头帧 t 是 clip 绝对秒）。
 import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform, TrackKey } from '../../contract/schema/clip-core.ts';
-import type { Project } from '../../contract/schema/project.ts';
+import type { BeatMap, Project } from '../../contract/schema/project.ts';
 import type { CameraPose, CameraView } from '../../runtime/camera.ts';
 import type { WorldBox } from './clip-scale.ts';
 import type { MaterialIssue } from './clip-ops.ts';
@@ -31,6 +31,8 @@ export type ClipLabMutation =
       readonly file?: string;
       readonly changed?: boolean;
       readonly t?: number;
+      /** registerMaterial 成功后的素材 kind。 */
+      readonly kind?: string;
     }
   | { readonly ok: false; readonly error: string };
 
@@ -219,6 +221,14 @@ export interface ClipLab {
   setPlacement(id: string, patch: Partial<CoreTransform>): Promise<ClipLabMutation>;
   setText(id: string, patch: Partial<CoreText>): Promise<ClipLabMutation>;
   setCard(id: string, patch: Partial<CoreCard>): Promise<ClipLabMutation>;
+  /** 改程序化素材实例参数（instance.spec，浅合并；值传 undefined 删键回落素材默认值）。 */
+  setSpec(id: string, patch: Readonly<Record<string, unknown>>): Promise<ClipLabMutation>;
+  /**
+   * 快速注册一份程序化素材（engine:'code'）：先在浏览器里过源码门禁 + 导出校验（draw / inspect / actions），
+   * 通过后 POST /proto/code 写 prototypes/<kind>/{proto.json,code.js} 并登记 project.json，再重读 scene。
+   * 失败不写任何文件。
+   */
+  registerMaterial(input: { readonly kind: string; readonly source: string }): Promise<ClipLabMutation>;
   /** 直接改存在区间（严格校验不越界）；要自动撑长片段用 moveBlock。 */
   setExistence(id: string, patch: ClipLabExistencePatch): Promise<ClipLabMutation>;
   setFade(
@@ -267,6 +277,24 @@ export interface ClipLab {
   setClipTransition(next: ClipCore['transitionIn'] | null): Promise<ClipLabMutation>;
   setProjectOutput(w: number, h: number): Promise<ClipLabMutation>;
   setProjectFps(fps: number): Promise<ClipLabMutation>;
+
+  // ── 项目级节拍（Project.beats，全片全局秒）─────────────────────────────────
+  /** 读当前拍点表（深拷贝）；没有设置过返回 null。 */
+  beatMap(): BeatMap | null;
+  /** 整体写入拍点表（校验后按 at 排序去重）。 */
+  setBeatMap(input: BeatMap): Promise<ClipLabMutation>;
+  /** 只改 BPM，不重排已有拍点。 */
+  setBpm(bpm: number): Promise<ClipLabMutation>;
+  /** 按 BPM 从 0s 起等间隔生成整部片拍点（覆盖现有拍点）；bpm 缺省用 project.beats.bpm 或 120。 */
+  generateBeats(bpm?: number): Promise<ClipLabMutation>;
+  addBeat(at: number): Promise<ClipLabMutation>;
+  moveBeat(from: number, to: number): Promise<ClipLabMutation>;
+  removeBeat(at: number): Promise<ClipLabMutation>;
+  /** 把 at（全局秒）的拍点设为 / 取消「循环拍点」：普通播放在它到同片段下一拍 / 片尾之间循环，逐拍与 PPT 下一步可跳出。 */
+  setBeatLoop(at: number, loop: boolean): Promise<ClipLabMutation>;
+  /** 自动补拍当前打开的片段：按 clip 关键帧显式落拍并把缺口补进拍点表（不删已有拍点；无缺口 changed:false）。 */
+  autoFillClipBeats(): Promise<ClipLabMutation>;
+  clearBeats(): Promise<ClipLabMutation>;
 }
 
 export function exposeClipLab(lab: ClipLab): void {

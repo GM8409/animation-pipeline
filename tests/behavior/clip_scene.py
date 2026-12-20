@@ -18,9 +18,89 @@ ARM_KIND = "arm"
 EMPTY_KIND = "empty"
 TEX_KIND = "tex"
 RIGID_TEX_KIND = "rigidtex"
+CUBE_KIND = "cube3d"
 TEX_FILE = "media/tex/clip_tex.png"
 INTRO_FILE = "clips/intro.json"
 INTRO2_FILE = "clips/intro-2.json"
+
+# 程序化素材夹具：一份自述 spec 默认值 + inspect 字段 + draw 的 3D 旋转方块（现场写进临时工程）。
+# 平台不认识 3D / 旋转，只按 inspect 字段生成右栏控件、把实例 spec 合并后交给 draw。
+CUBE_SOURCE = r'''const AXES = ["Y 轴", "X 轴", "Z 轴"];
+const DIRECTIONS = ["顺时针", "逆时针"];
+const num = (v, fallback) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+const parseHex = (v, fallback) => {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(typeof v === "string" ? v.trim() : "");
+  if (m === null) return fallback;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const shade = (rgb, factor) => {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v * factor)));
+  return `rgb(${c(rgb[0])}, ${c(rgb[1])}, ${c(rgb[2])})`;
+};
+const spin = (v, axis, angle, tilt) => {
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  let x = v.x, y = v.y * ct - v.z * st, z = v.y * st + v.z * ct;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  if (axis === "X 轴") return { x, y: y * c - z * s, z: y * s + z * c };
+  if (axis === "Z 轴") return { x: x * c - y * s, y: x * s + y * c, z };
+  return { x: x * c + z * s, y, z: -x * s + z * c };
+};
+const CORNERS = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+const FACES = [
+  { idx: [4,5,6,7], n: [0,0,1] }, { idx: [1,0,3,2], n: [0,0,-1] },
+  { idx: [5,1,2,6], n: [1,0,0] }, { idx: [0,4,7,3], n: [-1,0,0] },
+  { idx: [7,4,5,6], n: [0,-1,0] }, { idx: [0,1,2,3], n: [0,1,0] },
+];
+export default {
+  spec: { axis: "Y 轴", direction: "顺时针", speed: 90, size: 220, color: "#4da3ff" },
+  inspect: [{
+    id: "cube3d",
+    label: "3D 方块",
+    fields: [
+      { key: "axis", label: "旋转轴", control: "select", valuePath: "spec", options: AXES },
+      { key: "direction", label: "旋转方向", control: "select", valuePath: "spec", options: DIRECTIONS },
+      { key: "speed", label: "旋转速度（°/s）", control: "number", valuePath: "spec", min: 0, max: 720, step: 15 },
+      { key: "size", label: "边长", control: "number", valuePath: "spec", min: 60, max: 400, step: 10, unit: "px" },
+      { key: "color", label: "颜色", control: "color", valuePath: "spec" },
+    ],
+  }],
+  measure(_box, spec) {
+    const side = Math.max(40, num(spec.size, 220));
+    return { x: -side / 2, y: -side / 2, w: side, h: side };
+  },
+  draw(raster, _box, spec, ctx) {
+    const axis = AXES.includes(spec.axis) ? spec.axis : "Y 轴";
+    const sign = spec.direction === "逆时针" ? -1 : 1;
+    const side = Math.max(40, num(spec.size, 220));
+    const time = ctx !== undefined && Number.isFinite(ctx.time) ? ctx.time : 0;
+    const angle = (sign * num(spec.speed, 90) * time * Math.PI) / 180;
+    const tilt = 0.46, half = side / 2, dist = side * 4;
+    const points = CORNERS.map(([cx, cy, cz]) => {
+      const p = spin({ x: cx * half, y: cy * half, z: cz * half }, axis, angle, tilt);
+      const f = dist / Math.max(dist * 0.25, dist - p.z);
+      return { x: p.x * f, y: p.y * f, z: p.z };
+    });
+    const faces = FACES.map((face) => {
+      const rn = spin({ x: face.n[0], y: face.n[1], z: face.n[2] }, axis, angle, tilt);
+      const depth = face.idx.reduce((sum, i) => sum + points[i].z, 0) / face.idx.length;
+      return { pts: face.idx.map((i) => points[i]), depth, lit: Math.max(0, rn.x * 0.35 + rn.y * 0.55 + rn.z * 0.76) };
+    }).sort((a, b) => a.depth - b.depth);
+    const base = parseHex(spec.color, [77, 163, 255]);
+    for (const face of faces) {
+      const d = face.pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ");
+      raster.path(`${d} Z`, {
+        fill: shade(base, 0.42 + face.lit * 0.64),
+        stroke: "rgba(232,244,255,0.88)",
+        lineWidth: Math.max(1.2, side * 0.008),
+      });
+    }
+  },
+};
+'''
 
 
 def _rect(x: float, y: float, w: float, h: float):
@@ -142,6 +222,16 @@ def rigid_tex_proto(kind: str = RIGID_TEX_KIND) -> dict:
     }
 
 
+def cube_proto(kind: str = CUBE_KIND) -> dict:
+    """程序化素材原型（engine:'code'）：参数默认值在其 code.js 的 spec，这里只登记文件。"""
+    return {
+        "kind": kind,
+        "engine": "code",
+        "file": f"prototypes/{kind}/code.js",
+        "spec": {},
+    }
+
+
 def _write_tex_png(path: Path) -> None:
     from PIL import Image, ImageDraw
 
@@ -168,6 +258,7 @@ def write_clip_project(proj: Path) -> None:
     (proj / "prototypes" / EMPTY_KIND).mkdir(parents=True, exist_ok=True)
     (proj / "prototypes" / TEX_KIND).mkdir(parents=True, exist_ok=True)
     (proj / "prototypes" / RIGID_TEX_KIND).mkdir(parents=True, exist_ok=True)
+    (proj / "prototypes" / CUBE_KIND).mkdir(parents=True, exist_ok=True)
     (proj / "clips").mkdir(parents=True, exist_ok=True)
     project = {
         "version": 1,
@@ -184,6 +275,7 @@ def write_clip_project(proj: Path) -> None:
             f"prototypes/{EMPTY_KIND}/proto.json",
             f"prototypes/{TEX_KIND}/proto.json",
             f"prototypes/{RIGID_TEX_KIND}/proto.json",
+            f"prototypes/{CUBE_KIND}/proto.json",
         ],
     }
     (proj / "project.json").write_text(json.dumps(project, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -199,6 +291,10 @@ def write_clip_project(proj: Path) -> None:
     (proj / "prototypes" / RIGID_TEX_KIND / "proto.json").write_text(
         json.dumps(rigid_tex_proto(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    (proj / "prototypes" / CUBE_KIND / "proto.json").write_text(
+        json.dumps(cube_proto(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    (proj / "prototypes" / CUBE_KIND / "code.js").write_text(CUBE_SOURCE, encoding="utf-8")
     _write_tex_png(proj / TEX_FILE)
     for cid, rel in (("intro", INTRO_FILE), ("intro-2", INTRO2_FILE)):
         clip = {"id": cid, "duration": 5, "exit": {"kind": "cut"}, "instances": []}

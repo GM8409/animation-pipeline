@@ -1,60 +1,66 @@
-// B3d · 路径面板：一套控件四种模式（打开 / 新建 / 出片 / 另存）
+// 工程选择 modal：仿文件资源管理器的左右分区。
 //
-// 为什么不是四个弹窗：**这里只有一个控件**——"在服务器上选一个目录"。四种模式的区别
-// 只是"选定之后做什么"，做成四套就是四份列目录、四份面包屑、四份错误显示。
-//
-// 它只在两种时刻出现：启动时没有工程，或用户点"工程"菜单（d 段只接前一种）。
-// **不做遮罩**：没有工程时本来也没有画面可挡。
-//
-// 2026-12-14 拆块：会话（状态与四个动作）搬 `hooks/useProjectModal.ts`，纯判定搬
-// `modal/project-modal-model.ts`，模式页签搬 `modal/ModeTabs.tsx`、上一级/面包屑搬 `modal/PathRow.tsx`；
-// 本文件只剩摆块。
+// 左：位置（最近 / 默认工程 / 此电脑）；右：对应目录树 / 最近列表 + 当前目录动作。
+// 同一套控件服务打开 / 新建 / 另存：模式只决定“选定之后做什么”，列目录与路径导航共用。
+// 具体摆块在 modal/ProjectModalHead.tsx 与 modal/ProjectModalBody.tsx；这里只管挂载与接线。
+import { useEffect, useState } from 'react';
 import { useProjectModal } from './hooks/useProjectModal.ts';
 import { joinPath } from './hooks/useListing.ts';
-import { DirList } from './modal/DirList.tsx';
-import { Actions } from './modal/Actions.tsx';
-import { ModeTabs } from './modal/ModeTabs.tsx';
-import { PathRow } from './modal/PathRow.tsx';
+import { readRecentProjects } from '../recent-projects.ts';
+import { ProjectModalHead } from './modal/ProjectModalHead.tsx';
+import { ProjectModalBody } from './modal/ProjectModalBody.tsx';
+import type { ExplorerSection } from './modal/ExplorerNav.tsx';
 import type { ProjectModalProps } from './modal/project-modal-model.ts';
 
-export function ProjectModal({ root, onOpen, initialMode = 'open' }: ProjectModalProps) {
+export function ProjectModal({ root, onOpen, initialMode = 'open', onClose }: ProjectModalProps) {
   const panel = useProjectModal({ root, onOpen, initialMode });
+  const [section, setSection] = useState<ExplorerSection>('default');
+  const [recent] = useState(readRecentProjects);
+  const listing = panel.listing;
+
+  useEffect(() => {
+    if (onClose === undefined) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onClose();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const openName = (name: string): void => {
+    if (listing !== null) panel.open(joinPath(listing.path, name));
+  };
+  const enterName = (name: string): void => {
+    if (listing !== null) panel.enter(joinPath(listing.path, name));
+  };
+
   return (
-    <section data-testid="project-modal" data-mode={panel.mode} style={{ maxWidth: 560, margin: '24px auto', padding: 12 }}>
-      <ModeTabs mode={panel.mode} onSwitch={panel.switchMode} />
-      <PathRow listing={panel.listing} loading={panel.loading} onEnter={panel.enter} />
-      <div style={{ maxHeight: 240, overflow: 'auto', border: '1px solid var(--line)', padding: 4 }}>
-        <DirList
-          entries={panel.listing?.entries ?? []}
-          isOpen={panel.mode === 'open'}
-          onEnter={(name) => {
-            if (panel.listing !== null) panel.enter(joinPath(panel.listing.path, name));
-          }}
-          onOpen={(name) => {
-            if (panel.listing !== null) panel.open(joinPath(panel.listing.path, name));
-          }}
+    <div
+      className="project-modal-backdrop"
+      data-testid="project-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && onClose !== undefined) onClose();
+      }}
+    >
+      <section
+        className="project-modal"
+        data-testid="project-modal"
+        data-mode={panel.mode}
+        data-section={section}
+        role="dialog"
+        aria-modal="true"
+        aria-label="工程"
+      >
+        <ProjectModalHead mode={panel.mode} onSwitch={panel.switchMode} onClose={onClose} />
+        <ProjectModalBody
+          panel={panel}
+          section={section}
+          recent={recent}
+          onSection={setSection}
+          onEnterName={enterName}
+          onOpenName={openName}
         />
-      </div>
-      <div style={{ marginTop: 8 }}>
-        <Actions
-          mode={panel.mode}
-          isProject={panel.listing?.isProject ?? false}
-          canInit={panel.listing?.canInit ?? false}
-          title={panel.title}
-          out={panel.out}
-          busy={panel.busy}
-          onTitle={panel.setTitle}
-          onOut={panel.setOut}
-          onOpenHere={panel.onOpenHere}
-          onInitHere={panel.onInitHere}
-          onExport={panel.onExport}
-        />
-      </div>
-      {panel.shown === null ? null : (
-        <p data-testid="modal-error" style={{ color: 'var(--danger)', marginTop: 8 }}>
-          {panel.shown}
-        </p>
-      )}
-    </section>
+      </section>
+    </div>
   );
 }

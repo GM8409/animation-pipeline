@@ -56,6 +56,8 @@ export type PaintLayersProps = {
   readonly mode: string;
   readonly pull: string | null;
   readonly onPull: (layer: string) => void;
+  /** 图层面板顶部的「‹ 素材」返回素材清单（单侧栏 drill-down 的返回动作）。 */
+  readonly onBack?: () => void;
 };
 
 export type LayerRowProps = {

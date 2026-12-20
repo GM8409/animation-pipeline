@@ -13,7 +13,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ClipCore, ClipInstance } from '../../contract/schema/clip-core.ts';
 import { CoreEditError, moveCoreCameraKey } from '../app/core-edit.ts';
-import { dragExistenceLeft, dragExistenceMove, dragExistenceRight, dragKeyTarget, dragKeyTo, snapKeyTime } from './clip-drag.ts';
+import { nearestBeat } from '../../runtime/beat.ts';
+import type { BeatLoopRange } from '../../runtime/beat.ts';
+import {
+  KEY_SNAP_PX,
+  dragExistenceLeft,
+  dragExistenceMove,
+  dragExistenceRight,
+  dragKeyTarget,
+  dragKeyTo,
+  snapKeyTime,
+} from './clip-drag.ts';
 import { clamp, tOf, tickStepFor, ticksOf, xOf } from './clip-scale.ts';
 import { assignLane, ensureExplicitLanes, laneDropConflict, resolveLanes } from './clip-lanes.ts';
 import { nearestRowBandIndex } from './clip-z.ts';
@@ -48,6 +58,14 @@ export interface ClipTimelineProps {
   readonly cameraPendingT?: number | null;
   readonly onSelectCamera: () => void;
   readonly onSelectCameraKey: (t: number | null) => void;
+  /** 本段 clip 内的项目拍点（clip 绝对秒）；用于标尺刻度、参考线与拖动吸附。 */
+  readonly beatTimes?: readonly number[];
+  /** 本段 clip 内的循环拍点（clip 绝对秒）：标尺上以循环环标记区分。 */
+  readonly loopBeatTimes?: readonly number[];
+  /** 本段 clip 内的循环区间：标尺底部高亮显示。 */
+  readonly loopRanges?: readonly BeatLoopRange[];
+  /** 把当前选中的关键帧 / 镜头帧一键对齐到最近拍点。 */
+  readonly onAlignBeat?: () => void;
 }
 
 interface DragState {
@@ -139,6 +157,10 @@ export function ClipTimeline({
   cameraPendingT = null,
   onSelectCamera,
   onSelectCameraKey,
+  beatTimes = [],
+  loopBeatTimes = [],
+  loopRanges = [],
+  onAlignBeat,
 }: ClipTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -310,7 +332,8 @@ export function ClipTimeline({
     if (drag.kind === 'move') {
       if (Math.abs(dxPx) > CLICK_SLOP) {
         try {
-          const next = dragExistenceMove(drag.last ?? drag.startClip, drag.orig, dxPx / drag.pps);
+          const snap = beatTimes.length > 0 ? { beats: beatTimes, pps: drag.pps } : undefined;
+          const next = dragExistenceMove(drag.last ?? drag.startClip, drag.orig, dxPx / drag.pps, snap);
           drag.last = next;
           setDragHint(null);
           onPreview(next);
@@ -359,13 +382,14 @@ export function ClipTimeline({
     const base = drag.last ?? drag.startClip;
     try {
       let next: ClipCore;
+      const snap = beatTimes.length > 0 ? { beats: beatTimes, pps: drag.pps } : undefined;
       if (drag.kind === 'left') {
-        next = dragExistenceLeft(base, orig, dt);
+        next = dragExistenceLeft(base, orig, dt, snap);
       } else if (drag.kind === 'right') {
-        next = dragExistenceRight(base, orig, dt);
+        next = dragExistenceRight(base, orig, dt, snap);
       } else {
         if (drag.keyNow === undefined || drag.keyFrom === undefined) return;
-        const to = dragKeyTarget(base, orig, drag.keyFrom, dt, drag.pps, drag.tickStep);
+        const to = dragKeyTarget(base, orig, drag.keyFrom, dt, drag.pps, drag.tickStep, KEY_SNAP_PX, beatTimes);
         if (Math.abs(to - drag.keyNow) < 1e-6) return;
         next = dragKeyTo(base, drag.id, drag.keyNow, to);
         drag.keyNow = to;
@@ -522,7 +546,7 @@ export function ClipTimeline({
     dragRef.current = drag;
   };
 
-  const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+  const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
   const onCamKeyDown = (event: ReactPointerEvent<HTMLButtonElement>, keyT: number): void => {
     if (event.button !== 0) return;
@@ -552,8 +576,8 @@ export function ClipTimeline({
         drag.moved = true;
       }
       const base = drag.last ?? drag.startClip;
-      const raw = clamp(round3(drag.keyFrom + dx / drag.pps), 0, base.duration);
-      const targets = ticksOf(base.duration, drag.tickStep);
+      const raw = clamp(round4(drag.keyFrom + dx / drag.pps), 0, base.duration);
+      const targets = [...ticksOf(base.duration, drag.tickStep), ...beatTimes];
       const to = snapKeyTime(raw, targets, drag.pps);
       if (Math.abs(to - drag.keyNow) <= 1e-6) return;
       try {
@@ -607,6 +631,34 @@ export function ClipTimeline({
   const width = xOf(clip.duration, pps) + 16;
   const cameraKeys = clip.camera?.keys?.map((key) => key.t) ?? [];
   const layout = resolveLanes(clip);
+  const selectedInstance = selectedId === null ? undefined : clip.instances.find((item) => item.id === selectedId);
+  const selectedAbs =
+    cameraSelected && selectedCameraKey !== null
+      ? selectedCameraKey
+      : selectedInstance !== undefined && selectedKey !== null
+        ? selectedInstance.existence.at + selectedKey
+        : null;
+  const alignBeats =
+    selectedAbs === null
+      ? []
+      : cameraSelected || selectedInstance === undefined
+        ? beatTimes
+        : beatTimes.filter(
+            (beat) =>
+              beat >= selectedInstance.existence.at - 1e-6 &&
+              beat <= selectedInstance.existence.at + selectedInstance.existence.dur + 1e-6,
+          );
+  const near = selectedAbs === null ? null : nearestBeat(selectedAbs, alignBeats);
+  const beatAligned = near !== null && Math.abs(near.delta) <= 0.005;
+  const beatStatus =
+    near !== null
+      ? beatAligned
+        ? `拍点 ${near.beat.toFixed(2)}s ✓`
+        : `距拍点 ${near.delta > 0 ? '+' : ''}${near.delta.toFixed(2)}s`
+      : beatTimes.length > 0 && selectedAbs !== null
+        ? '本段无拍点'
+        : null;
+  const alignDisabled = onAlignBeat === undefined || near === null || Math.abs(near.delta) <= 1e-4;
 
   return (
     <div className="clip-tl" data-testid="clip-timeline">
@@ -638,6 +690,7 @@ export function ClipTimeline({
             data-testid="clip-auto-key"
             checked={autoKey}
             onChange={(event) => onToggleAutoKey(event.target.checked)}
+            onClick={(event) => event.currentTarget.blur()}
           />
           <span>自动落帧</span>
         </label>
@@ -650,6 +703,29 @@ export function ClipTimeline({
           onClick={onPinKey}
         >
           {pinLabel}
+        </button>
+        {beatStatus !== null ? (
+          <span
+            className={`clip-tl-beat-status${beatAligned ? ' on' : ''}`}
+            data-testid="clip-beat-status"
+            title="选中的关键帧 / 镜头帧距最近项目拍点的偏差（有拍点时拖关键帧、存在块边缘与镜头帧会在 6px 内吸附）"
+          >
+            {beatStatus}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="clip-tl-beat-align"
+          data-testid="clip-align-beat"
+          disabled={alignDisabled}
+          title={
+            near !== null && selectedAbs !== null
+              ? `把选中的${cameraSelected ? '镜头帧' : '关键帧'}从 ${selectedAbs.toFixed(3)}s 对齐到拍点 ${near.beat.toFixed(3)}s`
+              : '先选中关键帧或镜头帧，且当前片段 / 实例范围内有项目拍点'
+          }
+          onClick={onAlignBeat}
+        >
+          对齐拍点
         </button>
         <span className="clip-tl-zoom">
           <button type="button" title="缩小（Ctrl+滚轮）" onClick={() => applyPps(pps / 1.4)}>
@@ -675,18 +751,59 @@ export function ClipTimeline({
       <div className="clip-tl-scroll" ref={scrollRef}>
         <div className="clip-tl-content" ref={contentRef} style={{ width }}>
           <div
-            className="clip-tl-ruler"
+            className={`clip-tl-ruler${beatTimes.length > 0 ? ' has-beats' : ''}`}
             onPointerDown={onSeekDown}
             onPointerMove={onSeekMove}
             onPointerUp={onSeekUp}
             onPointerCancel={onSeekUp}
           >
+            {loopRanges.map((range) => (
+              <span
+                key={`loop-range-${range.start}-${range.end}`}
+                className="clip-tl-loop-range"
+                data-testid="clip-tl-loop-range"
+                data-start={range.start}
+                data-end={range.end}
+                style={{
+                  left: xOf(range.start, pps),
+                  width: Math.max(0, xOf(range.end, pps) - xOf(range.start, pps)),
+                }}
+                title={`循环区间 ${range.start.toFixed(3)}–${range.end.toFixed(3)}s（循环拍点起，到同段下一拍 / 片尾）`}
+              />
+            ))}
             {ticks.map((tick) => (
               <span className="clip-tl-tick" key={tick} style={{ left: xOf(tick, pps) }}>
                 {tick % 1 === 0 ? `${tick}s` : `${tick}`}
               </span>
             ))}
+            {beatTimes.map((beat) => {
+              const isLoop = loopBeatTimes.some((time) => Math.abs(time - beat) <= 1e-4);
+              return (
+                <span
+                  key={`beat-mark-${beat}`}
+                  className={`clip-tl-beat-mark${isLoop ? ' is-loop' : ''}`}
+                  data-testid="clip-tl-beat-mark"
+                  data-beat-t={beat}
+                  data-loop={isLoop ? '1' : undefined}
+                  style={{ left: xOf(beat, pps) }}
+                  title={`${isLoop ? '循环拍点' : '项目拍点'} ${beat.toFixed(3)}s（点它定位播放头；拖关键帧 / 块边缘 / 镜头帧会在 6px 内吸附）`}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onSeek(beat);
+                  }}
+                />
+              );
+            })}
           </div>
+          {beatTimes.length > 0 ? (
+            <div className="clip-tl-beat-guides" aria-hidden="true">
+              {beatTimes.map((beat) => (
+                <span key={`beat-guide-${beat}`} style={{ left: xOf(beat, pps) }} />
+              ))}
+            </div>
+          ) : null}
           <div
             className={`clip-tl-cam-lane${cameraSelected ? ' on' : ''}${cameraKeys.length === 0 ? ' empty' : ''}${
               cameraKeys.length > 0 && Math.abs((cameraKeys[0] as number) - 0) <= 0.02 ? ' key-at-zero' : ''

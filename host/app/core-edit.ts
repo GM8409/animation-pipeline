@@ -165,6 +165,54 @@ export function patchCorePose(input: ClipCore, instanceId: string, patch: Readon
 }
 
 /**
+ * 改程序化素材实例的参数（`instance.spec`，静态构造参数，不涉及关键帧）。
+ *
+ * 只给要改的键；值必须是纯数据（null / 布尔 / 有限数 / 字符串 / 数组 / 朴素对象）。
+ * 不要的键传 `undefined` 会从 spec 里删掉，回落到素材默认值。
+ */
+export function patchCoreSpec(input: ClipCore, instanceId: string, patch: Readonly<Record<string, unknown>>): ClipCore {
+  const instance = findInstance(input, instanceId);
+  const next: Record<string, unknown> = { ...(instance.spec ?? {}) };
+  let changed = false;
+  const check = (value: unknown, at: string, seen: Set<object>): void => {
+    if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) throw new CoreEditError(`${at} 必须是有限数`);
+      return;
+    }
+    if (typeof value !== 'object') throw new CoreEditError(`${at} 只能是纯数据（字符串 / 数字 / 布尔 / 数组 / 对象）`);
+    const obj = value as object;
+    if (seen.has(obj)) throw new CoreEditError(`${at} 不能循环引用`);
+    seen.add(obj);
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => check(item, `${at}[${index}]`, seen));
+    } else {
+      const proto = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) throw new CoreEditError(`${at} 必须是朴素对象`);
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) check(item, `${at}.${key}`, seen);
+    }
+    seen.delete(obj);
+  };
+  for (const [key, value] of Object.entries(patch)) {
+    if (key.length === 0) throw new CoreEditError('参数键不能为空');
+    if (value === undefined) {
+      if (Object.prototype.hasOwnProperty.call(next, key)) {
+        delete next[key];
+        changed = true;
+      }
+      continue;
+    }
+    check(value, `spec.${key}`, new Set());
+    next[key] = value;
+    changed = true;
+  }
+  if (!changed) return input;
+  const { spec: _drop, ...rest } = instance;
+  if (Object.keys(next).length === 0) return replaceInstance(input, rest);
+  return replaceInstance(input, { ...rest, spec: next });
+}
+
+/**
  * 改实例的静态基础姿态（`placement`）：只给要改的通道；不创建也不改动任何关键帧轨道。
  *
  * 用于「这个实例一个关键帧都还没有」时的自由变换：没有键帧轨道可写，改动直接落在出生布局上，
@@ -220,7 +268,21 @@ export function patchCoreCard(input: ClipCore, instanceId: string, patch: Partia
   for (const [key, value] of Object.entries(patch)) {
     if (typeof value === 'number') finite(value, `card.${key}`);
   }
-  const parsed = CoreCardSchema.safeParse({ ...instance.card, ...patch });
+  // fillOpacity 是新口径；旧调用方传 fillTransparent 时折算成 0/1 并清掉旧字段，避免两个来源打架。
+  const base: Partial<CoreCard> = { ...instance.card };
+  const normalized: Partial<CoreCard> = { ...patch };
+  if ('fillOpacity' in patch) {
+    delete base.fillTransparent;
+  } else if ('fillTransparent' in patch) {
+    if (patch.fillTransparent !== undefined) normalized.fillOpacity = patch.fillTransparent ? 0 : 1;
+    delete normalized.fillTransparent;
+    delete base.fillTransparent;
+  }
+  // 滑块是整数百分比，1 - pct/100 会带浮点尾数；落盘前收成 4 位小数。
+  if (normalized.fillOpacity !== undefined) {
+    normalized.fillOpacity = Math.round(normalized.fillOpacity * 10000) / 10000;
+  }
+  const parsed = CoreCardSchema.safeParse({ ...base, ...normalized });
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     throw new CoreEditError(first ? `${first.path.join('.') || 'card'}：${first.message}` : '卡片属性不合法');

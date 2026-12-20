@@ -1,6 +1,7 @@
 // 文档层路由：从这里开始才需要"当前工程根"（server.mjs 完成 resolveRootWithin 之后才进来）。
 // `?root=` 是给 `<img src>` 用的：标签发不出请求头，参考图只能走查询串（头优先）；资产进出走 routes-asset.mjs。
 import { createProto, exportFilm } from './projectops.mjs';
+import { createCodeProto } from './proto-code.mjs';
 import { duplicateProto, renameProto, deleteProto } from './proto-ops.mjs';
 import { readDoc, readProject } from './read.mjs';
 import { WriteError, undo, writeDoc } from './write.mjs';
@@ -18,6 +19,13 @@ export async function matchDocRoute(req, url, { res, root, fsRoot }) {
   if (req.method === 'GET' && url.pathname === '/doc') {
     const file = url.searchParams.get('file') ?? '';
     send(res, 200, { ok: true, ...(await readDoc(root, file)) });
+    return true;
+  }
+
+  // 程序化素材快速注册：一次写完 code.js + proto.json 并登记进 project.json。
+  if (req.method === 'POST' && url.pathname === '/proto/code') {
+    const body = await readBody(req);
+    send(res, 200, await createCodeProto(root, { kind: body.kind, source: body.source }));
     return true;
   }
 

@@ -20,8 +20,23 @@ export type InspectorControl =
   | 'boneAngle'
   | 'anchor';
 
+export const INSPECTOR_CONTROLS: readonly InspectorControl[] = [
+  'readonly',
+  'number',
+  'text',
+  'textarea',
+  'select',
+  'color',
+  'toggle',
+  'media',
+  'boneAngle',
+  'anchor',
+];
+
 /** 字段的值从哪来：实例 spec、实例 content，还是 t 时刻的只读状态。 */
 export type InspectorValuePath = 'spec' | 'content' | 'state';
+
+export const INSPECTOR_VALUE_PATHS: readonly InspectorValuePath[] = ['spec', 'content', 'state'];
 
 export interface InspectorField {
   /** spec / content 里的键；state 字段用于只读诊断。 */
@@ -34,6 +49,8 @@ export interface InspectorField {
   readonly max?: number;
   readonly step?: number;
   readonly options?: readonly string[];
+  /** 素材声明的默认值（例如 code.js 的 spec 默认值表）；实例 spec 没写这个键时面板显示它。 */
+  readonly default?: unknown;
   /** 只读字段仍会显示；不要用 disabled 冒充“没有这个字段”。 */
   readonly readOnly?: boolean;
   /** true = 编辑时落 behavior，不落 spec；只对 number 等可动画字段有意义。 */

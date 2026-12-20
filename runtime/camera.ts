@@ -13,6 +13,12 @@ import { clamp01, eased, lerp } from './time.ts';
 export const CAMERA_MIN_ZOOM = 0.05;
 export const CAMERA_MAX_ZOOM = 40;
 
+/** 镜头求值只依赖输出宽高（Project 天然满足；纯函数测试可只传 { output }）。 */
+export type CameraOutput = Pick<Project, 'output'>;
+
+/** 没有工程上下文时的兜底输出画幅（单测 / runtime 直接调用用）。 */
+export const DEFAULT_CAMERA_OUTPUT: CameraOutput = { output: { w: 1920, h: 1080 } };
+
 export interface CameraPose {
   readonly cx: number;
   readonly cy: number;
@@ -31,12 +37,40 @@ export const clampCameraZoom = (zoom: number): number =>
   Math.min(CAMERA_MAX_ZOOM, Math.max(CAMERA_MIN_ZOOM, zoom));
 
 /** 没有显式 camera 时：整段看完整画幅。 */
-export function defaultCameraPose(project: Project): CameraPose {
+export function defaultCameraPose(project: CameraOutput): CameraPose {
   return { cx: project.output.w / 2, cy: project.output.h / 2, zoom: 1 };
 }
 
+/** 完整输出画幅的取景矩形（等价默认机位；没有 camera 时用它兜底）。 */
+export function fullFrameCamera(project: CameraOutput): CameraView {
+  const { w, h } = project.output;
+  return { cx: w / 2, cy: h / 2, zoom: 1, x: 0, y: 0, w, h };
+}
+
+/** 两套镜头取景之间按进度插值（morph / reveal 转场用）；缺一边时取另一边。 */
+export function lerpCameraView(
+  from: CameraView | undefined,
+  to: CameraView | undefined,
+  p: number,
+  fallback: CameraOutput,
+): CameraView {
+  const a = from ?? fullFrameCamera(fallback);
+  const b = to ?? fullFrameCamera(fallback);
+  if (p <= 0) return a;
+  if (p >= 1) return b;
+  const outW = a.w * a.zoom;
+  const outH = a.h * a.zoom;
+  const k = Math.min(Math.max(p, 0), 1);
+  const zoom = a.zoom + (b.zoom - a.zoom) * k;
+  const cx = a.cx + (b.cx - a.cx) * k;
+  const cy = a.cy + (b.cy - a.cy) * k;
+  const w = outW / zoom;
+  const h = outH / zoom;
+  return { cx, cy, zoom, x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
 /** 静态机位（不读关键帧）。 */
-export function cameraBasePose(clip: ClipCore, project: Project): CameraPose {
+export function cameraBasePose(clip: ClipCore, project: CameraOutput): CameraPose {
   const camera = clip.camera;
   if (camera === undefined) return defaultCameraPose(project);
   return { cx: camera.cx, cy: camera.cy, zoom: camera.zoom };
@@ -83,7 +117,7 @@ const samplePose = (keys: readonly CoreCameraKey[], fallback: CameraPose, t: num
 };
 
 /** 这一刻的有效机位；override 用于「未落镜头帧」的预览。 */
-export function cameraPoseAt(clip: ClipCore, project: Project, t: number, override?: CameraPose | null): CameraPose {
+export function cameraPoseAt(clip: ClipCore, project: CameraOutput, t: number, override?: CameraPose | null): CameraPose {
   if (override !== undefined && override !== null) {
     return { cx: override.cx, cy: override.cy, zoom: override.zoom };
   }
@@ -94,7 +128,7 @@ export function cameraPoseAt(clip: ClipCore, project: Project, t: number, overri
 }
 
 /** 这一刻镜头的世界取景矩形。 */
-export function cameraAt(clip: ClipCore, project: Project, t: number, override?: CameraPose | null): CameraView {
+export function cameraAt(clip: ClipCore, project: CameraOutput, t: number, override?: CameraPose | null): CameraView {
   const pose = cameraPoseAt(clip, project, t, override);
   const w = project.output.w / pose.zoom;
   const h = project.output.h / pose.zoom;
@@ -102,7 +136,7 @@ export function cameraAt(clip: ClipCore, project: Project, t: number, override?:
 }
 
 /** 镜头是否已经离开「整段看完整画幅」的默认状态（决定画布上要不要画取景框，避免无谓视觉噪音）。 */
-export function cameraActive(clip: ClipCore, project: Project): boolean {
+export function cameraActive(clip: ClipCore, project: CameraOutput): boolean {
   const camera = clip.camera;
   if (camera === undefined) return false;
   if (camera.keys !== undefined && camera.keys.length > 0) return true;

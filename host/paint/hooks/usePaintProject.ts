@@ -1,7 +1,6 @@
-// 绘画台的素材动作：新建 / 复制 / 重命名 / 删除 / 换工程根。
+// 绘画区的素材动作：新建 / 复制 / 重命名 / 删除。
 //
-// 从 `PaintShell.tsx` 切出来只为把 `usePaintState` 压回 80 行硬线；这里只管
-// "做完选中它 / 换根后关掉选择框"，取数与画布仍归 `PaintShell`。
+// 从 `PaintShell.tsx` 切出来只为把 `usePaintState` 压回 80 行硬线；工程级动作已上移顶栏 dock。
 //
 // M4-01～03 的命名对齐 draw 的**行为**：draw 的"工程"是一个角色，所以它的
 // duplicate/delete/rename project 到这里是**素材**的复制/删除/重命名（目录 + 登记表），
@@ -19,7 +18,6 @@ export function usePaintProject(
   setBone: (bone: string | null) => void,
   pickPart: (part: string | null) => void,
   setMode: (mode: 'object') => void,
-  setPicker: (picker: 'open' | 'new' | null) => void,
   notify: (text: string) => void,
 ) {
   /** 换素材后把"骨 / 选中 / 模式"一起归零（与点列表同一套）。 */
@@ -35,10 +33,6 @@ export function usePaintProject(
       if (made !== null) pick(made);
       return made;
     });
-  const openProject = (next: string): void => {
-    sceneStore.set((prev) => ({ ...prev, root: next }));
-    setPicker(null);
-  };
 
   /** 一条素材命令 + 整份重读；返回给人看的一句话（失败也返回）。取数在 `sceneCommand`。 */
   const run = async (route: string, body: Record<string, unknown>, what: string): Promise<{ readonly kind: string | null; readonly text: string }> => {
@@ -76,5 +70,5 @@ export function usePaintProject(
       pick(left[0] ?? null);
     });
   };
-  return { newProto, openProject, duplicateProto, renameProto, deleteProto };
+  return { newProto, duplicateProto, renameProto, deleteProto };
 }

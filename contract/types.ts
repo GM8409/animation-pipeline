@@ -90,6 +90,8 @@ export interface InstanceView {
   readonly depth: number;
   readonly z: number;
   readonly spec: Readonly<Record<string, unknown>>;
+  /** 程序化素材的实例局部秒数（相对存在起点，确定性输入）。普通几何实例不读它。 */
+  readonly time?: number;
 }
 
 /**
@@ -110,12 +112,17 @@ export interface Raster {
   alpha(value: number): void;
   /** 填充矩形（当前坐标系），`radius` > 0 时四角圆角；只给程序化/文本/媒体用，几何实例走 `mesh`。 */
   rect(x: number, y: number, w: number, h: number, color: string, radius?: number): void;
+  /** 把后续绘制裁切到圆内（当前坐标系；配合 save / restore 使用）；可选，记录器不实现且没触发时不受影响。 */
+  clipCircle?(cx: number, cy: number, r: number): void;
+  /** 把后续绘制裁切到矩形内（当前坐标系；配合 save / restore 使用）；可选，未实现时不裁切。 */
+  clipRect?(x: number, y: number, w: number, h: number): void;
   /**
    * 填充/描一条 SVG path（当前坐标系）。
    * `lineWidth` 是当前坐标系单位（手绘笔迹等世界量）；`lineWidthPx` 是屏幕 CSS 像素线宽，
    * 由适配器按当前变换反算，不随世界/相机缩放放大（几何样式描边走这一条）。
+   * `dash` 是当前坐标系单位的虚线节距 [实线, 间隔]；缺省/空数组 = 实线。
    */
-  path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number; lineWidthPx?: number }): void;
+  path(d: string, paint: { fill?: string; stroke?: string; lineWidth?: number; lineWidthPx?: number; dash?: readonly number[] }): void;
   /**
    * 几何实例的 mesh：点集 + 面（可带洞）+ 不闭合线。
    * 面按 `evenodd` 填充；`stroke` 有值才描边。`lineWidth` 是当前坐标系单位，

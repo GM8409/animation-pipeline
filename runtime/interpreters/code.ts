@@ -9,22 +9,30 @@
 // 文件怎么来由外部给一个 `CodeLoader`——dev 是动态 `import()`，产物期内联（H5），
 // 两条路喂进同一个校验函数，所以不会出现"dev 版实现"和"产物版实现"两份。
 //
-// `draw` **不收 `t`**（口径变更，见 change.log #012）：给了 t，素材就能自己随时间变形，
-// 而那条通道不对应任何属性组——`writes` 判不到、`measure` 也对不上。
-// 随时间变的东西一律走行为（`pose:<骨>` 写 structure、`move` 写 position）。
+// 程序化素材的 `draw` 可以读实例局部秒 `ctx.time`（确定性输入，用于素材内部循环动画），
+// 但实例的基础变换 / 骨架姿态仍由剪辑区轨道求值，素材只负责自身内部表现。
 import type { Box, Material, Raster } from '../../contract/types.ts';
 import { ATTR_GROUPS, GENERAL_VERBS } from '../../contract/types.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { recordOf } from '../../contract/schema/params.ts';
+import { INSPECTOR_CONTROLS, INSPECTOR_VALUE_PATHS } from '../../contract/inspector.ts';
+import type { InspectorField, InspectorGroup } from '../../contract/inspector.ts';
 import round4 from '../round.ts';
 import { DEG } from '../angle.ts';
+
+/** 传给 `code.js` 的 draw 的上下文：时刻是实例局部秒（相对存在起点），确定性。 */
+export interface CodeDrawContext {
+  readonly time: number;
+}
 
 /** 一份 `code.js` 的默认导出。`spec` 是参数**默认值**，实例覆盖是浅合并（D8）。 */
 export interface CodeExport {
   readonly spec?: Readonly<Record<string, unknown>>;
-  readonly draw: (raster: Raster, box: Box, spec: Record<string, unknown>) => void;
+  readonly draw: (raster: Raster, box: Box, spec: Record<string, unknown>, ctx?: CodeDrawContext) => void;
   readonly measure?: (box: Box, spec: Record<string, unknown>) => Box;
   readonly actions?: readonly CodeAction[];
+  /** 素材自述的实例参数面板字段（纯数据，不返回 UI）；默认值自动取 `spec`。 */
+  readonly inspect?: readonly InspectorGroup[];
 }
 
 export interface CodeAction {
@@ -42,8 +50,98 @@ export interface CodeFile {
 /** 按工程相对路径取一份代码。dev 用动态 import；产物期内联后由编译器提供。 */
 export type CodeLoader = (file: string, kind: string) => Promise<CodeFile>;
 
-const EXPORT_KEYS = new Set(['spec', 'draw', 'measure', 'actions']);
+const EXPORT_KEYS = new Set(['spec', 'draw', 'measure', 'actions', 'inspect']);
 const ACTION_KEYS = new Set(['name', 'writes', 'params']);
+const GROUP_KEYS = new Set(['id', 'label', 'fields']);
+const FIELD_KEYS = new Set([
+  'key',
+  'label',
+  'control',
+  'valuePath',
+  'unit',
+  'min',
+  'max',
+  'step',
+  'options',
+  'default',
+  'readOnly',
+  'animated',
+  'visibleWhen',
+]);
+const UNITS = new Set(['px', 'deg', '%', 's']);
+const VISIBLE_KEYS = new Set(['key', 'equals']);
+
+/** 校验素材自述的检查器分组（只收纯数据描述，不允许 React/DOM）。 */
+function assertInspectorGroups(groups: unknown, where: string, defaults: Readonly<Record<string, unknown>>): readonly InspectorGroup[] {
+  if (!Array.isArray(groups)) throw new Error(`${where} 的 inspect 必须是数组（InspectorGroup[]）`);
+  return groups.map((rawGroup: unknown, groupIndex: number) => {
+    const at = `${where} 的 inspect[${groupIndex}]`;
+    if (typeof rawGroup !== 'object' || rawGroup === null || Array.isArray(rawGroup)) {
+      throw new Error(`${at} 必须是 { id, label, fields }`);
+    }
+    const group = rawGroup as Record<string, unknown>;
+    for (const key of Object.keys(group)) {
+      if (!GROUP_KEYS.has(key)) throw new Error(`${at} 多出 ${key}：分组只许 id · label · fields`);
+    }
+    if (typeof group.id !== 'string' || group.id.trim() === '') throw new Error(`${at} 缺 id`);
+    if (typeof group.label !== 'string' || group.label.trim() === '') throw new Error(`${at} 缺 label`);
+    if (!Array.isArray(group.fields)) throw new Error(`${at} 的 fields 必须是数组`);
+    const fields = group.fields.map((rawField: unknown, fieldIndex: number) => {
+      const fAt = `${at}.fields[${fieldIndex}]`;
+      if (typeof rawField !== 'object' || rawField === null || Array.isArray(rawField)) {
+        throw new Error(`${fAt} 必须是字段描述对象`);
+      }
+      const field = rawField as Record<string, unknown>;
+      for (const key of Object.keys(field)) {
+        if (!FIELD_KEYS.has(key)) throw new Error(`${fAt} 多出 ${key}：字段描述不认识这个键`);
+      }
+      if (typeof field.key !== 'string' || field.key.trim() === '') throw new Error(`${fAt} 缺 key`);
+      if (typeof field.label !== 'string' || field.label.trim() === '') throw new Error(`${fAt} 缺 label`);
+      if (!(INSPECTOR_CONTROLS as readonly unknown[]).includes(field.control)) {
+        throw new Error(`${fAt} 的 control=${String(field.control)} 不认识：可用 ${INSPECTOR_CONTROLS.join(' / ')}`);
+      }
+      if (!(INSPECTOR_VALUE_PATHS as readonly unknown[]).includes(field.valuePath)) {
+        throw new Error(`${fAt} 的 valuePath=${String(field.valuePath)} 不认识：可用 ${INSPECTOR_VALUE_PATHS.join(' / ')}`);
+      }
+      if (field.unit !== undefined && !UNITS.has(String(field.unit))) {
+        throw new Error(`${fAt} 的 unit=${String(field.unit)} 不认识：可用 px / deg / % / s`);
+      }
+      for (const numeric of ['min', 'max', 'step'] as const) {
+        if (field[numeric] !== undefined && (typeof field[numeric] !== 'number' || !Number.isFinite(field[numeric]))) {
+          throw new Error(`${fAt} 的 ${numeric} 必须是有限数`);
+        }
+      }
+      if (field.options !== undefined) {
+        if (!Array.isArray(field.options) || field.options.some((item) => typeof item !== 'string')) {
+          throw new Error(`${fAt} 的 options 必须是字符串数组`);
+        }
+      }
+      if (field.default !== undefined) assertPlainData(field.default, `${fAt} 的 default`);
+      if (field.readOnly !== undefined && typeof field.readOnly !== 'boolean') throw new Error(`${fAt} 的 readOnly 必须是布尔`);
+      if (field.animated !== undefined && typeof field.animated !== 'boolean') throw new Error(`${fAt} 的 animated 必须是布尔`);
+      if (field.visibleWhen !== undefined) {
+        if (typeof field.visibleWhen !== 'object' || field.visibleWhen === null || Array.isArray(field.visibleWhen)) {
+          throw new Error(`${fAt} 的 visibleWhen 必须是 { key, equals }`);
+        }
+        const cond = field.visibleWhen as Record<string, unknown>;
+        for (const key of Object.keys(cond)) {
+          if (!VISIBLE_KEYS.has(key)) throw new Error(`${fAt} 的 visibleWhen 多出 ${key}`);
+        }
+        if (typeof cond.key !== 'string' || cond.key.trim() === '') throw new Error(`${fAt} 的 visibleWhen 缺 key`);
+      }
+      if (field.valuePath === 'spec') {
+        if (!Object.prototype.hasOwnProperty.call(defaults, field.key)) {
+          throw new Error(`${fAt} 的 key="${field.key}" 不在 code.js 的 spec 默认值里：面板字段必须有默认值来源`);
+        }
+        if (field.default === undefined) {
+          return { ...field, default: defaults[field.key] } as unknown as InspectorField;
+        }
+      }
+      return field as unknown as InspectorField;
+    });
+    return { id: group.id, label: group.label, fields } as InspectorGroup;
+  });
+}
 
 /** 纯数据：只许 null / 布尔 / 有限数 / 字符串 / 数组 / 朴素对象。函数与类实例都不算。 */
 function assertPlainData(value: unknown, where: string, seen: Set<object> = new Set()): void {
@@ -89,14 +187,14 @@ export function assertCodeExport(module: unknown, kind: string): CodeExport {
   const where = `原型 "${kind}" 的 code.js`;
 
   if (typeof module !== 'object' || module === null || Array.isArray(module)) {
-    throw new Error(`${where} 的默认导出必须是对象 { spec?, draw, measure?, actions? }`);
+    throw new Error(`${where} 的默认导出必须是对象 { spec?, draw, measure?, actions?, inspect? }`);
   }
 
   const exported = module as Record<string, unknown>;
   const extra = Object.keys(exported).filter((key) => !EXPORT_KEYS.has(key));
   if (extra.length > 0) {
     throw new Error(
-      `${where} 多出 ${extra.join(' / ')}：导出只许 spec · draw · measure · actions（H5）。` +
+      `${where} 多出 ${extra.join(' / ')}：导出只许 spec · draw · measure · actions · inspect（H5）。` +
         '多一个键就说明有一份我们不知道的契约，宁可现在报错',
     );
   }
@@ -158,6 +256,14 @@ export function assertCodeExport(module: unknown, kind: string): CodeExport {
       }
       if (entry.params !== undefined) assertPlainData(entry.params, `${at} 的 params`);
     });
+  }
+
+  if (exported.inspect !== undefined) {
+    const defaults =
+      exported.spec !== undefined && typeof exported.spec === 'object' && exported.spec !== null
+        ? (exported.spec as Readonly<Record<string, unknown>>)
+        : {};
+    assertInspectorGroups(exported.inspect, where, defaults);
   }
 
   return exported as unknown as CodeExport;
@@ -233,11 +339,13 @@ export function createCode(proto: Extract<Prototype, { engine: 'code' }>, module
     writes: action.writes as Material['actions'][number]['writes'],
     params: recordOf(Object.keys(action.params ?? {})),
   }));
+  const inspect = exported.inspect === undefined ? undefined : assertInspectorGroups(exported.inspect, `原型 "${proto.kind}" 的 code.js`, defaults);
 
   return {
     kind: proto.kind,
     spec: recordOf(Object.keys(defaults)),
     actions,
+    ...(inspect === undefined ? {} : { inspect: () => inspect }),
     measure(view) {
       const scale = view.scale ?? 1;
       const local = { x: 0, y: 0, w: view.box.w * scale, h: view.box.h * scale };
@@ -250,10 +358,14 @@ export function createCode(proto: Extract<Prototype, { engine: 'code' }>, module
       const local = { x: 0, y: 0, w: view.localBox?.w ?? view.box.w, h: view.localBox?.h ?? view.box.h };
       const spec = mergeSpec(defaults, view.spec);
       const rot = view.rot ?? 0;
+      const scale = view.scale ?? 1;
+      const alpha = view.alpha ?? 1;
       raster.save();
       raster.translate(view.at.x, view.at.y);
       if (rot !== 0) raster.rotate(rot * DEG);
-      exported.draw(raster, local, spec);
+      if (scale !== 1) raster.scale(scale);
+      if (alpha !== 1) raster.alpha(alpha);
+      exported.draw(raster, local, spec, { time: view.time ?? 0 });
       raster.restore();
     },
   };

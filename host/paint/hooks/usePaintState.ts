@@ -37,7 +37,7 @@ import { paintPolicyFor } from '../ops/paint-policy-input.ts';
 import { paintActions } from '../ops/paint-mutations.ts';
 import { withPendingActions } from '../ops/paint-pending.ts';
 import { layerOfPart, paintScene } from '../canvas/paint-scene.ts';
-import { useDockWidth, usePaintTree } from './use-paint-layout.ts';
+import { useDockWidth, usePaintSideWidth, usePaintTree } from './use-paint-layout.ts';
 import type { PaintView } from '../PaintChrome.tsx';
 import type { PaintAddMode } from '../canvas/paint-points.ts';
 import type { CreateSource } from '../ops/paint-pending.ts';
@@ -52,6 +52,7 @@ export function usePaintState() {
   const [kind, setKind] = useState<string | null>(() => urlParamOf('proto'));
   const [view, setView] = useState<PaintView>('assets');
   const { open, setOpen, toggle: toggleTree } = usePaintTree();
+  const sideW = usePaintSideWidth();
   const dockW = useDockWidth();
   const [selPoints, setSelPoints] = useState<readonly number[]>([]);
   // point / point2 仍对外保持原来的"第一个 / 第二个点"口径（连接两点 / 方向键 / 单测钩子），
@@ -92,7 +93,6 @@ export function usePaintState() {
   const { pose, setPose, resetPose, beginPose, undoStep: poseUndo, redoStep: poseRedo, canUndo: poseCanUndo, canRedo: poseCanRedo } = usePaintPose(kind);
   const display = usePaintDisplay();
   const log = usePaintLog();
-  const [picker, setPicker] = useState<'open' | 'new' | null>(null);
   const [layer, setLayer] = useState<string | null>(null);
   const bones = useBoneEdit();
   const protoCreate = useProtoCreate();
@@ -258,7 +258,7 @@ export function usePaintState() {
     deleteSel: { mode, part, point, point2, points: selPoints, edges, faces, editSub },
     setPoint, setPoint2, setEdges, setFaces,
   }));
-  const { newProto, openProject, duplicateProto, renameProto, deleteProto } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, setPicker, log.push);
+  const { newProto, duplicateProto, renameProto, deleteProto } = usePaintProject(protoCreate, setKind, setBone, setPart, setMode, log.push);
   /** 迁入实例（M3-04）：拾取态在 `usePaintPull`，这里只把写盘动作接上。 */
   const { pull, pullMsg, togglePull, pullPart } = usePaintPull(
     mode,
@@ -270,7 +270,7 @@ export function usePaintState() {
   const focusLayer = (layerId: string): void => focusLayerOf(scene, pose, setFocus, layerId);
   // 换素材时回默认显示，别让上一份素材藏起来的骨架把新素材也藏了；圆角会话也跟着清（别拿旧基准去还原新素材）。
   useEffect(() => { setBonesVisible(true); filletSessions.clear(); }, [scene.current, filletSessions]);
-  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, dockW, bonesVisible, toggleBones, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, selPoints, pickPoints, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, createOpen, toggleCreate, chooseCreateTool, exitCreate, finishCreate, createOpts, setCreateOpt, ...display, picker, setPicker, openProject, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, toggleRelBind: bind.toggleRel, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftHeld: draft.heldDirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: () => { filletSessions.clear(); draft.commit(); }, cancelDraft: () => { filletSessions.clear(); draft.cancel(); }, filletSessions, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, draft.proto !== null && draft.dirty ? draft.proto : pendingScene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, viewRef: sharedViewRef, refReady: refs.ready, partTexture: partTextureOfId, extractPartTexture, clearPartTexture, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) { filletSessions.clear(); draft.reset(); } }); } };
+  return { state, kind, setKind, view, setView, open, setOpen, toggleTree, sideW, dockW, bonesVisible, toggleBones, bone, setBone, part, setPart, pickParts, pickPartsRaw, removePart, removeBone, clearSelection, selParts, selBones, layer, setLayer, point, setPoint, point2, setPoint2, selPoints, pickPoints, editSub, setEditSub, edges, setEdges, faces, setFaces, split, brush, addMode, setAddMode, superPick, setSuperPick, createNote, setCreateNote, mode, setMode, skeleton, edit, skeletonTab, setSkeletonTab, pose, setPose, resetPose, ik, ikOn, setIkChain, clearIk, toggleIk, createTool, createOpen, toggleCreate, chooseCreateTool, exitCreate, finishCreate, createOpts, setCreateOpt, ...display, bones: actionBones, protoCreate, newProto, scene, actions, policy, weight, bindPick: bind.on !== null, bindPickMode: bind.on, toggleBind: bind.toggle, toggleRelBind: bind.toggleRel, bindCancel: bind.cancel, onBindBone: bind.pickBone, onBindPart: bind.pickPart, draftDirty: mode === 'edit' && draft.dirty, draftHeld: draft.heldDirty, draftStatus: mode === 'edit' ? draft.status : undefined, commitDraft: () => { filletSessions.clear(); draft.commit(); }, cancelDraft: () => { filletSessions.clear(); draft.cancel(); }, filletSessions, undo: history.undo, undoStatus: history.status ?? undo.status, undoBusy: undo.busy, fieldOn, fieldR, setFieldOn, setFieldR, focus, focusLayer, nudge, liveEdit: objectLiveEditOf(pendingScene.current, draft.proto !== null && draft.dirty ? draft.proto : pendingScene.found?.proto, preview, actions), pull, togglePull, pullPart, pullMsg, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo, refs, viewRef: sharedViewRef, refReady: refs.ready, partTexture: partTextureOfId, extractPartTexture, clearPartTexture, log, duplicateProto, renameProto, deleteProto, beginPose, pending, commitPending, cancelPending, beginPending, boneChain, addRoot: () => { void boneChain.addRoot().then((ok) => { if (ok) { filletSessions.clear(); draft.reset(); } }); } };
 }
 
 /** 台面状态这一包的形状（`paint-stage-props` 等纯拼装文件用它当参数类型）。 */

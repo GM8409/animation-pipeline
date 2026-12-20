@@ -123,6 +123,27 @@ def test_autokey_bone_edit_matches_tool_key_pose(clip_app, writer):
     assert errors == []
 
 
+def test_autokey_checkbox_space_controls_playback(clip_app, writer):
+    """勾选自动落帧后按空格：焦点即使还在复选框上，也走播放/暂停，不切换复选框。"""
+    page, errors = clip_app
+    page.locator('[data-testid="material-arm"]').click()
+    wait_disk_clip(writer, INTRO_FILE, lambda d: [i["id"] for i in d["instances"]] == ["arm"])
+    auto_key = page.locator('[data-testid="clip-auto-key"]')
+    auto_key.check()
+    page.wait_for_function("() => window.CLIPLAB.state().autoKey === true")
+    # 鼠标点完已主动失焦；再强制聚焦一次，锁死「焦点在复选框上按空格」这条路径。
+    auto_key.focus()
+    page.keyboard.press("Space")
+    page.wait_for_function("() => window.CLIPLAB.state().playing === true")
+    assert auto_key.is_checked()
+    assert state(page)["autoKey"] is True
+    page.keyboard.press("Space")
+    page.wait_for_function("() => window.CLIPLAB.state().playing === false")
+    assert auto_key.is_checked()
+    assert state(page)["autoKey"] is True
+    assert errors == []
+
+
 def test_focus_camera_matches_ui(clip_app, writer):
     """UI 点「镜头聚焦此块」与 CLIPLAB.focusCamera 写出的镜头帧一致。"""
     page, errors = clip_app
@@ -303,6 +324,19 @@ def test_block_track_and_material_tools(clip_app, writer):
     assert call(page, "setCard", cid, {"width": 420, "height": 180, "radius": 24, "fill": "#ff5500"})["ok"] is True
     card_disk = wait_disk_clip(writer, INTRO_FILE, lambda d: _inst(d, cid)["card"].get("width") == 420)
     assert _inst(card_disk, cid)["card"]["radius"] == 24
+    # 连续透明度 + 虚线边线（重点标识框）：工具提交、写盘与非法值拒绝
+    assert call(page, "setCard", cid, {"fillOpacity": 0.35, "borderStyle": "dashed", "borderWidth": 4})["ok"] is True
+    half_disk = wait_disk_clip(writer, INTRO_FILE, lambda d: _inst(d, cid)["card"].get("fillOpacity") == 0.35)
+    assert _inst(half_disk, cid)["card"]["borderStyle"] == "dashed"
+    assert _inst(half_disk, cid)["card"]["borderWidth"] == 4
+    assert _inst(half_disk, cid)["card"]["fill"] == "#ff5500"
+    assert "fillTransparent" not in _inst(half_disk, cid)["card"]
+    # 旧 fillTransparent 调用仍兼容，但规范化写入 fillOpacity=0
+    assert call(page, "setCard", cid, {"fillTransparent": True})["ok"] is True
+    hollow_disk = wait_disk_clip(writer, INTRO_FILE, lambda d: _inst(d, cid)["card"].get("fillOpacity") == 0)
+    assert "fillTransparent" not in _inst(hollow_disk, cid)["card"]
+    assert call(page, "setCard", cid, {"fillOpacity": 1.2})["ok"] is False
+    assert call(page, "setCard", cid, {"borderStyle": "dotted"})["ok"] is False
     assert call(page, "setText", cid, {"content": "不行"})["ok"] is False
     assert call(page, "setCard", tid, {"width": 10})["ok"] is False
 
@@ -437,4 +471,67 @@ def test_camera_clip_and_project_tools(clip_app, writer):
     proj3 = wait_disk_project(writer, lambda p: any(c["file"] == created["file"] for c in p["clips"]))
     assert len(proj3["clips"]) == 3
     assert open_clip(page, INTRO_FILE)["id"] == "intro"
+    assert errors == []
+
+
+def test_beat_map_cliplab_writes_project_json(clip_app, writer):
+    """项目级节拍（卡点）CLIPLAB：BPM/生成/增删移/setBeatMap 规范化落盘 project.json。"""
+    page, errors = clip_app
+    assert call(page, "beatMap") is None
+    assert call(page, "setBpm", 0)["ok"] is False
+    assert call(page, "setBpm", 120)["ok"] is True
+    proj = wait_disk_project(writer, lambda p: p.get("beats", {}).get("bpm") == 120)
+    assert proj["beats"]["beats"] == []
+
+    assert call(page, "generateBeats")["ok"] is True
+    proj = wait_disk_project(writer, lambda p: len(p.get("beats", {}).get("beats", [])) == 20)
+    ats = [b["at"] for b in proj["beats"]["beats"]]
+    assert ats[0] == 0 and ats[-1] == 9.5  # 两段各 5s 共 10s；120 BPM 片尾整点 10s 不生成
+
+    assert call(page, "addBeat", 9.5)["ok"] is False  # 重复拍点
+    assert call(page, "addBeat", 11)["ok"] is False  # 超出片长
+    assert call(page, "moveBeat", 0, 0.5)["ok"] is False  # 撞到别的拍点
+    assert call(page, "removeBeat", 9.5)["ok"] is True
+    proj = wait_disk_project(writer, lambda p: len(p["beats"]["beats"]) == 19)
+    assert all(abs(b["at"] - 9.5) > 1e-6 for b in proj["beats"]["beats"])
+    assert call(page, "addBeat", 9.6)["ok"] is True
+    wait_disk_project(writer, lambda p: any(abs(b["at"] - 9.6) < 1e-6 for b in p["beats"]["beats"]))
+
+    assert call(page, "setBeatMap", {"bpm": 90.12345, "beats": [{"at": 2, "note": "b"}, {"at": 1, "intent": "gap"}]})["ok"] is True
+    proj = wait_disk_project(writer, lambda p: p.get("beats", {}).get("bpm") == 90.1235)
+    assert proj["beats"]["beats"] == [{"at": 1, "intent": "gap"}, {"at": 2, "note": "b"}]
+    assert call(page, "beatMap") == proj["beats"]
+
+    # 循环拍点：setBeatLoop 只收布尔、开启写 loop:true 且保留原元信息、关闭删字段；setBeatMap 校验 loop 类型
+    assert call(page, "setBeatLoop", 1, "yes")["ok"] is False
+    assert call(page, "setBeatLoop", 7, True)["ok"] is False  # 没有该拍点
+    assert call(page, "setBeatLoop", 1, True)["ok"] is True
+    proj = wait_disk_project(writer, lambda p: p["beats"]["beats"][0].get("loop") is True)
+    assert proj["beats"]["beats"][0] == {"at": 1, "intent": "gap", "loop": True}
+    assert call(page, "beatMap")["beats"][0].get("loop") is True
+    assert call(page, "setBeatMap", {"bpm": 90.1235, "beats": [{"at": 1, "loop": "yes"}]})["ok"] is False
+    assert call(page, "beatMap")["beats"][0].get("loop") is True  # 校验失败不改盘
+    assert call(page, "setBeatLoop", 1, False)["ok"] is True
+    proj = wait_disk_project(writer, lambda p: "loop" not in p["beats"]["beats"][0])
+    assert proj["beats"]["beats"] == [{"at": 1, "intent": "gap"}, {"at": 2, "note": "b"}]
+
+    assert call(page, "clearBeats")["ok"] is True
+    proj = wait_disk_project(writer, lambda p: p.get("beats", {}).get("beats") == [])
+    assert proj["beats"]["bpm"] == 90.1235
+
+    # 片段与工程（拍点）共用同一条撤销时间线：最后一步是 clip 编辑就先回退 clip，beats 不动
+    before = disk_project(writer)["beats"]
+    assert call(page, "setClipTransition", {"kind": "crossfade", "dur": 0.5})["ok"] is True
+    wait_disk_clip(writer, INTRO_FILE, lambda d: d.get("transitionIn", {}).get("kind") == "crossfade")
+    assert call(page, "undo")["ok"] is True
+    wait_disk_clip(writer, INTRO_FILE, lambda d: "transitionIn" not in d)
+    assert disk_project(writer).get("beats") == before
+
+    # 再撤一步回到上一条工程步：clearBeats 前的拍点表（setBeatMap 的 [1, 2]，bpm 保留）
+    assert call(page, "undo")["ok"] is True
+    proj = wait_disk_project(
+        writer,
+        lambda p: p.get("beats", {}).get("beats") == [{"at": 1, "intent": "gap"}, {"at": 2, "note": "b"}],
+    )
+    assert proj["beats"]["bpm"] == 90.1235
     assert errors == []

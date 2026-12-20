@@ -15,11 +15,8 @@ export type PaintSideProps = PaintLayersProps & {
   /** 画布认到的素材（兜底 kind 未回填）。 */
   readonly current?: string | null;
   readonly onPick: (kind: string) => void;
-  /** 素材面板里的"＋"：与竖条同一个动作（一处是"我在看素材"，一处是"我要加一份"）。 */
+  /** 素材清单里的「＋」：新建一份空白原型（与右侧坞的空态入口同一动作）。 */
   readonly onNewProto: () => void;
-  /** 工程动作归「选择素材」视图（draw 的工程视图有 新建 / 打开）。 */
-  readonly onNewProject: () => void;
-  readonly onOpenProject: () => void;
   /** M4-01～03：draw 对「工程」的复制 / 重命名 / 删除，在本工程是**素材**。 */
   readonly onProtoDup: (kind: string | null) => void;
   readonly onProtoRename: (kind: string | null) => void;
@@ -31,8 +28,6 @@ export type AssetsProps = {
   readonly kind: string | null;
   readonly onPick: (kind: string) => void;
   readonly onNewProto: () => void;
-  readonly onNewProject: () => void;
-  readonly onOpenProject: () => void;
   readonly onProtoDup: (kind: string | null) => void;
   readonly onProtoRename: (kind: string | null) => void;
   readonly onProtoDelete: (kind: string | null) => void;
@@ -44,8 +39,6 @@ export const assetsOf = (p: PaintSideProps): AssetsProps => ({
   kind: p.kind,
   onPick: p.onPick,
   onNewProto: p.onNewProto,
-  onNewProject: p.onNewProject,
-  onOpenProject: p.onOpenProject,
   onProtoDup: p.onProtoDup,
   onProtoRename: p.onProtoRename,
   onProtoDelete: p.onProtoDelete,
@@ -73,4 +66,5 @@ export const layersOf = (p: PaintSideProps): PaintLayersProps => ({
   mode: p.mode,
   pull: p.pull,
   onPull: p.onPull,
+  onBack: p.onBack,
 });

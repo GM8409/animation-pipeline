@@ -18,9 +18,14 @@ export const BeatMapSchema = z.object({
       at: SecsSchema,
       intent: z.enum(['gap', 'conclusion', 'contrast']).optional(),
       note: z.string().optional(),
+      /** true = 循环拍点：普通播放 / PPT 到此后在它到下一个拍点（同片段内）之间循环；逐拍播放可跳出。 */
+      loop: z.boolean().optional(),
     }),
   ),
 });
+
+export type BeatMap = z.infer<typeof BeatMapSchema>;
+export type BeatMarker = BeatMap['beats'][number];
 
 /** 命名落点（R12）：`move i7 C4 20 -30` 里的 `C4`。世界坐标，不是屏幕坐标。 */
 export const MarkSchema = z

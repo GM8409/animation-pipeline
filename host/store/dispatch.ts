@@ -77,7 +77,10 @@ export async function postJson(
     ok?: boolean;
     errors?: { path: string; message: string }[];
   };
-  if (!response.ok || body.ok !== true) throw new SceneError(`${route} ${response.status}`, body.errors ?? [], response.status);
+  const first = body.errors?.[0]?.message;
+  if (!response.ok || body.ok !== true) {
+    throw new SceneError(`${route} ${response.status}${first === undefined ? '' : `：${first}`}`, body.errors ?? [], response.status);
+  }
   return body as unknown as Record<string, unknown>;
 }
 

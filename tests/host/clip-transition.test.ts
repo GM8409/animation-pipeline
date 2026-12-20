@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ClipCoreSchema } from '../../contract/schema/clip-core';
 import { CoreEditError } from '../../host/app/core-edit';
-import { TRANSITION_LABEL, patchClipTransition } from '../../host/clip/clip-transition';
+import { TRANSITION_LABEL, patchClipBackground, patchClipTransition } from '../../host/clip/clip-transition';
 import { emptyClip } from '../support/fixtures';
 
 describe('patchClipTransition', () => {
@@ -27,10 +27,32 @@ describe('patchClipTransition', () => {
     expect(() => patchClipTransition(clip, { kind: 'dip', dur: Number.NaN })).toThrow(/有限数/);
     expect(() => patchClipTransition(clip, { kind: 'dip', dur: 4.0001 })).toThrow(/超过了片段时长/);
     expect(patchClipTransition(clip, { kind: 'dip', dur: 4 }).transitionIn?.dur).toBe(4);
+    expect(patchClipTransition(clip, { kind: 'morph', dur: 1 }).transitionIn).toEqual({ kind: 'morph', dur: 1 });
   });
 
-  it('两种转场都有中文标签', () => {
+  it('四种转场都有中文标签', () => {
     expect(TRANSITION_LABEL.crossfade).toContain('交叉叠化');
     expect(TRANSITION_LABEL.dip).toContain('压暗');
+    expect(TRANSITION_LABEL.morph).toContain('平滑');
+    expect(TRANSITION_LABEL.reveal).toContain('圆形揭示');
+    expect(patchClipTransition(emptyClip('intro', 4), { kind: 'reveal', dur: 1 }).transitionIn).toEqual({
+      kind: 'reveal',
+      dur: 1,
+    });
+  });
+});
+
+describe('patchClipBackground', () => {
+  it('设置 / 覆盖 / 清空片段背景色；空串抛 CoreEditError；原 clip 不被暗改', () => {
+    const clip = emptyClip('intro', 4);
+    const set = patchClipBackground(clip, ' #f4efe2 ');
+    expect(set.background).toBe('#f4efe2');
+    expect(ClipCoreSchema.safeParse(set).success).toBe(true);
+    expect(clip.background).toBeUndefined();
+    const cleared = patchClipBackground(set, null);
+    expect(cleared.background).toBeUndefined();
+    expect('background' in cleared).toBe(false);
+    expect(ClipCoreSchema.safeParse(cleared).success).toBe(true);
+    expect(() => patchClipBackground(clip, '   ')).toThrow(CoreEditError);
   });
 });

@@ -1,11 +1,10 @@
-// 绘画台右侧的「侧栏」块（素材 / 图层管理器）：P2 从 `PaintShell.tsx::PaintRight` 切出。
-//
+// 绘画区左侧的「侧栏」块（素材清单 → 该素材的图层）：从旧的副侧栏升为唯一侧栏。
 // 只负责把 `paint` 那一包按回调拆给 `PaintSide`；收放走外层 `.leftdock.panel-closed`。
 import { PaintSide } from './PaintSide.tsx';
 import type { PaintState } from '../PaintShell.ts';
 
 export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
-  const { state, kind, view, open, setOpen, part, setPart, layer, setLayer, setKind, setBone, newProto, actions } = paint;
+  const { state, kind, view, setView, open, setOpen, part, setPart, layer, setLayer, setKind, setBone, newProto, actions } = paint;
   const { bone, bonesVisible, toggleBones } = paint;
   return (
     <PaintSide
@@ -30,6 +29,7 @@ export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
       onLayerPreview={paint.liveEdit.onLayerPreview}
       onLayerCommit={paint.liveEdit.onLayerCommit}
       onFocusLayer={paint.focusLayer}
+      onBack={() => setView('assets')}
       mode={paint.mode}
       pull={paint.pull}
       onPull={paint.togglePull}
@@ -38,13 +38,13 @@ export function PaintSideBlock({ paint }: { readonly paint: PaintState }) {
         setBone(null);
         setPart(null);
         setLayer(null);
+        setView('layers');
+        setOpen(true);
       }}
       onNewProto={newProto}
       onProtoDup={paint.duplicateProto}
       onProtoRename={paint.renameProto}
       onProtoDelete={paint.deleteProto}
-      onNewProject={() => paint.setPicker('new')}
-      onOpenProject={() => paint.setPicker('open')}
     />
   );
 }

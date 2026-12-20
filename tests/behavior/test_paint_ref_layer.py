@@ -38,7 +38,8 @@ def test_ref_layer_import_box_and_layer_controls(app, writer, tmp_path):
     page.on("dialog", lambda dialog: dialog.accept())
     ref = _ref_png(tmp_path / "ref.png")
     page.evaluate("() => window.PAINTLAB.dock('ref', true)")
-    page.click('[data-testid="paint-layers"]')
+    # 单侧栏钻取：点素材清单里那一行，进入它的图层清单
+    page.click('[data-testid="asset-blank"]')
     page.wait_for_function("() => document.querySelector('[data-testid=\"paint-side\"]')?.getAttribute('data-view') === 'layers'")
 
     # 上传 → 待定框定：此时还没有参考图层，选项仍置灰

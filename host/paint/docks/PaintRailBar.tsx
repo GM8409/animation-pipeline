@@ -1,124 +1,14 @@
-// B8e · 绘画台的壳零件：竖条 / 工具条 / 状态行
+// B8e · 绘画区的壳零件：工具条 / 状态行（旧左竖条与旧工程弹层壳随 UI 统一移除）。
 //
 // 从 `PaintShell.tsx` 拆出来的理由与剪辑页一样（`check-size` 的函数 80 行硬线）：
-// 取数留在壳里，落结果按块拆开。三段都只吃 props，不读 store。
-//
-// P2：工具条入参 → `paint-toolbar-model.ts`；三组按钮 → `ToolbarGroups.tsx`；
-// 三个坞（`PaintDocks` 等）已搬去 `PaintChrome.tsx`，这个文件里那批死 import 一并删掉。
+// 取数留在壳里，落结果按块拆开。工具条只吃 props，不读 store。
+// P2：工具条入参 → `paint-toolbar-model.ts`；三组按钮 → `ToolbarGroups.tsx`。
 export type PaintView = 'assets' | 'layers';
 
-import { ProjectModal } from '../../app/ProjectModal.tsx';
 import { BrushButton, EditSession, EditTools, ModeButtons, ObjectTools, SkeletonTools, ToolbarSep } from './ToolbarGroups.tsx';
-import { RailItem } from '../../components/atoms/RailItem.tsx';
 import type { PaintToolbarProps } from './paint-toolbar-model.ts';
 
 export { PaintStage } from '../canvas/PaintStage.tsx';
-
-export function PaintPicker({
-  mode,
-  root,
-  onDone,
-  onClose,
-}: {
-  readonly mode: 'open' | 'new';
-  readonly root: string | null;
-  readonly onDone: (root: string) => void;
-  readonly onClose: () => void;
-}) {
-  return (
-    <div className="paint-modal" data-testid="paint-picker">
-      <button type="button" className="paint-modal-close" data-testid="picker-close" onClick={onClose}>
-        关闭
-      </button>
-      <ProjectModal key={mode} root={root} initialMode={mode} onOpen={onDone} />
-    </div>
-  );
-}
-
-/**
- * 竖条图标：14px、线性、`currentColor`——跟着按钮的选中态变色，不用另给一套。
- * 只做这四个：多一个图标就要多一条维护；draw 竖条也只有四行。
- */
-function Icon({ path }: { readonly path: string }) {
-  return (
-    <svg className="rail-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-const ICON_NEW = 'M8 3v10M3 8h10';
-const ICON_OPEN = 'M2.5 4.5h4l1.2 1.5h5.8v6.5h-11zM2.5 6h11';
-/** 素材：一张画框（山 + 太阳）。原来跟「打开」一样是个文件夹，收成 52px 图标条后两个并排认不出来。 */
-const ICON_ASSETS = 'M2.5 3.5h11v9h-11zM2.5 10.2l3.1-3.1 2.5 2.5 1.8-1.8 3.1 3.1M11 5.2a1 1 0 1 0 0 2a1 1 0 1 0 0-2';
-const ICON_LAYERS = 'M8 2.2l5.5 3-5.5 3-5.5-3zM2.5 8.6l5.5 3 5.5-3M2.5 11.4l5.5 3 5.5-3';
-
-/**
- * 主侧栏（draw 的 `.rail`）：172px 带字，能收成 52px 图标条。
- *
- * 分组照用户 2026-12-17 的口径：
- *   新建 / 打开      —— 工程级（工程只是一个文件夹，这里没有工程清单）
- *   ──── 分隔 ────
- *   素材 / 图层 / 剪辑 —— 页内
- * 点「素材 / 图层」时若副栏是收着的，会把它摊开（draw 的 `toggleSideView` 语义：
- * 点同一个入口收起、点另一个入口直接切内容——收起交给副栏底部的按钮）。
- */
-export function PaintRail({
-  open,
-  view,
-  mini,
-  onView,
-  onToggleRail,
-  onNewProject,
-  onOpenProject,
-}: {
-  readonly open: boolean;
-  readonly view: PaintView;
-  /** 主侧栏是否已收成 52px 图标条。 */
-  readonly mini: boolean;
-  readonly onView: (next: PaintView) => void;
-  /** 收 / 放主侧栏本身（draw 的 `railToggle`）。 */
-  readonly onToggleRail: () => void;
-  /** 新建工程：挑一个空文件夹当工程根（工程只是一个文件夹，没有工程列表）。 */
-  readonly onNewProject: () => void;
-  /** 打开工程：挑一个已有工程文件夹。 */
-  readonly onOpenProject: () => void;
-}) {
-  return (
-    <nav className="rail" data-testid="paint-rail">
-      <div className="rail-brand" title="绘画台">
-        <span className="rail-logo">绘</span>
-        <span className="rail-name">绘画台</span>
-      </div>
-      <div className="rail-items">
-        {/* 上半：工程级。新建 / 打开都落到文件夹选择上 */}
-        <RailItem testId="paint-new-project" label="新建" ariaLabel="新建工程" path={ICON_NEW} title="新建工程：挑一个文件夹当工程根（工程就是一个文件夹，再自己建素材）" onClick={onNewProject} />
-        <RailItem testId="paint-open-project" label="打开" ariaLabel="打开工程" path={ICON_OPEN} title="打开工程：挑一个已有工程文件夹" onClick={onOpenProject} />
-        <div className="rail-sep" role="separator" />
-        {/* 下半：页内。素材带一个缩进的子项（图层）；主侧栏收成 mini 时子项隐藏，只留父项。
-            2026-12-18 洗牌：旧剪辑区整套 UI/数据模型已移出，等核心模型重建后再接回来。 */}
-        <RailItem testId="paint-assets" label="素材" ariaLabel="素材" path={ICON_ASSETS} on={open && view === 'assets'} title="素材：这一部片用到的原型（一份素材一张骨）· Ctrl+B 收放左栏" onClick={() => onView('assets')} />
-        <div className="rail-child" data-testid="paint-rail-assets-children">
-          <RailItem testId="paint-layers" label="图层" ariaLabel="图层" path={ICON_LAYERS} on={open && view === 'layers'} title="图层：这份素材的部件与骨（素材的子项）" onClick={() => onView('layers')} />
-        </div>
-      </div>
-      <div className="rail-spacer" />
-      <div className="rail-foot">
-        <button type="button" className="rail-toggle" data-testid="paint-rail-toggle" title={mini ? '展开主侧栏' : '收起主侧栏'} aria-label={mini ? '展开主侧栏' : '收起主侧栏'} onClick={onToggleRail}>
-          {mini ? '›' : '‹'}
-        </button>
-      </div>
-    </nav>
-  );
-}
-
-/** 版面零件：**已删**。原来的"素材树收起后画布左缘的 12px 展开把手"是旧版右栏占一列时留下的，
- *  照 draw 之后副栏收起是滑到主侧栏底下（`.panel-closed`），展开入口就是竖条上的「素材 / 图层」，
- *  再留一条竖把手只会变成左栏与画布之间一道白条（2026-12-16 截图里最刺眼的那个）。
- *  这里保留同名导出为 null，免得别处的 import 一起炸。 */
-export function PaintLayoutChrome(): null {
-  return null;
-}
 
 /** 工具条：按 draw 的 `.tools` 五组顺序摆（对象态 / 编辑态 / 编辑会话 / 骨架态 / 恒显示），
  *  最后一组是「面板」下拉。状态句在底部 `.hint`，不占这里。 */

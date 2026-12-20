@@ -1,12 +1,5 @@
-// B3d · 面板底部：四种模式各自的"这一格能做什么"
-//
-// 判据来自后端而不是前端猜：`/init` 只写空目录、`/export project` 不许落在工程自己里
-// 或非空目录——所以这里**只决定按钮能不能按**，不预先复述后端的拒绝理由。
-// 真正被拒时把原话显示出来（那一句通常比我们编的更准）。
-//
-// 皮肤：这个弹层两页共用。剪辑页靠 `.btn` 上色（controls.css），绘画台靠 `.btns button`
-// 上色（draw 的 part-lab.css）——所以按钮必须同时**带 `btn` 类**又**在 `btns` 容器里**，
-// 两套 CSS 才都命中。输入框同理：外层 `.row` 才有 draw 的深底。
+// 工程 modal 底部动作区：打开当前目录 / 在空目录新建 / 另存到空目录。
+// 判据仍然后端说了算（/init 只写空目录、/export 不许落工程内），这里只决定按钮能不能按。
 import type { Mode } from './modes.ts';
 
 export interface ActionsProps {
@@ -27,56 +20,59 @@ export function Actions(props: ActionsProps) {
   const { mode, busy } = props;
   if (mode === 'open') {
     return props.isProject ? (
-      <div className="btns">
-        <button type="button" className="btn" data-testid="open-here" disabled={busy} onClick={props.onOpenHere}>
+      <div className="pm-actions">
+        <span className="pm-actions-note">当前目录就是一个工程</span>
+        <button type="button" className="pm-btn primary" data-testid="open-here" disabled={busy} onClick={props.onOpenHere}>
           打开这个工程
         </button>
       </div>
     ) : (
-      <p className="note">这里还不是工程：可以在空目录里新建，或进入下一级。</p>
+      <p className="pm-hint">这里还不是工程：可以在空目录里新建，或进入下一级。</p>
     );
   }
 
   if (mode === 'new') {
     return props.canInit ? (
-      <>
-        <label className="row">
+      <div className="pm-actions">
+        <label className="pm-field">
           <span>片名</span>
-          <input aria-label="标题" placeholder="片名" value={props.title} onChange={(event) => props.onTitle(event.target.value)} />
+          <input aria-label="标题" placeholder="给这部片起个名字" value={props.title} onChange={(event) => props.onTitle(event.target.value)} />
         </label>
-        <div className="btns">
-          <button type="button" className="btn" data-testid="init-here" disabled={busy || props.title.trim() === ''} onClick={props.onInitHere}>
-            在这里新建工程
-          </button>
-        </div>
-      </>
+        <button
+          type="button"
+          className="pm-btn primary"
+          data-testid="init-here"
+          disabled={busy || props.title.trim() === ''}
+          onClick={props.onInitHere}
+        >
+          在这里新建工程
+        </button>
+      </div>
     ) : (
-      <p className="note">这个目录不是空的：新建只写空目录（不覆盖别人的东西）。</p>
+      <p className="pm-hint">这个目录不是空的：新建只写空目录（不覆盖别人的东西）。</p>
     );
   }
 
   return (
-    <>
-      <label className="row">
-        <span>路径</span>
+    <div className="pm-actions">
+      <label className="pm-field">
+        <span>另存到</span>
         <input
           aria-label="输出路径"
-          placeholder="另存到（空目录）"
+          placeholder="空目录的完整路径"
           value={props.out}
           onChange={(event) => props.onOut(event.target.value)}
         />
       </label>
-      <div className="btns">
-        <button
-          type="button"
-          className="btn"
-          data-testid="export-project"
-          disabled={busy || props.out.trim() === ''}
-          onClick={props.onExport}
-        >
-          另存到这里
-        </button>
-      </div>
-    </>
+      <button
+        type="button"
+        className="pm-btn primary"
+        data-testid="export-project"
+        disabled={busy || props.out.trim() === ''}
+        onClick={props.onExport}
+      >
+        另存到这里
+      </button>
+    </div>
   );
 }

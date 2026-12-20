@@ -13,6 +13,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectModal } from '../../host/app/ProjectModal';
+import { rememberRecentProject } from '../../host/recent-projects';
 import { clearWriterAmbient } from '../support/writer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,10 +49,18 @@ const flush = async (): Promise<void> => {
 
 const el = (testId: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
 
-const render = async (props: { root?: string | null; onOpen?: (root: string) => void } = {}): Promise<string[]> => {
+const render = async (
+  props: { root?: string | null; onOpen?: (root: string) => void; onClose?: () => void } = {},
+): Promise<string[]> => {
   const opened: string[] = [];
   await act(async () => {
-    root.render(<ProjectModal root={props.root ?? null} onOpen={props.onOpen ?? ((next) => opened.push(next))} />);
+    root.render(
+      <ProjectModal
+        root={props.root ?? null}
+        onOpen={props.onOpen ?? ((next) => opened.push(next))}
+        onClose={props.onClose}
+      />,
+    );
   });
   await flush();
   return opened;
@@ -63,6 +72,7 @@ beforeEach(() => {
   root = createRoot(host);
   // 面板渲染时 `readWriter()` 取环境地址：清掉上一个文件的残留，别让它混进 /fs 的 base。
   clearWriterAmbient();
+  window.localStorage.clear();
 });
 
 afterEach(async () => {
@@ -190,6 +200,74 @@ describe('另存', () => {
     await flush();
     expect(bodies).toEqual([{ mode: 'project', out: 'E:/copy' }]);
     expect(opened).toEqual(['E:/copy']);
+  });
+});
+
+describe('文件资源管理器式分区与关闭', () => {
+  it('左侧有最近 / 默认工程 / 此电脑三个位置，默认停在默认工程', async () => {
+    fetchMock = vi.fn(async () => json(listing()));
+    vi.stubGlobal('fetch', fetchMock);
+    await render();
+    expect(el('nav-recent')).not.toBeNull();
+    expect(el('nav-default')?.getAttribute('data-on')).toBe('1');
+    expect(el('nav-computer')).not.toBeNull();
+    expect(el('project-modal')?.getAttribute('data-section')).toBe('default');
+    // 图标都是内联 SVG（旧版关闭按钮只有文字）
+    expect(el('nav-default')?.querySelector('svg')).not.toBeNull();
+    expect(el('nav-computer')?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('最近分区：列出 localStorage 里的最近工程，点击直接打开；空时给空态', async () => {
+    fetchMock = vi.fn(async () => json(listing()));
+    vi.stubGlobal('fetch', fetchMock);
+    const opened = await render();
+    await act(async () => {
+      el('nav-recent')?.click();
+    });
+    expect(el('recent-empty')).not.toBeNull();
+    expect(el('project-modal')?.getAttribute('data-section')).toBe('recent');
+
+    rememberRecentProject('E:/work/demo');
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    await render({ onOpen: (next) => opened.push(next) });
+    await act(async () => {
+      el('nav-recent')?.click();
+    });
+    expect(el('recent-demo')?.getAttribute('data-root')).toBe('E:/work/demo');
+    await act(async () => {
+      el('recent-demo')?.click();
+    });
+    expect(opened).toEqual(['E:/work/demo']);
+  });
+
+  it('此电脑分区：仍列 writer 授权目录并给边界提示', async () => {
+    fetchMock = vi.fn(async () => json(listing()));
+    vi.stubGlobal('fetch', fetchMock);
+    await render();
+    await act(async () => {
+      el('nav-computer')?.click();
+    });
+    expect(el('project-modal')?.getAttribute('data-section')).toBe('computer');
+    expect(host.textContent).toContain('writer 授权');
+    expect(el('dir-demo')).not.toBeNull();
+  });
+
+  it('关闭按钮在 modal 内右上角且带 SVG，点击触发 onClose', async () => {
+    fetchMock = vi.fn(async () => json(listing()));
+    vi.stubGlobal('fetch', fetchMock);
+    let closed = 0;
+    await render({ onClose: () => { closed += 1; } });
+    const close = el('project-modal-close');
+    expect(close).not.toBeNull();
+    expect(close?.querySelector('svg')).not.toBeNull();
+    expect(el('project-modal')?.contains(close)).toBe(true);
+    await act(async () => {
+      close?.click();
+    });
+    expect(closed).toBe(1);
   });
 });
 
