@@ -8,18 +8,14 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Empty } from '../atoms/Empty.tsx';
+import { readStorage, writeStorage } from '../../store/storage.ts';
 import { useDockGate } from '../../paint/docks/dock-gate.ts';
 import type { PaintDockId } from '../../paint/docks/dock-layout.ts';
 
 const storageKey = (page: string, id: string): string => `ui.dock.${page}.${id}`;
 
 function readOpen(page: string, id: string): boolean {
-  try {
-    return window.localStorage.getItem(storageKey(page, id)) !== '0';
-  } catch {
-    // file:// 或存储被禁时不许炸：读不到就默认展开
-    return true;
-  }
+  return readStorage(storageKey(page, id)) !== '0';
 }
 
 export interface DockFrameProps {
@@ -40,11 +36,7 @@ export function DockFrame({ id, title, summary, emptyHint, page = 'paint', child
   const toggle = (): void => {
     const next = !collapsed;
     setCollapsed(next);
-    try {
-      window.localStorage.setItem(storageKey(page, id), next ? '0' : '1');
-    } catch {
-      // 写不进就只活这一屏
-    }
+    writeStorage(storageKey(page, id), next ? '0' : '1');
   };
   return (
     <section className="dock" data-dock={id} data-open={collapsed ? '0' : '1'} hidden={gate !== null && !gate.isOpen(id as PaintDockId)}>

@@ -1,5 +1,6 @@
 // UI v2 · Dock：标题 28 + 折叠 + 一行摘要；persistKey 给了就按"页 + 态"记 localStorage
 import { useState, type ReactNode } from 'react';
+import { readStorage, writeStorage } from '../../store/storage.ts';
 
 export interface DockProps {
   readonly id: string;
@@ -14,14 +15,8 @@ const storageKey = (persistKey: string, id: string): string => `ui.dock.${persis
 
 function readOpen(persistKey: string | undefined, id: string, fallback: boolean): boolean {
   if (persistKey === undefined) return fallback;
-  try {
-    const raw = window.localStorage.getItem(storageKey(persistKey, id));
-    if (raw === null) return fallback;
-    return raw === '1';
-  } catch {
-    // file:// 或存储被禁时不许炸：读不到就退回默认态
-    return fallback;
-  }
+  const raw = readStorage(storageKey(persistKey, id));
+  return raw === null ? fallback : raw === '1';
 }
 
 export function Dock({ id, title, summary, defaultOpen = true, persistKey, children }: DockProps) {
@@ -31,11 +26,7 @@ export function Dock({ id, title, summary, defaultOpen = true, persistKey, child
     const next = !open;
     setOpen(next);
     if (persistKey === undefined) return;
-    try {
-      window.localStorage.setItem(storageKey(persistKey, id), next ? '1' : '0');
-    } catch {
-      // 写不进就退化成本地 state，不影响本次开合
-    }
+    writeStorage(storageKey(persistKey, id), next ? '1' : '0');
   };
 
   return (

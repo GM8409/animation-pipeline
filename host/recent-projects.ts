@@ -2,6 +2,8 @@
 //
 // 存 localStorage（跨会话记得住），最多 8 条；路径按 Windows 口径大小写不敏感去重。
 // 隐私模式 / 存储被禁时静默降级成空列表，不影响打开工程。
+import { readStorage, writeStorage } from './store/storage.ts';
+
 export interface RecentProject {
   readonly root: string;
   readonly name: string;
@@ -19,9 +21,9 @@ export function projectNameOf(root: string): string {
 }
 
 export function readRecentProjects(): RecentProject[] {
+  const raw = readStorage(KEY);
+  if (raw === null || raw === '') return [];
   try {
-    const raw = globalThis.localStorage?.getItem(KEY);
-    if (raw == null || raw === '') return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const out: RecentProject[] = [];
@@ -48,9 +50,5 @@ export function rememberRecentProject(root: string): void {
   if (trimmed === '') return;
   const entry: RecentProject = { root: trimmed, name: projectNameOf(trimmed), at: Date.now() };
   const next = [entry, ...readRecentProjects().filter((item) => normalize(item.root) !== normalize(trimmed))].slice(0, MAX);
-  try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // 记不住不影响本次打开
-  }
+  writeStorage(KEY, JSON.stringify(next));
 }

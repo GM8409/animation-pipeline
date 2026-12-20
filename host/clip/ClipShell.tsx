@@ -13,6 +13,7 @@ import { coreKeyTimes } from '../../contract/core-motion.ts';
 import { commitProject } from '../app/commit-project.ts';
 import { CoreEditError, removeCoreCameraKey, removeCorePoseKey } from '../app/core-edit.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
+import { readStorage, writeStorage } from '../store/storage.ts';
 import { exportFilmHtml } from '../store/fsClient.ts';
 import type { HtmlExportResult } from '../store/fsClient.ts';
 import { readClipDoc, writeClipDoc } from './clip-doc.ts';
@@ -105,42 +106,26 @@ interface SidePrefs {
 const sideClamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 function readAutoKey(): boolean {
-  try {
-    if (typeof localStorage === 'undefined') return false;
-    return localStorage.getItem(AUTO_KEY_PREF_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readStorage(AUTO_KEY_PREF_KEY) === '1';
 }
 
 function readAutoIk(): boolean {
-  try {
-    if (typeof localStorage === 'undefined') return true;
-    const raw = localStorage.getItem(AUTO_IK_PREF_KEY);
-    return raw === null ? true : raw === '1';
-  } catch {
-    return true;
-  }
+  const raw = readStorage(AUTO_IK_PREF_KEY);
+  return raw === null ? true : raw === '1';
 }
 
 function readTimelineHeight(): number {
-  try {
-    if (typeof localStorage === 'undefined') return TL_DEFAULT;
-    const raw = localStorage.getItem(TL_PREFS_KEY);
-    if (raw === null) return TL_DEFAULT;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? Math.round(sideClamp(parsed, TL_MIN, TL_MAX)) : TL_DEFAULT;
-  } catch {
-    return TL_DEFAULT;
-  }
+  const raw = readStorage(TL_PREFS_KEY);
+  if (raw === null) return TL_DEFAULT;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? Math.round(sideClamp(parsed, TL_MIN, TL_MAX)) : TL_DEFAULT;
 }
 
 function readSidePrefs(): SidePrefs {
   const defaults: SidePrefs = { leftOpen: true, rightOpen: true, leftW: 210, rightW: 258 };
+  const raw = readStorage(SIDE_PREFS_KEY);
+  if (raw === null) return defaults;
   try {
-    if (typeof localStorage === 'undefined') return defaults;
-    const raw = localStorage.getItem(SIDE_PREFS_KEY);
-    if (raw === null) return defaults;
     const parsed = JSON.parse(raw) as Partial<SidePrefs>;
     return {
       leftOpen: typeof parsed.leftOpen === 'boolean' ? parsed.leftOpen : defaults.leftOpen,
@@ -334,22 +319,12 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
   // 侧栏宽度 / 开合写 localStorage，下次打开保持这次拖出来的空间。
   useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(SIDE_PREFS_KEY, JSON.stringify({ leftOpen, rightOpen, leftW, rightW }));
-      }
-    } catch {
-      /* 隐私模式等写不进去就算了，不影响本次使用 */
-    }
+    writeStorage(SIDE_PREFS_KEY, JSON.stringify({ leftOpen, rightOpen, leftW, rightW }));
   }, [leftOpen, rightOpen, leftW, rightW]);
 
   // 时间轴高度同样记住；拖顶部边往上变高、往下变矮，双击恢复默认。
   useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem(TL_PREFS_KEY, String(timelineH));
-    } catch {
-      /* 同上 */
-    }
+    writeStorage(TL_PREFS_KEY, String(timelineH));
   }, [timelineH]);
 
   const onTlResizeDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -1257,11 +1232,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
 
   // 自动落帧开关写 localStorage，下次打开保持；切换时清掉旧的手动未落帧预览，避免两种口径混在一起。
   useEffect(() => {
-    try {
-      localStorage.setItem(AUTO_KEY_PREF_KEY, autoKey ? '1' : '0');
-    } catch {
-      /* 隐私模式禁用 storage 时只当前会话生效 */
-    }
+    writeStorage(AUTO_KEY_PREF_KEY, autoKey ? '1' : '0');
   }, [autoKey]);
   const toggleAutoKey = useCallback((next: boolean): void => {
     setAutoKey(next);
@@ -1269,11 +1240,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     setCameraPending(null);
   }, []);
   useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem(AUTO_IK_PREF_KEY, autoIk ? '1' : '0');
-    } catch {
-      /* 隐私模式禁用 storage 时只当前会话生效 */
-    }
+    writeStorage(AUTO_IK_PREF_KEY, autoIk ? '1' : '0');
   }, [autoIk]);
 
   const selectedInside =

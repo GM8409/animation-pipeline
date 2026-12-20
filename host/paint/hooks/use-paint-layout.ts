@@ -4,6 +4,7 @@
 // （arch-4 G7：useState 只许存视图态），和工程数据无关，不该混进那包 props 里。
 // 两处都写 localStorage：用户"调过一次版面，下次打开还是这样"才算数（刷新即忘等于没做）。
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readStorage, writeStorage } from '../../store/storage.ts';
 
 const TREE_KEY = 'anim.paint.tree';
 const DOCK_W_KEY = 'anim.paint.dockW';
@@ -17,23 +18,6 @@ export const DOCK_W_MIN = 260;
 export const DOCK_W_MAX = 360;
 const DOCK_W_DEFAULT = 300;
 
-function readKey(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    // file:// / 存储被禁时读不到就退回默认态，不许因此白屏
-    return null;
-  }
-}
-
-function writeKey(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // 写不进就只活这一屏，不影响本次交互
-  }
-}
-
 export interface PaintTreeState {
   readonly open: boolean;
   readonly setOpen: (next: boolean) => void;
@@ -46,10 +30,10 @@ export interface PaintTreeState {
  * 键位只在没有焦点在输入框里时生效——面板里正打字时按 Ctrl+B 不该把树收走。
  */
 export function usePaintTree(): PaintTreeState {
-  const [open, setOpen] = useState<boolean>(() => readKey(TREE_KEY) !== '0');
+  const [open, setOpen] = useState<boolean>(() => readStorage(TREE_KEY) !== '0');
   const toggle = useCallback(() => setOpen((prev) => !prev), []);
   useEffect(() => {
-    writeKey(TREE_KEY, open ? '1' : '0');
+    writeStorage(TREE_KEY, open ? '1' : '0');
   }, [open]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -80,7 +64,7 @@ const clamp = (value: number): number => Math.min(DOCK_W_MAX, Math.max(DOCK_W_MI
  */
 export function useDockWidth(): PaintDockWidth {
   const [width, setWidth] = useState<number>(() => {
-    const raw = readKey(DOCK_W_KEY);
+    const raw = readStorage(DOCK_W_KEY);
     const parsed = raw === null ? Number.NaN : Number(raw);
     return Number.isFinite(parsed) ? clamp(parsed) : DOCK_W_DEFAULT;
   });
@@ -97,7 +81,7 @@ export function useDockWidth(): PaintDockWidth {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       setDragging(false);
-      writeKey(DOCK_W_KEY, String(latest.current));
+      writeStorage(DOCK_W_KEY, String(latest.current));
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
@@ -113,7 +97,7 @@ const clampSide = (value: number): number => Math.min(SIDE_W_MAX, Math.max(SIDE_
  */
 export function usePaintSideWidth() {
   const [width, setWidth] = useState<number>(() => {
-    const raw = readKey(SIDE_W_KEY);
+    const raw = readStorage(SIDE_W_KEY);
     const parsed = raw === null ? Number.NaN : Number(raw);
     return Number.isFinite(parsed) ? clampSide(parsed) : SIDE_W_DEFAULT;
   });
@@ -136,7 +120,7 @@ export function usePaintSideWidth() {
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
       setDragging(false);
-      writeKey(SIDE_W_KEY, String(current));
+      writeStorage(SIDE_W_KEY, String(current));
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);

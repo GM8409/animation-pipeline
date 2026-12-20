@@ -13,18 +13,15 @@ import { useSceneLoad } from './hooks/useSceneLoad.ts';
 import { AppBar, type Area } from './AppBar.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import type { Mode } from './modal/modes.ts';
+import { readStorage, writeStorage } from '../store/storage.ts';
 import { PaintArea, PaintEarly } from '../paint/PaintShell.tsx';
 import { ClipShell } from '../clip/ClipShell.tsx';
 
 const AREA_KEY = 'anim.area';
 
 const readArea = (): Area => {
-  try {
-    const saved = globalThis.localStorage?.getItem(AREA_KEY);
-    return saved === 'paint' ? 'paint' : 'clip';
-  } catch {
-    return 'clip';
-  }
+  const saved = readStorage(AREA_KEY);
+  return saved === 'paint' ? 'paint' : 'clip';
 };
 
 export function AppShell() {
@@ -36,11 +33,7 @@ export function AppShell() {
 
   const pick = (next: Area): void => {
     setArea(next);
-    try {
-      globalThis.localStorage?.setItem(AREA_KEY, next);
-    } catch {
-      /* 无痕模式：这一次会话里仍然有效 */
-    }
+    writeStorage(AREA_KEY, next);
   };
 
   const ready = state.root !== null && !state.loading && state.error === null && state.scene !== null;

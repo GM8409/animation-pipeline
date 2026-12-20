@@ -9,6 +9,7 @@ import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material } from '../../contract/types.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
+import { readStorage, writeStorage } from '../store/storage.ts';
 import { ClipAxisBlock } from '../components/clip/ClipAxisBlock.tsx';
 import type { ClipAxisThumbContext } from '../components/clip/ClipAxisThumb.tsx';
 import { GlobalTimeline } from './GlobalTimeline.tsx';
@@ -62,11 +63,7 @@ type AxisView = 'timeline' | 'overview';
 const VIEW_STORAGE_KEY = 'anim.clip.axisView.v1';
 
 function loadAxisView(): AxisView {
-  try {
-    return localStorage.getItem(VIEW_STORAGE_KEY) === 'overview' ? 'overview' : 'timeline';
-  } catch {
-    return 'timeline';
-  }
+  return readStorage(VIEW_STORAGE_KEY) === 'overview' ? 'overview' : 'timeline';
 }
 
 export function ClipMainAxis({
@@ -108,11 +105,7 @@ export function ClipMainAxis({
 
   const switchView = (next: AxisView): void => {
     setView(next);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, next);
-    } catch {
-      /* 隐私模式等写不了 localStorage 就只在本次会话生效 */
-    }
+    writeStorage(VIEW_STORAGE_KEY, next);
   };
 
   // 总览视图横向滚动容器宽度：切回总览时重新挂载，需要重新测量。

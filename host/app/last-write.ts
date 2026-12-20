@@ -12,6 +12,8 @@
 // 写过的文件表（按写盘顺序）"，`lastWritten()` 仍给最后一份（老调用点与提示文案用）。
 // 旧版存的是单个路径字符串：读的时候兼容，见 `parse`。
 
+import { readStorage, removeStorage, writeStorage } from '../store/storage.ts';
+
 const KEY = 'anim.lastWritten';
 
 /** 兼容两种落盘形态：旧的单个路径字符串，新的 JSON 数组。 */
@@ -28,23 +30,13 @@ function parse(raw: string | null): string[] {
   return [raw];
 }
 
-const read = (): string[] => {
-  try {
-    return parse(globalThis.localStorage?.getItem(KEY) ?? null);
-  } catch {
-    return [];
-  }
-};
+const read = (): string[] => parse(readStorage(KEY));
 
 let group: string[] = read();
 
 function store(files: readonly string[]): void {
   group = [...files];
-  try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(group));
-  } catch {
-    /* 存储不可用（无痕 / 测试环境）：退化成"只活这一次会话" */
-  }
+  writeStorage(KEY, JSON.stringify(group));
 }
 
 /** 每写一份文档就调一次（`commitClip` / `commitProto` 的出口）：单文件编辑 = 新的一组。 */
@@ -76,9 +68,5 @@ export function lastWritten(): string | null {
 /** 清掉（测试之间、或换工程时）。 */
 export function forgetWritten(): void {
   group = [];
-  try {
-    globalThis.localStorage?.removeItem(KEY);
-  } catch {
-    /* 同上 */
-  }
+  removeStorage(KEY);
 }
