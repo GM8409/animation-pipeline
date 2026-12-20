@@ -223,11 +223,11 @@ ClipCore = {
 ```powershell
 npm run check          # tsc + check-layers + check-size + check-migrate + vitest，全绿
 npm run check:types
-npx vitest run         # 148 文件 / 1211 条（2026-12-20）
+npx vitest run         # 148 文件 / 1199 条（2026-12-20）
 E:\miniconda3\python.exe -m pytest tests/behavior/test_clip_agent_ops.py -q
 E:\miniconda3\python.exe -m pytest tests/behavior -q
 ```
 
 - 单测覆盖：`tests/schema/clip-core.test.ts`、`tests/unit/core-eval.test.ts`、`tests/unit/core-motion.test.ts`、`tests/host/core-edit.test.ts`、`tests/host/clip-drag.test.ts`、`tests/host/clip-spans.test.ts`、`tests/unit/beat.test.ts`、`tests/unit/film-export.test.ts`、`tests/host/ppt-controller-*.test.ts`、`tests/host/clip-search.test.ts`、`tests/projectops/export-html.test.ts` 等。
 - 行为测试需要本机 writer / Vite / Playwright 环境；临时工程与写盘验证不污染正式工程。
-- 门禁现状（2026-12-20）：`npm run check` 全绿。`check-layers` 已覆盖 `host/clip`（0 违规），`check-migrate` 已挂入 `check`；`check-size` 用根目录 `debt.json` 冻结 81 条存量超线（只许降不许涨，新增超线直接红），修好后从账本删除并下调 `count`。存量拆分属于后续重构项，不要当功能回归。
+- 门禁现状（2026-12-20）：`npm run check` 全绿。`check-layers` 已覆盖 `host/clip`（0 违规），`check-migrate` 已挂入 `check`；`check-size` 用根目录 `debt.json` 冻结 62 条存量超线（只许降不许涨，新增超线直接红），修好后从账本删除并下调 `count`。存量拆分属于后续重构项，不要当功能回归。
