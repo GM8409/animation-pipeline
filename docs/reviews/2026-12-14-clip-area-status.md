@@ -1,5 +1,7 @@
 # 2026-12-14 剪辑区现状核对（对照 12-13 设计）
 
+> **历史文档（已过期，仅作追溯）**：本文核对的是旧 `Clip`（`entry/exit/channels/behaviors/groups`）阶段的实现，文中“UI 未实机 / 旧模型能力”等结论均已被后续 `ClipCore` 重写与界面迭代取代。现行实现见 [`docs/clip-area.md`](../clip-area.md)。
+
 > 性质：调查结论，不是新设计。设计本身仍以 `2026-12-13-clip-area-design.md` 与
 > `2026-12-13-teaching-video-playbook.md` 为准。
 > 基线：`a2c39d9`（`npm run check` 132 文件 / 1105 tests 绿）。

@@ -1,5 +1,7 @@
 # 交接：剪辑区能力（2026-12-14）
 
+> **历史交接单（已过期，勿照做）**：本文以旧 `Clip` / `channels` / `behaviors` / 四页 app 与旧路由为路线图，均已被现行单 app 剪辑区与 `ClipCore` 模型取代。现行结构、交互、测试与导出见 [`docs/clip-area.md`](../clip-area.md)。
+
 > 工程：`E:\github\animation-pipeline`（一个 Vite app 四页：paint / app / cam / play）。
 > 本文件给**接手剪辑区能力的那个对话**。现状依据：`docs/reviews/2026-12-14-clip-area-status.md`；
 > 设计依据：`docs/reviews/2026-12-13-clip-area-design.md` + `2026-12-13-teaching-video-playbook.md`。

@@ -1,5 +1,7 @@
 # 教学片制作要点册：player 现状 → 剪辑区基线能力
 
+> **历史参考（2026-12-13）**：本文对照的是旧 `anim/player` 与剪辑区早期规划，不是当前剪辑区能力清单。现行数据模型、时间轴、拍点/循环拍点、成片与 PPT 导出见 [`docs/clip-area.md`](../clip-area.md)；教学片制作口径见用户技能 `anpp-video-craft`。
+
 > 目的：把 `anim/player/docs` 里反复出现的教学片手法收成一册，再对照 `player` 代码现状，判断哪些是剪辑区的**基线能力**、哪些只是某部片子的画法。
 > 基线：`animation-pipeline@900a20a`；`player` 代码读于 2026-12-13。
 > 注意：`player/content` 当前只有 `index.json`，没有可复现的片子；下面的“现状”来自 `player` 代码与 `player/docs`，不是从某部片子的运行画面反推的。

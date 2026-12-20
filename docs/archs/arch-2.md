@@ -1,6 +1,8 @@
 # arch-2 · 一个 app，与数据怎么流
 
 > 状态：**初版，待对齐**（2026-12-11）。承 arch-0 的 A4、arch-1 的 B8、arch-1.7 的 D3。
+>
+> **剪辑区现行实现见 [`docs/clip-area.md`](../clip-area.md)**（2026-12-20）。本文 E11/E13 中关于拍点、`Clip` schema（`channels/behaviors/groups`）与编译导出的细节是早期架构推演，和当前 `ClipCore`、`project.beats`（含循环拍点）、单 HTML 编译链不一致之处，以 `clip-area.md` 与现行源码为准；本文只保留整体架构背景与历史推演。
 
 ---
 

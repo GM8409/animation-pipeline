@@ -1,5 +1,7 @@
 # 剪辑页手测清单（2026-12-16 夜，九套冒烟全绿）
 
+> **历史手测清单（已过期）**：文中按钮、路径（`host/app`）与“段与素材 / `＋ card`”等操作属于旧剪辑页；现行界面、快捷键与真源行为见 [`docs/clip-area.md`](../clip-area.md)，回归验证优先跑 `tests/behavior`（CLIPLAB 与 UI 成对行为测试），并保留本清单仅作历史追溯。
+
 > 一条命令起服务：`pwsh -File tools/smoke/run.ps1`（它会复位 `projects/_m5check`、起 5199/5180）。
 > 只想自己点、不要脚本跑，就先 `Copy-Item projects\demo projects\_m5check -Recurse`，然后开
 > `http://localhost:5199/host/app/index.html?root=E%3A%2Fgithub%2Fanimation-pipeline%2Fprojects%2F_m5check&writer=http://127.0.0.1:5180`
