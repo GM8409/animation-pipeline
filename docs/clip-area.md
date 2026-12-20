@@ -180,6 +180,7 @@ ClipCore = {
 |---|---|
 | `contract/schema/clip-core.ts` | `ClipCore` / `ClipInstance` / 存在 / 关键帧 / 文字 / 卡片 / 镜头 schema 与边界校验 |
 | `contract/schema/project.ts` | `Project` / `BeatMap` / 拍点 `loop` 字段 |
+| `contract/schema/instance-kind.ts` | 实例 kind（card / text / proto）注册表：类型判别、显示标签与默认能力集中一处 |
 | `contract/core-motion.ts` | 关键帧时间并集、通道与 ease 读取等只读换算 |
 | `runtime/core-eval.ts` | 实例与片段纯函数求值（存在 gate、插值、渐入渐出、姿态合成）；关键帧采样共用 `runtime/sample.ts::sampleKeyed`（与镜头 `runtime/camera.ts` 同一套采样内核） |
 | `runtime/color.ts`、`contract/code-source.ts` | 颜色解析/插值公共内核；程序化素材源码断言与导出形状校验 |
@@ -193,6 +194,8 @@ ClipCore = {
 | `host/clip/ClipStage.tsx`、`clip-draw.ts`、`clip-transform.ts`、`clip-bones.ts`、`clip-scale.ts` | 画布选点/变换/骨姿态/镜头绘制 |
 | `host/clip/ClipPanel.tsx`、`ClipInspector.tsx`、`CameraInspector.tsx` | 右栏片段/实例/文字/卡片/镜头/节拍/输出面板 |
 | `host/clip/ClipClipList.tsx`、`clip-search.ts` | 左栏折叠 + 搜索、UI 与 CLIPLAB 共用搜索核心 |
+| `host/clip/clip-spans.ts` | 主轴总览与全局时间轨共用的片段累计起点 / 总时长纯函数 |
+| `host/store/storage.ts` | `localStorage` 读写守卫（隐私模式 / JSON / 默认值）统一助手 |
 | `host/clip/beat-ops.ts`、`clip-beat.ts`、`clip-undo.ts` | 拍点补丁、对齐、统一撤销栈 |
 | `host/clip/hooks/useClip*.ts`、`useClipLab.ts`、`clip-lab.ts`、`lab/*` | 会话数据、CLIPLAB 控制面 |
 | `host/export/*`、`tools/export-html.mjs`、`tools/export-assets.mjs` | 单 HTML 编译、视频/PPT 播放器壳与控制器 |
@@ -214,12 +217,13 @@ ClipCore = {
 ## 9. 验证命令
 
 ```powershell
+npm run check          # tsc + check-layers + check-size + check-migrate + vitest，全绿
 npm run check:types
-npx vitest run
+npx vitest run         # 134 文件 / 1094 条（2026-12-20）
 E:\miniconda3\python.exe -m pytest tests/behavior/test_clip_agent_ops.py -q
 E:\miniconda3\python.exe -m pytest tests/behavior -q
 ```
 
-- 单测覆盖：`tests/schema/clip-core.test.ts`、`tests/unit/core-eval.test.ts`、`tests/unit/core-motion.test.ts`、`tests/host/core-edit.test.ts`、`tests/host/clip-drag.test.ts`、`tests/unit/beat.test.ts`、`tests/unit/film-export.test.ts`、`tests/host/ppt-controller-*.test.ts`、`tests/host/clip-search.test.ts`、`tests/projectops/export-html.test.ts` 等。
+- 单测覆盖：`tests/schema/clip-core.test.ts`、`tests/unit/core-eval.test.ts`、`tests/unit/core-motion.test.ts`、`tests/host/core-edit.test.ts`、`tests/host/clip-drag.test.ts`、`tests/host/clip-spans.test.ts`、`tests/unit/beat.test.ts`、`tests/unit/film-export.test.ts`、`tests/host/ppt-controller-*.test.ts`、`tests/host/clip-search.test.ts`、`tests/projectops/export-html.test.ts` 等。
 - 行为测试需要本机 writer / Vite / Playwright 环境；临时工程与写盘验证不污染正式工程。
-- `npm run check` 已包含 `check-layers`（已对齐单 app 并覆盖 `host/clip`，2026-12-20 起 0 违规）与 `check-migrate`（ok）；目前仍会被 `tools/check-size.mjs` 的尺寸/导出数量门禁拦住（83 → 82 处存量超线，多为既有大文件与多导出模块）。日常先跑 `npm run check:types` + `npx vitest run`；`check-size` 的存量拆分属于后续重构项，不要把它当功能回归。
+- 门禁现状（2026-12-20）：`npm run check` 全绿。`check-layers` 已覆盖 `host/clip`（0 违规），`check-migrate` 已挂入 `check`；`check-size` 用根目录 `debt.json` 冻结 82 条存量超线（只许降不许涨，新增超线直接红），修好后从账本删除并下调 `count`。存量拆分属于后续重构项，不要当功能回归。
