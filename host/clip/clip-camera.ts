@@ -7,8 +7,6 @@ import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
 import {
   CAMERA_MAX_ZOOM,
   CAMERA_MIN_ZOOM,
-  cameraAt,
-  cameraHasKeys,
   cameraKeyAt,
   cameraPoseAt,
   clampCameraZoom,
@@ -17,7 +15,7 @@ import type { CameraPose, CameraView } from '../../runtime/camera.ts';
 import { layoutCoreText } from '../../runtime/text-box.ts';
 import { cardBoxOf } from '../../runtime/core-card.ts';
 import { measureFig } from '../../runtime/interpreters/fig.ts';
-import { CoreEditError, setCoreCameraStatic, writeCoreCameraKey } from '../app/core-edit.ts';
+import { CoreEditError, writeCoreCameraKey } from '../app/core-edit.ts';
 import { centerOf, roundT } from './clip-ops.ts';
 import { clamp, worldBoxOf } from './clip-scale.ts';
 import type { View, WorldBox } from './clip-scale.ts';
@@ -101,17 +99,6 @@ export function clampCameraPose(pose: CameraPose): CameraPose {
   return { cx: pose.cx, cy: pose.cy, zoom: clampCameraZoom(pose.zoom) };
 }
 
-/**
- * 把一次机位改动落到 clip 上（调用方保证此时不是「有关键帧但这一刻没帧」的未落帧场景）：
- *   - 还没有任何镜头关键帧 → 改静态机位；
- *   - 已有关键帧 → 写/改当前时刻的镜头帧。
- */
-export function applyCameraPose(clip: ClipCore, t: number, pose: CameraPose): ClipCore {
-  const next = clampCameraPose(pose);
-  if (!cameraHasKeys(clip)) return setCoreCameraStatic(clip, next);
-  return writeCoreCameraKey(clip, t, next);
-}
-
 /** 打镜头帧：把当前有效机位（未落帧预览优先）记到 clip 时刻 t。 */
 export function pinCameraKey(
   clip: ClipCore,
@@ -173,15 +160,4 @@ export function focusCameraOnInstance(
   const keyT = roundT(clamp(t, 0, clip.duration));
   const pose = cameraPoseForInstance(clip, project, prototypes, instanceId, keyT);
   return { clip: writeCoreCameraKey(clip, keyT, pose), keyT, pose };
-}
-
-/** 镜头对这一刻画面的取景（带 override 预览），画布画框 / 裁切用。 */
-export function cameraViewForDisplay(
-  clip: ClipCore,
-  project: Project,
-  t: number,
-  pending: CameraPending | null,
-): CameraView {
-  const pose = cameraPoseForDisplay(clip, project, t, pending).pose;
-  return cameraAt(clip, project, t, pose);
 }

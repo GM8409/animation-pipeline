@@ -11,6 +11,7 @@
 import type { FigProto } from '../../contract/schema/fig.ts';
 import { DEG, framesOf } from './fig-frames.ts';
 import type { Frame } from './fig-frames.ts';
+import round4 from '../round.ts';
 
 /** 一次骨树变换：绕 `origin` 缩放 `scale`、旋转 `angle`（度），再平移 `dx/dy`（世界单位）。 */
 export interface RigSim {
@@ -20,8 +21,6 @@ export interface RigSim {
   readonly scale: number;
   readonly angle: number;
 }
-
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 /**
  * 选中骨所属的整棵树（draw 的 `selectedBoneTreeIds`，`rig/skeleton.js:198-207`）：

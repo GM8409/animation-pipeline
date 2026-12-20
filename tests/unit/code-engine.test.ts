@@ -14,7 +14,8 @@ import { world } from '../../contract/types';
 import type { Prototype } from '../../contract/schema/prototype';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
-import { assertCodeExport, assertCodeSource, createCode, loadCode } from '../../runtime/interpreters/code';
+import { assertCodeSource } from '../../contract/code-source.ts';
+import { assertCodeExport, createCode, loadCode } from '../../runtime/interpreters/code';
 import { createMaterial } from '../../runtime/interpreters/registry';
 
 const codeProto = (kind = 'spark'): Extract<Prototype, { engine: 'code' }> => {

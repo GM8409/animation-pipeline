@@ -19,15 +19,7 @@
     // 契约里的相对导入写全扩展名（'./primitives.ts'）：writer 是 plain node 进程，
     // 要走 Node 的类型剥离直接加载同一份 schema，而 ESM 不猜扩展名（arch-2 E15 / A9）。
     // 没有 noEmit 就不能开这个开关，所以它和 noEmit 是一对。
-    "allowImportingTsExtensions": true,
-    "paths": {
-      "@contract/*": ["./contract/*"],
-      "@runtime/*": ["./runtime/*"],
-      "@host/*": ["./host/*"],
-      "@app/*": ["./host/app/*"],
-      "@paint/*": ["./host/paint/*"],
-      "@components/*": ["./host/components/*"]
-    }
+    "allowImportingTsExtensions": true
   },
   "include": ["contract/**/*.ts", "runtime/**/*.ts"]
 }

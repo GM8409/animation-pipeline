@@ -2,19 +2,14 @@
 //
 // 卡片局部坐标以自身中心为原点：宽高独立，圆角夹到短边的一半。
 import type { CoreCard } from '../contract/schema/clip-core.ts';
+import { parseColor } from './color.ts';
+import { clamp01 } from './time.ts';
 
 export interface CardBox {
   readonly x: number;
   readonly y: number;
   readonly w: number;
   readonly h: number;
-}
-
-interface Rgba {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
 }
 
 /** 卡片在实例局部坐标里的包围盒（中心 = 实例 placement 中心 = (0,0)）。 */
@@ -25,39 +20,6 @@ export function cardBoxOf(card: CoreCard): CardBox {
 /** 渲染用圆角：不能超过短边的一半。 */
 export function cardRadiusOf(card: CoreCard): number {
   return Math.min(Math.max(card.radius, 0), Math.min(card.width, card.height) / 2);
-}
-
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
-
-/** 解析 #rgb/#rgba/#rrggbb/#rrggbbaa 与 rgb()/rgba()；其他 CSS 颜色名返回 null。 */
-function parseColor(raw: string): Rgba | null {
-  const text = raw.trim();
-  const hex = /^#([0-9a-f]+)$/i.exec(text)?.[1];
-  if (hex !== undefined) {
-    const read = (start: number, len: number): number =>
-      len === 1
-        ? parseInt(hex.slice(start, start + 1) + hex.slice(start, start + 1), 16)
-        : parseInt(hex.slice(start, start + 2), 16);
-    if (hex.length === 3) return { r: read(0, 1), g: read(1, 1), b: read(2, 1), a: 1 };
-    if (hex.length === 4) return { r: read(0, 1), g: read(1, 1), b: read(2, 1), a: read(3, 1) / 255 };
-    if (hex.length === 6) return { r: read(0, 2), g: read(2, 2), b: read(4, 2), a: 1 };
-    if (hex.length === 8) return { r: read(0, 2), g: read(2, 2), b: read(4, 2), a: read(6, 2) / 255 };
-    return null;
-  }
-  const fn = /^rgba?\(([^)]+)\)$/i.exec(text)?.[1];
-  if (fn === undefined) return null;
-  const parts = fn
-    .split(/[\s,/]+/)
-    .map((part) => part.trim())
-    .filter((part) => part !== '');
-  if (parts.length < 3) return null;
-  const channel = (part: string): number => (part.endsWith('%') ? (Number(part.slice(0, -1)) / 100) * 255 : Number(part));
-  const r = channel(parts[0] as string);
-  const g = channel(parts[1] as string);
-  const b = channel(parts[2] as string);
-  const a = parts[3] === undefined ? 1 : parts[3].endsWith('%') ? Number(parts[3].slice(0, -1)) / 100 : Number(parts[3]);
-  if (![r, g, b, a].every((value) => Number.isFinite(value))) return null;
-  return { r, g, b, a };
 }
 
 /** 卡片有效填充不透明度 0..1：fillOpacity 优先；旧 fillTransparent / transparent / none 折算为 0。 */

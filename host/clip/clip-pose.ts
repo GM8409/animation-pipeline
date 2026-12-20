@@ -10,7 +10,8 @@ import type { Prototype } from '../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
 import { evaluateCoreInstance } from '../../runtime/core-eval.ts';
 import { writeCorePoseKey } from '../app/core-edit.ts';
-import { clamp, roundT } from './clip-ops.ts';
+import { roundT } from './clip-ops.ts';
+import { clamp } from './clip-scale.ts';
 
 /** 未写进 clip 的临时姿态：只活在当前播放头 / 当前选中实例上。 */
 export interface PendingPose {

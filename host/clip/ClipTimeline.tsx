@@ -25,6 +25,7 @@ import {
   snapKeyTime,
 } from './clip-drag.ts';
 import { clamp, tOf, tickStepFor, ticksOf, xOf } from './clip-scale.ts';
+import { round4 } from './clip-ops.ts';
 import { assignLane, ensureExplicitLanes, laneDropConflict, resolveLanes } from './clip-lanes.ts';
 import { nearestRowBandIndex } from './clip-z.ts';
 import { ClipBlock, ROW_DIVIDER, rowHeightOf } from './ClipBlock.tsx';
@@ -545,8 +546,6 @@ export function ClipTimeline({
     };
     dragRef.current = drag;
   };
-
-  const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
   const onCamKeyDown = (event: ReactPointerEvent<HTMLButtonElement>, keyT: number): void => {
     if (event.button !== 0) return;

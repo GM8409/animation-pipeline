@@ -6,12 +6,8 @@
 import type { Prototype } from '../contract/schema/prototype.ts';
 import { boneSticksOf } from './bones.ts';
 import type { BoneNode, Stick } from './bones.ts';
-
-const DEG = Math.PI / 180;
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
-}
+import { DEG } from './angle.ts';
+import round4 from './round.ts';
 
 /** 指针相对支点的角度（度，画布坐标系顺时针为正，与 `Bone.ang` 同向）。 */
 export function poseAngleAt(joint: { readonly x: number; readonly y: number }, point: { readonly x: number; readonly y: number }): number {

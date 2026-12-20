@@ -110,11 +110,6 @@ export function shapeMeshRawOf(part: Part): ShapeMesh | null {
   return { points, faces: rawFaces, wires };
 }
 
-/** 只做渲染期平滑，不回写点集；蒙皮后的点集也走这一份。 */
-export function smoothShapeMesh(mesh: ShapeMesh, tension: number): ShapeMesh {
-  return canonicalShapeMesh(mesh, tension);
-}
-
 export interface MeshSource {
   /** 规范化顶点在原始轮廓环上的最近线段：a→b、参数 t∈[0,1]。 */
   readonly a: number;

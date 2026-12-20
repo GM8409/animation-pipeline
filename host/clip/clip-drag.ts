@@ -8,11 +8,9 @@
 import type { ClipCore, ClipInstance } from '../../contract/schema/clip-core.ts';
 import { snapTimeToBeat } from '../../runtime/beat.ts';
 import { MIN_DUR, moveCorePoseKey, patchCoreExistence } from '../app/core-edit.ts';
-import { roundT } from './clip-ops.ts';
+import { round4, roundT } from './clip-ops.ts';
 import { laneBounds } from './clip-lanes.ts';
 import { clamp, ticksOf } from './clip-scale.ts';
-
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 /** 把片段时长撑到至少 `end`（只延长不缩；拖过片尾时和「添加素材自动延长」同口径）。 */
 const widenTo = (clip: ClipCore, end: number, round = roundT): ClipCore => {

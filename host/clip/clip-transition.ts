@@ -1,6 +1,7 @@
 // 片段「入口转场」的纯编辑操作（挂在后一段 clip.transitionIn 上，跟 clip 文件走）。
 import type { ClipCore, CoreTransition } from '../../contract/schema/clip-core.ts';
 import { CoreEditError } from '../app/core-edit.ts';
+import { round4 } from './clip-ops.ts';
 
 export const TRANSITION_LABEL: Record<CoreTransition['kind'], string> = {
   crossfade: '交叉叠化（crossfade）',
@@ -8,8 +9,6 @@ export const TRANSITION_LABEL: Record<CoreTransition['kind'], string> = {
   morph: '平滑过渡（morph）',
   reveal: '圆形揭示（reveal）',
 };
-
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 /** 改这一段的入口转场；`null` = 去掉（从上一段硬切进来）。 */
 export function patchClipTransition(clip: ClipCore, next: CoreTransition | null): ClipCore {

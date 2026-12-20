@@ -19,6 +19,7 @@ import { INSPECTOR_CONTROLS, INSPECTOR_VALUE_PATHS } from '../../contract/inspec
 import type { InspectorField, InspectorGroup } from '../../contract/inspector.ts';
 import round4 from '../round.ts';
 import { DEG } from '../angle.ts';
+import { assertCodeSource } from '../../contract/code-source.ts';
 
 /** 传给 `code.js` 的 draw 的上下文：时刻是实例局部秒（相对存在起点），确定性。 */
 export interface CodeDrawContext {
@@ -269,35 +270,6 @@ export function assertCodeExport(module: unknown, kind: string): CodeExport {
   return exported as unknown as CodeExport;
 }
 
-/**
- * 源码门禁（H5：与 arch-6 ④ 同一张规则表）。
- *
- * 扫的是**去注释后**的源码：注释里写"不用 Math.random"是解释，不是违规。
- * 去注释是启发式的（字符串里出现 `//` 会误伤），够用：这是门禁不是解析器，
- * 误报的代价是让人把代码写清楚，漏报的代价是 `callHash` 在某些 t 上漂。
- */
-export function assertCodeSource(source: string, kind: string): void {
-  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-  const forbidden: [RegExp, string][] = [
-    [/\bMath\s*\.\s*random\b/, 'Math.random'],
-    [/\bDate\s*\.\s*now\b/, 'Date.now'],
-    [/\bnew\s+Date\b/, 'new Date'],
-    [/\bperformance\s*\.\s*now\b/, 'performance.now'],
-    [/\bdocument\b/, 'document'],
-    [/\bwindow\b/, 'window'],
-    [/^\s*import\b/m, 'import（code.js 是纯 ESM，不许 import 任何东西）'],
-    [/\bimport\s*\(/, '动态 import'],
-    [/\brequire\s*\(/, 'require'],
-  ];
-  for (const [pattern, name] of forbidden) {
-    if (pattern.test(stripped)) {
-      throw new Error(
-        `原型 "${kind}" 的 code.js 用了 ${name}：` +
-          '素材只能读入参（box / spec），读时钟与随机就破 D10 的"同 t 同 hash"',
-      );
-    }
-  }
-}
 
 /** measure 的输出也要过一遍：`NaN` 宽高会让选中框整块消失，而且不报错。 */
 function assertBox(box: unknown, kind: string): Box {

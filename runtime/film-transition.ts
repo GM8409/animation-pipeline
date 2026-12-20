@@ -13,9 +13,14 @@ import { cardFillOpacity } from './core-card.ts';
 import { lerpCameraView } from './camera.ts';
 import type { CameraView } from './camera.ts';
 import type { FilmLayer, FilmScene } from './film-types.ts';
+import { formatColor, parseColor } from './color.ts';
 import { lerp } from './time.ts';
 
 const EPS = 1e-9;
+
+/** dip 压暗节奏：前半段进度旧画面 1→0，后半段新画面 0→1。 */
+const dipOut = (p: number): number => Math.max(0, 1 - 2 * p);
+const dipIn = (p: number): number => Math.max(0, 2 * p - 1);
 
 export interface FilmContent {
   readonly background: string | null;
@@ -60,8 +65,8 @@ const mixSubtitles = (
   const toById = new Map(to.map((layer) => [layer.state.id, layer] as const));
   const matched = new Set<string>();
   const out: FilmLayer[] = [];
-  const fromOut = Math.max(0, 1 - 2 * p);
-  const toIn = Math.max(0, 2 * p - 1);
+  const fromOut = dipOut(p);
+  const toIn = dipIn(p);
   for (const layer of from) {
     const target = toById.get(layer.state.id);
     if (
@@ -101,48 +106,6 @@ export function lerpTransform(from: CoreTransform, to: CoreTransform, p: number)
     scale: lerp(from.scale, to.scale, p),
   };
 }
-
-interface Rgba {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-}
-
-const parseColor = (raw: string): Rgba | null => {
-  const text = raw.trim();
-  const hex = /^#([0-9a-f]+)$/i.exec(text)?.[1];
-  if (hex !== undefined) {
-    const read = (start: number, len: number): number =>
-      len === 1
-        ? parseInt(hex.slice(start, start + 1) + hex.slice(start, start + 1), 16)
-        : parseInt(hex.slice(start, start + 2), 16);
-    if (hex.length === 3) return { r: read(0, 1), g: read(1, 1), b: read(2, 1), a: 1 };
-    if (hex.length === 4) return { r: read(0, 1), g: read(1, 1), b: read(2, 1), a: read(3, 1) / 255 };
-    if (hex.length === 6) return { r: read(0, 2), g: read(2, 2), b: read(4, 2), a: 1 };
-    if (hex.length === 8) return { r: read(0, 2), g: read(2, 2), b: read(4, 2), a: read(6, 2) / 255 };
-    return null;
-  }
-  const fn = /^rgba?\(([^)]+)\)$/i.exec(text)?.[1];
-  if (fn === undefined) return null;
-  const parts = fn
-    .split(/[\s,/]+/)
-    .map((part) => part.trim())
-    .filter((part) => part !== '');
-  if (parts.length < 3) return null;
-  const channel = (part: string): number =>
-    part.endsWith('%') ? (Number(part.slice(0, -1)) / 100) * 255 : Number(part);
-  const r = channel(parts[0] as string);
-  const g = channel(parts[1] as string);
-  const b = channel(parts[2] as string);
-  const a =
-    parts[3] === undefined ? 1 : parts[3].endsWith('%') ? Number(parts[3].slice(0, -1)) / 100 : Number(parts[3]);
-  if (![r, g, b, a].every((value) => Number.isFinite(value))) return null;
-  return { r, g, b, a };
-};
-
-const formatColor = (c: Rgba): string =>
-  `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${Number(c.a.toFixed(3))})`;
 
 /** 颜色插值（#rgb/#rgba/#rrggbb/#rrggbbaa/rgb()/rgba()）；解析不了的颜色在中点切换。 */
 const lerpColor = (from: string, to: string, p: number): string => {
@@ -259,8 +222,8 @@ const composeMorph = (
         );
       } else {
         // 文字内容变了：前半段旧字原地淡出，后半段新字同位置淡入，避免两层字重叠成重影。
-        const oldAlpha = sourceState.alpha * Math.max(0, 1 - 2 * p);
-        const newAlpha = state.alpha * Math.max(0, 2 * p - 1);
+        const oldAlpha = sourceState.alpha * dipOut(p);
+        const newAlpha = state.alpha * dipIn(p);
         if (oldAlpha > EPS) {
           incoming.push(
             layerOf(
@@ -342,14 +305,14 @@ export function mixFilmContent(
   const fromLayers = from.layers.map((layer) =>
     layerOf(
       layer.instance,
-      withAlpha(layer.state, layer.state.alpha * (dip ? Math.max(0, 1 - 2 * easedP) : 1 - easedP)),
+      withAlpha(layer.state, layer.state.alpha * (dip ? dipOut(easedP) : 1 - easedP)),
       layer.camera ?? from.camera,
     ),
   );
   const toLayers = to.layers.map((layer) =>
     layerOf(
       layer.instance,
-      withAlpha(layer.state, layer.state.alpha * (dip ? Math.max(0, 2 * easedP - 1) : easedP)),
+      withAlpha(layer.state, layer.state.alpha * (dip ? dipIn(easedP) : easedP)),
       layer.camera ?? to.camera,
     ),
   );

@@ -5,10 +5,8 @@ import type { ClipCore, CoreCard, CoreText, CoreTransform } from '../../../contr
 import type { Project } from '../../../contract/schema/project.ts';
 import type { Prototype } from '../../../contract/schema/prototype.ts';
 import { CoreEditError, MIN_DUR, patchCoreCard, patchCoreExistence, patchCorePlacement, patchCoreText } from '../../app/core-edit.ts';
-import { addCardInstance, addInstanceOf, addTextInstance } from '../clip-ops.ts';
+import { addCardInstance, addInstanceOf, addTextInstance, round4 } from '../clip-ops.ts';
 import { assignLane, ensureExplicitLanes } from '../clip-lanes.ts';
-
-const r4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 const finite = (value: number, name: string): number => {
   if (!Number.isFinite(value)) throw new CoreEditError(`${name} 必须是有限数（${value}）`);
@@ -54,11 +52,11 @@ function applyAddExtra(clip: ClipCore, id: string, extra: LabAddInstanceExtra): 
   const instance = next.instances.find((item) => item.id === id);
   if (instance === undefined) throw new CoreEditError(`刚加入的实例 "${id}" 不见了`);
   if (extra.dur !== undefined) {
-    const dur = r4(finite(extra.dur, '存在时长'));
+    const dur = round4(finite(extra.dur, '存在时长'));
     if (!(dur > 0) || dur < MIN_DUR - 1e-9) {
       throw new CoreEditError(`存在时长 ${extra.dur}s 太短：最短 ${MIN_DUR}s`);
     }
-    const end = r4(instance.existence.at + dur);
+    const end = round4(instance.existence.at + dur);
     const widened = end > next.duration + 1e-9 ? { ...next, duration: Math.max(next.duration, end) } : next;
     next = patchCoreExistence(widened, id, { dur });
   }
@@ -137,13 +135,13 @@ export function moveLabBlock(clip: ClipCore, id: string, patch: LabBlockMove): C
   const instance = next.instances.find((item) => item.id === id);
   if (instance === undefined) throw new CoreEditError(`clip "${clip.id}" 里没有实例 "${id}"`);
   if (hasAt || hasDur) {
-    const at = hasAt ? r4(finite(patch.at as number, '存在起点')) : instance.existence.at;
-    const dur = hasDur ? r4(finite(patch.dur as number, '存在时长')) : instance.existence.dur;
+    const at = hasAt ? round4(finite(patch.at as number, '存在起点')) : instance.existence.at;
+    const dur = hasDur ? round4(finite(patch.dur as number, '存在时长')) : instance.existence.dur;
     if (at < 0) throw new CoreEditError(`存在起点不能为负（${at}）`);
     if (!(dur > 0) || dur < MIN_DUR - 1e-9) {
       throw new CoreEditError(`存在时长 ${dur}s 太短：最短 ${MIN_DUR}s`);
     }
-    const end = r4(at + dur);
+    const end = round4(at + dur);
     const widened = end > next.duration + 1e-9 ? { ...next, duration: Math.max(next.duration, end) } : next;
     next = patchCoreExistence(widened, id, { at, dur });
   }

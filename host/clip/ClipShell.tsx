@@ -25,6 +25,7 @@ import {
   emptyClipOf,
   emptyMaterialReason,
   materialIssueOf,
+  messageOf,
   newClipEntry,
   removeInstance,
   roundT,
@@ -66,8 +67,6 @@ export interface ClipShellProps {
   /** 重读整份 /scene（程序化素材注册成功后刷新 prototypes）。 */
   readonly onReloadScene?: () => Promise<void>;
 }
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** 正在往文本/数字控件里输入时，Delete/Backspace 归输入框自己；复选框这类非文本控件不拦。 */
 const isTextEntryTarget = (target: EventTarget | null): boolean => {
@@ -1811,7 +1810,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
         className={rightOpen ? 'clip-right' : 'clip-right collapsed'}
         style={rightOpen ? { width: rightW } : undefined}
       >
-        {!rightOpen ? null : shownClip === null ? (
+        {!rightOpen ? null : shownClip === null || (!cameraSelected && selected === null) ? (
           <ClipPanel
             clip={shownClip}
             project={shownProject}
@@ -1845,24 +1844,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
             fixed={cameraFixed}
             onToggleFixed={() => setCameraFixed((value) => !value)}
             onCollapse={toggleRight}
-          />
-        ) : selected === null ? (
-          <ClipPanel
-            clip={shownClip}
-            project={shownProject}
-            isFirst={file !== null && file === firstFile}
-            onClipCommit={commitClip}
-            onProjectCommit={saveProject}
-            onClipPreview={setClipPreview}
-            onProjectPreview={previewProject}
-            onCollapse={toggleRight}
-            onExportHtml={exportHtml}
-            filmTotal={filmTotal}
-            filmT={currentFilmT}
-            selectedBeatAt={selectedBeatAt}
-            onSelectBeat={selectBeat}
-            clipIndex={currentClipIndex}
-            clipStart={currentClipStart}
           />
         ) : (
           <ClipInspector

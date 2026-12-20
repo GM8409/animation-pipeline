@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 import type { ClipCore } from '../../../contract/schema/clip-core.ts';
 import { ClipAxisThumb, CLIP_AXIS_THUMB_H } from './ClipAxisThumb.tsx';
 import type { ClipAxisThumbContext } from './ClipAxisThumb.tsx';
+import { round4 } from '../../clip/clip-ops.ts';
 
 export interface ClipAxisBlockProps {
   readonly clipId: string;
@@ -24,8 +25,6 @@ export interface ClipAxisBlockProps {
   readonly onPick: () => void;
   readonly onEnter: () => void;
 }
-
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 export function ClipAxisBlock({
   clipId,

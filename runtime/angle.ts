@@ -8,11 +8,3 @@ export function normDeg(deg: number): number {
   if (value <= -180) value += 360;
   return Math.round(value * 10000) / 10000;
 }
-
-/** 绕原点旋转一个二维点（度）。x' = x cos − y sin；y' = x sin + y cos（y 向下即顺时针正）。 */
-export function rotatePoint(x: number, y: number, deg: number): { readonly x: number; readonly y: number } {
-  const rad = deg * DEG;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return { x: x * cos - y * sin, y: x * sin + y * cos };
-}

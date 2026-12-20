@@ -5,8 +5,9 @@
 // 切文件不等于把 fig 形状漏给渲染器。
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { shapePointsOf } from './fig-shape.ts';
+import { DEG } from '../angle.ts';
 
-export const DEG = Math.PI / 180;
+export { DEG };
 
 /** 姿态：`{ 骨id: 增量度 }`；没给就是静息姿态。与 draw 的 `state.pose` 同形（增量、度、不改骨的结构）。 */
 export type Pose = Readonly<Record<string, number>> | undefined;
@@ -72,14 +73,6 @@ export function framesOf(proto: FigProto, pose: Pose): Map<string, Frame> {
 
 /** 没挂骨的部件用零点帧：它直接落在实例局部坐标里（draw 的"无 binds shape"）。 */
 export const IDENTITY_FRAME: Frame = { x: 0, y: 0, ang: 0 };
-
-/** 旧「基准骨帧」查询：仅保留给历史辅助 / 测试读取骨静息帧；渲染与几何不再经过它。 */
-export function frameOfPart(frames: ReadonlyMap<string, Frame>, part: Part): Frame {
-  if (part.bone === undefined) return IDENTITY_FRAME;
-  const frame = frames.get(part.bone);
-  if (frame === undefined) throw new Error(`部件 "${part.id}" 挂的骨 "${part.bone}" 不存在`);
-  return frame;
-}
 
 // 世界位移 → 静息原型空间位移：只除 `unit`。几何不再存在骨局部坐标系里，
 // 对象态拖动/微移不需要按骨朝向逆旋转（2026-12-18 绑定脱钩；原 localDeltaOf 已删）。

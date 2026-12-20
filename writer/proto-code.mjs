@@ -2,11 +2,11 @@
 //
 // 与 createProto 同一条纪律：一次写完 `code.js` + `proto.json` + 登记进 project.json；
 // 任一步失败就把新目录整个删掉，绝不留「存在但未登记」的半成品。
-// 源码门禁复用 runtime 的 assertCodeSource（同一张规则表，不另抄一份）；
+// 源码门禁与 runtime / host 共用 contract 的同一张规则表（不另抄一份）；
 // 导出形状（draw / inspect / actions）的完整校验由前端 CLIPLAB.registerMaterial 在提交前先做。
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { assertCodeSource } from '../runtime/interpreters/code.ts';
+import { assertCodeSource } from '../contract/code-source.ts';
 import { ProjectOpError } from './op-error.mjs';
 import { readProject } from './read.mjs';
 import { assertDirFree, commitProto } from './proto-write.mjs';

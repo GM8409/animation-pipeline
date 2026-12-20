@@ -9,7 +9,8 @@ import type { Prototype } from '../../contract/schema/prototype';
 import { ClipCoreSchema } from '../../contract/schema/clip-core';
 import { PrototypeSchema } from '../../contract/schema/index';
 import { validate } from '../../contract/validate';
-import { assertCodeExport, assertCodeSource, createCode } from '../../runtime/interpreters/code';
+import { assertCodeSource } from '../../contract/code-source.ts';
+import { assertCodeExport, createCode } from '../../runtime/interpreters/code';
 import { CoreEditError, patchCoreSpec } from '../../host/app/core-edit';
 
 const codeProto = (kind = 'cube3d'): Extract<Prototype, { engine: 'code' }> => {

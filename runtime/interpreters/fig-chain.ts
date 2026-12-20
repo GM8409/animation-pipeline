@@ -8,8 +8,7 @@
 import type { FigProto, Part } from '../../contract/schema/fig.ts';
 import { normalizeWeights } from './fig-skin.ts';
 import { partPointsOf } from './part-kind.ts';
-
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+import { round6 } from '../round.ts';
 
 /** `ancestor` 是不是 `id` 的（严格）祖先；沿 `parent` 往上走，环由 schema 守着。 */
 export function isAncestorOf(proto: FigProto, ancestor: string, id: string): boolean {

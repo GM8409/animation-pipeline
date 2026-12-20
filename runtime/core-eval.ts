@@ -8,7 +8,8 @@
 //      （世界矩阵 = 基础变换矩阵 × 骨姿态矩阵），不在求值里提前揉成一份坐标。
 import type { ClipCore, ClipInstance, CoreTrack, CoreTransform } from '../contract/schema/clip-core.ts';
 import type { TrackKey } from '../contract/schema/clip-core.ts';
-import { clamp01, eased, lerp, progressOf } from './time.ts';
+import { sampleKeyed } from './sample.ts';
+import { clamp01, lerp, progressOf } from './time.ts';
 
 const EPS = 1e-9;
 
@@ -42,20 +43,7 @@ function sampleKeys(
   interpolate: (from: number, to: number, p: number) => number,
 ): number {
   if (keys === undefined || keys.length === 0) return fallback;
-  const first = keys[0] as TrackKey;
-  const last = keys[keys.length - 1] as TrackKey;
-  if (localT <= first.t) return first.v;
-  if (localT >= last.t) return last.v;
-  for (let i = 0; i < keys.length - 1; i += 1) {
-    const from = keys[i] as TrackKey;
-    const to = keys[i + 1] as TrackKey;
-    if (localT < from.t || localT >= to.t) continue;
-    if (localT === from.t) return from.v;
-    if (from.ease === 'hold') return from.v;
-    const p = clamp01((localT - from.t) / (to.t - from.t));
-    return interpolate(from.v, to.v, eased(from.ease, p));
-  }
-  return last.v;
+  return sampleKeyed(keys, localT, (key) => key.v, interpolate);
 }
 
 /**

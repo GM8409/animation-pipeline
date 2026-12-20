@@ -1,19 +1,6 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-const alias = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-
 export default defineConfig({
-  resolve: {
-    alias: {
-      '@contract': alias('./contract'),
-      '@runtime': alias('./runtime'),
-      '@host': alias('./host'),
-      '@app': alias('./host/app'),
-      '@paint': alias('./host/paint'),
-      '@components': alias('./host/components'),
-    },
-  },
   test: {
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     // 默认 node；需要 DOM 的用例在文件头加 // @vitest-environment happy-dom

@@ -9,7 +9,7 @@
 //   - 不是第二编辑器：所有计算复用 core-edit / clip-ops / clip-lanes / clip-camera / runtime；
 //   - 写操作每次 = 一次提交 = 一步撤销（writer .bak）；失败不写半截状态；
 //   - 读到的数据是契约原值（x/y 是画幅世界像素、关键帧 t 是局部秒、镜头帧 t 是 clip 绝对秒）。
-import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform, TrackKey } from '../../contract/schema/clip-core.ts';
+import type { ClipCore, ClipInstance, CoreCard, CoreEase, CoreText, CoreTransform } from '../../contract/schema/clip-core.ts';
 import type { BeatMap, Project } from '../../contract/schema/project.ts';
 import type { CameraPose, CameraView } from '../../runtime/camera.ts';
 import type { WorldBox } from './clip-scale.ts';
@@ -323,7 +323,3 @@ export function trackChannelsOf(instance: ClipInstance): { baseChannels: string[
   return { baseChannels, boneChannels };
 }
 
-/** 关键帧快照里 ease 缺省值统一成 linear（文件里缺省不写 ease）。 */
-export function normalizedTrack(keys: readonly TrackKey[]): readonly TrackKey[] {
-  return keys.map((key) => ({ t: key.t, v: key.v, ease: key.ease ?? 'linear' }));
-}

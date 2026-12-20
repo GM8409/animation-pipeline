@@ -8,9 +8,9 @@
 // 写失败（409 乐观锁 / schema 不合法）时回读磁盘真值，不让界面挂着一份没进文件的状态。
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClipCore } from '../../contract/schema/clip-core.ts';
-import { SceneError } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { readClipDoc, undoClipDoc, writeClipDoc } from './clip-doc.ts';
+import { messageOf } from './clip-ops.ts';
 
 export interface ClipWriteResult {
   readonly ok: boolean;
@@ -36,14 +36,6 @@ export interface ClipSession {
   current(): ClipCore | null;
   reload(): void;
 }
-
-const messageOf = (error: unknown): string => {
-  if (error instanceof SceneError) {
-    if (error.issues.length === 0) return error.message;
-    return `${error.message}：${error.issues.map((issue) => `${issue.path} ${issue.message}`).join('；')}`;
-  }
-  return error instanceof Error ? error.message : String(error);
-};
 
 type CommitWaiter = (result: ClipWriteResult) => void;
 

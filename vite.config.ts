@@ -12,16 +12,6 @@ export default defineConfig({
   // 放映页要按工程相对路径 import() 工程里的 code.js（H5 的 dev 那条路），
   // 所以工程根必须在构建期就注入进来，不能让前端猜。
   define: { __PROJECT_ROOT__: JSON.stringify(project.root) },
-  resolve: {
-    alias: {
-      '@contract': '/contract',
-      '@runtime': '/runtime',
-      '@host': '/host',
-      '@app': '/host/app',
-      '@paint': '/host/paint',
-      '@components': '/host/components',
-    },
-  },
   server: {
     fs: {
       // 工程可以在仓库外，所以必须显式放行（远程 Linux 上尤其重要）；

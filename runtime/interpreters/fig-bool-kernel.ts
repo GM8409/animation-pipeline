@@ -5,6 +5,7 @@
 // 这是解释器私有的几何小件，不放 lib/ 共享层。
 import { pointInPoly } from './fig-poly.ts';
 import type { Pt } from './fig-poly.ts';
+import { clamp01 } from '../time.ts';
 
 export type BoolOp = 'union' | 'intersect' | 'diff';
 export type Ring = readonly Pt[];
@@ -15,8 +16,6 @@ interface Frag {
 }
 
 const EPS = 1e-9;
-
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 function insideRings(rings: readonly Ring[], x: number, y: number): boolean {
   let odd = false;

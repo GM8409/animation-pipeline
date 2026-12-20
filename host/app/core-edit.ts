@@ -17,6 +17,7 @@ import type {
 } from '../../contract/schema/clip-core.ts';
 import { CoreCardSchema, CoreTextSchema } from '../../contract/schema/clip-core.ts';
 import type { CameraPose } from '../../runtime/camera.ts';
+import { cameraKeyTimes } from '../../runtime/camera.ts';
 import { coreKeyTimes, coreMaxKeyTime } from '../../contract/core-motion.ts';
 
 export class CoreEditError extends Error {
@@ -517,7 +518,7 @@ export function patchClipDuration(input: ClipCore, duration: number): ClipCore {
       );
     }
   }
-  const lastCam = cameraKeyTimesOf(input).at(-1);
+  const lastCam = cameraKeyTimes(input).at(-1);
   if (lastCam !== undefined && lastCam > next + 1e-9) {
     throw new CoreEditError(`片段时长 ${next}s 会把镜头关键帧 t=${lastCam}s 挤出片段：先删掉或前移它，再缩片段`);
   }
@@ -525,11 +526,6 @@ export function patchClipDuration(input: ClipCore, duration: number): ClipCore {
     throw new CoreEditError(`片段时长 ${next}s 比出口渐出 ${input.exit.dur}s 还短：先缩短出口渐出`);
   }
   return { ...input, duration: next };
-}
-
-/** 镜头关键帧的时间列表（升序）；没有镜头或没有关键帧返回空数组。 */
-export function cameraKeyTimesOf(input: ClipCore): number[] {
-  return (input.camera?.keys ?? []).map((key) => key.t);
 }
 
 export type CoreClipExit = ClipCore['exit'];

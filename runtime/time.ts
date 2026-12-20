@@ -1,7 +1,7 @@
 // B1b · 时间：进度与缓动（只有两个，够 B1 用）
 //
 // 缓动不做成表驱动的字符串插值：动画里"ease 写个错字"必须当场红，
-// 所以合法性由 schema 的枚举管（contract/schema/verbs.ts），这里只实现已声明的两个。
+// 所以合法性由 schema 的枚举管（contract/schema/clip-core.ts 的 CoreEaseSchema），这里只实现已声明的两个。
 import type { Secs } from '../contract/types.ts';
 
 /** 0..1 之外一律夹紧：`t` 落在区间外不是错误，是"还没开始 / 已经结束"。 */

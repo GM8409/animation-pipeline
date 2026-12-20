@@ -9,6 +9,7 @@ import type { Material } from '../../../contract/types.ts';
 import { createMaterial } from '../../../runtime/interpreters/registry.ts';
 import { createCodeLoader } from '../../store/codeLoader.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
+import { messageOf } from '../clip-ops.ts';
 
 export interface ClipMaterialsState {
   readonly materials: ReadonlyMap<string, Material>;
@@ -23,8 +24,6 @@ const EMPTY: ClipMaterialsState = {
   loading: new Set(),
   version: 0,
 };
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export function useClipMaterials(prototypes: readonly Prototype[], target: WriterTarget | null): ClipMaterialsState {
   const [state, setState] = useState<ClipMaterialsState>(EMPTY);

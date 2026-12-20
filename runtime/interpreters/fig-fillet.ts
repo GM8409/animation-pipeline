@@ -9,8 +9,9 @@ import type { Part } from '../../contract/schema/fig.ts';
 import { filletCorner, ringOrient } from './fig-fillet-corner.ts';
 import type { CornerStats } from './fig-fillet-edge.ts';
 import { planEdgeCorners, pushArc, rebuildWires, spliceRings } from './fig-fillet-edge.ts';
-import { compact, edgeComponents, edgeRingRefs, keyOf, meshOf, round4, usageOf } from './fig-fillet-mesh.ts';
+import { compact, edgeComponents, edgeRingRefs, keyOf, meshOf, usageOf } from './fig-fillet-mesh.ts';
 import type { Edge, Mesh } from './fig-fillet-mesh.ts';
+import round4 from '../round.ts';
 
 export { filletCorner, ringOrient } from './fig-fillet-corner.ts';
 

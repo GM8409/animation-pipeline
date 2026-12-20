@@ -6,9 +6,10 @@
 //   - (cx, cy) 是取景矩形中心（世界坐标，原点 = 画幅左上角）；
 //   - 有 keys 时按关键帧逐通道插值（起点帧的 ease 管到下一帧；hold = 定格；首帧之前 / 末帧之后保持端点）；
 //   - 没有 camera 或没有 keys 时停在静态机位（缺省 = 画幅中心 + zoom 1）。
-import type { ClipCore, CoreCameraKey, CoreEase } from '../contract/schema/clip-core.ts';
+import type { ClipCore, CoreCameraKey } from '../contract/schema/clip-core.ts';
 import type { Project } from '../contract/schema/project.ts';
-import { clamp01, eased, lerp } from './time.ts';
+import { sampleKeyed } from './sample.ts';
+import { lerp } from './time.ts';
 
 export const CAMERA_MIN_ZOOM = 0.05;
 export const CAMERA_MAX_ZOOM = 40;
@@ -93,27 +94,17 @@ export function cameraKeyAt(clip: ClipCore, t: number): CoreCameraKey | undefine
 }
 
 const samplePose = (keys: readonly CoreCameraKey[], fallback: CameraPose, t: number): CameraPose => {
-  const first = keys[0];
-  const last = keys[keys.length - 1];
-  if (first === undefined || last === undefined) return fallback;
-  if (t <= first.t) return { cx: first.cx, cy: first.cy, zoom: first.zoom };
-  if (t >= last.t) return { cx: last.cx, cy: last.cy, zoom: last.zoom };
-  for (let i = 0; i < keys.length - 1; i += 1) {
-    const from = keys[i];
-    const to = keys[i + 1];
-    if (from === undefined || to === undefined) continue;
-    if (t < from.t || t >= to.t) continue;
-    const ease: CoreEase | undefined = from.ease;
-    if (ease === 'hold') return { cx: from.cx, cy: from.cy, zoom: from.zoom };
-    const p = clamp01((t - from.t) / (to.t - from.t));
-    const k = eased(ease === 'inOut' ? 'inOut' : 'linear', p);
-    return {
-      cx: lerp(from.cx, to.cx, k),
-      cy: lerp(from.cy, to.cy, k),
-      zoom: lerp(from.zoom, to.zoom, k),
-    };
-  }
-  return { cx: last.cx, cy: last.cy, zoom: last.zoom };
+  if (keys.length === 0) return fallback;
+  return sampleKeyed(
+    keys,
+    t,
+    (key) => ({ cx: key.cx, cy: key.cy, zoom: key.zoom }),
+    (from, to, p) => ({
+      cx: lerp(from.cx, to.cx, p),
+      cy: lerp(from.cy, to.cy, p),
+      zoom: lerp(from.zoom, to.zoom, p),
+    }),
+  );
 };
 
 /** 这一刻的有效机位；override 用于「未落镜头帧」的预览。 */

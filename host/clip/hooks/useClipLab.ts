@@ -14,7 +14,8 @@ import { coreKeyTimes } from '../../../contract/core-motion.ts';
 import { evaluateCoreInstance } from '../../../runtime/core-eval.ts';
 import { cameraBasePose, cameraPoseAt } from '../../../runtime/camera.ts';
 import type { CameraPose } from '../../../runtime/camera.ts';
-import { assertCodeExport, assertCodeSource } from '../../../runtime/interpreters/code.ts';
+import { assertCodeSource } from '../../../contract/code-source.ts';
+import { assertCodeExport } from '../../../runtime/interpreters/code.ts';
 import { postJson } from '../../store/dispatch.ts';
 import type { WriterTarget } from '../../store/dispatch.ts';
 import { ikChainToTail, solvePoseTo } from '../../../runtime/pose.ts';
@@ -44,7 +45,7 @@ import { clampCameraPose, focusCameraOnInstance } from '../clip-camera.ts';
 import { pinPoseKey, pendingAt } from '../clip-pose.ts';
 import type { PendingPose } from '../clip-pose.ts';
 import { patchClipTransition } from '../clip-transition.ts';
-import { patchProjectFps, patchProjectOutput, removeInstance as removeClipInstance } from '../clip-ops.ts';
+import { cloneJson, messageOf, patchProjectFps, patchProjectOutput, removeInstance as removeClipInstance, round4 } from '../clip-ops.ts';
 import {
   patchProjectAddBeat,
   patchProjectAutoFillClipBeats,
@@ -69,11 +70,7 @@ const EASES: readonly CoreEase[] = ['linear', 'inOut', 'hold'];
 const TRANSFORM_KEYS = ['x', 'y', 'rot', 'scale'] as const;
 const CAMERA_KEYS = ['cx', 'cy', 'zoom'] as const;
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const fail = (error: unknown): ClipLabMutation => ({ ok: false, error: messageOf(error) });
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const waitFor = (predicate: () => boolean, timeoutMs = 8000): Promise<boolean> =>
   new Promise((resolve) => {
@@ -339,12 +336,12 @@ export function useClipLab(ctx: ClipLabContext): void {
     },
     clip: () => {
       const clip = liveRef.current.session.current();
-      return clip === null ? null : clone(clip);
+      return clip === null ? null : cloneJson(clip);
     },
-    project: () => clone(projectRef.current),
+    project: () => cloneJson(projectRef.current),
     beatMap: () => {
       const map = projectRef.current.beats;
-      return map === undefined ? null : clone(map);
+      return map === undefined ? null : cloneJson(map);
     },
     materials: () => materialsSnapshot(liveRef.current.prototypes),
     instances: () => {

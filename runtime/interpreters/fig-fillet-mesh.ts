@@ -5,8 +5,6 @@ export type Edge = [number, number];
 export type Mesh = { points: [number, number][]; faces: Face[]; wires: Edge[] };
 
 export const keyOf = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},${a}`);
-const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
-export { round4 };
 
 type ShapePaint = { readonly points?: readonly (readonly [number, number])[]; readonly faces?: readonly { readonly loop: readonly number[]; readonly holes?: readonly (readonly number[])[] }[]; readonly wires?: readonly (readonly [number, number])[] };
 

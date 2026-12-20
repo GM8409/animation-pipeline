@@ -7,16 +7,32 @@ import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { measureFig } from '../../runtime/interpreters/fig.ts';
 import { layerIdOf, layersOf, orderedPartsOf } from '../../runtime/interpreters/layers.ts';
+import { SceneError } from '../store/dispatch.ts';
 import { MIN_DUR } from '../app/core-edit.ts';
 import { withNewFrontInstance } from './clip-lanes.ts';
+import { clamp } from './clip-scale.ts';
 
 /** 存在块的最短时长（秒）：定义在 core-edit（时间轴拖拽与面板输入共用一个下界），这里转出去给剪辑区组件用。 */
 export { MIN_DUR };
 /** 新加实例的默认存在时长（秒）。 */
 export const DEFAULT_DUR = 2;
 
+/** 时间统一保留 3 位小数（秒）。 */
 export const roundT = (t: number): number => Math.round(t * 1000) / 1000;
-export const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
+/** 关键帧 / 拍点对齐用的 4 位小数舍入（剪辑区各文件共用这一份）。 */
+export const round4 = (value: number): number => Math.round(value * 1e4) / 1e4;
+
+/** 纯数据深拷贝（撤销快照 / CLIPLAB 读写共用）。 */
+export const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** 错误 → 一句人话：SceneError 带上 issues 明细，其余取 message。 */
+export const messageOf = (error: unknown): string => {
+  if (error instanceof SceneError) {
+    if (error.issues.length === 0) return error.message;
+    return `${error.message}：${error.issues.map((issue) => `${issue.path} ${issue.message}`).join('；')}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+};
 
 /** 加了空素材被拦下（给用户看的警告，不是未捕获异常）。 */
 export class EmptyMaterialError extends Error {

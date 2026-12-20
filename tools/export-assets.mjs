@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ClipCoreSchema, ProjectSchema, PrototypeSchema } from '../contract/schema/index.ts';
 import { validate } from '../contract/validate.ts';
-import { assertCodeSource } from '../runtime/interpreters/code.ts';
+import { assertCodeSource } from '../contract/code-source.ts';
 import { filmPptPlans } from '../runtime/film-ppt.ts';
 
 const MIME_BY_EXT = {

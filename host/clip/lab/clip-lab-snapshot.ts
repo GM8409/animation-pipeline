@@ -12,12 +12,10 @@ import { cardBoxOf } from '../../../runtime/core-card.ts';
 import { measureFig } from '../../../runtime/interpreters/fig.ts';
 import type { ClipLabFrame, ClipLabFrameInstance, ClipLabInstanceSnapshot, ClipLabMaterial, ClipLabTimeline } from '../clip-lab.ts';
 import { trackChannelsOf } from '../clip-lab.ts';
-import { centerOf, emptyMaterialReason, materialIssueOf } from '../clip-ops.ts';
+import { centerOf, cloneJson, emptyMaterialReason, materialIssueOf } from '../clip-ops.ts';
 import { resolveLanes } from '../clip-lanes.ts';
 import { worldBoxOf } from '../clip-scale.ts';
 import type { WorldBox } from '../clip-scale.ts';
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 export function materialsSnapshot(prototypes: readonly Prototype[]): readonly ClipLabMaterial[] {
   return prototypes.map((proto) => {
@@ -41,7 +39,7 @@ export function instancesSnapshot(
     const proto = prototypes.find((item) => item.kind === instance.proto);
     const channels = trackChannelsOf(instance);
     return {
-      ...clone(instance),
+      ...cloneJson(instance),
       z,
       keyTimes: coreKeyTimes(instance),
       baseChannels: channels.baseChannels,

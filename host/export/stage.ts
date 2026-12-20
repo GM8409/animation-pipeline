@@ -3,7 +3,7 @@
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import type { Material } from '../../contract/types.ts';
 import type { FilmFrame } from '../../runtime/film.ts';
-import { assertCodeSource } from '../../runtime/interpreters/code.ts';
+import { assertCodeSource } from '../../contract/code-source.ts';
 import type { CodeLoader } from '../../runtime/interpreters/code.ts';
 import { createMaterial } from '../../runtime/interpreters/registry.ts';
 import { contextRaster } from '../components/canvas/raster2d.ts';
