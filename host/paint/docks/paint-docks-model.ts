@@ -25,8 +25,6 @@ export type PaintDocksProps = PaintDocksBase & PaintDocksEdit;
 export type PaintDocksBase = {
   /** 参考图是否已加载（创建坞的「从参考图提取纹理」与面属性提取按钮用）。 */
   readonly refReady?: boolean;
-  /** 选中件已有的静息纹理（面属性坞显示清除入口）。 */
-  readonly partTexture?: import('../../../runtime/interpreters/fig-texture.ts').ShapeTextureOf | null;
   readonly onExtractTexture?: (part: string) => void;
   readonly onClearTexture?: (part: string) => void;
   /** 坞的显隐注册表（draw 的 `dockRegistry`）。没给 = 全显示（旧行为）。 */
@@ -106,8 +104,6 @@ export type PaintDocksEdit = {
   readonly onConnect?: (a: number, b: number) => void;
   readonly onDeletePoints?: (part: string, indices: readonly number[]) => void;
   readonly onHoleCut?: () => void;
-  /** 边细分（M1-01）：段数 n + 可选基准快照。 */
-  readonly onSubdivide?: PaintSubdivide;
   /** 细分实时会话（点「细分边」立即按默认段数分，改段数实时重刷）。 */
   readonly onSubdivideLive?: PaintSubdivide;
   /** 结束细分实时会话（「应用」）。 */

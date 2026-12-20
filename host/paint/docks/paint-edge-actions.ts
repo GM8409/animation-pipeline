@@ -16,7 +16,6 @@ export function edgeDockActions(
   picked: (id: string) => void = () => undefined,
 ): {
   readonly onHoleCut: () => void;
-  readonly onSubdivide: (used: readonly Edge[], n: number, from?: From) => void;
   /** 细分实时会话：首次按默认段数立刻分，改段数从 `from` 基准重算，只占一步撤销。 */
   readonly onSubdivideLive: (used: readonly Edge[], n: number, from?: From) => void;
   /** 结束细分实时会话（「应用」）。 */
@@ -52,10 +51,6 @@ export function edgeDockActions(
   return {
     onHoleCut: () => {
       if (part !== null && edges.length >= 3) actions.onHoleCut(part, edges);
-      clear();
-    },
-    onSubdivide: (used, n, from) => {
-      if (part !== null) actions.onSubdivide(part, used, n, from);
       clear();
     },
     onSubdivideLive: (used, n, from) => {

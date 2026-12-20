@@ -67,7 +67,6 @@ function docksBaseProps(paint: PaintState): PaintDocksBase {
   const { found, tree, node } = scene;
   return {
     refReady: paint.refReady,
-    partTexture: paint.partTexture(part),
     onExtractTexture: (id) => { void paint.extractPartTexture(id); },
     onClearTexture: (id) => paint.clearPartTexture(id),
     found,
