@@ -402,3 +402,13 @@
 - **效果**：paint TS/TSX **204 → 197**，中位数 75 → 78 行，最大文件仍为 `usePaintWeight.ts` 371 行；`usePaintState.ts` 298 行、`PaintShell.tsx` 248 行、`PaintStage.tsx` 81 行，均未超 400；`debt.json` 冻结债不变（文件 11 / 导出 12 / 函数 39）。
 - **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为烟测 3 文件 9 条通过（首轮 `test_create_rect` 出现“part 已更、docks 尚未展开”的竞态断言失败，单跑与整套串行复跑均通过）。
 - **下一步**：观察本次合并后的导航手感；若可接受，再决定扩到 hooks/docks 其余小件，或转去处理 18 条 paint 函数债（先 `usePaintState` / `EditPointDock` / `PaintArea`）。
+
+## 11. `usePaintState` 第一刀：创建流程并回创建会话（2026-12-21）
+
+- **目标**：处理 paint 最大函数债 `usePaintState`（225 行），不新建文件，按同一职责把创建流程收进已有 `usePaintCreateSession.ts`。
+- **改动**：
+  - `usePaintCreateSession.ts` 新增同域 `usePaintCreateFlow`（54 行）与私有 `beginPendingWithTexture`（27 行）；收拢 `createNote` / `createTool` / `createOpen` / `textureJobRef`、参考图纹理异步补件、`toggleCreate` / `chooseCreateTool` / `exitCreate` / `finishCreate` / `applyCreateTool` 与 `beginPending` / `commitPending` / `cancelPending` 外层包装。原 `usePaintCreateSession`（75 行）不动。
+  - `usePaintState.ts` 删除上述创建状态与闭包，改为调用 `usePaintCreateFlow` 并解构原字段；`PaintState` 返回契约与所有 DOM/testid/交互语义不变。`usePaintBoneChain` 调用顺序前移以把 `boneChain.cancel` 注入创建流程，其余逻辑不动。
+- **效果**：`usePaintState` **225 → 162 行**（-63，文件 304 → 238 行）；`usePaintCreateSession.ts` 94 → 217 行（仍远低于 400）；无新增文件；paint TS/TSX 数量不变；冻结债仍为 文件 11 / 导出 12 / 函数 39（`debt.json` 中 `usePaintState` 账额下调 225 → 162）。
+- **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为测试 9 文件 **28 passed**（92.49s，覆盖创建流程、纹理提取、写盘、骨绑定/骨关系、新原型、逐点创建、参考层、PAINTLAB 对照）。
+- **下一步**：第二刀可把 `selPoints/edges/faces/addMode/clearEditSelection` 约 25 行收进已有 `usePaintSelection.ts` 或同文件小 hook，预计 `usePaintState` 降至 ~135 行；再往下涉及 123 字段 `PaintState` 契约与消费者，按停手原则先不动。
