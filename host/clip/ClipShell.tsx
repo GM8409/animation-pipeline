@@ -10,7 +10,6 @@ import type { ClipCore } from '../../contract/schema/clip-core.ts';
 import type { Project } from '../../contract/schema/project.ts';
 import type { Prototype } from '../../contract/schema/prototype.ts';
 import { coreKeyTimes } from '../../contract/core-motion.ts';
-import { commitProject } from '../app/commit-project.ts';
 import { CoreEditError, removeCoreCameraKey, removeCorePoseKey } from '../app/core-edit.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { readStorage, writeStorage } from '../store/storage.ts';
@@ -34,15 +33,13 @@ import {
 import { localTimeOf, pinPoseKey } from './clip-pose.ts';
 import type { PendingPose } from './clip-pose.ts';
 import { alignCameraKeyToBeat, alignPoseKeyToBeat } from './clip-beat.ts';
-import { patchProjectRemoveBeat } from './beat-ops.ts';
 import { beatLoopRanges, beatTimesOf, loopBeatTimesOf } from '../../runtime/beat.ts';
 import { clipBeatTimelineOf, clipStartOf } from './clip-playback.ts';
 import { useClipTransport } from './useClipTransport.ts';
 import { cameraPendingAt, focusCameraOnInstance, pinCameraKey } from './clip-camera.ts';
 import type { CameraPending } from './clip-camera.ts';
 import { useClip } from './useClip.ts';
-import { cloneProject, dropUndoStep, projectEditLabel, pushUndoStep, sameProject, topUndoStep } from './clip-undo.ts';
-import type { ClipUndoStep } from './clip-undo.ts';
+import { useClipProjectWrites, useClipUndoStack } from './useClipUndoBridge.ts';
 import { useClipFilm } from './hooks/useClipFilm.ts';
 import { buildFilmTimeline, filmFrameAt } from '../../runtime/film.ts';
 import { useClipLab } from './hooks/useClipLab.ts';
@@ -205,13 +202,8 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   /** 主轴用的各段时长 / 入口转场缓存（按文件路径）。 */
   const [meta, setMeta] = useState<Record<string, ClipMeta>>({});
   /** 片段与工程（拍点 / 画幅 / fps）共用的撤销栈；撤销回执只在本机工具栏显示。 */
-  const undoStackRef = useRef<readonly ClipUndoStep[]>([]);
-  const undoQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const [undoNotice, setUndoNotice] = useState<string | null>(null);
-  const recordClipWrite = useCallback((writtenFile: string): void => {
-    undoStackRef.current = pushUndoStep(undoStackRef.current, { kind: 'clip', file: writtenFile });
-    setUndoNotice(null);
-  }, []);
+  const undo = useClipUndoStack();
+  const { undoNotice, recordClipWrite } = undo;
   const session = useClip(target, file, recordClipWrite);
   const clip = session.clip;
   const clipRef = useRef(clip);
@@ -222,6 +214,25 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
   const [clipPreview, setClipPreview] = useState<ClipCore | null>(null);
   const [projectPreview, setProjectPreview] = useState<Project | null>(null);
   const projectPreviewVersion = useRef(0);
+  const { saveProject, postProject, deleteSelectedBeat, undoLastAction } = useClipProjectWrites({
+    project,
+    hashes,
+    target,
+    onProjectChange,
+    previewVersion: projectPreviewVersion,
+    session,
+    undo,
+    ui: {
+      setClipPreview,
+      setProjectPreview,
+      setPending,
+      setCameraPending,
+      setSelectedBeatAt,
+      setSelectedKey,
+      setSelectedBoneId,
+      setProblem,
+    },
+  });
   const shownClip = clipPreview ?? clip;
   const shownProject = projectPreview ?? project;
   const film = useClipFilm(target, project, file, clip);
@@ -266,19 +277,6 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     projectPreviewVersion.current += 1;
     setProjectPreview(next);
   }, []);
-  /** project.json 写盘串行队列 + 本地跟踪最新 hash（连续改两个数值时不拿旧 hash 撞 409）。 */
-  const projectSaveQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const projectHashRef = useRef(hashes['project.json']);
-  /** 连续工程编辑拿最新一份做快照基线：不用等 AppShell 的 prop 回流。 */
-  const projectRef = useRef<Project>(project);
-  const lastProjectPropRef = useRef<Project>(project);
-  if (lastProjectPropRef.current !== project) {
-    lastProjectPropRef.current = project;
-    projectRef.current = project;
-  }
-  useEffect(() => {
-    projectHashRef.current = hashes['project.json'];
-  }, [hashes]);
 
   /** 落盘一次 clip：顺手撤掉右栏预览覆盖层，避免提交后还盖着旧预览。 */
   const commitClip = useCallback(
@@ -830,10 +828,7 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
         ...project,
         clips: [...project.clips, { clip: entry.id, file: entry.file }],
       };
-      const posted = await commitProject(target, nextProject, projectHashRef.current);
-      projectHashRef.current = posted.hash;
-      projectRef.current = posted.project;
-      onProjectChange(posted.project, posted.hash);
+      await postProject(nextProject);
       setFile(entry.file);
       setT(0);
       setSelectedId(null);
@@ -850,127 +845,9 @@ export function ClipShell({ project, prototypes, target, hashes, onProjectChange
     } finally {
       setBusy(false);
     }
-  }, [target, project, onProjectChange]);
+  }, [target, project, postProject]);
 
-  /** 把一次 project.json 写盘排进串行队列：保存与撤销共用，连续操作不拿旧 hash 撞 409。 */
-  const runProjectWrite = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
-    const run = projectSaveQueue.current.then(task);
-    projectSaveQueue.current = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
-  }, []);
-
-  /** 改工程级输出参数（画幅 / fps / 节拍）：走 project.json 写盘出口，写前快照进撤销栈，写完回传新 hash。 */
-  const saveProject = useCallback(
-    (next: Project): Promise<string> => {
-      const previewVersion = projectPreviewVersion.current;
-      return runProjectWrite(async () => {
-        if (target === null) throw new Error('没有连上 writer：先打开一个工程');
-        const clearIfUnchanged = (): void => {
-          if (projectPreviewVersion.current !== previewVersion) return;
-          setProjectPreview(null);
-        };
-        try {
-          const before = cloneProject(projectRef.current);
-          const posted = await commitProject(target, next, projectHashRef.current);
-          projectHashRef.current = posted.hash;
-          projectRef.current = posted.project;
-          if (!sameProject(before, posted.project)) {
-            undoStackRef.current = pushUndoStep(undoStackRef.current, {
-              kind: 'project',
-              label: projectEditLabel(before, posted.project),
-              before,
-            });
-          }
-          setUndoNotice(null);
-          onProjectChange(posted.project, posted.hash);
-          clearIfUnchanged();
-          return `已写入 project.json（${posted.ms} ms）`;
-        } catch (error) {
-          clearIfUnchanged();
-          throw error;
-        }
-      });
-    },
-    [target, onProjectChange, runProjectWrite],
-  );
-
-  /** Delete / Backspace 删选中的拍点：和右栏「删选中」走同一条 patchProjectRemoveBeat + saveProject（可 Ctrl+Z 撤销）。 */
-  const deleteSelectedBeat = useCallback(
-    (at: number): void => {
-      try {
-        const next = patchProjectRemoveBeat(projectRef.current, at);
-        setProjectPreview(null);
-        setSelectedBeatAt(null);
-        setProblem(null);
-        void saveProject(next).catch((error: unknown) => {
-          setProblem(`删拍点失败：${messageOf(error)}`);
-        });
-      } catch (error) {
-        setProblem(`删拍点失败：${messageOf(error)}`);
-      }
-    },
-    [saveProject],
-  );
   deleteBeatActionRef.current = deleteSelectedBeat;
-
-  /**
-   * 统一撤销 Ctrl+Z / 顶栏「撤销」/ CLIPLAB.undo：
-   *   - 栈顶是工程步（拍点、画幅、fps…）→ 把写前那份 Project 快照按当前 hash 写回 project.json；
-   *   - 栈顶是片段步 → 仍走 session.undo() 的 writer `.bak`；
-   *   - 栈空（例如刷新后）→ 回退片段 `.bak`，保持原有兼容。
-   * 撤销期间别的操作再入栈时按对象身份移除本步，不盲删栈顶。
-   */
-  const undoLastAction = useCallback(
-    (): Promise<{ ok: boolean; error?: string }> => {
-      const run = undoQueueRef.current.then(async (): Promise<{ ok: boolean; error?: string }> => {
-        await projectSaveQueue.current;
-        const step = topUndoStep(undoStackRef.current);
-        if (step === null || step.kind === 'clip') {
-          setClipPreview(null);
-          setPending(null);
-          setCameraPending(null);
-          const result = await session.undo();
-          if (!result.ok) return { ok: false, error: result.error ?? '撤销失败' };
-          if (step !== null) {
-            undoStackRef.current = dropUndoStep(undoStackRef.current, step);
-            setSelectedKey(null);
-            setSelectedBoneId(null);
-          }
-          setUndoNotice(null);
-          return { ok: true };
-        }
-        if (target === null) {
-          const error = '没有连上 writer：先打开一个工程';
-          setProblem(error);
-          return { ok: false, error };
-        }
-        setProjectPreview(null);
-        setProblem(null);
-        try {
-          const posted = await runProjectWrite(async () => commitProject(target, step.before, projectHashRef.current));
-          projectHashRef.current = posted.hash;
-          projectRef.current = posted.project;
-          undoStackRef.current = dropUndoStep(undoStackRef.current, step);
-          onProjectChange(posted.project, posted.hash);
-          setUndoNotice(`已撤销：${step.label}（${posted.ms} ms）`);
-          return { ok: true };
-        } catch (error) {
-          const message = `撤销失败：${messageOf(error)}`;
-          setProblem(message);
-          return { ok: false, error: message };
-        }
-      });
-      undoQueueRef.current = run.then(
-        () => undefined,
-        () => undefined,
-      );
-      return run;
-    },
-    [onProjectChange, runProjectWrite, session, target],
-  );
   undoActionRef.current = () => {
     void undoLastAction();
   };
