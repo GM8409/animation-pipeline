@@ -56,10 +56,25 @@ const headersOf = (target: WriterTarget): Record<string, string> => ({ 'x-projec
 
 const elapsed = (start: number): number => Math.round((performance.now() - start) * 10) / 10;
 
+const queryOf = (query: Record<string, string>): string => {
+  const qs = new URLSearchParams(query).toString();
+  return qs === '' ? '' : `?${qs}`;
+};
+
+type JsonEnvelope = { ok?: boolean; errors?: { path: string; message: string }[] };
+
+/** 统一回包判定：非 2xx 或 `ok !== true` 一律抛 `SceneError`（带状态码与后端第一条原话）。 */
+const ensureOk = (route: string, response: Response, body: JsonEnvelope): void => {
+  const first = body.errors?.[0]?.message;
+  if (!response.ok || body.ok !== true) {
+    throw new SceneError(`${route} ${response.status}${first === undefined ? '' : `：${first}`}`, body.errors ?? [], response.status);
+  }
+};
+
 /**
  * 一条 JSON 命令：`POST route`，`{ok:true, ...}` 才返回 body，其余一律抛 `SceneError`。
  *
- * 收敛的理由：`/op`、`/proto`、`/proto/duplicate|rename|delete` 四类路由的回包形状一致
+ * 收敛的理由：`/op`、`/undo`、`/proto`、`/proto/duplicate|rename|delete` 等路由的回包形状一致
  * （`{ok, errors[]}`），以前每处各写一遍"拼头 → fetch → 判 ok → 拼脚"。这里只负责
  * **一次请求 + 统一错误**，重读 scene 是调用方的事（有的命令不需要）。
  */
@@ -73,15 +88,51 @@ export async function postJson(
     headers: { ...headersOf(target), 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const body = (await response.json().catch(() => ({}))) as {
-    ok?: boolean;
-    errors?: { path: string; message: string }[];
-  };
-  const first = body.errors?.[0]?.message;
-  if (!response.ok || body.ok !== true) {
-    throw new SceneError(`${route} ${response.status}${first === undefined ? '' : `：${first}`}`, body.errors ?? [], response.status);
-  }
+  const body = (await response.json().catch(() => ({}))) as JsonEnvelope;
+  ensureOk(route, response, body);
   return body as unknown as Record<string, unknown>;
+}
+
+/** 读一条 JSON `GET route`（如 `/doc?file=…`）：与 `postJson` 同一套回包判定与错误口径。 */
+export async function getJson(
+  target: WriterTarget,
+  route: string,
+  query: Record<string, string> = {},
+): Promise<Record<string, unknown>> {
+  const response = await fetch(`${target.base}${route}${queryOf(query)}`, { headers: headersOf(target) });
+  const body = (await response.json().catch(() => ({}))) as JsonEnvelope;
+  ensureOk(route, response, body);
+  return body as unknown as Record<string, unknown>;
+}
+
+/** 上传二进制资产（`POST /asset?dir=…`）：不抛错，失败交一句人话给界面。 */
+export async function postBlob(
+  target: WriterTarget,
+  route: string,
+  query: Record<string, string>,
+  blob: Blob,
+  type?: string,
+): Promise<{ readonly path: string | null; readonly error: string | null }> {
+  const response = await fetch(`${target.base}${route}${queryOf(query)}`, {
+    method: 'POST',
+    headers: { ...headersOf(target), 'content-type': type ?? (blob.type || 'application/octet-stream') },
+    body: blob,
+  });
+  const body = (await response.json().catch(() => ({}))) as JsonEnvelope & { path?: unknown };
+  if (!response.ok || body.ok !== true || typeof body.path !== 'string') {
+    return { path: null, error: body.errors?.[0]?.message ?? `HTTP ${response.status}` };
+  }
+  return { path: body.path, error: null };
+}
+
+/** DELETE 一条路由（如删资产）：网络 / 非 2xx 都按失败吞掉，只回布尔。 */
+export async function deleteRoute(target: WriterTarget, route: string, query: Record<string, string>): Promise<boolean> {
+  try {
+    const response = await fetch(`${target.base}${route}${queryOf(query)}`, { method: 'DELETE', headers: headersOf(target) });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export interface Loaded {

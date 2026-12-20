@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWriterServer } from '../../writer/server.mjs';
-import { SceneError, loadScene, postDoc } from '../../host/store/dispatch';
+import { SceneError, deleteRoute, getJson, loadScene, postBlob, postDoc } from '../../host/store/dispatch';
 import type { WriterTarget } from '../../host/store/dispatch';
 import { createDemoFixture } from '../support/fixtures.ts';
 
@@ -73,5 +73,31 @@ describe('postDoc', () => {
 
     const after = await loadScene(target);
     expect(after.scene.project.title).toBe('demo · 改过的标题');
+  });
+});
+
+/** 1×1 透明 PNG，够当"合法图片"用。 */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+describe('getJson / postBlob / deleteRoute', () => {
+  it('getJson 读 /doc：拿到 doc 与 hash，缺文件抛统一口径的 SceneError', async () => {
+    const body = await getJson(target, '/doc', { file: 'clips/intro.json' });
+    expect((body.doc as { id?: string }).id).toBe('intro');
+    expect(typeof body.hash).toBe('string');
+    await expect(getJson(target, '/doc', { file: 'clips/nope.json' })).rejects.toMatchObject({
+      name: 'SceneError',
+      message: expect.stringContaining('/doc 400'),
+    });
+  });
+
+  it('postBlob 上传资产回路径，deleteRoute 删除成功', async () => {
+    const blob = new Blob([new Uint8Array(PNG)], { type: 'image/png' });
+    const saved = await postBlob(target, '/asset', { dir: 'media/ref' }, blob, 'image/png');
+    expect(saved.error).toBeNull();
+    expect(saved.path).toMatch(/^media\/ref\/[0-9a-f]{16}\.png$/);
+    expect(await deleteRoute(target, '/asset', { path: saved.path ?? '' })).toBe(true);
   });
 });

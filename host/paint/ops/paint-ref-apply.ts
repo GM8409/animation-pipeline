@@ -5,6 +5,7 @@
 import { sceneStore } from '../../scene-store.ts';
 import { targetOf } from '../../open-project.ts';
 import { commitProject } from '../../app/commit-project.ts';
+import { deleteRoute, postBlob } from '../../store/dispatch.ts';
 import type { Project } from '../../../contract/schema/project.ts';
 
 /** 写 `project.json`；成功返回 null，失败返回一句人话。 */
@@ -37,16 +38,7 @@ export async function uploadAsset(file: Blob, dir: 'media/ref' | 'media/tex'): P
   const state = sceneStore.get();
   const target = state.root === null ? null : targetOf(state.root);
   if (target === null) return { path: null, error: '没有打开的工程' };
-  const response = await fetch(`${target.base}/asset?dir=${dir}`, {
-    method: 'POST',
-    headers: { 'content-type': file.type || 'application/octet-stream', 'x-project-root': target.root },
-    body: file,
-  });
-  const body = (await response.json()) as { ok?: boolean; path?: string; errors?: { message: string }[] };
-  if (!response.ok || body.ok !== true || body.path === undefined) {
-    return { path: null, error: body.errors?.[0]?.message ?? `HTTP ${response.status}` };
-  }
-  return { path: body.path, error: null };
+  return postBlob(target, '/asset', { dir }, file, file.type || 'application/octet-stream');
 }
 
 /** 上传一张图到 `media/ref/`；返回工程根相对路径或错误。 */
@@ -64,8 +56,5 @@ export async function deleteRef(url: string): Promise<void> {
   const state = sceneStore.get();
   const target = state.root === null ? null : targetOf(state.root);
   if (target === null) return;
-  await fetch(`${target.base}/asset?path=${encodeURIComponent(url)}`, {
-    method: 'DELETE',
-    headers: { 'x-project-root': target.root },
-  }).catch(() => undefined);
+  await deleteRoute(target, '/asset', { path: url });
 }

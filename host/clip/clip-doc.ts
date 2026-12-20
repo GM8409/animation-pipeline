@@ -4,7 +4,7 @@
 // 剪辑区时需要。分成两条路，坏掉的某一段只坏这一段，不会让整个应用打不开。
 import { ClipCoreSchema } from '../../contract/schema/clip-core.ts';
 import type { ClipCore } from '../../contract/schema/clip-core.ts';
-import { postDoc, postJson, SceneError } from '../store/dispatch.ts';
+import { getJson, postDoc, postJson, SceneError } from '../store/dispatch.ts';
 import type { WriterTarget } from '../store/dispatch.ts';
 import { markWritten } from '../app/last-write.ts';
 
@@ -28,17 +28,7 @@ const parseClip = (raw: unknown, file: string): ClipCore => {
 
 /** 读一份剪辑文档（工程根由调用方给，writer 无状态）。 */
 export async function readClipDoc(target: WriterTarget, file: string): Promise<LoadedClip> {
-  const url = `${target.base}/doc?file=${encodeURIComponent(file)}`;
-  const response = await fetch(url, { headers: { 'x-project-root': target.root } });
-  const body = (await response.json().catch(() => ({}))) as {
-    ok?: boolean;
-    doc?: unknown;
-    hash?: unknown;
-    errors?: { path: string; message: string }[];
-  };
-  if (!response.ok || body.ok !== true) {
-    throw new SceneError(`GET /doc ${response.status}`, body.errors ?? [{ path: file, message: '读不到这份剪辑文档' }]);
-  }
+  const body = await getJson(target, '/doc', { file });
   return {
     clip: parseClip(body.doc, file),
     hash: typeof body.hash === 'string' ? body.hash : '',

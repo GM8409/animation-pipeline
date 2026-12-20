@@ -8,9 +8,8 @@
 //      写回去。这条能一层层退，是人在剪辑页按 Ctrl+Z 期望的行为。
 //   2. **writer 的 `/undo`**：`.bak` 只有一级（`write.mjs` 里写明的），刷新页面后栈空了才用它。
 //      它只保证"退到上一次写之前"，连按两次拿到的是同一状态。
-import { loadScene } from '../store/dispatch.ts';
+import { loadScene, postDoc, postJson, SceneError } from '../store/dispatch.ts';
 import type { Loaded, WriterTarget } from '../store/dispatch.ts';
-import { postDoc } from '../store/dispatch.ts';
 import { lastWrittenFiles } from './last-write.ts';
 import { takeStep } from './history.ts';
 
@@ -56,20 +55,11 @@ export async function undoLast(target: WriterTarget): Promise<Undone> {
 
   const done: string[] = [];
   for (const file of files) {
-    const response = await fetch(`${target.base}/undo`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-project-root': target.root },
-      body: JSON.stringify({ file }),
-    });
-    if (!response.ok) {
-      const text = await response.text();
-      let message = `${response.status}`;
-      try {
-        const body = JSON.parse(text) as { error?: { message?: string } };
-        message = body.error?.message ?? message;
-      } catch {
-        message = text.slice(0, 200);
-      }
+    try {
+      await postJson(target, '/undo', { file });
+    } catch (error) {
+      if (!(error instanceof SceneError)) throw error;
+      const message = error.issues[0]?.message ?? error.message;
       const tail = done.length === 0 ? '' : `；已经回过：${done.join('、')}`;
       throw new UndoError(
         message.includes('没写过') || message.includes('.bak') ? `没撤成：${file} 没有上一版${tail}` : `没撤成：${message}${tail}`,
