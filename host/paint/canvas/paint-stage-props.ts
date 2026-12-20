@@ -5,7 +5,7 @@ import { PaintStage } from '../PaintChrome.tsx';
 import type { PaintState } from '../PaintShell.tsx';
 import { brushStageProps } from '../hooks/paint-brush-session.ts';
 import { fieldStageProps } from './paint-field-props.ts';
-import { nextEdges, nextFaces, pointCountOf, unionEdges, unionFaces } from '../ops/paint-mutations.ts';
+import { nextEdges, nextFaces, pointCountOf, unionEdges, unionFaces } from '../ops/paint-pick-mutations.ts';
 import { hasPartGeometry } from './paint-scene.ts';
 
 export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStage> {

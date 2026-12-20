@@ -4,7 +4,7 @@
   "items": [
     {
       "id": "file-over-400",
-      "count": 13,
+      "count": 12,
       "list": [
         "contract/schema/fig.ts",
         "runtime/interpreters/fig-part.ts",
@@ -17,8 +17,7 @@
         "host/clip/ClipStage.tsx",
         "host/clip/ClipTimeline.tsx",
         "host/clip/GlobalTimeline.tsx",
-        "host/clip/hooks/useClipLab.ts",
-        "host/paint/ops/paint-mutations.ts"
+        "host/clip/hooks/useClipLab.ts"
       ],
       "sizes": {
         "contract/schema/fig.ts": 415,
@@ -32,8 +31,7 @@
         "host/clip/ClipStage.tsx": 1125,
         "host/clip/ClipTimeline.tsx": 934,
         "host/clip/GlobalTimeline.tsx": 492,
-        "host/clip/hooks/useClipLab.ts": 1038,
-        "host/paint/ops/paint-mutations.ts": 409
+        "host/clip/hooks/useClipLab.ts": 1038
       }
     },
     {
@@ -74,7 +72,7 @@
     },
     {
       "id": "fn-over-80",
-      "count": 54,
+      "count": 52,
       "list": [
         "runtime/interpreters/code.ts::assertCodeExport",
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation",
@@ -127,8 +125,6 @@
         "host/paint/hooks/usePaintState.ts::usePaintState",
         "host/paint/hooks/usePaintWeight.ts::useWeightActions",
         "host/paint/ops/paint-live-edit.ts::objectLiveEditOf",
-        "host/paint/ops/paint-mutations.ts::paintActions",
-        "host/paint/ops/paint-mutations.ts::partActions",
         "host/paint/PaintShell.tsx::PaintArea"
       ],
       "sizes": {
@@ -183,8 +179,6 @@
         "host/paint/hooks/usePaintState.ts::usePaintState": 225,
         "host/paint/hooks/usePaintWeight.ts::useWeightActions": 86,
         "host/paint/ops/paint-live-edit.ts::objectLiveEditOf": 102,
-        "host/paint/ops/paint-mutations.ts::paintActions": 82,
-        "host/paint/ops/paint-mutations.ts::partActions": 97,
         "host/paint/PaintShell.tsx::PaintArea": 170
       }
     }

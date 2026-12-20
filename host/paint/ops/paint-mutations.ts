@@ -11,59 +11,10 @@ import type { RotateEdit } from '../canvas/paint-canvas-rotate.ts';
 import type { ScaleEdit } from '../canvas/paint-canvas-scale.ts';
 import type { RigSim } from '../../../runtime/interpreters/fig-rig.ts';
 import type { Stroke } from '../../../runtime/interpreters/fig-strokes.ts';
-import { partPointsOf } from '../../../runtime/interpreters/part-kind.ts';
-
-type Found = { readonly proto: Prototype; readonly path: string } | null;
 
 /** 形状部件的 paint（边细分的「基准快照」就是它）。 */
 type ShapePaint = Extract<Extract<Prototype, { engine: 'fig' }>['parts'][number]['paint'], { type: 'shape' }>;
 
-/** 一块部件当前的点数——面内加点会追加到末尾，新索引就是旧点数。 */
-export function pointCountOf(found: Found, part: string): number {
-  if (found === null || found.proto.engine !== 'fig') return 0;
-  const target = found.proto.parts.find((item) => item.id === part);
-  return target === undefined ? 0 : (partPointsOf(target)?.length ?? 0);
-}
-
-/** 边多选：普通点选替换，Shift 加减；空白清空。 */
-export function nextEdges(
-  prev: readonly (readonly [number, number])[],
-  edge: readonly [number, number] | null,
-  additive: boolean,
-): readonly (readonly [number, number])[] {
-  if (edge === null) return [];
-  if (!additive) return [edge];
-  const [a, b] = edge;
-  const hit = prev.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
-  if (hit < 0) return [...prev, edge];
-  return prev.filter((_, i) => i !== hit);
-}
-
-/** 面多选：普通点选替换，Shift 加减；空白清空（draw 的 `pickFaces(additive)` 同口径）。 */
-export function nextFaces(prev: readonly number[], face: number | null, additive: boolean): readonly number[] {
-  if (face === null) return additive ? prev : [];
-  if (!additive) return [face];
-  return prev.includes(face) ? prev.filter((f) => f !== face) : [...prev, face];
-}
-
-/** 框选批量并入边：与单点 Shift 不同，重复命中的已选边保持选中（draw applyBoxSelect 同口径）。 */
-export function unionEdges(
-  prev: readonly (readonly [number, number])[],
-  next: readonly (readonly [number, number])[],
-): readonly (readonly [number, number])[] {
-  const out = [...prev];
-  for (const [a, b] of next) {
-    if (!out.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) out.push([a, b]);
-  }
-  return out;
-}
-
-/** 框选批量并入面：重复命中的已选面保持选中。 */
-export function unionFaces(prev: readonly number[], next: readonly number[]): readonly number[] {
-  return [...new Set([...prev, ...next])];
-}
-
-/** 写盘动作要的那几项：`useBoneEdit` 之外的 `editLive` / `endLive` 只在编辑态由草稿提供。 */
 type ActionBones = BoneEditHandle & {
   readonly editLive?: (target: string, change: BoneEdit, session: string) => Promise<boolean>;
   readonly endLive?: () => void;
@@ -106,20 +57,7 @@ export function paintActions(current: string | null, bones: ActionBones) {
     },
     /** 组件里"选中坞 / 图层栏"这类实例级动作，见 `instanceActions`。 */
     ...instanceActions(current, bones),
-    onBindPart: (part: string, next: string | null): void => {
-      if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
-    },
-    /** 批量绑 / 解绑：`null` = 解绑，一根 = `boneAll`，多根 = 同链多骨（`bones`）。 */
-    onBindParts: (parts: readonly string[], next: readonly string[] | null): void => {
-      if (current === null || parts.length === 0) return;
-      if (next !== null && next.length > 1) void bones.edit(current, { k: 'bones', parts, bones: next });
-      else void bones.edit(current, { k: 'boneAll', parts, bone: next?.[0] ?? null });
-    },
-    /** 解绑按钮：有选中骨只断这些骨；没选骨才整件解绑（draw `unbindSelection`）。 */
-    onUnbind: (parts: readonly string[], selectedBones: readonly string[]): void => {
-      if (current === null || parts.length === 0) return;
-      void bones.edit(current, { k: 'unbind', parts, bones: selectedBones });
-    },
+    ...bindActions(current, bones),
     onRigs: (ids: readonly string[], sim: RigSim): void => {
       if (current !== null) void bones.edit(current, { k: 'rig', bones: ids, sim });
     },
@@ -152,6 +90,26 @@ export function paintActions(current: string | null, bones: ActionBones) {
       return out.ok ? (out.select ?? []) : [];
     },
     ...partActions(current, bones),
+  };
+}
+
+/** 部件绑定 / 解绑动作：与骨结构编辑分开成组。 */
+function bindActions(current: string | null, bones: ActionBones) {
+  return {
+    onBindPart: (part: string, next: string | null): void => {
+      if (current !== null) void bones.edit(current, { k: 'bone', part, bone: next });
+    },
+    /** 批量绑 / 解绑：`null` = 解绑，一根 = `boneAll`，多根 = 同链多骨（`bones`）。 */
+    onBindParts: (parts: readonly string[], next: readonly string[] | null): void => {
+      if (current === null || parts.length === 0) return;
+      if (next !== null && next.length > 1) void bones.edit(current, { k: 'bones', parts, bones: next });
+      else void bones.edit(current, { k: 'boneAll', parts, bone: next?.[0] ?? null });
+    },
+    /** 解绑按钮：有选中骨只断这些骨；没选骨才整件解绑（draw `unbindSelection`）。 */
+    onUnbind: (parts: readonly string[], selectedBones: readonly string[]): void => {
+      if (current === null || parts.length === 0) return;
+      void bones.edit(current, { k: 'unbind', parts, bones: selectedBones });
+    },
   };
 }
 
@@ -239,10 +197,42 @@ function partActions(current: string | null, bones: ActionBones) {
     onHoleCut: (part: string, edges: readonly (readonly [number, number])[]): void => {
       if (current !== null) void bones.edit(current, { k: 'holeCut', part, edges });
     },
+    ...edgeFillActions(current, bones),
+    /** 细分实时版本：首次点「细分边」按默认段数立刻分；同一组边改段数时从 `from` 基准重算，只占一步撤销。 */
+    ...subdivideActions(current, bones),
+    ...brushActions(current, bones),
+    ...deleteActions(current, bones),
+    /** 边圆角（M1-05）/ 面圆角（M1-06）与「应用」：见 `filletActions`。 */
+    ...filletActions(current, bones),
+    /** 三角化：密度拖动同一会话只占一步撤销，应用 / 取消结束会话。 */
+    ...triActions(current, bones),
+  };
+}
+
+/** 边补面 / 融并 / 删边端点 / 边上插点动作。 */
+function edgeFillActions(current: string | null, bones: ActionBones) {
+  return {
+    onFillEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'faceFill', part, edges });
+    },
+    onDissolveEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'edgeDissolve', part, edges });
+    },
+    onEdgePointsDelete: (part: string, edges: readonly (readonly [number, number])[]): void => {
+      if (current !== null) void bones.edit(current, { k: 'edgePointsDelete', part, edges });
+    },
+    onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
+      if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
+    },
+  };
+}
+
+/** 边细分：点按 / 实时 / 应用 / 取消四个入口共用同一会话签名。 */
+function subdivideActions(current: string | null, bones: ActionBones) {
+  return {
     onSubdivide: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): void => {
       if (current !== null) void bones.edit(current, { k: 'edgeSubdivide', part, edges, n, ...(from === undefined ? {} : { from }) });
     },
-    /** 细分实时版本：首次点「细分边」按默认段数立刻分；同一组边改段数时从 `from` 基准重算，只占一步撤销。 */
     onSubdivideLive: (part: string, edges: readonly (readonly [number, number])[], n: number, from?: ShapePaint): Promise<boolean> => {
       if (current === null) return Promise.resolve(false);
       const session = `subdivide:${part}:${edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`)).sort().join(',')}`;
@@ -257,24 +247,6 @@ function partActions(current: string | null, bones: ActionBones) {
     onSubdivideCancel: (): void => {
       bones.cancelLive?.();
     },
-    onFillEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'faceFill', part, edges });
-    },
-    onDissolveEdges: (part: string, edges: readonly (readonly [number, number])[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'edgeDissolve', part, edges });
-    },
-    onEdgePointsDelete: (part: string, edges: readonly (readonly [number, number])[]): void => {
-      if (current !== null) void bones.edit(current, { k: 'edgePointsDelete', part, edges });
-    },
-    onInsertPoint: (part: string, a: number, b: number, point: readonly [number, number]): void => {
-      if (current !== null) void bones.edit(current, { k: 'pointInsert', part, a, b, point });
-    },
-    ...brushActions(current, bones),
-    ...deleteActions(current, bones),
-    /** 边圆角（M1-05）/ 面圆角（M1-06）与「应用」：见 `filletActions`。 */
-    ...filletActions(current, bones),
-    /** 三角化：密度拖动同一会话只占一步撤销，应用 / 取消结束会话。 */
-    ...triActions(current, bones),
   };
 }
 
