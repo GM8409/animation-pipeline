@@ -412,3 +412,14 @@
 - **效果**：`usePaintState` **225 → 162 行**（-63，文件 304 → 238 行）；`usePaintCreateSession.ts` 94 → 217 行（仍远低于 400）；无新增文件；paint TS/TSX 数量不变；冻结债仍为 文件 11 / 导出 12 / 函数 39（`debt.json` 中 `usePaintState` 账额下调 225 → 162）。
 - **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为测试 9 文件 **28 passed**（92.49s，覆盖创建流程、纹理提取、写盘、骨绑定/骨关系、新原型、逐点创建、参考层、PAINTLAB 对照）。
 - **下一步**：第二刀可把 `selPoints/edges/faces/addMode/clearEditSelection` 约 25 行收进已有 `usePaintSelection.ts` 或同文件小 hook，预计 `usePaintState` 降至 ~135 行；再往下涉及 123 字段 `PaintState` 契约与消费者，按停手原则先不动。
+
+## 12. `usePaintState` 第二刀：编辑选择态并入选择集（2026-12-21）
+
+- **目标**：接 §11，把编辑子态的点 / 边 / 面散装选择从 `usePaintState` 收进已有的 `usePaintSelection.ts`，不新建文件。
+- **改动**：
+  - `usePaintSelection.ts` 新增导出接口 `PaintEditSelection`（`PaintSelection` 继承它），同文件新增私有 `useEditSelection`（26 行），承接 `selPoints` / `point` / `point2` / `setPoint` / `setPoint2` / `pickPoints` / `edges` / `setEdges` / `faces` / `setFaces` / `addMode` / `setAddMode` / `clearEditSelection`。
+  - `usePaintSelection` 改为自己创建编辑选择态并 spread 返回，删除外部传入的 `clearEditSelection` 参数；`selectPart` / `selectParts` 仍用同一份 `clearEditSelection` 清散装选择，行为不变。
+  - `usePaintState.ts` 删除这段状态与 `PaintAddMode` 导入，从 `usePaintSelection` 解构原字段。`superPick` 留在 `usePaintState`（对象态拾取模式，不属于编辑子态）；`PaintState` 返回契约与键名不变。
+- **效果**：`usePaintState` **162 → 144 行**（-18；文件 238 → 219 行）；`usePaintSelection.ts` 215 → 264 行（`usePaintSelection` 62 行、`useEditSelection` 26 行，均 ≤80）；无新增文件；冻结债仍为 文件 11 / 导出 12 / 函数 39（`debt.json` 中 `usePaintState` 账额下调 162 → 144）。
+- **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为测试 9 文件 **28 passed**（89.04s）。
+- **停手**：`usePaintState` 余下 144 行主要是各状态声明与子 hook 接线；继续压需要改 123 字段 `PaintState` 契约与消费者，属于高风险结构改造，暂不继续。
