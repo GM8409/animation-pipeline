@@ -4,6 +4,7 @@
 // 只在画的时候叠加，不进 frame、不进 hash。
 import { useEffect, useRef } from 'react';
 import { fitOf, withAng } from './paint-geom.ts';
+import type { Fit } from './paint-geom.ts';
 import { fitBoxOf } from './paint-fit-scope.ts';
 import { exposeBones, exposeCreatePoints, exposeEditView, exposeFieldView, exposeFit, exposePartFinder, exposePointsReader, exposeView } from './paint-test-hook.ts';
 import { testPartCenterOf, testPartPointsOf } from './paint-test-part.ts';
@@ -55,6 +56,26 @@ export type PaintSceneIo = Pick<
   readonly textureVersion?: number;
 };
 
+/** 只在「没有 fit」或画布尺寸变了时算一次视角（换素材由 paint-canvas-fit-switch 清 fitRef）。 */
+function fitForFrame(
+  fitRef: { current: Fit | null },
+  fitKeyRef: { current: string | null },
+  fitKey: string,
+  visibleView: Parameters<typeof fitBoxOf>[0],
+  livePose: Parameters<typeof fitBoxOf>[1],
+  scope: Parameters<typeof fitBoxOf>[2],
+  w: number,
+  h: number,
+): Fit {
+  if (fitRef.current === null || fitKeyRef.current !== fitKey) {
+    // 适配范围照 draw 的 `spaceBounds()`：对象 all / 编辑点线面 active / 编辑骨 tree / 骨架 bound。
+    fitRef.current = fitOf(fitBoxOf(visibleView, livePose, scope), w, h);
+    fitKeyRef.current = fitKey;
+  }
+  return fitRef.current;
+}
+
+/** 视角：draw 里 scale/cx/cy 是显式状态，只在「打开素材 / 点适配 / 进编辑」时改，从不跟内容包围盒自动重算。 */
 export function usePaintScene(v: PaintSceneIo): void {
   const { proto, width, height, scaleRef, sharedViewRef, bone, selBones = [], part, parts = [], showBones,
     objectMode = false, boneEdit = false, weight = null, tree = [], poseMode = false, pose = {},
@@ -102,13 +123,7 @@ export function usePaintScene(v: PaintSceneIo): void {
     // 下一帧就被新 fit 搬走，框和图形对不上（2026-12-16 截图里的 96×53 空气框）。
     // 现在只在「没有 fit」或「画布尺寸变了」时算一次；换素材由 paint-canvas-fit-switch 清 fitRef。
     const fitKey = `${w}x${h}`;
-    if (fitRef.current === null || fitKeyRef.current !== fitKey) {
-      // 适配范围照 draw 的 `spaceBounds()`：对象 all / 编辑点线面 active / 编辑骨 tree / 骨架 bound。
-      const scope = { edit, boneEdit, objectMode, bone, selBones, part };
-      fitRef.current = fitOf(fitBoxOf(visibleView, livePose, scope), w, h);
-      fitKeyRef.current = fitKey;
-    }
-    const fit = fitRef.current;
+    const fit = fitForFrame(fitRef, fitKeyRef, fitKey, visibleView, livePose, { edit, boneEdit, objectMode, bone, selBones, part }, w, h);
     exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
     exposePartFinder(testPartCenterOf(visibleView));
     exposePointsReader(testPartPointsOf(visibleView));

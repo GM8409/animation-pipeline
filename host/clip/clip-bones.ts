@@ -148,6 +148,41 @@ export function boneDragStep(input: BoneDragStepInput): BoneDragStepResult {
   return { pose: { ...input.pose, [input.boneId]: value }, patch: { [input.boneId]: value } };
 }
 
+interface DrawnBone {
+  readonly id: string;
+  readonly a: ScreenPoint;
+  readonly b: ScreenPoint;
+  readonly zero: boolean;
+  readonly on: boolean;
+}
+
+/** 骨名小胶囊：起在同一关节上的骨上下错开，不叠字；选中骨标签用琥珀描边、最后画。 */
+function drawBoneLabels(raster: Raster, drawn: readonly DrawnBone[]): void {
+  // 骨名：起在同一关节上的骨（典型是零长根骨 + 第一根子骨）上下错开，不叠字；选中骨标签用琥珀描边。
+  const slots = new Map<string, number>();
+  const labels = drawn.map((item) => {
+    const key = `${Math.round(item.a.x)},${Math.round(item.a.y)}`;
+    const slot = slots.get(key) ?? 0;
+    slots.set(key, slot + 1);
+    const width = raster.measureText ? raster.measureText(item.id, LABEL_FONT) : item.id.length * 6.2;
+    return { item, width, x: item.a.x + 8, y: item.a.y - 13 - slot * LABEL_STEP };
+  });
+  for (const label of [...labels.filter((entry) => !entry.item.on), ...labels.filter((entry) => entry.item.on)]) {
+    const { item, width, x, y } = label;
+    if (item.on) {
+      raster.rect(x - 4, y - 8, width + 10, 16, BONE_SELECTED, 4);
+      raster.rect(x - 3, y - 7, width + 8, 14, 'rgba(26, 21, 10, 0.94)', 3);
+    } else {
+      raster.rect(x - 3, y - 7, width + 8, 14, LABEL_BG, 3);
+    }
+    raster.text(item.id, x + 1, y, {
+      align: 'left',
+      font: item.on ? LABEL_FONT_SELECTED : LABEL_FONT,
+      color: item.on ? BONE_SELECTED : LABEL,
+    });
+  }
+}
+
 /** 在已画好的实例上叠一层骨架：深色描边打底 + 绿骨 + 关节圆点 + 骨名小胶囊；选中骨用琥珀加粗。 */
 export function drawSelectedBones(
   raster: Raster,
@@ -210,27 +245,5 @@ export function drawSelectedBones(
     raster.rect(item.p.x - r, item.p.y - r, r * 2, r * 2, item.on ? JOINT_SELECTED : JOINT, r);
   }
 
-  // 骨名：起在同一关节上的骨（典型是零长根骨 + 第一根子骨）上下错开，不叠字；选中骨标签用琥珀描边。
-  const slots = new Map<string, number>();
-  const labels = drawn.map((item) => {
-    const key = `${Math.round(item.a.x)},${Math.round(item.a.y)}`;
-    const slot = slots.get(key) ?? 0;
-    slots.set(key, slot + 1);
-    const width = raster.measureText ? raster.measureText(item.id, LABEL_FONT) : item.id.length * 6.2;
-    return { item, width, x: item.a.x + 8, y: item.a.y - 13 - slot * LABEL_STEP };
-  });
-  for (const label of [...labels.filter((entry) => !entry.item.on), ...labels.filter((entry) => entry.item.on)]) {
-    const { item, width, x, y } = label;
-    if (item.on) {
-      raster.rect(x - 4, y - 8, width + 10, 16, BONE_SELECTED, 4);
-      raster.rect(x - 3, y - 7, width + 8, 14, 'rgba(26, 21, 10, 0.94)', 3);
-    } else {
-      raster.rect(x - 3, y - 7, width + 8, 14, LABEL_BG, 3);
-    }
-    raster.text(item.id, x + 1, y, {
-      align: 'left',
-      font: item.on ? LABEL_FONT_SELECTED : LABEL_FONT,
-      color: item.on ? BONE_SELECTED : LABEL,
-    });
-  }
+  drawBoneLabels(raster, drawn);
 }

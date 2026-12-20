@@ -36,10 +36,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     bindPick,
     superPick,
     ...pickCallbacks(paint),
-    onBindPart: paint.onBindPart,
-    onBindBone: paint.onBindBone,
-    onBindCancel: paint.bindCancel,
-    bindPickMode: paint.bindPickMode,
+    ...bindCallbacks(paint),
     addMode,
     point,
     point2,
@@ -59,9 +56,7 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     sharedViewRef: paint.viewRef,
     onStep: paint.nudge.setStep,
     refs: paint.refs,
-    onRefPlace: (box) => { void paint.refs.place(box); },
-    onRefBox: (layerId, box) => { void paint.refs.updateBox(layerId, box); },
-    onPickRefLayer: (layerId) => { paint.setLayer(layerId); paint.setPart(null); },
+    ...refCallbacks(paint),
     fitKey,
     focus,
     finishKey: boneChain.finishKey,
@@ -89,6 +84,25 @@ export function stagePropsOf(paint: PaintState): ComponentProps<typeof PaintStag
     onReorder: actions.onReorder,
     onDuplicate: actions.onDuplicate,
     onDeleteSelected: () => { void actions.onDeleteSelection(selParts, selBones).then((ok) => { if (ok) paint.clearSelection(); }); },
+  };
+}
+
+/** 部件绑定拾取回调与模式。 */
+function bindCallbacks(paint: PaintState) {
+  return {
+    onBindPart: paint.onBindPart,
+    onBindBone: paint.onBindBone,
+    onBindCancel: paint.bindCancel,
+    bindPickMode: paint.bindPickMode,
+  };
+}
+
+/** 参考图层放置 / 改框 / 选中回调。 */
+function refCallbacks(paint: PaintState) {
+  return {
+    onRefPlace: (box: Parameters<PaintState['refs']['place']>[0]) => { void paint.refs.place(box); },
+    onRefBox: (layerId: string, box: Parameters<PaintState['refs']['updateBox']>[1]) => { void paint.refs.updateBox(layerId, box); },
+    onPickRefLayer: (layerId: string) => { paint.setLayer(layerId); paint.setPart(null); },
   };
 }
 

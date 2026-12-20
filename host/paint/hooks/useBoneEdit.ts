@@ -179,9 +179,8 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     case 'name':
       return change.name === null ? `已清掉 ${change.bone} 的骨名（${ms} ms）` : `已把 ${change.bone} 改名为「${change.name}」（${ms} ms）`;
     case 'wtR':
-      return `已改 ${change.bone} 的范围归点半径 → ${change.wtR}（${ms} ms）`;
     case 'wtRAll':
-      return `已把 ${change.bones.length} 根骨的影响半径统一改成 ${change.wtR}（${ms} ms）`;
+      return describeWtR(change, ms);
     case 'ik':
       return change.chain === null ? `已取消 IK 链（${ms} ms）` : `已设 IK 链 ${change.chain.join(' → ')}（${ms} ms）`;
     case 'parentAll':
@@ -230,6 +229,13 @@ function describe(change: BoneEdit, bone: string, ms: number): string {
     default:
       return describeLayer(change, bone, ms);
   }
+}
+
+/** 影响半径单骨 / 全选骨两种落盘提示。 */
+function describeWtR(change: Extract<BoneEdit, { k: 'wtR' | 'wtRAll' }>, ms: number): string {
+  return change.k === 'wtR'
+    ? `已改 ${change.bone} 的范围归点半径 → ${change.wtR}（${ms} ms）`
+    : `已把 ${change.bones.length} 根骨的影响半径统一改成 ${change.wtR}（${ms} ms）`;
 }
 
 /** 解绑两种口径的落盘提示（有选中骨 / 整件）。 */

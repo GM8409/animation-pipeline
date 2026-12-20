@@ -16,6 +16,55 @@ export interface PartRow {
   readonly binds?: readonly string[];
 }
 
+interface ChipActionState {
+  readonly action?: 'unbind' | 'bind';
+  readonly glyph?: string;
+  readonly title?: string;
+  readonly testId?: string;
+  readonly onClick?: () => void;
+}
+
+function chipActionOf(
+  part: PartRow,
+  bound: readonly string[],
+  onBone: boolean,
+  bone: string | null,
+  path: string | null,
+  onBindPart?: (path: string, part: string, bone: string | null) => void,
+  onUnbindBone?: (path: string, part: string, bone: string) => void,
+): ChipActionState {
+  if (bone === null || path === null) return {};
+  if (onBone) {
+    if (onUnbindBone !== undefined) {
+      return {
+        action: 'unbind',
+        glyph: '✕',
+        testId: `unbind-part-${part.id}`,
+        title: `解除「${part.id}」与骨 ${bone} 的绑定（其余绑定和几何不动）`,
+        onClick: () => onUnbindBone(path, part.id, bone),
+      };
+    }
+    if (onBindPart !== undefined && part.bone === bone) {
+      return {
+        action: 'unbind',
+        glyph: '✕',
+        testId: `unbind-part-${part.id}`,
+        title: `把 ${part.id} 从 ${bone} 上解绑（几何停在原处，不再跟姿态）`,
+        onClick: () => onBindPart(path, part.id, null),
+      };
+    }
+    return {};
+  }
+  if (onBindPart === undefined) return {};
+  return {
+    action: 'bind',
+    glyph: '＋',
+    testId: `bind-part-${part.id}`,
+    title: `把 ${part.id} 追加绑到 ${bone}（同链多骨，几何不动）`,
+    onClick: () => onBindPart(path, part.id, bone),
+  };
+}
+
 export function PartBinds({
   parts,
   bone,
@@ -48,49 +97,20 @@ export function PartBinds({
         const label = bound.length === 0
           ? `${part.id} · 未绑骨`
           : showBones ? `${part.id} · ${bound.join('、')}` : part.id;
-        const activeBone = bone;
-        const activePath = path;
-        let action: 'unbind' | 'bind' | undefined;
-        let glyph: string | undefined;
-        let title: string | undefined;
-        let testIdOf: string | undefined;
-        let onClick: (() => void) | undefined;
-        if (activeBone !== null && activePath !== null) {
-          if (onBone) {
-            if (onUnbindBone !== undefined) {
-              action = 'unbind';
-              glyph = '✕';
-              testIdOf = `unbind-part-${part.id}`;
-              title = `解除「${part.id}」与骨 ${activeBone} 的绑定（其余绑定和几何不动）`;
-              onClick = () => onUnbindBone(activePath, part.id, activeBone);
-            } else if (onBindPart !== undefined && part.bone === activeBone) {
-              action = 'unbind';
-              glyph = '✕';
-              testIdOf = `unbind-part-${part.id}`;
-              title = `把 ${part.id} 从 ${activeBone} 上解绑（几何停在原处，不再跟姿态）`;
-              onClick = () => onBindPart(activePath, part.id, null);
-            }
-          } else if (onBindPart !== undefined) {
-            action = 'bind';
-            glyph = '＋';
-            testIdOf = `bind-part-${part.id}`;
-            title = `把 ${part.id} 追加绑到 ${activeBone}（同链多骨，几何不动）`;
-            onClick = () => onBindPart(activePath, part.id, activeBone);
-          }
-        }
+        const chip = chipActionOf(part, bound, onBone, bone, path, onBindPart, onUnbindBone);
         return (
           <BindChip
             key={part.id}
             kind="实例"
             name={label}
-            glyph={glyph}
-            action={action}
-            title={title ?? (bound.length > 0 ? `${part.id} · ${bound.join('、')}` : `${part.id} · 未绑骨`)}
-            testId={testIdOf}
+            glyph={chip.glyph}
+            action={chip.action}
+            title={chip.title ?? (bound.length > 0 ? `${part.id} · ${bound.join('、')}` : `${part.id} · 未绑骨`)}
+            testId={chip.testId}
             rowTestId={`part-${part.id}`}
             dataBone={part.bone ?? ''}
             dataBinds={bound.join(',')}
-            onClick={onClick}
+            onClick={chip.onClick}
           />
         );
       })}

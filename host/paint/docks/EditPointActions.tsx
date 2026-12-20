@@ -144,6 +144,57 @@ export function EdgeActions({ edges, addMode, add, onOpenFillet, onOpenSubdivide
   );
 }
 
+function FaceTextureRow({
+  shape,
+  faceTotal,
+  texture,
+  refReady,
+  onOpenTri,
+  onExtractTexture,
+  onClearTexture,
+}: {
+  readonly shape?: Shape;
+  readonly faceTotal: number;
+  readonly texture?: Shape['texture'] | null;
+  readonly refReady: boolean;
+  readonly onOpenTri?: () => void;
+  readonly onExtractTexture?: () => void;
+  readonly onClearTexture?: () => void;
+}) {
+  return (
+    <>
+      <div className="btns">
+        <button
+          type="button"
+          data-testid="paint-face-texture-extract"
+          disabled={!refReady || shape === undefined}
+          title={refReady ? '按这件图形的外轮廓从当前参考图提取静息纹理；之后蒙皮 / 手绘都随网格一起变形（落在草稿里，可撤销）' : '先在「参考图」坞选择一张参考图'}
+          onClick={() => onExtractTexture?.()}
+        >
+          从参考图提取纹理
+        </button>
+        {texture === undefined ? null : (
+          <button type="button" data-testid="paint-face-texture-clear" title="清除这件几何的静息纹理（手绘笔迹保留）" onClick={() => onClearTexture?.()}>
+            清除纹理
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="paint-face-tri-open"
+          disabled={faceTotal === 0 || shape === undefined}
+          title="打开三角化面板：把当前面按现有边界生成三角形面、可调密度；结果直接写回部件的点 / 边 / 面"
+          onClick={() => onOpenTri?.()}
+        >
+          三角化
+        </button>
+      </div>
+      {texture === undefined ? null : (
+        <p className="note" data-testid="paint-face-texture-state">已提取纹理：蒙皮时随网格变形，手绘自动叠在上面跟着走。</p>
+      )}
+    </>
+  );
+}
+
 export function FaceActions({ shape, faces, faceTotal, texture, refReady = false, onOpenTri, onExtractTexture, onClearTexture, onDeleteFace, onDeleteFaceClean, onMeltFace, onDissolveFace, onSplitFace, onFilletFaces, onFilletEnd, scope, sessions }: {
   readonly shape?: Shape;
   readonly faces: readonly number[];
@@ -184,34 +235,15 @@ export function FaceActions({ shape, faces, faceTotal, texture, refReady = false
           拆出选中面
         </button>
       </div>
-      <div className="btns">
-        <button
-          type="button"
-          data-testid="paint-face-texture-extract"
-          disabled={!refReady || shape === undefined}
-          title={refReady ? '按这件图形的外轮廓从当前参考图提取静息纹理；之后蒙皮 / 手绘都随网格一起变形（落在草稿里，可撤销）' : '先在「参考图」坞选择一张参考图'}
-          onClick={() => onExtractTexture?.()}
-        >
-          从参考图提取纹理
-        </button>
-        {texture === undefined ? null : (
-          <button type="button" data-testid="paint-face-texture-clear" title="清除这件几何的静息纹理（手绘笔迹保留）" onClick={() => onClearTexture?.()}>
-            清除纹理
-          </button>
-        )}
-        <button
-          type="button"
-          data-testid="paint-face-tri-open"
-          disabled={faceTotal === 0 || shape === undefined}
-          title="打开三角化面板：把当前面按现有边界生成三角形面、可调密度；结果直接写回部件的点 / 边 / 面"
-          onClick={() => onOpenTri?.()}
-        >
-          三角化
-        </button>
-      </div>
-      {texture === undefined ? null : (
-        <p className="note" data-testid="paint-face-texture-state">已提取纹理：蒙皮时随网格变形，手绘自动叠在上面跟着走。</p>
-      )}
+      <FaceTextureRow
+        shape={shape}
+        faceTotal={faceTotal}
+        texture={texture}
+        refReady={refReady}
+        onOpenTri={onOpenTri}
+        onExtractTexture={onExtractTexture}
+        onClearTexture={onClearTexture}
+      />
       {shape === undefined ? null : (
         <FilletControls
           shape={shape}
