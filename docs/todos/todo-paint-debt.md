@@ -423,3 +423,16 @@
 - **效果**：`usePaintState` **162 → 144 行**（-18；文件 238 → 219 行）；`usePaintSelection.ts` 215 → 264 行（`usePaintSelection` 62 行、`useEditSelection` 26 行，均 ≤80）；无新增文件；冻结债仍为 文件 11 / 导出 12 / 函数 39（`debt.json` 中 `usePaintState` 账额下调 162 → 144）。
 - **验证**：`npm run check` 通过（148 测试文件 / 1199 测试）；`check-size` / `check-layers` / `check-migrate` 通过；paint 行为测试 9 文件 **28 passed**（89.04s）。
 - **停手**：`usePaintState` 余下 144 行主要是各状态声明与子 hook 接线；继续压需要改 123 字段 `PaintState` 契约与消费者，属于高风险结构改造，暂不继续。
+
+## 13. `PaintArea` 拆分与工具条互斥收口（2026-12-21）
+
+- **目标**：拆 `PaintShell.tsx::PaintArea`（170 行），把散在 JSX 内联闭包里的工具条互斥接线收到已有模型文件；延续“paint 文件已碎，不新建生产文件”的约束。
+- **改动（无新增生产文件）**：
+  - `docks/paint-toolbar-model.ts`：新增 `PaintToolSource` / `PaintToolCallbacks` 与 `paintToolCallbacksOf(src)`，集中 7 个工具条动作 `onCreate / onSelect / onField / onBrush / onSkeleton / onEdit / onBind` 的旧有互斥顺序（统一先 `brush.exit()`；选择按条件退创建、关引力场、切绑定；引力场仅编辑态非骨子页生效；手绘只切 dock）。新增 `toolbarPropsOf(paint)` 拼装除 `dockMenu` 外的全部 `PaintToolbarProps`，`dockMenuStateOf(paint)` 生成 `DockState`；原私有 `offToolsOnClose` 移入模型并改窄结构入参，行为不变。
+  - `docks/dock-events.ts`：新增 `dockEventStateOf(paint)`（22 行），收掉 `PaintArea` 内联的 18 行 `DockEventState` 对象。
+  - `PaintShell.tsx`：新增私有 `PaintLeftDock`（22 行）与 `PaintToolbarBlock`（14 行），`PaintArea` 只留 hook 接线、状态栏文案和整体布局，**170 → 52 行**；文件 248 → 160 行；`paint-toolbar-model.ts` 57 → 212 行，`dock-events.ts` 125 → 154 行；paint TS/TSX 数量仍 197。
+  - `debt.json`：移除 `host/paint/PaintShell.tsx::PaintArea`（170），函数债 count **39 → 38**；文件债 11 / 导出债 12 不变。
+- **新增测试**：`tests/host/paint-toolbar-model.test.ts` 7 条纯逻辑测试，锁定 7 个工具条回调、选择收工具条件、引力场守卫、手绘按钮，以及 `offToolsOnClose` 对 field/create/brush/weight/rig/layer 的状态清理。
+- **验证**：`npm run check` 通过（149 文件 / 1206 tests，18.08s；`check-size` / `check-layers` / `check-migrate` 均通过）；paint 行为测试 9 文件 **28 passed**（94.08s，覆盖创建流程、纹理提取、写盘、骨绑定/骨关系、新原型、逐点创建、参考层、PAINTLAB）；测试改写的 `docs/shots/2026-12-17-create-new-proto-rect.png` 已还原。
+- **停手**：`PaintArea` 只负责页面装配，`PaintState` 契约、DOM/testid 与样式未动；未顺手改工具条互斥语义（如 `onCreate` 关闭绑定/引力场）以免夹带行为变化。
+- **下一步**：继续按既排序处理 `EditPointDock`（paint 最大函数债、叶子坞分支）；是否动手等确认。
