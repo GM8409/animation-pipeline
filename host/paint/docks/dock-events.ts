@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react';
 import type { PaintDockLayout } from './dock-layout.ts';
 import type { PaintMode } from '../hooks/paint-keys.ts';
+import type { PaintState } from '../PaintShell.tsx';
 
 export interface DockEventState {
   readonly mode: PaintMode;
@@ -26,6 +27,30 @@ export interface DockEventState {
   readonly createPending: boolean;
   readonly brushOn: boolean;
   readonly weightOn: boolean;
+}
+
+/** 从台面状态挑出坞事件表的入参（字段口径见上；原来内联在 `PaintArea` 里）。 */
+export function dockEventStateOf(paint: PaintState): DockEventState {
+  return {
+    mode: paint.mode,
+    editSub: paint.editSub,
+    skeletonTab: paint.skeletonTab,
+    part: paint.part,
+    point: paint.point,
+    edgeCount: paint.edges.length,
+    faceCount: paint.faces.length,
+    partCount: paint.selParts.length,
+    boneCount: paint.selBones.length,
+    fieldOn: paint.fieldOn,
+    createOpen: paint.createOpen,
+    createTool: paint.createTool,
+    createPending: paint.pending !== null,
+    // 手绘坞：编辑态要求"选中有落点的部件"且笔/橡皮开着；对象态只要笔开着（画完新建一件）。
+    // 原来这里比的是 `createTool === 'brush'`——`PaintCreateTool` 里没有 'brush'，那个比较恒 false，
+    // 笔刷坞在编辑态其实一直没被这条打开过。
+    brushOn: paint.brush !== undefined && (paint.mode !== 'edit' || paint.part !== null) && (paint.brush.active || paint.brush.eraseActive),
+    weightOn: paint.weight.active,
+  };
 }
 
 const EDIT_DOCKS = ['edit-point', 'edit-edge', 'edit-face'] as const;

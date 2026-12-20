@@ -13,30 +13,38 @@ import { docksPropsOf } from './docks/paint-right-props.tsx';
 import { PaintSideBlock } from './docks/PaintSideBlock.tsx';
 import { useDocksTop } from './hooks/useDocksTop.ts';
 import { useDockLayout } from './docks/dock-layout.ts';
-import type { PaintDockId, PaintDockLayout } from './docks/dock-layout.ts';
-import { useDockEvents } from './docks/dock-events.ts';
+import type { PaintDockLayout } from './docks/dock-layout.ts';
+import { dockEventStateOf, useDockEvents } from './docks/dock-events.ts';
 import { DockMenu } from './docks/DockMenu.tsx';
+import { dockMenuStateOf, offToolsOnClose, toolbarPropsOf } from './docks/paint-toolbar-model.ts';
 import { hintOf, statusOf } from './ops/paint-status.ts';
-import { hasPartBrushEdit, hasPartGeometry } from './canvas/paint-scene.ts';
 import { usePaintLab } from './hooks/usePaintLab.ts';
 import { usePaintState } from './hooks/usePaintState.ts';
 import type { PaintState } from './hooks/usePaintState.ts';
 export type { PaintState };
 
-// 关坞 = 退对应工具。draw `closeDock`（dockRegistry.js:164）里的一串联动，
-// 本页有对应工具的是这两条：引力场面板就是它的开关；创建坞关掉 = 退出创建（类型与待定件一起收，
-// draw 那边是 `cancelPending()`）。
-//
-// 「视图」菜单把勾去掉、坞头 × 两处都走这一条，别让两边行为分叉。
-function offToolsOnClose(paint: Pick<PaintState, 'setFieldOn' | 'exitCreate' | 'brush' | 'weight'>, id: PaintDockId): void {
-  if (id === 'field') paint.setFieldOn(false);
-  if (id === 'create') paint.exitCreate();
-  if (id === 'brush') {
-    const { on, eraser, toggle, setEraser } = paint.brush.dock;
-    if (eraser !== 'off') setEraser('off');
-    else if (on) toggle();
-  }
-  if ((id === 'weight' || id === 'rig') && paint.weight.active) paint.weight.toggle();
+/** 左侧栏与拖宽把手：宽度沿用 `--side-w` 供收起位移复用。 */
+function PaintLeftDock({ paint }: { readonly paint: PaintState }) {
+  const { open, view } = paint;
+  return (
+    <div
+      className={open ? 'leftdock' : 'leftdock panel-closed'}
+      style={{ '--side-w': `${paint.sideW.width}px` } as CSSProperties}
+    >
+      <PaintSideBlock paint={paint} />
+      {open ? (
+        <div
+          className="paint-side-resize"
+          data-testid="paint-side-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整侧栏宽度"
+          title="拖动调整侧栏宽度"
+          onPointerDown={paint.sideW.onGripDown}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 export function PaintShell() {
@@ -77,28 +85,9 @@ export function PaintArea() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   useDocksTop(wrapRef);
   const docks = useDockLayout();
-  useDockEvents(docks, {
-    mode: paint.mode,
-    editSub: paint.editSub,
-    skeletonTab: paint.skeletonTab,
-    part: paint.part,
-    point: paint.point,
-    edgeCount: paint.edges.length,
-    faceCount: paint.faces.length,
-    partCount: paint.selParts.length,
-    boneCount: paint.selBones.length,
-    fieldOn: paint.fieldOn,
-    createOpen: paint.createOpen,
-    createTool: paint.createTool,
-    createPending: paint.pending !== null,
-    // 手绘坞：编辑态要求"选中有落点的部件"且笔/橡皮开着；对象态只要笔开着（画完新建一件）。
-    // 原来这里比的是 `createTool === 'brush'`——`PaintCreateTool` 里没有 'brush'，那个比较恒 false，
-    // 笔刷坞在编辑态其实一直没被这条打开过。
-    brushOn: paint.brush !== undefined && (paint.mode !== 'edit' || paint.part !== null) && (paint.brush.active || paint.brush.eraseActive),
-    weightOn: paint.weight.active,
-  });
-  const { view, open, setOpen, bone, part, selParts, selBones, mode, setMode, skeleton, edit, editSub, setEditSub, fit, scene, policy, bindPick, superPick, draftStatus, draftDirty, commitDraft, cancelDraft, addMode, undo, undoStatus, undoBusy, pending, boneChain, pull, pullMsg } = paint;
-  const { current, total } = scene;
+  useDockEvents(docks, dockEventStateOf(paint));
+  const { view, open, setOpen, bone, part, mode, scene, editSub, bindPick, superPick, addMode, draftStatus, draftDirty, pending, boneChain, pull, pullMsg, undoStatus } = paint;
+  const { current } = scene;
   // M3-10 日志：状态栏每出一条新话就记一条（失败句自动带 bad 标记，这里只递文案）。
   const statusText = draftStatus ?? (boneChain.count > 0 ? `骨链：${boneChain.count} 点 · 未保存（完成才写盘）` : pending !== null ? `已生成「${pending.part.name ?? pending.id}」 · 未保存（完成才写盘）` : draftDirty ? '编辑中 · 未保存（点「完成」才写盘）' : (undoStatus ?? pullMsg ?? paint.createNote ?? statusOf(paint)));
   const pushLog = paint.log.push;
@@ -123,26 +112,7 @@ export function PaintArea() {
       data-tree={open ? 'on' : 'off'}
       data-resizing={paint.sideW.dragging ? '1' : undefined}
     >
-      {/* 版面：唯一左侧栏（素材 → 图层）| main（画布 + 浮动工具条）| .docks（右侧坞列）。
-          取消旧左竖条：工程级动作收进顶栏「工程」dock，素材与图层合并成一栏钻取。
-          左栏右缘 6px 把手拖动改宽（夹在 240–640，到最小停住不收起），宽度沿用 --side-w 供收起位移复用。 */}
-      <div
-        className={open ? 'leftdock' : 'leftdock panel-closed'}
-        style={{ '--side-w': `${paint.sideW.width}px` } as CSSProperties}
-      >
-        <PaintSideBlock paint={paint} />
-        {open ? (
-          <div
-            className="paint-side-resize"
-            data-testid="paint-side-resize"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="调整侧栏宽度"
-            title="拖动调整侧栏宽度"
-            onPointerDown={paint.sideW.onGripDown}
-          />
-        ) : null}
-      </div>
+      <PaintLeftDock paint={paint} />
       <main id="cvBox" data-area="paint">
         <button
           type="button"
@@ -153,93 +123,29 @@ export function PaintArea() {
         >
           侧栏 <span aria-hidden="true">›</span>
         </button>
-        <PaintToolbar
-          dockMenu={
-            <DockMenu
-              layout={docks}
-              state={{
-                mode,
-                editSub,
-                skeletonTab: paint.skeletonTab,
-                part,
-                partGeometry: hasPartGeometry(scene.found, part),
-                partBrushEdit: hasPartBrushEdit(scene.found, part),
-                selParts: selParts.length,
-                selBones: selBones.length,
-                hasPending: pending !== null,
-              }}
-              onClosed={(id) => {
-                // 关面板 = 退工具（draw closeDock 的联动，见文件顶部 offToolsOnClose；坞头 × 同一条）
-                offToolsOnClose(paint, id);
-              }}
-            />
-          }
-          skeleton={skeleton}
-          edit={edit}
-          createTool={paint.createTool}
-          createOn={paint.createOpen}
-          onCreate={() => {
-            paint.brush.exit();
-            paint.toggleCreate();
-          }}
-          onSelect={() => {
-            // 手绘和选择互斥：离开手绘时自动保存本批笔迹，之后可用橡皮继续擦。
-            paint.brush.exit();
-            if (paint.createOpen || paint.createTool !== null) paint.exitCreate();
-            if (paint.fieldOn) paint.setFieldOn(false);
-            if (paint.bindPick) paint.toggleBind();
-          }}
-          fieldOn={paint.fieldOn}
-          onField={() => {
-            // 守卫：编辑态点 / 线 / 面都允许切引力场；离开编辑或进骨架由迁移表 cancel-field 统一收尾。
-            if (paint.edit && paint.editSub !== 'bone') {
-              paint.brush.exit();
-              paint.setFieldOn(!paint.fieldOn);
-            }
-          }}
-          weight={paint.weight}
-          brushOn={paint.brush.active || paint.brush.eraseActive}
-          brushTarget={paint.brush.dock.target}
-          onBrush={() => paint.brush.dock.toggle()}
-          skeletonTab={paint.skeletonTab}
-          onSkeletonTab={paint.setSkeletonTab}
-          current={current}
-          part={part}
-          selected={selParts.length + selBones.length}
-          editSub={editSub}
-          onSub={setEditSub}
-          onSkeleton={(next) => {
-            paint.brush.exit();
-            setMode(next ? 'skeleton' : 'object');
-          }}
-          onEdit={(next) => {
-            paint.brush.exit();
-            setMode(next ? 'edit' : 'object');
-          }}
-          editAction={policy.actions.enterEdit}
-          onFit={fit}
-          bindPick={bindPick}
-          bindAction={policy.actions.bind}
-          onBind={() => {
-            paint.brush.exit();
-            paint.toggleBind();
-          }}
-          dirty={draftDirty}
-          onDone={commitDraft}
-          onCancel={cancelDraft}
-          onUndo={undo}
-          onRedo={paint.redo}
-          canUndo={paint.canUndo}
-          canRedo={paint.canRedo}
-          undoBusy={undoBusy}
-          subLocked={part !== null && !hasPartGeometry(scene.found, part)}
-        />
+        <PaintToolbarBlock paint={paint} docks={docks} />
         <PaintStageBlock paint={paint} />
         <PaintStatusBar hint={hintOf(mode, editSub, addMode, bindPick, superPick, pull !== null, paint.bindPickMode)} status={statusText} />
       </main>
       <PaintRight paint={paint} docks={docks} />
       <PageOverlays />
     </div>
+  );
+}
+
+/** 工具条与「视图」菜单：props 拼装在 `paint-toolbar-model.ts`，这里只负责把菜单节点挂回去。 */
+function PaintToolbarBlock({ paint, docks }: { readonly paint: PaintState; readonly docks: PaintDockLayout }) {
+  return (
+    <PaintToolbar
+      {...toolbarPropsOf(paint)}
+      dockMenu={
+        <DockMenu
+          layout={docks}
+          state={dockMenuStateOf(paint)}
+          onClosed={(id) => offToolsOnClose(paint, id)}
+        />
+      }
+    />
   );
 }
 
