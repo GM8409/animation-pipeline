@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import type { PaintDockLayout } from '../docks/dock-layout.ts';
 import type { PaintState } from './usePaintState.ts';
 import { exposePaintLab } from '../paint-lab.ts';
-import { readEditView } from '../canvas/paint-test-hook.ts';
+import { paintTestHooks } from '../canvas/paint-test-hook.ts';
 import { partFromDrag, partFromPoints } from '../ops/paint-create.ts';
 import { bonesSnapshot, partsSnapshot } from '../lab/paint-lab-snapshot.ts';
 import { geometryOps } from '../lab/paint-lab-geometry.ts';
@@ -56,7 +56,7 @@ export function usePaintLab(paint: PaintState, docks: PaintDockLayout): void {
         pose: { ...paint.pose },
         weightActive: paint.weight.active,
       }),
-      editView: () => readEditView(),
+      editView: () => paintTestHooks.readEditView(),
       parts: () => partsSnapshot(found, part),
       bones: () => bonesSnapshot(found, {}),
       select: (partId) => {

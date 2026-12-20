@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import { fitOf, withAng } from './paint-geom.ts';
 import type { Fit } from './paint-geom.ts';
 import { fitBoxOf } from './paint-fit-scope.ts';
-import { exposeBones, exposeCreatePoints, exposeEditView, exposeFieldView, exposeFit, exposePartFinder, exposePointsReader, exposeView } from './paint-test-hook.ts';
+import { paintTestHooks } from './paint-test-hook.ts';
 import { testPartCenterOf, testPartPointsOf } from './paint-test-part.ts';
 import { withBox, withPoints } from './paint-canvas-geom.ts';
 import { movedProto } from './paint-canvas-move.ts';
@@ -124,13 +124,13 @@ export function usePaintScene(v: PaintSceneIo): void {
     // 现在只在「没有 fit」或「画布尺寸变了」时算一次；换素材由 paint-canvas-fit-switch 清 fitRef。
     const fitKey = `${w}x${h}`;
     const fit = fitForFrame(fitRef, fitKeyRef, fitKey, visibleView, livePose, { edit, boneEdit, objectMode, bone, selBones, part }, w, h);
-    exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
-    exposePartFinder(testPartCenterOf(visibleView));
-    exposePointsReader(testPartPointsOf(visibleView));
-    exposeCreatePoints(null); // 本帧没画待定件顶点就清掉，别留上一帧的旧值
+    paintTestHooks.exposeFit(fit); // 只给实测脚本：按局部坐标点画布，见 paint-test-hook.ts
+    paintTestHooks.exposePartFinder(testPartCenterOf(visibleView));
+    paintTestHooks.exposePointsReader(testPartPointsOf(visibleView));
+    paintTestHooks.exposeCreatePoints(null); // 本帧没画待定件顶点就清掉，别留上一帧的旧值
     const cam = viewRef.current ?? fit; if (scaleRef !== undefined) scaleRef.current = cam.scale; // M3-08：方向键步长按屏幕像素折算
     if (sharedViewRef !== undefined) sharedViewRef.current = { cam, width: w, height: h };
-    exposeView(cam);
+    paintTestHooks.exposeView(cam);
     // 底色 / 实例 / 骨 / 叠加层都在 scene 里按 draw 的 `paint()` 同序画。
     const drawn = drawPaintScene({
       ctx, view: visibleView, pose: livePose, width: w, height: h, cam, showGrid, showAxes, showBones, objectMode,
@@ -145,13 +145,13 @@ export function usePaintScene(v: PaintSceneIo): void {
       refView,
       refDrag: refDragRef.current,
       textureOf,
-      onCreatePoints: (pts) => exposeCreatePoints(pts),
-      onEditView: (view) => exposeEditView(view),
-      onFieldView: (view) => exposeFieldView(view),
+      onCreatePoints: (pts) => paintTestHooks.exposeCreatePoints(pts),
+      onEditView: (view) => paintTestHooks.exposeEditView(view),
+      onFieldView: (view) => paintTestHooks.exposeFieldView(view),
       createPreview: (context, viewport) => create.preview(context, viewport),
     });
     sticksRef.current = drawn.sticks;
     partsRef.current = drawn.boxes;
-    exposeBones(drawn.sticks); // 只给实测脚本：骨段世界坐标（骨探测按它映射到画布像素）
+    paintTestHooks.exposeBones(drawn.sticks); // 只给实测脚本：骨段世界坐标（骨探测按它映射到画布像素）
   }, [proto, width, height, bone, selBones, part, parts, showBones, objectMode, edit, editSub, point, point2, points, edges, faces, version, addMode, showGrid, showAxes, createTool, pendingId, pose, boneEdit, weight, tree, superPick, bindPickMode, fieldOn, fieldR, solid, showOthers, layer, scaleRef, refView, eraseActive, eraserWidth, repaint, textureOf, textureVersion]);
 }

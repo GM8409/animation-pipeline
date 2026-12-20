@@ -69,28 +69,28 @@ function hooks(): Hooks | null {
   return window as unknown as Hooks;
 }
 
-export function exposeFit(fit: Fit): void {
+function exposeFit(fit: Fit): void {
   const target = hooks();
   if (target === null) return;
   target.__paintFit = fit;
   publish(target);
 }
 
-export function exposePartFinder(find: (partId: string) => { x: number; y: number } | null): void {
+function exposePartFinder(find: (partId: string) => { x: number; y: number } | null): void {
   const target = hooks();
   if (target === null) return;
   target.__paintPart = find;
   publish(target);
 }
 
-export function exposeView(view: Fit): void {
+function exposeView(view: Fit): void {
   const target = hooks();
   if (target === null) return;
   target.__paintView = view;
   publish(target);
 }
 
-export function exposePointsReader(
+function exposePointsReader(
   find: (partId: string) => readonly (readonly [number, number])[] | null,
 ): void {
   const target = hooks();
@@ -101,7 +101,7 @@ export function exposePointsReader(
 
 /** 创建待定件本帧画出的真实顶点（世界坐标）；渲染分支被摘掉时这里就是 null，测试能抓到。 */
 /** 这一帧实际画出的骨段（世界坐标）。骨探测辅助工具拿它按 fit 映射到画布像素确认"canvas 上真的有骨"。 */
-export function exposeBones(
+function exposeBones(
   sticks: readonly { readonly id: string; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }[],
 ): void {
   const target = hooks();
@@ -111,7 +111,7 @@ export function exposeBones(
   target.__paintBone = (boneId) => list.find((item) => item.id === boneId) ?? null;
 }
 
-export function exposeCreatePoints(
+function exposeCreatePoints(
   points: readonly { readonly x: number; readonly y: number }[] | null,
 ): void {
   const target = hooks();
@@ -124,7 +124,7 @@ export function exposeCreatePoints(
  * 编辑态这一帧的点 / 边 / 面快照（`drawEditOverlay` 每帧回调）；非编辑态给 null，
  * 没画出点给空快照。每帧都刷新，别留上一帧旧值。
  */
-export function exposeEditView(view: PaintEditView | null): void {
+function exposeEditView(view: PaintEditView | null): void {
   const target = hooks();
   if (target === null) return;
   target.__paintEditSnapshot = view;
@@ -133,7 +133,7 @@ export function exposeEditView(view: PaintEditView | null): void {
 }
 
 /** 这一帧实际画出的引力场半径圈；每帧刷新，关掉 / 没光标给 null，别留上一帧旧值。 */
-export function exposeFieldView(view: PaintFieldView | null): void {
+function exposeFieldView(view: PaintFieldView | null): void {
   const target = hooks();
   if (target === null) return;
   target.__paintFieldSnapshot = view;
@@ -142,8 +142,21 @@ export function exposeFieldView(view: PaintFieldView | null): void {
 }
 
 /** 读当前帧编辑快照（`PAINTLAB.editView()` 与 `__paintEdit()` 同一份）；非编辑态 = null。 */
-export function readEditView(): PaintEditView | null {
+function readEditView(): PaintEditView | null {
   const target = hooks();
   if (target === null) return null;
   return target.__paintEditSnapshot ?? null;
 }
+
+/** 测试钩子统一命名空间：调用方只从这里取，不逐函数导出。 */
+export const paintTestHooks = {
+  exposeFit,
+  exposePartFinder,
+  exposeView,
+  exposePointsReader,
+  exposeBones,
+  exposeCreatePoints,
+  exposeEditView,
+  exposeFieldView,
+  readEditView,
+};
