@@ -6,6 +6,7 @@ import type { MouseEvent as ReactMouseEvent, MutableRefObject, PointerEvent as R
 import type { Project } from '../../contract/schema/project.ts';
 import type { ClipMeta } from './ClipMainAxis.tsx';
 import { beatRound } from '../../runtime/beat.ts';
+import { clipSpansOf } from './clip-spans.ts';
 import { patchProjectAddBeat } from './beat-ops.ts';
 import { clamp } from './clip-scale.ts';
 import { TRANSITION_LABEL } from './clip-transition.ts';
@@ -89,29 +90,7 @@ export function GlobalTimeline({
   const restoredScrollRef = useRef(false);
   const skipAutoScrollRef = useRef(savedView.pps !== null);
 
-  const { segments, total } = useMemo(() => {
-    const out: {
-      readonly file: string;
-      readonly clipId: string;
-      readonly start: number;
-      readonly duration: number;
-      readonly transition: ClipMeta['transitionIn'];
-    }[] = [];
-    let cursor = 0;
-    for (const entry of project.clips) {
-      const info = meta[entry.file];
-      const duration = info?.duration ?? 0;
-      out.push({
-        file: entry.file,
-        clipId: entry.clip,
-        start: cursor,
-        duration,
-        transition: info?.transitionIn,
-      });
-      cursor += duration;
-    }
-    return { segments: out, total: cursor };
-  }, [project.clips, meta]);
+  const { spans: segments, total } = useMemo(() => clipSpansOf(project, meta), [project, meta]);
 
   const blocks = useMemo<BeatLaneBlock[]>(
     () =>

@@ -14,6 +14,7 @@ import type { ClipAxisThumbContext } from '../components/clip/ClipAxisThumb.tsx'
 import { GlobalTimeline } from './GlobalTimeline.tsx';
 import type { GlobalTimelineViewState } from './GlobalTimeline.tsx';
 import { useProtoTextures } from './hooks/useProtoTextures.ts';
+import { clipSpansOf } from './clip-spans.ts';
 import { TRANSITION_LABEL } from './clip-transition.ts';
 
 export interface ClipMeta {
@@ -128,12 +129,7 @@ export function ClipMainAxis({
 
   const metas = project.clips.map((entry) => meta[entry.file]);
   const known = metas.every((item) => item !== undefined);
-  const starts: number[] = [];
-  let total = 0;
-  for (const item of metas) {
-    starts.push(total);
-    total += item?.duration ?? 0;
-  }
+  const { starts, total } = clipSpansOf(project, meta);
   const count = project.clips.length;
   const beatCount = project.beats?.beats.length ?? 0;
   const beatBpm = project.beats?.bpm;
