@@ -188,7 +188,11 @@ ClipCore = {
 | `runtime/camera.ts`、`runtime/bones.ts`、`runtime/pose.ts`、`runtime/weights.ts` | 镜头、骨链、IK、权重 |
 | `runtime/film.ts`、`runtime/film-transition.ts`、`runtime/film-ppt.ts`、`runtime/film-types.ts` | 成片拼接、转场/morph/reveal、PPT 页计划 |
 | `runtime/beat.ts` | 拍点表规范化、循环区间/回绕、片段内拍点换算、吸附、逐拍目标 |
-| `host/clip/ClipShell.tsx` | 剪辑区壳、选中、播放/逐拍/循环、快捷键、撤销栈、左右栏 |
+| `host/clip/ClipShell.tsx` | 剪辑区壳：组合左右栏/画布/时间轴与各控制 hook，不再直接堆播放、撤销、选择路由与快捷键细节 |
+| `host/clip/clip-playback.ts`、`useClipTransport.ts` | 播放/逐拍/循环/时间推进纯函数与传输控制 hook |
+| `host/clip/clip-write-queue.ts`、`useClipUndoBridge.ts` | 工程写盘队列与片段/工程统一撤销桥接 |
+| `host/clip/clip-selection.ts`、`useClipSelection.ts` | 选中删除目标判定与右栏面板路由纯函数 / 钩子 |
+| `host/clip/clip-shortcuts.ts`、`useClipShortcuts.ts` | 全局快捷键判定纯函数与监听绑定 |
 | `host/clip/ClipMainAxis.tsx`、`GlobalTimeline.tsx`、`BeatLane`（`host/components/clip/BeatLane.tsx`） | 主轴双视图、时间轨、拍点叠加 |
 | `host/clip/ClipTimeline.tsx`、`ClipBlock.tsx`、`clip-drag.ts`、`clip-lanes.ts` | 片段内轴、存在块/关键帧/镜头帧拖拽与吸附 |
 | `host/clip/ClipStage.tsx`、`clip-draw.ts`、`clip-transform.ts`、`clip-bones.ts`、`clip-scale.ts` | 画布选点/变换/骨姿态/镜头绘制 |
@@ -219,7 +223,7 @@ ClipCore = {
 ```powershell
 npm run check          # tsc + check-layers + check-size + check-migrate + vitest，全绿
 npm run check:types
-npx vitest run         # 134 文件 / 1094 条（2026-12-20）
+npx vitest run         # 142 文件 / 1166 条（2026-12-20）
 E:\miniconda3\python.exe -m pytest tests/behavior/test_clip_agent_ops.py -q
 E:\miniconda3\python.exe -m pytest tests/behavior -q
 ```
