@@ -4,6 +4,7 @@
 // 聚焦期间不覆盖用户正在敲的文本；`onInput` 只要值可解析就立即回调 onLive（含步进箭头），
 // 失焦 / 回车时整理数值并回调 onEnd，Esc 撤销回聚焦时的值。
 import { useEffect, useRef } from 'react';
+import { parseNumeric } from '../../components/ui/numeric-core.ts';
 
 export interface RadiusInputProps {
   /** null = 多根骨半径不一致（显示占位 “多值”）。 */
@@ -31,8 +32,6 @@ export function RadiusInput({ value, disabled = false, testId, title, placeholde
     if (!focused.current) writeDom(value);
   }, [value]);
 
-  const clamp = (next: number): number => Math.max(min, next);
-
   const finish = (): void => {
     if (!focused.current) return;
     focused.current = false;
@@ -41,14 +40,12 @@ export function RadiusInput({ value, disabled = false, testId, title, placeholde
       onEnd?.();
       return;
     }
-    const raw = el.value.trim();
-    const parsed = raw === '' ? NaN : Number(raw);
-    if (!Number.isFinite(parsed)) {
+    const next = parseNumeric(el.value, min);
+    if (next === null) {
       writeDom(value);
       onEnd?.();
       return;
     }
-    const next = clamp(parsed);
     writeDom(next);
     if (next !== value) onLive(next);
     onEnd?.();
@@ -80,10 +77,8 @@ export function RadiusInput({ value, disabled = false, testId, title, placeholde
         start.current = value;
       }}
       onInput={(event) => {
-        const raw = event.currentTarget.value;
-        if (raw.trim() === '') return;
-        const parsed = Number(raw);
-        if (Number.isFinite(parsed)) onLive(clamp(parsed));
+        const next = parseNumeric(event.currentTarget.value, min);
+        if (next !== null) onLive(next);
       }}
       onBlur={finish}
       onKeyDown={(event) => {

@@ -10,6 +10,7 @@
 //     Esc 仍要能撤掉它，输入框在失焦后保留用户写的数；
 //   · `min` / `max` 只交给原生 input 约束步进箭头；越界原因由调用方的纯编辑函数抛出，在面板里就近报错。
 import { useEffect, useRef, useState } from 'react';
+import { formatNumeric, parseNumeric, useDebounceTimer, useLatestRef } from '../components/ui/numeric-core.ts';
 
 type CommitOutcome = boolean | 'preview' | void;
 type FlushOutcome = 'ok' | 'reject' | 'preview' | 'none';
@@ -34,12 +35,6 @@ export interface NumFieldProps {
   readonly testId?: string;
 }
 
-function fmt(n: number): string {
-  if (!Number.isFinite(n)) return '';
-  const r = Math.round(n * 1000) / 1000;
-  return String(r);
-}
-
 export function NumField({
   value,
   onPreview,
@@ -55,7 +50,7 @@ export function NumField({
   label,
   testId,
 }: NumFieldProps) {
-  const shown = fmt(value);
+  const shown = formatNumeric(value, 3);
   const [text, setText] = useState(shown);
   const editing = useRef(false);
   const dirty = useRef(false);
@@ -65,24 +60,12 @@ export function NumField({
   /** 防抖时被接受为「仅预览」的值：还没真写盘，Esc 仍可撤。 */
   const transientValue = useRef<number | null>(null);
   const pending = useRef<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const previewRef = useRef(onPreview);
-  previewRef.current = onPreview;
-  const commitRef = useRef(onCommit);
-  commitRef.current = onCommit;
-  const cancelRef = useRef(onCancel);
-  cancelRef.current = onCancel;
-  const baselineRef = useRef(onBaseline);
-  baselineRef.current = onBaseline;
-
-  const clearTimer = (): void => {
-    if (timer.current !== null) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  };
+  const { schedule, cancel: clearTimer } = useDebounceTimer();
+  const valueRef = useLatestRef(value);
+  const previewRef = useLatestRef(onPreview);
+  const commitRef = useLatestRef(onCommit);
+  const cancelRef = useLatestRef(onCancel);
+  const baselineRef = useLatestRef(onBaseline);
 
   const cancelActivePreview = (): void => {
     const had = lastPreview.current !== null || transientValue.current !== null;
@@ -126,14 +109,7 @@ export function NumField({
     clearTimer();
     pending.current = null;
     cancelActivePreview();
-    setText(fmt(baseValue.current));
-  };
-
-  const parse = (raw: string): number | null => {
-    if (raw.trim() === '') return null;
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) return null;
-    return parsed;
+    setText(formatNumeric(baseValue.current, 3));
   };
 
   const finish = (): void => {
@@ -141,27 +117,27 @@ export function NumField({
     editing.current = false;
     clearTimer();
     if (!dirty.current) {
-      setText(fmt(baseValue.current));
+      setText(formatNumeric(baseValue.current, 3));
       return;
     }
-    const next = parse(text);
+    const next = parseNumeric(text);
     if (next === null) {
       pending.current = null;
       cancelActivePreview();
-      setText(fmt(baseValue.current));
+      setText(formatNumeric(baseValue.current, 3));
       return;
     }
     if (next === baseValue.current) {
       pending.current = null;
       cancelActivePreview();
-      setText(fmt(baseValue.current));
+      setText(formatNumeric(baseValue.current, 3));
       return;
     }
     if (transientValue.current === next) {
       // 防抖时已经接受为未落帧预览：失焦不重复提交，也不把输入框改回旧值。
       pending.current = null;
       lastPreview.current = null;
-      setText(fmt(next));
+      setText(formatNumeric(next, 3));
       return;
     }
     // 失焦 / 回车前最后一次输入可能还没来得及走防抖：确保预览到位后立即落盘。
@@ -172,13 +148,12 @@ export function NumField({
     pending.current = next;
     const result = flush();
     if (result === 'preview') {
-      setText(fmt(next));
+      setText(formatNumeric(next, 3));
       return;
     }
-    setText(fmt(baseValue.current));
+    setText(formatNumeric(baseValue.current, 3));
   };
 
-  useEffect(() => clearTimer, []);
   // 外部值回写（画布拖动 / 撤销 / 提交回执 / 播放头切换）：没聚焦时同步；聚焦期间不覆盖用户草稿。
   useEffect(() => {
     if (!editing.current) setText(shown);
@@ -211,7 +186,7 @@ export function NumField({
         dirty.current = true;
         transientValue.current = null;
         clearTimer();
-        const next = parse(raw);
+        const next = parseNumeric(raw);
         if (next === null) {
           pending.current = null;
           return;
@@ -219,10 +194,9 @@ export function NumField({
         lastPreview.current = next;
         pending.current = next;
         previewRef.current?.(next);
-        timer.current = setTimeout(() => {
-          timer.current = null;
+        schedule(() => {
           const result = flush();
-          if (result === 'reject') setText(fmt(baseValue.current));
+          if (result === 'reject') setText(formatNumeric(baseValue.current, 3));
         }, debounceMs);
       }}
       onBlur={finish}
