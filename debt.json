@@ -74,11 +74,10 @@
     },
     {
       "id": "fn-over-80",
-      "count": 55,
+      "count": 54,
       "list": [
         "runtime/interpreters/code.ts::assertCodeExport",
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation",
-        "runtime/interpreters/fig.ts::figEdit",
         "runtime/interpreters/fig.ts::drawFig",
         "runtime/interpreters/layers.ts::layerEditOf",
         "writer/projectops.mjs::initProject",
@@ -135,7 +134,6 @@
       "sizes": {
         "runtime/interpreters/code.ts::assertCodeExport": 85,
         "runtime/interpreters/fig-triangulate.ts::buildRingsTriangulation": 117,
-        "runtime/interpreters/fig.ts::figEdit": 103,
         "runtime/interpreters/fig.ts::drawFig": 81,
         "runtime/interpreters/layers.ts::layerEditOf": 106,
         "writer/projectops.mjs::initProject": 87,

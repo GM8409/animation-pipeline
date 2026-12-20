@@ -78,29 +78,17 @@ interface LayerEditResult {
   readonly layer: string | null;
 }
 
+/** LayerEdit 的全部 k：`Record` 强制与联合逐键对齐，漏写 / 多写直接编译报错；分派与测试都从这张表派生。 */
+const LAYER_EDIT_KEYS: Record<LayerEdit['k'], true> = {
+  layerAdd: true, layerAddRef: true, refBox: true, layerDup: true, layerDelete: true, layerMove: true,
+  layerVisible: true, layerLock: true, layersVisible: true, layersLock: true, layerOpacity: true,
+  layerRename: true, partLayer: true, partPull: true, partMove: true, partVisible: true,
+};
+const LAYER_EDIT_KIND_SET: ReadonlySet<string> = new Set(Object.keys(LAYER_EDIT_KEYS));
+
 /** 给 `figEdit` 分派用：只看 `k`，不改其他编辑的窄化。 */
 export function isLayerEdit(edit: { readonly k: string }): edit is LayerEdit {
-  switch (edit.k) {
-    case 'layerAdd':
-    case 'layerAddRef':
-    case 'refBox':
-    case 'layerDup':
-    case 'layerDelete':
-    case 'layerMove':
-    case 'layerVisible':
-    case 'layerLock':
-    case 'layersVisible':
-    case 'layersLock':
-    case 'layerOpacity':
-    case 'layerRename':
-    case 'partLayer':
-    case 'partPull':
-    case 'partMove':
-    case 'partVisible':
-      return true;
-    default:
-      return false;
-  }
+  return LAYER_EDIT_KIND_SET.has(edit.k);
 }
 
 function freshLayerId(layers: readonly Layer[]): string {

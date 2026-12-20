@@ -31,7 +31,7 @@ import { areaEditOf } from './fig-area.ts';
 import type { BoneEdit } from './fig-edit.ts';
 export type { BoneEdit };
 // 部件的"形"（量盒 / 改盒 / 圆角）在 fig-part.ts：对象态能改的就是这两样。
-import { editPartOf, partBoxesOf } from './fig-part.ts';
+import { editPartOf, partBoxesOf, type PartEdit } from './fig-part.ts';
 import { partAbilitiesOf } from './part-kind.ts';
 import type { Frame, Pose } from './fig-frames.ts';
 
@@ -171,6 +171,37 @@ function pruneIkOf(proto: FigProto): FigProto {
   return rest;
 }
 
+/** PartEdit 每个 k 的结果骨 id 来源：`part` 取 `edit.part`，`bone` 取 `edit.bone ?? ''`，`none` 为空串。 */
+const PART_EDIT_BONE: Record<PartEdit['k'], 'part' | 'bone' | 'none'> = {
+  box: 'part', boxAll: 'none', rotate: 'none', rotateAll: 'none', scale: 'none', scaleAll: 'none',
+  radius: 'part', points: 'part', weights: 'part', weightsAll: 'none', weightsReset: 'none',
+  pointInsert: 'part', holeCut: 'part', pointConnect: 'part', pointAdd: 'part', pointDelete: 'part',
+  edgeSubdivide: 'part', faceFill: 'part', edgeDissolve: 'part', edgePointsDelete: 'part',
+  edgeFillet: 'part', faceFillet: 'part', edgeDelete: 'part', faceDelete: 'part', faceDeleteClean: 'part',
+  faceMelt: 'part', faceDissolve: 'part', faceSplit: 'part', triangulate: 'part', style: 'part',
+  partAdd: 'bone', rename: 'part', partAlpha: 'part', strokeAdd: 'part', strokeCreate: 'bone',
+  strokeErase: 'none', strokeCutAll: 'none', strokeEraseAll: 'none', partDelete: 'part',
+};
+const PART_EDIT_KEYS: ReadonlySet<string> = new Set(Object.keys(PART_EDIT_BONE));
+
+function isPartEdit(edit: { readonly k: string }): edit is PartEdit {
+  return PART_EDIT_KEYS.has(edit.k);
+}
+
+/** 走通用 `editPartOf` 的部件编辑：结果骨 id 按 `PART_EDIT_BONE` 查表取。 */
+function partEditResultOf(proto: FigProto, edit: PartEdit): { proto: FigProto; bone: string } {
+  const out = editPartOf(proto, edit);
+  const mode = PART_EDIT_BONE[edit.k];
+  if (mode === 'none') return { proto: out, bone: '' };
+  if (mode === 'part') return { proto: out, bone: 'part' in edit ? edit.part : '' };
+  return { proto: out, bone: 'bone' in edit ? edit.bone ?? '' : '' };
+}
+
+/** 穷尽兜底：联合里出现未处理 / 未知的 k 一律抛错，不再静默当成 `add` 加子骨。 */
+function rejectEdit(edit: never): never {
+  throw new Error(`未知的素材编辑 k：${String((edit as { readonly k?: unknown }).k)}`);
+}
+
 export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bone: string; select?: readonly string[] } {
   if (isLayerEdit(edit)) {
     const out = layerEditOf(proto, edit);
@@ -218,8 +249,8 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
   if (edit.k === 'origin') return dragOriginOf(proto, edit.bone, edit.wx, edit.wy);
   if (edit.k === 'delete') return { proto: pruneIkOf(deleteBoneOf(proto, edit.bone)), bone: edit.bone };
   if (edit.k === 'ik') return { proto: setIkOf(proto, edit.chain, edit.enabled), bone: edit.chain?.[0] ?? '' };
-  if (edit.k === 'weightsReset') return { proto: editPartOf(proto, edit), bone: '' };
-  if (edit.k === 'weightsAll') return { proto: editPartOf(proto, edit), bone: '' };
+  if (edit.k === 'len') return setLenOf(proto, edit.bone, edit.len);
+  if (edit.k === 'add') return addChildOf(proto, edit.parent, edit.len);
   if (edit.k === 'faceSplit') {
     const out = splitFacesOf(proto, edit.part, edit.faces);
     return { proto: out.proto, bone: edit.part, select: [out.partId] };
@@ -238,41 +269,8 @@ export function figEdit(proto: FigProto, edit: BoneEdit): { proto: FigProto; bon
     const alive = new Set(out.parts.map((part) => part.id));
     return { proto: out, bone: '', select: edit.edits.map((item) => item.part).filter((id) => alive.has(id)) };
   }
-  if (
-    edit.k === 'strokeAdd' ||
-    edit.k === 'box' ||
-    edit.k === 'radius' ||
-    edit.k === 'style' ||
-    edit.k === 'partAlpha' ||
-    edit.k === 'rename' ||
-    edit.k === 'partDelete' ||
-    edit.k === 'points' ||
-    edit.k === 'weights' ||
-    edit.k === 'pointAdd' ||
-    edit.k === 'pointConnect' ||
-    edit.k === 'pointInsert' ||
-    edit.k === 'pointDelete' ||
-    edit.k === 'edgeDelete' ||
-    edit.k === 'edgeSubdivide' ||
-    edit.k === 'faceDelete' ||
-    edit.k === 'faceDeleteClean' ||
-    edit.k === 'faceMelt' ||
-    edit.k === 'faceDissolve' ||
-    edit.k === 'faceFill' ||
-    edit.k === 'edgeDissolve' ||
-    edit.k === 'edgePointsDelete' ||
-    edit.k === 'edgeFillet' ||
-    edit.k === 'faceFillet' ||
-    edit.k === 'holeCut' ||
-    edit.k === 'triangulate'
-  ) {
-    return { proto: editPartOf(proto, edit), bone: edit.part };
-  }
-  if (edit.k === 'partAdd') return { proto: editPartOf(proto, edit), bone: edit.bone ?? '' };
-  if (edit.k === 'rotate' || edit.k === 'rotateAll' || edit.k === 'scale' || edit.k === 'scaleAll' || edit.k === 'boxAll') return { proto: editPartOf(proto, edit), bone: '' };
-  if (edit.k === 'len') return setLenOf(proto, edit.bone, edit.len);
-
-  return addChildOf(proto, edit.parent, edit.len);
+  if (isPartEdit(edit)) return partEditResultOf(proto, edit);
+  return rejectEdit(edit);
 }
 
 /** 在实例原点 `at` 上画出整只原型。原点只由 position 组决定，与姿态无关（H3 / D6）。 */
