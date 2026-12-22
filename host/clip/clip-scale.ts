@@ -9,23 +9,25 @@ import { coreKeyTimes } from '../../contract/core-motion.ts';
 
 export const clamp = (value: number, lo: number, hi: number): number => Math.min(Math.max(value, lo), hi);
 
-export const TICK_CANDIDATES = [0.1, 0.25, 0.5, 1, 2, 5, 10] as const;
+export const TICK_CANDIDATES = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600] as const;
 
 /** 刻度间隔：保证相邻标签至少 56px，太挤就退到更大的步长。 */
-export function tickStepFor(pps: number): number {
+export function tickStepFor(pps: number, spacing = 56): number {
   for (const step of TICK_CANDIDATES) {
-    if (step * pps >= 56) return step;
+    if (step * pps >= spacing) return step;
   }
-  return TICK_CANDIDATES[TICK_CANDIDATES.length - 1] as number;
+  return Math.ceil(spacing / Math.max(pps, 1e-9) / 3600) * 3600;
 }
 
-/** 0 到 duration 之间的刻度时刻（含两端；`duration` 不整步长时最后补一条）。 */
-export function ticksOf(duration: number, step: number): number[] {
+/** 可选范围只截取原标尺上的刻度，不改变刻度原点；拖动时只取指针附近。 */
+export function ticksOf(duration: number, step: number, from = 0, to = duration): number[] {
   const out: number[] = [];
   if (!(step > 0) || !(duration > 0)) return [0];
-  for (let t = 0; t <= duration + 1e-9; t += step) out.push(Math.round(t * 1000) / 1000);
-  const last = out[out.length - 1] as number;
-  if (duration - last > 1e-6) out.push(Math.round(duration * 1000) / 1000);
+  const start = Math.max(0, Math.ceil((from - 1e-9) / step));
+  const end = Math.min(to, duration);
+  for (let i = start; i * step <= end + 1e-9; i++) out.push(Math.round(i * step * 1000) / 1000);
+  const last = out[out.length - 1] ?? -Infinity;
+  if (from <= duration && to >= duration && duration - last > 1e-6) out.push(Math.round(duration * 1000) / 1000);
   return out;
 }
 

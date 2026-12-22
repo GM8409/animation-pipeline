@@ -9,7 +9,7 @@
 //   - 拖 ♦：挪关键帧（吸附块两端与标尺刻度；撞邻帧被拒时在栏内说明原因）；点 ♦ 选中并把播放头放到那一刻；
 //   - Esc 取消当前拖拽并回到起拖前；拖拽过程只 `preview()`（不写盘），松手才 `commit()`。
 // 缩放：打开/切片段默认 fit 到坞宽；Ctrl+滚轮锚指针缩放；按钮缩放锚播放头。
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ClipCore, ClipInstance } from '../../contract/schema/clip-core.ts';
 import { CoreEditError, moveCoreCameraKey } from '../app/core-edit.ts';
@@ -25,6 +25,8 @@ import {
   snapKeyTime,
 } from './clip-drag.ts';
 import { clamp, tOf, tickStepFor, ticksOf, xOf } from './clip-scale.ts';
+import { useTimelineZoom } from './useTimelineZoom.ts';
+import { useTimelineTicks } from './TimelineTicks.tsx';
 import { round4 } from './clip-ops.ts';
 import { assignLane, ensureExplicitLanes, laneDropConflict, resolveLanes } from './clip-lanes.ts';
 import { nearestRowBandIndex } from './clip-z.ts';
@@ -170,19 +172,12 @@ export function ClipTimeline({
   const camDragRef = useRef<CamKeyDrag | null>(null);
   const snapTimerRef = useRef<number | null>(null);
   const pendingSnapCommitRef = useRef<(() => void) | null>(null);
-  const [pps, setPps] = useState(90);
+  const { pps, zoom, fit, atMin } = useTimelineZoom({
+    scroll: scrollRef, clipId: clip.id, duration: clip.duration, playhead: t, min: MIN_PPS, max: MAX_PPS,
+  });
   const [dragging, setDragging] = useState<string | null>(null);
   const [dragView, setDragView] = useState<DragView | null>(null);
   const [dragHint, setDragHint] = useState<string | null>(null);
-  const ppsRef = useRef(pps);
-  ppsRef.current = pps;
-
-  const fitPps = (): number => {
-    const el = scrollRef.current;
-    const width = el === null ? 760 : Math.max(200, el.clientWidth - 20);
-    return clamp(Math.round(width / Math.max(clip.duration, 0.1)), MIN_PPS, MAX_PPS);
-  };
-
   const flushSnapback = (): void => {
     if (snapTimerRef.current !== null) {
       window.clearTimeout(snapTimerRef.current);
@@ -196,11 +191,7 @@ export function ClipTimeline({
   const flushRef = useRef(flushSnapback);
   flushRef.current = flushSnapback;
 
-  // 换片段 / 首次挂载：默认把整段撑满时间轴宽度，滚动条回到 0。
   useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (el !== null) el.scrollLeft = 0;
-    setPps(fitPps());
     dragRef.current?.cleanup();
     dragRef.current = null;
     camDragRef.current?.cleanup();
@@ -227,49 +218,6 @@ export function ClipTimeline({
     },
     [],
   );
-
-  /** 改缩放并把 `clientX`（不传则锚播放头）下的时刻钉在原地。 */
-  const applyPps = (next: number, clientX?: number): void => {
-    const clamped = clamp(Math.round(next), MIN_PPS, MAX_PPS);
-    if (clamped === pps) return;
-    const el = scrollRef.current;
-    const content = contentRef.current;
-    if (el !== null && content !== null) {
-      let anchorX = clientX;
-      let anchorTime: number;
-      if (anchorX !== undefined) {
-        anchorTime = clamp((anchorX - content.getBoundingClientRect().left) / pps, 0, clip.duration);
-      } else {
-        const rect = el.getBoundingClientRect();
-        const px = xOf(t, pps);
-        const inView = px >= el.scrollLeft && px <= el.scrollLeft + el.clientWidth;
-        anchorX = rect.left + (inView ? px - el.scrollLeft + 10 : el.clientWidth / 2);
-        anchorTime = inView ? t : clamp((el.scrollLeft + el.clientWidth / 2) / pps, 0, clip.duration);
-      }
-      const oldLeft = content.getBoundingClientRect().left;
-      el.scrollLeft = Math.max(0, el.scrollLeft + (oldLeft - (anchorX - anchorTime * clamped)));
-    }
-    setPps(clamped);
-  };
-  const applyRef = useRef(applyPps);
-  applyRef.current = applyPps;
-
-  // Ctrl+滚轮缩放（锚指针）；Shift+滚轮横向滚动。
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el === null) return;
-    const onWheel = (event: WheelEvent): void => {
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        applyRef.current(ppsRef.current * Math.exp(-event.deltaY * 0.0015), event.clientX);
-      } else if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-        event.preventDefault();
-        el.scrollLeft += event.deltaY;
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []);
 
   // 播放时让播放头留在视口里。
   useEffect(() => {
@@ -576,7 +524,8 @@ export function ClipTimeline({
       }
       const base = drag.last ?? drag.startClip;
       const raw = clamp(round4(drag.keyFrom + dx / drag.pps), 0, base.duration);
-      const targets = [...ticksOf(base.duration, drag.tickStep), ...beatTimes];
+      const radius = KEY_SNAP_PX / drag.pps + 0.001;
+      const targets = [...ticksOf(base.duration, drag.tickStep, raw - radius, raw + radius), ...beatTimes];
       const to = snapKeyTime(raw, targets, drag.pps);
       if (Math.abs(to - drag.keyNow) <= 1e-6) return;
       try {
@@ -625,11 +574,10 @@ export function ClipTimeline({
     camDragRef.current = drag;
   };
 
-  const step = tickStepFor(pps);
-  const ticks = ticksOf(clip.duration, step);
+  const ticks = useTimelineTicks(scrollRef, clip.duration, pps, false);
   const width = xOf(clip.duration, pps) + 16;
   const cameraKeys = clip.camera?.keys?.map((key) => key.t) ?? [];
-  const layout = resolveLanes(clip);
+  const layout = useMemo(() => resolveLanes(clip), [clip]);
   const selectedInstance = selectedId === null ? undefined : clip.instances.find((item) => item.id === selectedId);
   const selectedAbs =
     cameraSelected && selectedCameraKey !== null
@@ -727,21 +675,17 @@ export function ClipTimeline({
           对齐拍点
         </button>
         <span className="clip-tl-zoom">
-          <button type="button" title="缩小（Ctrl+滚轮）" onClick={() => applyPps(pps / 1.4)}>
+          <button type="button" title="缩小（Ctrl+滚轮）" disabled={atMin} onClick={() => zoom(1 / 1.4)}>
             −
           </button>
           <button
             type="button"
             title="适配：把整段撑满时间轴宽度"
-            onClick={() => {
-              const el = scrollRef.current;
-              if (el !== null) el.scrollLeft = 0;
-              setPps(fitPps());
-            }}
+            onClick={fit}
           >
             适配
           </button>
-          <button type="button" title="放大（Ctrl+滚轮）" onClick={() => applyPps(pps * 1.4)}>
+          <button type="button" title="放大（Ctrl+滚轮）" disabled={pps >= MAX_PPS} onClick={() => zoom(1.4)}>
             ＋
           </button>
         </span>
@@ -770,11 +714,7 @@ export function ClipTimeline({
                 title={`循环区间 ${range.start.toFixed(3)}–${range.end.toFixed(3)}s（循环拍点起，到同段下一拍 / 片尾）`}
               />
             ))}
-            {ticks.map((tick) => (
-              <span className="clip-tl-tick" key={tick} style={{ left: xOf(tick, pps) }}>
-                {tick % 1 === 0 ? `${tick}s` : `${tick}`}
-              </span>
-            ))}
+            {ticks}
             {beatTimes.map((beat) => {
               const isLoop = loopBeatTimes.some((time) => Math.abs(time - beat) <= 1e-4);
               return (

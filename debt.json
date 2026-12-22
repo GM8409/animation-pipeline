@@ -4,7 +4,7 @@
   "items": [
     {
       "id": "file-over-400",
-      "count": 11,
+      "count": 10,
       "list": [
         "contract/schema/fig.ts",
         "runtime/interpreters/fig-part.ts",
@@ -15,7 +15,6 @@
         "host/clip/ClipShell.tsx",
         "host/clip/ClipStage.tsx",
         "host/clip/ClipTimeline.tsx",
-        "host/clip/GlobalTimeline.tsx",
         "host/clip/hooks/useClipLab.ts"
       ],
       "sizes": {
@@ -27,8 +26,7 @@
         "host/clip/ClipPanel.tsx": 506,
         "host/clip/ClipShell.tsx": 1391,
         "host/clip/ClipStage.tsx": 1125,
-        "host/clip/ClipTimeline.tsx": 934,
-        "host/clip/GlobalTimeline.tsx": 492,
+        "host/clip/ClipTimeline.tsx": 874,
         "host/clip/hooks/useClipLab.ts": 1038
       }
     },
@@ -118,8 +116,8 @@
         "host/clip/ClipPanel.tsx::ClipPanel": 443,
         "host/clip/ClipShell.tsx::ClipShell": 1260,
         "host/clip/ClipStage.tsx::ClipStage": 872,
-        "host/clip/ClipTimeline.tsx::ClipTimeline": 798,
-        "host/clip/GlobalTimeline.tsx::GlobalTimeline": 428,
+        "host/clip/ClipTimeline.tsx::ClipTimeline": 736,
+        "host/clip/GlobalTimeline.tsx::GlobalTimeline": 295,
         "host/clip/hooks/useClipLab.ts::useClipLab": 833,
         "host/clip/NumField.tsx::NumField": 199,
         "host/clip/ProcFields.tsx::ProcFields": 148,

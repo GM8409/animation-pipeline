@@ -117,9 +117,10 @@ export const KEY_SNAP_PX = 6;
  * 不把"别的关键帧"当吸附目标：同一时刻只能有一个聚合关键帧，吸到邻帧上必然撞帧被拒；
  * 那个拒绝交给 moveCorePoseKey 抛出来当提示，而不是把两帧悄悄叠成一个。
  */
-export function keySnapTargets(at: number, dur: number, duration: number, tickStep: number): number[] {
+export function keySnapTargets(at: number, dur: number, duration: number, tickStep: number,
+  from = 0, to = duration): number[] {
   const out: number[] = [0, dur];
-  for (const tick of ticksOf(duration, tickStep)) {
+  for (const tick of ticksOf(duration, tickStep, from, to)) {
     const local = roundT(tick - at);
     if (local > 0 && local < dur) out.push(local);
   }
@@ -154,7 +155,9 @@ export function dragKeyTarget(
   const dur = instance.existence.dur;
   const round = clipBeats.length > 0 ? round4 : roundT;
   const raw = clamp(round(keyFrom + deltaSec), 0, dur);
-  const targets = keySnapTargets(instance.existence.at, dur, clip.duration, tickStep);
+  const center = instance.existence.at + raw;
+  const radius = snapPx / pps + 0.001; // 局部秒 roundT 的舍入余量
+  const targets = keySnapTargets(instance.existence.at, dur, clip.duration, tickStep, center - radius, center + radius);
   for (const beat of clipBeats) {
     const local = round4(beat - instance.existence.at);
     if (local >= 0 && local <= dur) targets.push(local);
